@@ -11,8 +11,7 @@
 use crate::error::{AlgoError, Result};
 use crate::graph_idx::IndexedGraph;
 use bibsna_model::{
-    emit_progress, CancellationToken, Graph, MetricResult, ProgressCallback,
-    ProgressEvent, Rng,
+    emit_progress, CancellationToken, Graph, MetricResult, ProgressCallback, ProgressEvent, Rng,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
