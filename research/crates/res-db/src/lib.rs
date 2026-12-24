@@ -1,15 +1,22 @@
 //! `res-db` — SQLite access for AGENT-RESEARCH.
 //!
-//! Bundled SQLite must be `>= 3.54.1` (RUSTSEC-2026-0459, RES-HC-07).
-//! Schema DDL (`V001__research.sql`) arrives in milestone M1.
+//! * Bundled SQLite must be `>= 3.54.1` (RUSTSEC-2026-0459, RES-HC-07).
+//! * Schema: `migrations/V001__research.sql`, byte-for-byte from the master
+//!   prompt §6. Applied idempotently; its SHA-256 is recorded in
+//!   `schema_migrations` and a later mismatch is rejected (tamper detection).
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
+use std::fmt::Write as _;
+use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub use rusqlite::Connection as SqliteConnection;
 
 /// Minimum accepted SQLite runtime version (RUSTSEC-2026-0459).
 pub const MIN_SQLITE_VERSION: (u32, u32, u32) = (3, 54, 1);
+
+/// Schema version 1 DDL, embedded at compile time.
+pub const V001_SQL: &str = include_str!("../migrations/V001__research.sql");
 
 /// Database-layer errors.
 #[derive(Debug, Error)]
@@ -23,13 +30,36 @@ pub enum DbError {
         /// Version string reported by the runtime.
         found: String,
     },
+    /// A recorded migration checksum differs from the embedded DDL.
+    #[error("migration {version} checksum mismatch (schema was modified)")]
+    MigrationChecksum {
+        /// Migration version whose checksum differs.
+        version: i64,
+    },
 }
 
-/// Open an in-memory database with foreign keys enforced.
+/// Open an in-memory database with the research pragmas applied.
 pub fn open_in_memory() -> Result<Connection, DbError> {
     let conn = Connection::open_in_memory()?;
-    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    apply_pragmas(&conn)?;
     Ok(conn)
+}
+
+/// Open (or create) a file database in WAL mode with the research pragmas.
+pub fn open_file(path: &std::path::Path) -> Result<Connection, DbError> {
+    let conn = Connection::open(path)?;
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    apply_pragmas(&conn)?;
+    Ok(conn)
+}
+
+/// Pragmas required by master prompt §6 (WAL is set by [`open_file`]).
+pub fn apply_pragmas(conn: &Connection) -> Result<(), DbError> {
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    conn.pragma_update(None, "busy_timeout", 5000)?;
+    conn.pragma_update(None, "secure_delete", "ON")?;
+    Ok(())
 }
 
 /// Read the runtime SQLite version string, e.g. `"3.54.1"`.
@@ -59,9 +89,84 @@ pub fn check_sqlite_version(conn: &Connection) -> Result<String, DbError> {
     }
 }
 
+/// SHA-256 of `bytes` as lowercase hex.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Apply all embedded migrations inside one transaction.
+///
+/// Returns the highest applied schema version. Re-running is a no-op.
+/// `now_ms` is the wall-clock timestamp recorded in `applied_at_ms`.
+pub fn migrate(conn: &mut Connection, now_ms: i64) -> Result<i64, DbError> {
+    let tx = conn.transaction()?;
+    // V001 is written with IF NOT EXISTS, so re-execution is safe.
+    tx.execute_batch(V001_SQL)?;
+    let checksum = sha256_hex(V001_SQL.as_bytes());
+    let recorded: Option<String> = tx
+        .query_row(
+            "SELECT checksum_sha256 FROM schema_migrations WHERE version = 1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match recorded {
+        Some(existing) if existing != checksum => {
+            return Err(DbError::MigrationChecksum { version: 1 });
+        }
+        Some(_) => {}
+        None => {
+            tx.execute(
+                "INSERT INTO schema_migrations (version, name, checksum_sha256, applied_at_ms) \
+                 VALUES (1, 'research', ?1, ?2)",
+                rusqlite::params![checksum, now_ms],
+            )?;
+        }
+    }
+    let version: i64 = tx.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )?;
+    tx.commit()?;
+    Ok(version)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const EXPECTED_TABLES: [&str; 19] = [
+        "schema_migrations",
+        "res_projects",
+        "res_papers",
+        "watched_seeds",
+        "watched_alerts",
+        "exclusion_reasons",
+        "screening_highlights",
+        "screening_decisions",
+        "screening_audit_log",
+        "prisma_overrides",
+        "extraction_schema",
+        "extraction_values",
+        "appraisal_assessments",
+        "meta_datasets",
+        "qual_codes",
+        "qual_segments",
+        "disambiguation_rules",
+        "saved_search_queries",
+        "res_cache_kv",
+    ];
+
+    fn migrated() -> Connection {
+        let mut conn = open_in_memory().expect("open");
+        migrate(&mut conn, 1_700_000_000_000).expect("migrate");
+        conn
+    }
 
     #[test]
     fn parses_versions() {
@@ -91,5 +196,91 @@ mod tests {
             .query_row("PRAGMA foreign_keys", [], |row| row.get(0))
             .expect("pragma");
         assert_eq!(on, 1);
+    }
+
+    #[test]
+    fn sha256_matches_known_vector() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn migration_creates_all_tables() {
+        let conn = migrated();
+        let mut stmt = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .expect("prepare");
+        let mut names: Vec<String> = stmt
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .map(|r| r.expect("row"))
+            .collect();
+        names.sort();
+        let mut expected = EXPECTED_TABLES.map(str::to_string).to_vec();
+        expected.sort();
+        assert_eq!(names, expected);
+    }
+
+    #[test]
+    fn migration_is_idempotent_and_recorded_once() {
+        let mut conn = migrated();
+        let version = migrate(&mut conn, 1).expect("second run");
+        assert_eq!(version, 1);
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(rows, 1);
+    }
+
+    #[test]
+    fn tampered_checksum_is_rejected() {
+        let mut conn = migrated();
+        conn.execute(
+            "UPDATE schema_migrations SET checksum_sha256 = 'deadbeef' WHERE version = 1",
+            [],
+        )
+        .expect("tamper");
+        let err = migrate(&mut conn, 2).expect_err("must reject");
+        assert!(matches!(err, DbError::MigrationChecksum { version: 1 }));
+    }
+
+    #[test]
+    fn deleting_project_cascades_to_papers() {
+        let conn = migrated();
+        conn.execute(
+            "INSERT INTO res_projects (id, title, created_at_ms, updated_at_ms) VALUES ('p', 'T', 0, 0)",
+            [],
+        )
+        .expect("project");
+        conn.execute(
+            "INSERT INTO res_papers (id, project_id, source_db, title, imported_at_ms) \
+             VALUES ('a', 'p', 'manual', 'Paper', 0)",
+            [],
+        )
+        .expect("paper");
+        conn.execute("DELETE FROM res_projects WHERE id = 'p'", [])
+            .expect("delete");
+        let left: i64 = conn
+            .query_row("SELECT COUNT(*) FROM res_papers", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(left, 0);
+    }
+
+    #[test]
+    fn check_constraints_reject_invalid_enums() {
+        let conn = migrated();
+        conn.execute(
+            "INSERT INTO res_projects (id, title, created_at_ms, updated_at_ms) VALUES ('p', 'T', 0, 0)",
+            [],
+        )
+        .expect("project");
+        let bad = conn.execute(
+            "INSERT INTO res_papers (id, project_id, source_db, title, imported_at_ms, oa_status) \
+             VALUES ('a', 'p', 'manual', 'Paper', 0, 'platinum')",
+            [],
+        );
+        assert!(bad.is_err(), "oa_status CHECK must reject unknown value");
     }
 }
