@@ -216,7 +216,7 @@ impl OpenAlexClient {
                         let text = response
                             .body_mut()
                             .read_to_string()
-                            .map_err(IngestError::Network)?;
+                            .map_err(|e| IngestError::Network(e.to_string()))?;
                         if text.len() > self.config.max_response_bytes {
                             return Err(IngestError::ResponseTooLarge);
                         }
