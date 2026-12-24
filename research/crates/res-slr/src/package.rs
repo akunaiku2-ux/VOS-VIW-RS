@@ -120,7 +120,7 @@ pub fn read_package(bytes: &[u8]) -> SlrResult<Vec<(String, Vec<u8>)>> {
     let mut declared_total: u64 = 0;
     for i in 0..archive.len() {
         let entry = archive.by_index(i)?;
-        let name = entry.name().to_string();
+        let name = entry.name()?.to_string();
         safe_entry_name(&name)?;
         if !names.insert(name.clone()) {
             return invalid(format!("duplicate entry '{name}'"));
