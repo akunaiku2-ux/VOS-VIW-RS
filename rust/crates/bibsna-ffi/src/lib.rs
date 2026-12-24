@@ -375,10 +375,7 @@ mod tests {
             doc["communities"]["assignment"].as_array().map(Vec::len),
             Some(3)
         );
-        assert_eq!(
-            doc["layout"]["positions"].as_array().map(Vec::len),
-            Some(3)
-        );
+        assert_eq!(doc["layout"]["positions"].as_array().map(Vec::len), Some(3));
         assert_eq!(
             doc["layout"]["positions"][0].as_array().map(Vec::len),
             Some(2)
