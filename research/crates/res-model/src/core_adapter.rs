@@ -81,9 +81,7 @@ fn convert(item: &Value) -> Result<(ResearchPaper, usize, bool), String> {
     let year = match obj.get("publication_year") {
         None | Some(Value::Null) => None,
         Some(v) => {
-            let n = v
-                .as_i64()
-                .ok_or("publication_year is not an integer")?;
+            let n = v.as_i64().ok_or("publication_year is not an integer")?;
             Some(i32::try_from(n).map_err(|_| "publication_year out of range".to_string())?)
         }
     };
