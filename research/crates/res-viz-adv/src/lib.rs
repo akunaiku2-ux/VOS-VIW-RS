@@ -8,7 +8,9 @@
 use res_model::CONTRACT_VERSION;
 
 /// Feature identifiers (from the AGENT-RESEARCH spec) owned by this crate.
-pub const MODULE_IDS: [&str; 10] = ["T3-01", "T3-02", "T3-03", "T3-04", "T3-05", "T3-06", "T3-07", "T3-08", "T3-13", "T3-15"];
+pub const MODULE_IDS: [&str; 10] = [
+    "T3-01", "T3-02", "T3-03", "T3-04", "T3-05", "T3-06", "T3-07", "T3-08", "T3-13", "T3-15",
+];
 
 /// Contract version this crate is built against.
 pub fn contract_version() -> &'static str {

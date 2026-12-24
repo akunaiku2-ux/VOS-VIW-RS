@@ -121,7 +121,9 @@ impl ResearchPaper {
     /// Validate invariants that every consumer relies on.
     pub fn validate(&self) -> ModelResult<()> {
         if self.id.trim().is_empty() {
-            return Err(ModelError::InvalidInput("paper.id must not be empty".into()));
+            return Err(ModelError::InvalidInput(
+                "paper.id must not be empty".into(),
+            ));
         }
         if let Some(year) = self.year
             && !(1000..=3000).contains(&year)
