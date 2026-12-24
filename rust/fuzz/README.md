@@ -18,13 +18,15 @@ lain diabaikan oleh `.gitignore`; hanya seed yang ditambahkan ke Git.
 Dari root checkout, dengan Rust nightly, `cargo-fuzz`, dan C++ compiler C++11:
 
 ```sh
-cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_biblio -- -max_total_time=60
-cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_xml -- -max_total_time=60
-cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_sna -- -max_total_time=60
+cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_biblio -- -max_total_time=60
+cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_xml -- -max_total_time=60
+cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_sna -- -max_total_time=60
 ```
 
 `--fuzz-dir` diperlukan karena manifest fuzz berada pada workspace independen.
-Jangan menjalankan perintah ini pada stable CI produksi; libFuzzer memerlukan
+Target GNU dieksplisitkan agar tidak memakai default musl yang inkompatibel
+dengan AddressSanitizer pada runner Linux. Jangan menjalankan perintah ini pada
+stable CI produksi; libFuzzer memerlukan
 nightly dan hanya didukung pada platform Unix-like x86-64/AArch64.
 
 ## CI

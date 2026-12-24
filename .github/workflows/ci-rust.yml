@@ -244,7 +244,7 @@ jobs:
           tool: cargo-deny,cargo-audit
       - name: Install Rust nightly and C++ compiler
         run: |
-          rustup toolchain install nightly --profile minimal --component rustfmt
+          rustup toolchain install nightly --profile minimal --component rustfmt --target x86_64-unknown-linux-gnu
           sudo apt-get update
           sudo apt-get install -y g++
       - name: Bootstrap fuzz Cargo.lock (bot auto-commit, non-PR only)
@@ -276,7 +276,7 @@ jobs:
       - name: Build fuzz targets
         run: |
           set -o pipefail
-          cargo +nightly fuzz build --fuzz-dir rust/fuzz 2>&1 | tee "${RUNNER_TEMP}/fuzz-build.log"
+          cargo +nightly fuzz build --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu 2>&1 | tee "${RUNNER_TEMP}/fuzz-build.log"
       - name: Surface fuzz build failures
         if: failure()
         run: |
@@ -294,9 +294,9 @@ jobs:
       - name: Short parser fuzz smoke (45 seconds per target)
         run: |
           set -e
-          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_biblio -- -max_total_time=45 -max_len=65536 -timeout=10
-          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_xml -- -max_total_time=45 -max_len=65536 -timeout=10
-          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_sna -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_biblio -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_xml -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_sna -- -max_total_time=45 -max_len=65536 -timeout=10
       - name: Verify fuzz lockfile remained unchanged
         run: git diff --exit-code -- rust/fuzz/Cargo.lock
       - name: Preserve any crash artifacts
