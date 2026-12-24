@@ -422,9 +422,17 @@ impl App {
             .striped(true)
             .resizable(true)
             .column(egui_extras::Column::remainder().at_least(180.0).clip(true))
-            .column(egui_extras::Column::initial(180.0).at_least(80.0).clip(true))
+            .column(
+                egui_extras::Column::initial(180.0)
+                    .at_least(80.0)
+                    .clip(true),
+            )
             .column(egui_extras::Column::initial(60.0).at_least(50.0))
-            .column(egui_extras::Column::initial(200.0).at_least(80.0).clip(true))
+            .column(
+                egui_extras::Column::initial(200.0)
+                    .at_least(80.0)
+                    .clip(true),
+            )
             .column(egui_extras::Column::initial(80.0).at_least(60.0))
             .header(row_h + 4.0, |mut header| {
                 for field in Field::ALL {
@@ -434,7 +442,10 @@ impl App {
                             (true, false) => " ▲",
                             _ => "",
                         };
-                        if ui.button(format!("{}{mark}", t(lang, col_key(field)))).clicked() {
+                        if ui
+                            .button(format!("{}{mark}", t(lang, col_key(field))))
+                            .clicked()
+                        {
                             clicked = Some(field);
                         }
                     });

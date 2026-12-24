@@ -101,10 +101,7 @@ enum Key {
 fn key(p: &PaperRecord, field: Field) -> Option<Key> {
     match field {
         Field::Title => p.title.as_ref().map(|t| Key::Text(t.to_lowercase())),
-        Field::Authors => p
-            .authors
-            .first()
-            .map(|a| Key::Text(a.to_lowercase())),
+        Field::Authors => p.authors.first().map(|a| Key::Text(a.to_lowercase())),
         Field::Year => p.publication_year.map(|y| Key::Num(i64::from(y))),
         Field::Source => p.source.as_ref().map(|s| Key::Text(s.to_lowercase())),
         Field::Citations => p.cited_by_count.map(Key::Num),
@@ -171,7 +168,14 @@ mod tests {
             paper("d", Some(2021), &[], None),
         ];
         let mut idx: Vec<usize> = (0..ps.len()).collect();
-        sort_indices(&ps, &mut idx, SortState { field: Field::Year, descending: true });
+        sort_indices(
+            &ps,
+            &mut idx,
+            SortState {
+                field: Field::Year,
+                descending: true,
+            },
+        );
         assert_eq!(idx, vec![2, 3, 0, 1]);
     }
 
@@ -182,10 +186,24 @@ mod tests {
             paper("b", Some(2000), &[], Some(1)),
         ];
         let mut idx = vec![0, 1];
-        sort_indices(&ps, &mut idx, SortState { field: Field::Citations, descending: false });
+        sort_indices(
+            &ps,
+            &mut idx,
+            SortState {
+                field: Field::Citations,
+                descending: false,
+            },
+        );
         assert_eq!(idx, vec![1, 0]);
         let mut idx = vec![0, 1];
-        sort_indices(&ps, &mut idx, SortState { field: Field::Year, descending: false });
+        sort_indices(
+            &ps,
+            &mut idx,
+            SortState {
+                field: Field::Year,
+                descending: false,
+            },
+        );
         assert_eq!(idx, vec![1, 0]);
     }
 
@@ -193,7 +211,13 @@ mod tests {
     fn next_sort_toggles_same_field_and_starts_ascending_otherwise() {
         let s = SortState::default();
         assert!(!next_sort(s, Field::Year).descending);
-        assert_eq!(next_sort(s, Field::Title), SortState { field: Field::Title, descending: false });
+        assert_eq!(
+            next_sort(s, Field::Title),
+            SortState {
+                field: Field::Title,
+                descending: false
+            }
+        );
     }
 
     #[test]
