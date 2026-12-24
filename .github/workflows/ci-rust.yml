@@ -120,9 +120,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           awk '
             /^error(\[|:)/ { msg=$0; sub(/^error(\[[^]]*\])?: /, "", msg); next }
+            /^$/ { msg=""; next }
             /^ +-->/ {
+              if (msg == "") next;
               loc=$0; sub(/^ +-->/, "", loc); gsub(/^ +| +$/, "", loc);
               split(loc, a, ":");
+              if (a[1] !~ /\.rs$/) next;
               printf "::error file=%s,line=%s::clippy: %s\n", a[1], a[2], msg;
               count++; if (count >= 80) exit
             }' "${RUNNER_TEMP}/clippy-output.txt"

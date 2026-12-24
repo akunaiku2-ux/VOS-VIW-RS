@@ -947,8 +947,8 @@ pub fn core_numbers(graph: &Graph) -> Result<Vec<usize>> {
     let mut core = vec![0usize; n];
     let mut heap: std::collections::BinaryHeap<std::cmp::Reverse<(usize, usize)>> =
         std::collections::BinaryHeap::new();
-    for v in 0..n {
-        heap.push(std::cmp::Reverse((remaining_degree[v], v)));
+    for (v, &d) in remaining_degree.iter().enumerate() {
+        heap.push(std::cmp::Reverse((d, v)));
     }
     let mut k_so_far = 0usize;
     for _ in 0..n {
