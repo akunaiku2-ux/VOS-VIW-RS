@@ -228,7 +228,9 @@ jobs:
 
   fuzz:
     name: Parser fuzz smoke (opt-in)
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.fuzz == true && github.ref_type == 'branch'
+    # The inputs context preserves boolean dispatch inputs; github.event.inputs
+    # stringifies them and would make this condition evaluate incorrectly.
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.fuzz == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
