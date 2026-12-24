@@ -669,7 +669,7 @@ pub fn parse_gexf(content: &str, limits: &ResourceLimits) -> Result<(Graph, Vec<
                     let (title, ty) = attr_defs
                         .get(key_id)
                         .cloned()
-                        .unwrap_or_else(|| (key_id.to_string(), "string".to_string()));
+                        .unwrap_or_else(|| (key_id.to_string(), "string".to_string(), String::new()));
                     let parsed = match ty.as_str() {
                         "double" | "float" => value
                             .parse::<f64>()
@@ -758,7 +758,7 @@ pub fn parse_graphml(content: &str, limits: &ResourceLimits) -> Result<(Graph, V
         let (name, ty, _) = keys
             .get(key_id)
             .cloned()
-            .unwrap_or_else(|| (key_id.to_string(), "string".to_string()));
+            .unwrap_or_else(|| (key_id.to_string(), "string".to_string(), String::new()));
         let value: AttrValue = match ty.as_str() {
             "int" | "long" | "double" | "float" => match raw.parse::<f64>() {
                 Ok(n) => AttrValue::Number(n),

@@ -180,6 +180,11 @@ impl OpenAlexClient {
             token.check()?;
             let user_agent = self.config.user_agent.as_str();
             let api_key = self.config.api_key.as_deref().filter(|k| !k.is_empty());
+            // ureq typestate: POST builders carry a body (send/send_json),
+            // GET builders do not (call only). JSON bodies require POST.
+            if json_body.is_some() && method != "POST" {
+                return Err(IngestError::parse("JSON request bodies require POST"));
+            }
             let send_result = match (method, json_body) {
                 ("POST", Some(body)) => {
                     let mut req = self.agent.post(url).header("User-Agent", user_agent);
@@ -194,15 +199,7 @@ impl OpenAlexClient {
                     if let Some(key) = api_key {
                         req = req.header("Authorization", format!("Bearer {key}"));
                     }
-                    req.call()
-                }
-                (_, Some(body)) => {
-                    let mut req = self.agent.get(url).header("User-Agent", user_agent);
-                    if let Some(key) = api_key {
-                        req = req.header("Authorization", format!("Bearer {key}"));
-                    }
-                    req.header("Content-Type", "application/json")
-                        .send_json(body)
+                    req.send(b"")
                 }
                 _ => {
                     let mut req = self.agent.get(url).header("User-Agent", user_agent);
