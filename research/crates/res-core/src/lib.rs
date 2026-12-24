@@ -126,7 +126,7 @@ impl ResearchEngine {
         let svg_ok = res_svg::SvgDoc::new(120.0, 40.0)
             .and_then(|mut doc| {
                 doc.rect(0.0, 0.0, 120.0, 40.0, "#0072B2")?;
-                doc.text(4.0, 20.0, "smoke");
+                doc.text(4.0, 20.0, "smoke")?;
                 Ok(doc.finish())
             })
             .map(|svg| svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
