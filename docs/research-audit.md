@@ -96,3 +96,5 @@ Deviasi tercatat:
 - `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
 - Escape formula CSV menambahkan `'` di depan nilai negatif (trade-off yang disengaja, didokumentasikan di kode).
 - Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::Field`, bukan sebagai node terpisah.
+
+Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan mengunci `Cargo.lock` (`dc1617f`). Commit ini memicu ulang CI pada HEAD.
