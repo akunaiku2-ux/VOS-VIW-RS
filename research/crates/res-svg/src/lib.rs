@@ -223,6 +223,26 @@ impl SvgDoc {
         Ok(())
     }
 
+    /// Text label with an explicit font size (user units, must be > 0).
+    pub fn text_sized(
+        &mut self,
+        x: f64,
+        y: f64,
+        size: f64,
+        content: &str,
+    ) -> Result<(), SvgError> {
+        check_finite(&[x, y, size])?;
+        if size <= 0.0 {
+            return Err(SvgError::InvalidSize);
+        }
+        let _ = writeln!(
+            self.body,
+            r#"  <text x="{x:.2}" y="{y:.2}" font-family="sans-serif" font-size="{size:.2}">{}</text>"#,
+            escape_xml(content)
+        );
+        Ok(())
+    }
+
     /// Text rotated by `angle` degrees around its anchor (used for band labels).
     pub fn text_rotated(
         &mut self,
