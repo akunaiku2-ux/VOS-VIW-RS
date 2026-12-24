@@ -4,13 +4,14 @@
 //! numbers can be tested without parsing graphics.
 //!
 //! Implemented: T3-01, T3-02 (data layer; polygon map pending), T3-03 (CA +
-//! Ward; MCA/MDS pending), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15.
+//! Ward; PCA, classical MDS and MCA in `ordination`), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15.
 
 pub mod conceptual;
 pub mod dualmap;
 pub mod historiograph;
 pub mod keywords;
 pub mod linalg;
+pub mod ordination;
 pub mod rpys;
 pub mod sankey;
 pub mod temporal;

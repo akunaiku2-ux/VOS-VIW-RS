@@ -4,7 +4,7 @@
 //! Deviation from the spec: CA uses a Jacobi eigen-decomposition of `SᵀS`
 //! (the squared singular values and right singular vectors of the standardised
 //! residual matrix `S`) instead of `nalgebra::DMatrix::svd`, so the crate needs
-//! no new dependency. MCA and MDS are not implemented yet.
+//! no new dependency. PCA, MDS and MCA live in `ordination`.
 #![allow(clippy::needless_range_loop)]
 
 use crate::linalg::{Merge, jacobi_eigen, ward};
