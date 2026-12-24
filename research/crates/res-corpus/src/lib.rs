@@ -1,12 +1,13 @@
 //! `res-corpus` — AGENT-RESEARCH corpus-level modules (T3-11, T3-12, T3-16).
 //!
 //! Status (see `docs/research-audit.md`): T3-11 topic models (NMF, LDA, UMass),
-//! T3-12 qualitative coding and T3-16 author disambiguation are implemented
-//! with unit tests. T3-14 (open-access enrichment) and T3-18 (report builder)
-//! are not yet implemented.
+//! T3-12 qualitative coding, T3-16 author disambiguation and T3-18 deterministic
+//! report layout (Markdown/HTML) are implemented with unit tests. T3-14
+//! (open-access enrichment) is not yet implemented.
 
 pub mod disambiguation;
 pub mod qualcoding;
+pub mod report;
 pub mod topics;
 
 use res_model::CONTRACT_VERSION;
