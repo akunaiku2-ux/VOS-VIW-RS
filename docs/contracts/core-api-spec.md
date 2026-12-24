@@ -314,8 +314,11 @@ Kunci dan aturan dokumen:
   `Fractionalization`). `network.seed` untuk konstruksi graph boleh berbeda dari
   seed analisis; keduanya tidak disamakan secara diam-diam.
 - Posisi harus finite. Graph, ID node, endpoint edge, weight, duplikasi,
-  konsistensi map, dan semua panjang array divalidasi sebelum export. Dokumen
-  tidak membawa field versi; pin pada (`network_snapshot.json`,
+  konsistensi map, dan semua panjang array divalidasi sebelum export. ID node
+  snapshot harus non-empty; string yang hanya berisi whitespace juga ditolak.
+  Pemeriksaan ini hanya menginspeksi ID dan tidak mengubah atau mem-trim nilai;
+  aturan `Graph::validate` dan API legacy tetap dipertahankan. Dokumen tidak
+  membawa field versi; pin pada (`network_snapshot.json`,
   `contract_version() == "1.2.0"`).
 
 Pada FFI, JSON malformed atau panjang array yang tidak cocok mengembalikan

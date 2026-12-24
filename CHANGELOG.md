@@ -10,8 +10,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 - Export JSON netral aditif `papers.json` (termasuk `issn` dan alias
   `raw_references`) serta file-ready `network_snapshot.json` dengan graph,
   posisi/layout, peta `node_id_to_cluster_id`, parameter, dan seed. Validasi
-  panjang array/metadata dan error FFI disertakan; kontrak naik aditif ke
-  `1.2.0` melalui ADR-0020. Envelope paper-list legacy tetap tidak berubah.
+  panjang array/metadata, ID node kosong/whitespace-only pada snapshot netral,
+  dan error FFI disertakan tanpa mengubah aturan `Graph` legacy; kontrak naik
+  aditif ke `1.2.0` melalui ADR-0020. Envelope paper-list legacy tetap tidak
+  berubah.
 - API aditif flat viewport query dengan visible edges, LOD deterministik,
   seleksi atribut, mapping stabil, dan FFI `viewport_query_json`; lihat ADR-0019.
 - Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan

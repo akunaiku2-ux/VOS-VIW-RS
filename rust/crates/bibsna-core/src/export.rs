@@ -149,6 +149,17 @@ impl NetworkSnapshot {
 
     /// Validate graph, layout, cluster mapping, and reproducibility metadata.
     pub fn validate(&self) -> Result<()> {
+        // Keep this check in the additive snapshot contract. Changing the
+        // legacy Graph::validate acceptance rules would be a breaking change;
+        // neutral snapshot IDs must nevertheless be stable and non-empty.
+        // Validation only inspects IDs; it never trims or rewrites them.
+        for (index, node) in self.graph.nodes.iter().enumerate() {
+            if node.id.trim().is_empty() {
+                return Err(invalid_input(format!(
+                    "empty or whitespace-only node id at graph index {index}"
+                )));
+            }
+        }
         self.graph.validate().map_err(graph_validation_error)?;
         if self.layout.seed != self.seed || self.parameters.seed != self.seed {
             return Err(invalid_input(
@@ -484,6 +495,24 @@ mod tests {
             invalid_resolution
         )
         .is_err());
+    }
+
+    #[test]
+    fn snapshot_rejects_empty_and_whitespace_only_node_ids() {
+        for id in ["", " \t\n"] {
+            let mut builder = GraphBuilder::new(false);
+            builder.add_node(id, "blank");
+            let invalid_graph = builder.build();
+            let error = NetworkSnapshot::from_parts(
+                invalid_graph,
+                &[(0.0, 0.0)],
+                &[0],
+                parameters(),
+            )
+            .expect_err("blank node IDs must not produce a file-ready snapshot");
+            assert!(matches!(&error, CoreError::InvalidInput(_)));
+            assert!(error.to_string().contains("empty"));
+        }
     }
 
     #[test]

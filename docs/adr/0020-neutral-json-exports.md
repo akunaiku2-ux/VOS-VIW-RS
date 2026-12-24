@@ -35,10 +35,12 @@ dengan pemetaan diam-diam. Envelope paper-list legacy juga dibekukan pada
   memakai bentuk `LayoutSnapshot`; posisi dan assignment cluster wajib
   sejajar dengan urutan `graph.nodes`.
 - `NetworkSnapshot::from_parts` menolak panjang positions/clusters yang tidak
-  sama dengan jumlah node. `validate` menegakkan urutan ID, ID unik/known,
-  posisi finite, graph dan edge yang valid, resolution finite positif, layout
-  yang dikenal, serta konsistensi seed dan map cluster. `from_json` memvalidasi
-  kembali dokumen setelah deserialisasi.
+  sama dengan jumlah node. `validate` menegakkan ID node non-empty (termasuk
+  whitespace-only), urutan ID, ID unik/known, posisi finite, graph dan edge yang
+  valid, resolution finite positif, layout yang dikenal, serta konsistensi seed
+  dan map cluster. Pemeriksaan ID hanya menginspeksi nilai dan tidak mengubah
+  API atau aturan validasi `Graph` legacy. `from_json` memvalidasi kembali
+  dokumen setelah deserialisasi.
 - `parameters.network` bersifat nullable. Bila ada, memakai
   `NetworkBuildConfig` apa adanya; `network.seed` adalah seed konstruksi graph
   dan boleh berbeda dari seed analisis. Tidak ada parameter yang difabrikasi
@@ -79,10 +81,11 @@ verifikasi pada sisi research.
 ## Validation
 
 Unit test core mencakup alias paper, urutan record, round trip snapshot dengan
-dan tanpa `NetworkBuildConfig`, panjang array, posisi non-finite, urutan layout,
-map cluster, seed, resolution, dan layout tidak dikenal. Test FFI mencakup
-preservasi envelope legacy, export paper netral, snapshot file-ready, dan error
-`InvalidInput` untuk panjang array serta metadata invalid. Run pull-request pada
+dan tanpa `NetworkBuildConfig`, panjang array, ID node kosong/whitespace-only,
+posisi non-finite, urutan layout, map cluster, seed, resolution, dan layout tidak
+dikenal. Test FFI mencakup preservasi envelope legacy, export paper netral,
+snapshot file-ready, dan error `InvalidInput` untuk panjang array, ID kosong,
+serta metadata invalid. Run pull-request pada
 head formatting `98aeaa5` telah `SUCCESS`: `ci-rust` `51642345721`,
 `ci-ffi-check` `51642345839`, `ci-windows` `51642345691`, dan
 `ci-android-arm64` `51642345712`. Bukti dan head final dicatat juga pada komentar

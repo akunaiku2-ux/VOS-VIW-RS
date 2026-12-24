@@ -737,6 +737,22 @@ mod tests {
             .network_snapshot_json(&graph, &positions, &clusters, &invalid_parameters)
             .expect_err("unknown layout must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
+
+        let mut blank_builder = GraphBuilder::new(false);
+        blank_builder.add_node("", "blank");
+        let blank_graph = serde_json::to_string(&blank_builder.build()).expect("blank graph json");
+        let blank_positions = serde_json::to_string(&vec![(0.0, 0.0)]).expect("blank positions");
+        let blank_clusters = serde_json::to_string(&vec![0]).expect("blank clusters");
+        let error = engine
+            .network_snapshot_json(
+                &blank_graph,
+                &blank_positions,
+                &blank_clusters,
+                &parameters,
+            )
+            .expect_err("blank node ID must fail");
+        assert!(matches!(&error, FfiError::InvalidInput(_)));
+        assert!(error.to_string().contains("empty"));
     }
 
     #[test]
