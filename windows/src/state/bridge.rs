@@ -12,9 +12,9 @@ use bibsna_core::engine::{
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
-use bibsna_render::GraphExportFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
+use bibsna_render::GraphExportFormat;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
