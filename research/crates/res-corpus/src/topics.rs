@@ -435,12 +435,12 @@ mod tests {
         for i in 0..6 {
             out.push((
                 format!("a{i}"),
-                Some(2020 + (i % 3) as i32),
+                Some(2020 + (i % 3)),
                 "neural network training deep learning model neural".to_string(),
             ));
             out.push((
                 format!("b{i}"),
-                Some(2021 + (i % 2) as i32),
+                Some(2021 + (i % 2)),
                 "soil water crop irrigation harvest soil".to_string(),
             ));
         }
