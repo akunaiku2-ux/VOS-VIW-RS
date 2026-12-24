@@ -65,7 +65,7 @@ Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
 | T3-11 | Topic model NMF, LDA (Gibbs), UMass | `res-corpus` | **algoritma terimplementasi**: NMF multiplicative update (objektif tidak naik), LDA Gibbs `alpha=50/K`, `beta=0.01`, seed eksplisit, koherensi UMass, proporsi per tahun. **belum**: SVG area bertumpuk. |
 | T3-12 | Coding kualitatif & memo | `res-corpus` | **terimplementasi**: rentang span dalam skalar Unicode (bukan byte), tabel frekuensi Kode × kolom, ko-okurensi, ekspor Markdown/CSV/JSON dengan escape formula. |
 | T3-16 | Disambiguasi penulis | `res-corpus` | **terimplementasi**: blocking (nama belakang, inisial), ORCID 1.0 (konflik ORCID tidak pernah kandidat), Jaccard & Jaro–Winkler; penggabungan hanya setelah `approve`. |
-| T3-14, T3-18 | Enrichment OA/retraksi, laporan | `res-corpus` | **belum** diimplementasi. |
+| T3-14, T3-18 | Enrichment OA/retraksi, laporan | `res-corpus` | **sebagian**: T3-18 (laporan Markdown/HTML deterministik) terimplementasi. T3-14: perencanaan batch, URL OpenAlex, back-off 429, peringatan retraksi, dan parser respons (`enrich::parse_openalex_works`) terimplementasi; pengambilan HTTP belum (tidak ada jaringan di crate ini). |
 
 Infrastruktur M1 yang diuji:
 - `res-db`: skema **V001 verbatim** dari master prompt §6 (19 tabel termasuk
@@ -104,7 +104,7 @@ Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan men
 
 Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2: T2-01..T2-10 terimplementasi. Tersisa untuk verifikasi reviewer: aturan overall RoB dan teks resmi CASP/JBI.
 
-Catatan M3 (`res-corpus`): T3-11 memakai `SeededRng` (RES-HC-08); tidak ada dependensi baru, sehingga `Cargo.lock` tidak berubah. T3-14 dan T3-18 tetap pekerjaan berikutnya.
+Catatan M3 (`res-corpus`): T3-11 memakai `SeededRng` (RES-HC-08); tidak ada dependensi baru, sehingga `Cargo.lock` tidak berubah. T3-14 (pengambilan HTTP) tetap pekerjaan berikutnya.
 
 Catatan handoff core (Issue #9): `core_adapter` sekarang menyelesaikan referensi mentah **hanya** melalui DOI yang cocok dengan tepat satu paper dalam batch impor. Referensi lain (tanpa DOI, DOI tidak ditemukan, DOI ambigu) dihitung di `unresolved_references` dan tidak pernah menjadi ID lokal.
 

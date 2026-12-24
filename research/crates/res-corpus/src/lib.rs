@@ -3,8 +3,9 @@
 //! Status (see `docs/research-audit.md`): T3-11 topic models (NMF, LDA, UMass),
 //! T3-12 qualitative coding, T3-16 author disambiguation and T3-18 deterministic
 //! report layout (Markdown/HTML) are implemented with unit tests. T3-14 is
-//! partial: DOI normalisation, batch planning, OpenAlex URL, 429 back-off and
-//! retraction warnings exist; HTTP fetching and response parsing do not.
+//! partial: DOI normalisation, batch planning, OpenAlex URL, 429 back-off,
+//! retraction warnings and response parsing (`enrich::parse_openalex_works`)
+//! exist; HTTP fetching does not (no network in this crate).
 
 pub mod disambiguation;
 pub mod enrich;
