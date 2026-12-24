@@ -118,12 +118,14 @@ jobs:
             grep -A 3 "^error" "${RUNNER_TEMP}/clippy-output.txt" | head -n 300
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep "^error" "${RUNNER_TEMP}/clippy-output.txt" | head -n 40 | while IFS= read -r line; do
-            echo "::error::clippy: ${line}"
-          done
-          grep -E "^  --> " "${RUNNER_TEMP}/clippy-output.txt" | head -n 40 | while IFS= read -r line; do
-            echo "::error::clippy at:${line}"
-          done
+          awk '
+            /^error(\[|:)/ { msg=$0; sub(/^error(\[[^]]*\])?: /, "", msg); next }
+            /^ +-->/ {
+              loc=$0; sub(/^ +-->/, "", loc); gsub(/^ +| +$/, "", loc);
+              split(loc, a, ":");
+              printf "::error file=%s,line=%s::clippy: %s\n", a[1], a[2], msg;
+              count++; if (count >= 80) exit
+            }' "${RUNNER_TEMP}/clippy-output.txt"
           exit 1
 
       - name: cargo test --workspace

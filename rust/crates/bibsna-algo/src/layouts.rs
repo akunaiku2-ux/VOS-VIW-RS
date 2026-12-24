@@ -446,6 +446,7 @@ impl Cell {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_cell_repulsion(
     cell: &Cell,
     node_idx: usize,
@@ -673,17 +674,15 @@ pub fn force_atlas2(
             swing += nd.mass * ((nd.dx - nd.old_dx).powi(2) + (nd.dy - nd.old_dy).powi(2)).sqrt();
             traction += nd.mass * (nd.dx * nd.dx + nd.dy * nd.dy).sqrt();
         }
-        if params.auto_speed {
-            if swing > 0.0 {
-                let target_speed = 0.1 * traction / swing;
-                speed = if prev_swing == f64::INFINITY {
-                    target_speed.min(10.0)
-                } else {
-                    speed * (0.9 + 0.1 * (prev_swing / swing).min(2.0).max(0.5)).min(10.0)
-                };
-                if iter > 0 {
-                    speed = target_speed.clamp(0.001, 10.0);
-                }
+        if params.auto_speed && swing > 0.0 {
+            let target_speed = 0.1 * traction / swing;
+            speed = if prev_swing == f64::INFINITY {
+                target_speed.min(10.0)
+            } else {
+                speed * (0.9 + 0.1 * (prev_swing / swing).clamp(0.5, 2.0)).min(10.0)
+            };
+            if iter > 0 {
+                speed = target_speed.clamp(0.001, 10.0);
             }
         }
         prev_swing = swing;

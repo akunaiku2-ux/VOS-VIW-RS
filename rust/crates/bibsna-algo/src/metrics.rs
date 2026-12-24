@@ -11,7 +11,7 @@
 use crate::error::{AlgoError, Result};
 use crate::graph_idx::IndexedGraph;
 use bibsna_model::{
-    emit_progress, CancellationToken, Graph, MetricResult, MetricStatus, ProgressCallback,
+    emit_progress, CancellationToken, Graph, MetricResult, ProgressCallback,
     ProgressEvent, Rng,
 };
 use rayon::prelude::*;
@@ -743,7 +743,7 @@ pub fn closeness(graph: &Graph) -> Result<Vec<f64>> {
         &idx.und_adj
     };
     let mut out = vec![0.0; idx.n];
-    for v in 0..idx.n {
+    for (v, slot) in out.iter_mut().enumerate() {
         let dist = IndexedGraph::bfs_distances(adj, v);
         let reached: Vec<usize> = dist.iter().filter_map(|d| *d).collect();
         let r = reached.len();
@@ -755,7 +755,7 @@ pub fn closeness(graph: &Graph) -> Result<Vec<f64>> {
             continue;
         }
         let wf = (r - 1) as f64 / (idx.n - 1) as f64;
-        out[v] = wf * ((r - 1) as f64 / sum as f64);
+        *slot = wf * ((r - 1) as f64 / sum as f64);
     }
     Ok(out)
 }
@@ -769,7 +769,7 @@ pub fn harmonic_centrality(graph: &Graph) -> Result<Vec<f64>> {
         &idx.und_adj
     };
     let mut out = vec![0.0; idx.n];
-    for v in 0..idx.n {
+    for (v, slot) in out.iter_mut().enumerate() {
         let dist = IndexedGraph::bfs_distances(adj, v);
         let mut sum = 0.0;
         for (u, d) in dist.iter().enumerate() {
@@ -782,7 +782,7 @@ pub fn harmonic_centrality(graph: &Graph) -> Result<Vec<f64>> {
                 }
             }
         }
-        out[v] = sum;
+        *slot = sum;
     }
     Ok(out)
 }
@@ -1082,6 +1082,7 @@ pub fn by_node_id(graph: &Graph, values: &[f64]) -> HashMap<String, f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bibsna_model::MetricStatus;
     use bibsna_model::{GraphBuilder, GraphEdge, GraphNode};
 
     fn undirected(edges: &[(&str, &str, f64)], nodes: &[&str]) -> Graph {
