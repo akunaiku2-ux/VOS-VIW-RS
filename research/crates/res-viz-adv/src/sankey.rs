@@ -234,8 +234,9 @@ mod tests {
             rec("k3", "s9", "2019"),
         ];
         let s = build(&rows, 2)?;
-        // Top-2 years are 2020 and 2019, so (k1,s2,2021) and (k3,s9,2019) are dropped
-        // only when a column falls outside its top set: k3 (rank 3) and 2021 (rank 3).
+        // Top-2 per column: keywords k1,k2; sources s1,s2; years 2020,2019.
+        // (k3,s9,2019) falls outside the keyword and source sets; (k1,s2,2021) falls
+        // outside the year set. Two records dropped, two kept.
         assert_eq!(s.dropped_records, 2);
         let first: u64 = s
             .links
