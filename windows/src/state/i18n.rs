@@ -296,8 +296,14 @@ pub const EN: &[(&str, &str)] = &[
         "Click a node on the Canvas to see its details.",
     ),
     ("exp.graph", "Graph"),
-    ("settings.api_key_note", "Kept in memory for this session only. Never written to disk."),
-    ("settings.about_body", "Clean-room Apache-2.0. No telemetry. This screen makes no network calls."),
+    (
+        "settings.api_key_note",
+        "Kept in memory for this session only. Never written to disk.",
+    ),
+    (
+        "settings.about_body",
+        "Clean-room Apache-2.0. No telemetry. This screen makes no network calls.",
+    ),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -584,8 +590,14 @@ pub const ID: &[(&str, &str)] = &[
         "Klik node di Canvas untuk melihat detailnya.",
     ),
     ("exp.graph", "Graf"),
-    ("settings.api_key_note", "Hanya disimpan di memori selama sesi ini. Tidak pernah ditulis ke disk."),
-    ("settings.about_body", "Clean-room Apache-2.0. Tanpa telemetri. Layar ini tidak melakukan panggilan jaringan."),
+    (
+        "settings.api_key_note",
+        "Hanya disimpan di memori selama sesi ini. Tidak pernah ditulis ke disk.",
+    ),
+    (
+        "settings.about_body",
+        "Clean-room Apache-2.0. Tanpa telemetri. Layar ini tidak melakukan panggilan jaringan.",
+    ),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu
