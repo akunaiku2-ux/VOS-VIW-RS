@@ -139,7 +139,7 @@ pub struct AnalysisBundle {
 }
 
 /// Axis-aligned viewport in layout coordinates (inclusive bounds).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ViewportBounds {
     pub min_x: f64,
     pub max_x: f64,
@@ -567,6 +567,15 @@ impl BibSnaEngine {
             })
             .map(|(i, _)| i)
             .collect()
+    }
+
+    /// Build a deterministic flat viewport buffer with stable source mappings.
+    pub fn viewport_query(
+        graph: &Graph,
+        positions: &[(f64, f64)],
+        options: &crate::viewport::ViewportQueryOptions,
+    ) -> Result<crate::viewport::ViewportBuffer> {
+        crate::viewport::query(graph, positions, options)
     }
 
     /// Export a graph in the requested format.

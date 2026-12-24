@@ -7,6 +7,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod viewport;
 
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
@@ -16,6 +17,7 @@ pub use engine::{
     MIN_SQLITE,
 };
 pub use error::{CoreError, Result};
+pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";
