@@ -460,28 +460,31 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        theme::apply(ctx, self.mode);
-        self.poll_job(ctx);
+    // egui/eframe 0.38: `ui` menggantikan `update`; `logic` untuk state.
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        theme::apply(&ctx, self.mode);
+        self.poll_job(&ctx);
 
-        egui::TopBottomPanel::top("top").show(ctx, |ui| {
+        egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.heading(t(self.lang, "app.title"));
                 ui.label(t(self.lang, "app.tagline"));
             });
         });
-        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
+        egui::Panel::bottom("status").show(ui, |ui| {
             self.status_bar(ui);
         });
-        egui::SidePanel::left("nav")
-            .exact_width(180.0)
-            .show(ctx, |ui| self.nav(ui));
+        egui::Panel::left("nav")
+            .exact_size(180.0)
+            .resizable(false)
+            .show(ui, |ui| self.nav(ui));
         if self.screen == Screen::Canvas {
-            egui::SidePanel::right("inspector")
-                .default_width(260.0)
-                .show(ctx, |ui| self.inspector(ui));
+            egui::Panel::right("inspector")
+                .default_size(260.0)
+                .show(ui, |ui| self.inspector(ui));
         }
-        egui::CentralPanel::default().show(ctx, |ui| match self.screen {
+        egui::CentralPanel::default().show(ui, |ui| match self.screen {
             Screen::Import => self.import_screen(ui),
             Screen::Canvas => self.canvas_screen(ui),
             Screen::Stats => self.stats_screen(ui),
