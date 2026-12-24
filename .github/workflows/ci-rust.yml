@@ -77,33 +77,47 @@ jobs:
         run: |
           if [ -f Cargo.lock ]; then
             echo "flag=--locked" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [[ "${GITHUB_REF_NAME}" == main || "${GITHUB_REF_NAME}" == core/* || "${GITHUB_REF_NAME}" == arena/f131eab9* ]]; then
             echo "flag=" >> "$GITHUB_OUTPUT"
-            echo "::warning::Cargo.lock missing; bootstrap step (non-PR) will create it below"
+            echo "::warning::Cargo.lock missing; eligible CORE bootstrap will create it"
+          else
+            echo "::error::Cargo.lock missing; restore it from main or use an eligible CORE branch"
+            exit 1
           fi
 
-      # Bootstrap satu kali (master §21.3): buat Cargo.lock & rapikan format,
-      # commit sebagai github-actions[bot] (master §2.3). Hanya pada event
-      # push/dispatch ke branch (bukan pull_request merge commit).
-      - name: Bootstrap Cargo.lock & format fix (bot auto-commit, non-PR only)
-        if: github.event_name != 'pull_request'
+      # Bootstrap only a missing lockfile on CORE-owned branches (master §21.3).
+      # Existing lockfiles are never regenerated; formatting remains a check.
+      - name: Bootstrap missing Cargo.lock (bot auto-commit, non-PR only)
+        if: >-
+          github.event_name != 'pull_request' &&
+          (github.ref_name == 'main' ||
+           startsWith(github.ref_name, 'core/') ||
+           startsWith(github.ref_name, 'arena/f131eab9'))
         run: |
           set -e
+          if [ -f Cargo.lock ]; then
+            echo "Cargo.lock present; bootstrap skipped"
+            exit 0
+          fi
+          case "${GITHUB_REF_NAME}" in
+            main|core/*|arena/f131eab9*) ;;
+            *)
+              echo "::error::Cargo.lock bootstrap is restricted to CORE branches"
+              exit 1
+              ;;
+          esac
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Always re-resolve: creates the lockfile on first bootstrap and
-          # updates it minimally when manifests changed (e.g. a version pin).
           cargo generate-lockfile
-          echo "Cargo.lock generated/updated (bootstrap)"
-          cargo fmt --all
-          if [ -n "$(git status --porcelain)" ]; then
-            git add -A
-            git commit -m "[CORE] chore: bootstrap Cargo.lock and formatting (github-actions[bot])"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-            echo "bot commit pushed"
-          else
-            echo "no bootstrap changes"
+          echo "Cargo.lock generated (bootstrap)"
+          if [ -z "$(git status --porcelain -- Cargo.lock)" ]; then
+            echo "no Cargo.lock changes"
+            exit 0
           fi
+          git add -- Cargo.lock
+          git commit -m "[CORE] chore: bootstrap Cargo.lock (github-actions[bot])"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "bot commit pushed"
 
       - name: Refresh locked mode after bootstrap
         id: lockmode2
