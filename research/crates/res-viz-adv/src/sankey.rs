@@ -234,14 +234,16 @@ mod tests {
             rec("k3", "s9", "2019"),
         ];
         let s = build(&rows, 2)?;
-        assert_eq!(s.dropped_records, 1);
+        // Top-2 years are 2020 and 2019, so (k1,s2,2021) and (k3,s9,2019) are dropped
+        // only when a column falls outside its top set: k3 (rank 3) and 2021 (rank 3).
+        assert_eq!(s.dropped_records, 2);
         let first: u64 = s
             .links
             .iter()
             .filter(|l| s.nodes[l.source].column == 0)
             .map(|l| l.value)
             .sum();
-        assert_eq!(first, 3);
+        assert_eq!(first, 2);
         Ok(())
     }
 
