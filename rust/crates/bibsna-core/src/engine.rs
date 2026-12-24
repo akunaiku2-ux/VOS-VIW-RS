@@ -4,9 +4,9 @@
 
 use crate::error::{CoreError, Result};
 use bibsna_algo::{
-    betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
-    vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
-    IndexedGraph, Layout, LayoutParams, VosParams,
+    betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics,
+    leiden_with_progress, louvain, vos_mapping, BetweennessParams, Communities, DegreeKind,
+    ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
 use bibsna_model::{
@@ -23,7 +23,11 @@ use bibsna_render::{
     export_graph, render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat,
     PdfOptions, PngOptions, SvgOptions,
 };
-use bibsna_stats::{BradfordResult, LotkaResult, PublicationIndices};
+use bibsna_stats::{
+    callon_themes as compute_callon_themes, detect_bursts as compute_bursts,
+    trend_topics as rank_trend_topics, BradfordResult, Burst, LotkaResult, PublicationIndices,
+    ThemeMetrics, TrendTopic,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -158,6 +162,19 @@ fn reconstruct_shortest_path(
     }
     path.reverse();
     Some(path)
+}
+
+fn emit_boundary_progress(
+    progress: &Option<ProgressCallback>,
+    job_id: &str,
+    stage: &str,
+    fraction: f64,
+    message: &str,
+) {
+    bibsna_model::emit_progress(
+        progress,
+        bibsna_model::ProgressEvent::new(job_id, stage, fraction, message),
+    );
 }
 
 /// Options for [`BibSnaEngine::analyze_graph`].
@@ -738,6 +755,77 @@ impl BibSnaEngine {
             path,
             node_ids,
         })
+    }
+
+    /// Compute Callon centrality, density, and quadrants for a clustered graph.
+    /// `assignment` must align with `graph.nodes`. The statistics primitive is
+    /// synchronous, so progress and cancellation are checked at its boundaries.
+    pub fn callon_themes(
+        &self,
+        graph: &Graph,
+        assignment: &[u32],
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<ThemeMetrics>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "callon", 0.0, "computing themes");
+        let themes = compute_callon_themes(graph, assignment)?;
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "callon", 1.0, "themes ready");
+        Ok(themes)
+    }
+
+    /// Detect Kleinberg bursts in strictly increasing yearly counts.
+    /// Progress and cancellation are checked at the primitive boundaries.
+    pub fn detect_bursts(
+        &self,
+        years: &[i32],
+        counts: &[u64],
+        scale: f64,
+        gamma: f64,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<Burst>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "bursts", 0.0, "detecting bursts");
+        let bursts = compute_bursts(years, counts, scale, gamma)?;
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "bursts", 1.0, "bursts ready");
+        Ok(bursts)
+    }
+
+    /// Rank trend topics from per-term occurrence years.
+    /// Progress and cancellation are checked at the wrapper boundaries.
+    pub fn trend_topics(
+        &self,
+        term_years: &[(String, Vec<i32>)],
+        corpus_end_year: i32,
+        top_n: usize,
+        min_total: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<TrendTopic>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "trends", 0.0, "ranking topics");
+        let topics = rank_trend_topics(term_years, corpus_end_year, top_n, min_total);
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "trends", 1.0, "topics ready");
+        Ok(topics)
+    }
+
+    /// Detect communities with the simplified Leiden algorithm.
+    /// Token checkpoints cover node moves and pass/level progress is emitted
+    /// through `ProgressCallback` when supplied.
+    pub fn leiden(
+        &self,
+        graph: &Graph,
+        resolution: f64,
+        seed: u64,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Communities> {
+        let communities = leiden_with_progress(graph, resolution, seed, token, progress)?;
+        Ok(communities)
     }
 
     /// Indices (in graph order) of nodes inside `bounds`.
@@ -1350,6 +1438,89 @@ mod tests {
         let cancelled = engine
             .ego_network(&graph, "a", 1, &token, &None)
             .expect_err("pre-cancelled traversal");
+        assert!(matches!(
+            cancelled,
+            CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn statistics_and_leiden_facade_cover_results_and_cancellation() {
+        let engine = BibSnaEngine::new();
+        let graph = path_test_graph();
+        let token = CancellationToken::new();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(
+            Vec::<bibsna_model::ProgressEvent>::new(),
+        ));
+        let sink = std::sync::Arc::clone(&events);
+        let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
+            if let Ok(mut events) = sink.lock() {
+                events.push(event);
+            }
+        }));
+
+        let themes = engine
+            .callon_themes(&graph, &[0, 0, 0, 1, 1], &token, &progress)
+            .expect("Callon themes");
+        assert_eq!(themes.len(), 2);
+
+        let years: Vec<i32> = (2000..=2019).collect();
+        let mut counts = vec![1u64; 20];
+        counts[15] = 8;
+        counts[16] = 9;
+        counts[17] = 7;
+        let bursts = engine
+            .detect_bursts(&years, &counts, 3.0, 1.0, &token, &None)
+            .expect("burst detection");
+        assert_eq!(bursts.len(), 1);
+        assert_eq!(bursts[0].start_year, 2015);
+
+        let term_years = vec![
+            ("ai".to_string(), vec![2022, 2023, 2024]),
+            ("old".to_string(), vec![2000]),
+        ];
+        let topics = engine
+            .trend_topics(&term_years, 2024, 1, 1, &token, &None)
+            .expect("trend topics");
+        assert_eq!(topics.len(), 1);
+        assert_eq!(topics[0].term, "ai");
+
+        let mut community_builder = GraphBuilder::new(false);
+        for id in ["a", "b", "c", "d", "e", "f"] {
+            community_builder.add_node(id, id);
+        }
+        for (source, target, weight) in [
+            ("a", "b", 1.0),
+            ("b", "c", 1.0),
+            ("c", "a", 1.0),
+            ("d", "e", 1.0),
+            ("e", "f", 1.0),
+            ("f", "d", 1.0),
+            ("c", "d", 0.05),
+        ] {
+            community_builder
+                .add_edge(GraphEdge::new(source, target, weight))
+                .expect("community edge");
+        }
+        let community_graph = community_builder.build();
+        let progress_before_leiden = events.lock().expect("progress lock").len();
+        let communities = engine
+            .leiden(&community_graph, 1.0, 42, &token, &progress)
+            .expect("Leiden communities");
+        assert_eq!(communities.assignment.len(), 6);
+        assert!(events.lock().expect("progress lock").len() > progress_before_leiden);
+
+        token.cancel();
+        let cancelled = engine
+            .callon_themes(&graph, &[0, 0, 0, 1, 1], &token, &None)
+            .expect_err("pre-cancelled statistics");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .leiden(&community_graph, 1.0, 42, &token, &None)
+            .expect_err("pre-cancelled Leiden");
         assert!(matches!(
             cancelled,
             CoreError::Algo(bibsna_algo::AlgoError::Cancelled)

@@ -43,6 +43,18 @@ fn map_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_additive_core_error(err: CoreError) -> FfiError {
+    match &err {
+        CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::InvalidWeight(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::InvalidParameter(message))
+        | CoreError::Stats(bibsna_stats::StatsError::InvalidInput(message)) => {
+            FfiError::InvalidInput(message.clone())
+        }
+        _ => map_core_error(err),
+    }
+}
+
 fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
     serde_json::from_str::<Graph>(json)
         .map_err(|e| FfiError::InvalidInput(format!("graph JSON: {e}")))
@@ -245,7 +257,7 @@ fn ego_network_json_impl(
     let graph = parse_graph(graph_json)?;
     let result = BibSnaEngine::new()
         .ego_network(&graph, seed_id, max_hops as usize, token, &None)
-        .map_err(map_core_error)?;
+        .map_err(map_additive_core_error)?;
     check_cancellation(token)?;
     to_json(&result)
 }
@@ -261,7 +273,81 @@ fn shortest_path_json_impl(
     let graph = parse_graph(graph_json)?;
     let result = BibSnaEngine::new()
         .shortest_path(&graph, source_id, target_id, weighted, token, &None)
-        .map_err(map_core_error)?;
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn callon_themes_json_impl(
+    graph_json: &str,
+    assignment_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let assignment: Vec<u32> = serde_json::from_str(assignment_json)
+        .map_err(|e| FfiError::InvalidInput(format!("assignment JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .callon_themes(&graph, &assignment, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn detect_bursts_json_impl(
+    years_json: &str,
+    counts_json: &str,
+    scale: f64,
+    gamma: f64,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let years: Vec<i32> = serde_json::from_str(years_json)
+        .map_err(|e| FfiError::InvalidInput(format!("years JSON: {e}")))?;
+    let counts: Vec<u64> = serde_json::from_str(counts_json)
+        .map_err(|e| FfiError::InvalidInput(format!("counts JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .detect_bursts(&years, &counts, scale, gamma, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn trend_topics_json_impl(
+    term_years_json: &str,
+    corpus_end_year: i32,
+    top_n: u32,
+    min_total: u32,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let term_years: Vec<(String, Vec<i32>)> = serde_json::from_str(term_years_json)
+        .map_err(|e| FfiError::InvalidInput(format!("term years JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .trend_topics(
+            &term_years,
+            corpus_end_year,
+            top_n as usize,
+            min_total as usize,
+            token,
+            &None,
+        )
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn leiden_json_impl(
+    graph_json: &str,
+    resolution: f64,
+    seed: u64,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .leiden(&graph, resolution, seed, token, &None)
+        .map_err(map_additive_core_error)?;
     check_cancellation(token)?;
     to_json(&result)
 }
@@ -428,6 +514,124 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         guard(|| shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token))
+    }
+
+    /// Compute Callon themes from a graph and cluster assignment JSON.
+    pub fn callon_themes_json(
+        &self,
+        graph_json: &str,
+        assignment_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new())
+        })
+    }
+
+    /// Cancellable variant of `callon_themes_json` with the same JSON envelope.
+    pub fn callon_themes_json_cancellable(
+        &self,
+        graph_json: &str,
+        assignment_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| callon_themes_json_impl(graph_json, assignment_json, &token.token))
+    }
+
+    /// Detect bursts from yearly counts and return a JSON array.
+    pub fn detect_bursts_json(
+        &self,
+        years_json: &str,
+        counts_json: &str,
+        scale: f64,
+        gamma: f64,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            detect_bursts_json_impl(
+                years_json,
+                counts_json,
+                scale,
+                gamma,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `detect_bursts_json` with the same JSON envelope.
+    pub fn detect_bursts_json_cancellable(
+        &self,
+        years_json: &str,
+        counts_json: &str,
+        scale: f64,
+        gamma: f64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token)
+        })
+    }
+
+    /// Rank trend topics from `[[term, [year, ...]], ...]` JSON input.
+    pub fn trend_topics_json(
+        &self,
+        term_years_json: &str,
+        corpus_end_year: i32,
+        top_n: u32,
+        min_total: u32,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            trend_topics_json_impl(
+                term_years_json,
+                corpus_end_year,
+                top_n,
+                min_total,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `trend_topics_json` with the same JSON envelope.
+    pub fn trend_topics_json_cancellable(
+        &self,
+        term_years_json: &str,
+        corpus_end_year: i32,
+        top_n: u32,
+        min_total: u32,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            trend_topics_json_impl(
+                term_years_json,
+                corpus_end_year,
+                top_n,
+                min_total,
+                &token.token,
+            )
+        })
+    }
+
+    /// Detect Leiden communities and return assignment/count/modularity/
+    /// iterations as JSON. The synchronous FFI boundary has no retained UI
+    /// progress listener; Rust callers can use `ProgressCallback` directly.
+    pub fn leiden_json(
+        &self,
+        graph_json: &str,
+        resolution: f64,
+        seed: u64,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new())
+        })
+    }
+
+    /// Cancellable variant of `leiden_json` with the same JSON envelope.
+    pub fn leiden_json_cancellable(
+        &self,
+        graph_json: &str,
+        resolution: f64,
+        seed: u64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| leiden_json_impl(graph_json, resolution, seed, &token.token))
     }
 
     /// Import a graph from text content; returns the graph as JSON.
@@ -769,6 +973,62 @@ mod tests {
         let cancelled = engine
             .shortest_path_json_cancellable(&graph, "a", "c", false, std::sync::Arc::clone(&token))
             .expect_err("pre-cancelled FFI path");
+        assert!(matches!(cancelled, FfiError::Cancelled));
+    }
+
+    #[test]
+    fn statistics_and_leiden_json_envelopes_are_structured() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let themes_text = engine
+            .callon_themes_json(&graph, "[0, 0, 1]")
+            .expect("Callon JSON");
+        let themes: serde_json::Value =
+            serde_json::from_str(&themes_text).expect("Callon document");
+        assert_eq!(themes.as_array().map(Vec::len), Some(2));
+
+        let bursts_text = engine
+            .detect_bursts_json("[2000, 2001, 2002]", "[1, 8, 1]", 3.0, 1.0)
+            .expect("burst JSON");
+        let bursts: serde_json::Value =
+            serde_json::from_str(&bursts_text).expect("burst document");
+        assert!(bursts.is_array());
+
+        let trends_text = engine
+            .trend_topics_json("[[\"ai\", [2023, 2024]], [\"old\", [2000]]]", 2024, 1, 1)
+            .expect("trend JSON");
+        let trends: serde_json::Value =
+            serde_json::from_str(&trends_text).expect("trend document");
+        assert_eq!(trends[0]["term"], "ai");
+
+        let communities_text = engine
+            .leiden_json(&graph, 1.0, 42)
+            .expect("Leiden JSON");
+        let communities: serde_json::Value =
+            serde_json::from_str(&communities_text).expect("Leiden document");
+        assert_eq!(
+            communities["assignment"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert!(communities.get("modularity").is_some());
+        assert!(communities.get("iterations").is_some());
+
+        let invalid = engine
+            .callon_themes_json(&graph, "[0]")
+            .expect_err("misaligned assignment");
+        assert!(matches!(invalid, FfiError::InvalidInput(_)));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine
+            .detect_bursts_json_cancellable(
+                "[2000, 2001]",
+                "[1, 1]",
+                2.0,
+                1.0,
+                std::sync::Arc::clone(&token),
+            )
+            .expect_err("pre-cancelled statistics FFI");
         assert!(matches!(cancelled, FfiError::Cancelled));
     }
 

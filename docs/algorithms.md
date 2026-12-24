@@ -208,10 +208,14 @@ dengan catatan, bukan ∞.
 
 - WCC: union-find/BFS pada proyeksi undirected. SCC: Kosaraju iteratif
   (tanpa rekursi dalam).
-- Ego: node + alter dalam radius 1/2, edges alter–alter opsional, ID asli.
+- Ego: induced subgraph dalam radius 1–3 hop pada UI; facade menerima
+  `max_hops` arbitrer. Directed mengikuti outgoing, undirected mengikuti kedua
+  arah; edge asli dipertahankan bila kedua endpoint terpilih, termasuk
+  multiedge/self-loop. ID asli dan hop dari seed disimpan.
 - Shortest path: BFS (unweighted) / Dijkstra (cost ≥ 0); jalur tunggal
-  deterministik (tie-break predecessor indeks terkecil). Alternatif semua
-  jalur-terpendek tidak diimplementasikan (batasan dinyatakan).
+  deterministik (tie-break predecessor indeks terkecil). Target disconnected
+  dikembalikan dengan `reachable=false`, bukan error atau jarak nol palsu.
+  Alternatif semua jalur-terpendek tidak diimplementasikan (batasan dinyatakan).
 
 ## 23. Term relevance (NLP)
 

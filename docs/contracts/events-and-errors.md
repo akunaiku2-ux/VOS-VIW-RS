@@ -31,7 +31,10 @@ Aturan:
   job selesai, dapat dipakai ulang di banyak job (disarankan token baru per job).
 - Pemeriksaan dilakukan pada batas kerja wajar: per record (import),
   per iterasi (layout/clustering), per halaman (OpenAlex), per sumber BFS
-  (betweenness), per baris grid (KDE), per elemen (export besar).
+  (betweenness), per node BFS/Dijkstra dan local-moving Leiden, per baris grid
+  (KDE), per elemen (export besar). Statistik Callon/Burst/trend pada wrapper
+  facade memeriksa token di boundary primitive dan tidak mengklaim checkpoint
+  di dalam loop synchronous tersebut.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.

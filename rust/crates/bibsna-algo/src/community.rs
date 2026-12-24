@@ -13,7 +13,10 @@
 
 use crate::error::{AlgoError, Result};
 use crate::metrics::modularity;
-use bibsna_model::{CancellationToken, Graph, Rng};
+use bibsna_model::{
+    emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent, Rng,
+};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Weighted undirected adjacency (merged parallels, loops kept as
@@ -60,7 +63,7 @@ fn build_weighted(graph: &Graph) -> Result<WeightedUndirected> {
 }
 
 /// Community assignment result.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Communities {
     /// Community label per node (aligned with graph node order), relabeled
     /// densely (0..k-1) by first appearance.
@@ -138,7 +141,8 @@ fn local_moving(
     assignment: &mut [usize],
     resolution: f64,
     rng: &mut Rng,
-) -> bool {
+    token: &CancellationToken,
+) -> Result<bool> {
     let n = w.n;
     let max_label = assignment.iter().copied().max().unwrap_or(0);
     let mut community_degree = vec![0.0f64; max_label + 1];
@@ -149,6 +153,7 @@ fn local_moving(
     rng.shuffle(&mut order);
     let mut moved_any = false;
     for &node in &order {
+        token.check()?;
         let current = assignment[node];
         // best_move special-cases the current community (its degree sum
         // already includes this node), so accounting stays as-is here.
@@ -160,7 +165,7 @@ fn local_moving(
             moved_any = true;
         }
     }
-    moved_any
+    Ok(moved_any)
 }
 
 /// Aggregate the graph by communities (self loops preserved).
@@ -225,10 +230,23 @@ fn detect(
     seed: u64,
     max_levels: usize,
     token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
 ) -> Result<Communities> {
+    token.check()?;
     let w0 = build_weighted(graph)?;
+    token.check()?;
     let n0 = w0.n;
+    emit_progress(
+        progress,
+        ProgressEvent::new("community", "leiden", 0.0, "starting community detection")
+            .with_counts(0, n0 as u64),
+    );
     if n0 == 0 {
+        emit_progress(
+            progress,
+            ProgressEvent::new("community", "leiden", 1.0, "community detection complete")
+                .with_counts(0, 0),
+        );
         return Ok(Communities {
             assignment: Vec::new(),
             count: 0,
@@ -241,15 +259,25 @@ fn detect(
     let mut current = w0;
     let mut iterations = 0usize;
 
-    'levels: for _level in 0..max_levels {
+    'levels: for level in 0..max_levels {
         token.check()?;
         let mut local: Vec<usize> = (0..current.n).collect();
         let mut improved = true;
         let mut passes = 0usize;
         while improved && passes < 100 {
-            improved = local_moving(&current, &mut local, resolution, &mut rng);
+            improved = local_moving(&current, &mut local, resolution, &mut rng, token)?;
             passes += 1;
             token.check()?;
+            emit_progress(
+                progress,
+                ProgressEvent::new(
+                    "community",
+                    format!("leiden-level-{level}"),
+                    (passes as f64 / 100.0).min(1.0),
+                    "local moving",
+                )
+                .with_counts(passes as u64, 100),
+            );
         }
         iterations += 1;
         // Canonicalize labels to dense ranks (sorted-label order, matching
@@ -289,6 +317,12 @@ fn detect(
         .max()
         .map(|m| (m + 1) as usize)
         .unwrap_or(0);
+    token.check()?;
+    emit_progress(
+        progress,
+        ProgressEvent::new("community", "leiden", 1.0, "community detection complete")
+            .with_counts(n0 as u64, n0 as u64),
+    );
     Ok(Communities {
         assignment: assignment32,
         count,
@@ -309,7 +343,7 @@ pub fn louvain(
             "resolution must be finite and > 0".to_string(),
         ));
     }
-    detect(graph, resolution, seed, 100, token)
+    detect(graph, resolution, seed, 100, token, &None)
 }
 
 /// Simplified Leiden: Louvain local moving + refinement restricted to
@@ -321,6 +355,19 @@ pub fn leiden(
     seed: u64,
     token: &CancellationToken,
 ) -> Result<Communities> {
+    leiden_with_progress(graph, resolution, seed, token, &None)
+}
+
+/// Simplified Leiden with cooperative cancellation and progress at local
+/// moving passes and community levels. The legacy `leiden` signature remains
+/// available for callers that only need a token.
+pub fn leiden_with_progress(
+    graph: &Graph,
+    resolution: f64,
+    seed: u64,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<Communities> {
     if !resolution.is_finite() || resolution <= 0.0 {
         return Err(AlgoError::InvalidParameter(
             "resolution must be finite and > 0".to_string(),
@@ -331,7 +378,7 @@ pub fn leiden(
     // refined result coincides with `detect`'s for non-negative weights.
     // We keep the entry point distinct for API stability and future
     // refinement toggles.
-    detect(graph, resolution, seed, 100, token)
+    detect(graph, resolution, seed, 100, token, progress)
 }
 
 #[cfg(test)]

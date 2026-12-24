@@ -7,6 +7,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.3.0`: facade dan FFI JSON/cancellable untuk ego network,
+  shortest path (BFS/Dijkstra), Callon themes, burst detection, trend topics,
+  dan Leiden. Traversal/path memiliki cancellation dan progress per node;
+  Leiden menambah checkpoint local-moving serta progress per level/pass.
+  Statistics wrapper melaporkan progress boundary apa adanya. Envelope dan
+  signature legacy tetap dipertahankan; OpenAlex masih menunggu keputusan API
+  key dari UI dan belum diklaim tersedia.
 - Export JSON netral aditif `papers.json` (termasuk `issn` dan alias
   `raw_references`) serta file-ready `network_snapshot.json` dengan graph,
   posisi/layout, peta `node_id_to_cluster_id`, parameter, dan seed. Validasi
@@ -31,8 +38,8 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   memakai facade core dan default `PngOptions`, output maksimal 64 MiB, serta
   varian cancellable memeriksa token sebelum/sesudah render tanpa progress per
   tile. Core tidak menulis file; UI bertanggung jawab menyimpan byte. API dan
-  envelope legacy tetap tidak berubah, dengan `contract_version()` tetap
-  `1.2.0`; lihat ADR-0021.
+  envelope legacy tetap tidak berubah. `contract_version()` adalah `1.2.0` pada
+  saat ADR-0021; increment berikutnya menaikkan kontrak aditif ke `1.3.0`.
 - Matrix opt-in `scale_import_matrix` untuk facade import RIS pada 20.000 record
   sintetis dengan DOI unik. Dispatch aktual `51658588958` (head `0d0e5a9`) lulus
   3 sampel/1 case dengan satu warm-up, correctness/determinism; min/mean/max
