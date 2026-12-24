@@ -473,26 +473,121 @@ impl App {
             ui.label(t(lang, "stats.empty"));
             return;
         };
+        let idx = &stats.indices;
+        let none = "—";
+        ui.label(egui::RichText::new(t(lang, "stats.kpi")).strong());
         egui::Grid::new("stats_grid").striped(true).show(ui, |ui| {
-            ui.label(t(lang, "stats.documents"));
-            ui.label(stats.indices.publications.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.authors"));
-            ui.label(stats.author_count.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.sources"));
-            ui.label(stats.source_count.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.years"));
-            ui.label(match stats.year_range {
-                Some((a, b)) => format!("{a}–{b}"),
-                None => "—".to_string(),
-            });
-            ui.end_row();
-            ui.label("h-index");
-            ui.label(stats.indices.h_index.to_string());
-            ui.end_row();
+            let rows: [(&str, String); 11] = [
+                (t(lang, "stats.documents"), idx.publications.to_string()),
+                (t(lang, "stats.authors"), stats.author_count.to_string()),
+                (t(lang, "stats.sources"), stats.source_count.to_string()),
+                (
+                    t(lang, "stats.years"),
+                    match stats.year_range {
+                        Some((a, b)) => format!("{a}–{b}"),
+                        None => none.to_string(),
+                    },
+                ),
+                (t(lang, "stats.total_citations"), idx.total_citations.to_string()),
+                (
+                    t(lang, "stats.citations_per_doc"),
+                    if idx.publications == 0 {
+                        none.to_string()
+                    } else {
+                        format!("{:.2}", idx.total_citations as f64 / idx.publications as f64)
+                    },
+                ),
+                ("h-index", idx.h_index.to_string()),
+                ("g-index", idx.g_index.to_string()),
+                (
+                    "m-index",
+                    match idx.m_index {
+                        Some(m) => format!("{m:.2}"),
+                        None => none.to_string(),
+                    },
+                ),
+                (t(lang, "stats.years_active"), idx.years_active.to_string()),
+                (
+                    t(lang, "stats.first_last_year"),
+                    match (idx.first_year, idx.last_year) {
+                        (Some(a), Some(b)) => format!("{a}–{b}"),
+                        _ => none.to_string(),
+                    },
+                ),
+            ];
+            for (label, value) in rows {
+                ui.label(label);
+                ui.label(egui::RichText::new(value).monospace());
+                ui.end_row();
+            }
         });
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.bradford")).strong());
+        match &stats.bradford {
+            None => {
+                ui.label(t(lang, "stats.not_enough_data"));
+            }
+            Some(b) => {
+                ui.label(fill(
+                    t(lang, "stats.core_sources"),
+                    &[("count", &b.core_sources.len().to_string())],
+                ));
+                match b.multiplier {
+                    Some(m) => ui.label(fill(
+                        t(lang, "stats.multiplier"),
+                        &[("value", &format!("{m:.2}"))],
+                    )),
+                    None => ui.label(t(lang, "stats.not_enough_zones")),
+                };
+                egui::Grid::new("bradford_grid").striped(true).show(ui, |ui| {
+                    ui.label(t(lang, "stats.zone"));
+                    ui.label(t(lang, "stats.sources"));
+                    ui.label(t(lang, "stats.articles"));
+                    ui.label(t(lang, "stats.cumulative"));
+                    ui.end_row();
+                    for z in &b.zones {
+                        ui.label(z.zone.to_string());
+                        ui.label(z.sources.len().to_string());
+                        ui.label(z.articles.to_string());
+                        ui.label(z.cumulative_articles.to_string());
+                        ui.end_row();
+                    }
+                });
+                if b.unknown_source_articles > 0 {
+                    ui.label(fill(
+                        t(lang, "stats.unknown_source"),
+                        &[("count", &b.unknown_source_articles.to_string())],
+                    ));
+                }
+            }
+        }
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.lotka")).strong());
+        match &stats.lotka {
+            None => {
+                ui.label(t(lang, "stats.not_enough_data"));
+            }
+            Some(l) => {
+                ui.label(fill(
+                    t(lang, "stats.exponent"),
+                    &[("value", &format!("{:.2}", l.exponent))],
+                ));
+                egui::Grid::new("lotka_grid").striped(true).show(ui, |ui| {
+                    ui.label(t(lang, "stats.papers_per_author"));
+                    ui.label(t(lang, "stats.observed_authors"));
+                    ui.label(t(lang, "stats.expected_authors"));
+                    ui.end_row();
+                    for e in &l.entries {
+                        ui.label(e.papers_per_author.to_string());
+                        ui.label(e.authors.to_string());
+                        ui.label(format!("{:.1}", e.theoretical_authors));
+                        ui.end_row();
+                    }
+                });
+            }
+        }
     }
 
     fn settings_screen(&mut self, ui: &mut egui::Ui) {
