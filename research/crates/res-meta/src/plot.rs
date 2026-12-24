@@ -3,7 +3,7 @@
 //! Colours follow the Okabe-Ito palette. Ratio measures (OR/RR) are drawn on the
 //! exponentiated scale with the null line at 1; other measures use 0.
 
-use crate::bias::{Funnel, ForestRow};
+use crate::bias::{ForestRow, Funnel};
 use crate::pool::{Heterogeneity, RandomEffects};
 use crate::{MetaError, MetaResult};
 use res_svg::SvgDoc;
@@ -72,7 +72,9 @@ pub fn forest_svg(
     title: &str,
 ) -> MetaResult<String> {
     if rows.is_empty() {
-        return Err(MetaError::InvalidInput("forest plot needs at least one study".into()));
+        return Err(MetaError::InvalidInput(
+            "forest plot needs at least one study".into(),
+        ));
     }
     let null = scale.null_value();
     let tr = |x: f64| scale.transform(x);
@@ -153,11 +155,15 @@ pub fn forest_svg(
 /// Render a funnel plot: effect on X, standard error on an inverted Y axis (0 at top).
 pub fn funnel_svg(funnel: &Funnel, title: &str) -> MetaResult<String> {
     if funnel.points.is_empty() {
-        return Err(MetaError::InvalidInput("funnel plot needs at least one study".into()));
+        return Err(MetaError::InvalidInput(
+            "funnel plot needs at least one study".into(),
+        ));
     }
     let se_max = funnel.boundary.last().map(|b| b.0).unwrap_or(0.0);
     if se_max.is_nan() || se_max <= 0.0 {
-        return Err(MetaError::Numeric("largest standard error must be > 0".into()));
+        return Err(MetaError::Numeric(
+            "largest standard error must be > 0".into(),
+        ));
     }
     let mut xs: Vec<f64> = funnel.points.iter().map(|p| p.effect).collect();
     xs.push(funnel.centre);

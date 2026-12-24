@@ -1183,6 +1183,7 @@ name = "res-meta"
 version = "1.0.0"
 dependencies = [
  "res-model",
+ "res-svg",
  "statrs",
  "thiserror",
 ]
