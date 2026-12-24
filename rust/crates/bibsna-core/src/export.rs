@@ -503,13 +503,9 @@ mod tests {
             let mut builder = GraphBuilder::new(false);
             builder.add_node(id, "blank");
             let invalid_graph = builder.build();
-            let error = NetworkSnapshot::from_parts(
-                invalid_graph,
-                &[(0.0, 0.0)],
-                &[0],
-                parameters(),
-            )
-            .expect_err("blank node IDs must not produce a file-ready snapshot");
+            let error =
+                NetworkSnapshot::from_parts(invalid_graph, &[(0.0, 0.0)], &[0], parameters())
+                    .expect_err("blank node IDs must not produce a file-ready snapshot");
             assert!(matches!(&error, CoreError::InvalidInput(_)));
             assert!(error.to_string().contains("empty"));
         }

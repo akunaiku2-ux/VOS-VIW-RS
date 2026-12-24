@@ -744,12 +744,7 @@ mod tests {
         let blank_positions = serde_json::to_string(&vec![(0.0, 0.0)]).expect("blank positions");
         let blank_clusters = serde_json::to_string(&vec![0]).expect("blank clusters");
         let error = engine
-            .network_snapshot_json(
-                &blank_graph,
-                &blank_positions,
-                &blank_clusters,
-                &parameters,
-            )
+            .network_snapshot_json(&blank_graph, &blank_positions, &blank_clusters, &parameters)
             .expect_err("blank node ID must fail");
         assert!(matches!(&error, FfiError::InvalidInput(_)));
         assert!(error.to_string().contains("empty"));
