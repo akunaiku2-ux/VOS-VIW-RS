@@ -16,6 +16,10 @@ bibsna-core = { path = "../bibsna-core", version = "1.0.0" }
 bibsna-ingest = { path = "../bibsna-ingest", version = "1.0.0" }
 bibsna-netgen = { path = "../bibsna-netgen", version = "1.0.0" }
 bibsna-algo = { path = "../bibsna-algo", version = "1.0.0" }
+bibsna-nlp = { path = "../bibsna-nlp", version = "1.0.0" }
+bibsna-stats = { path = "../bibsna-stats", version = "1.0.0" }
+bibsna-render = { path = "../bibsna-render", version = "1.0.0" }
+serde = "1.0"
 serde_json = "1.0"
 uniffi = { version = "0.32.2" }
 
