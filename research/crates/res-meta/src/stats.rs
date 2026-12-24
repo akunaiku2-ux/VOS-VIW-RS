@@ -209,7 +209,7 @@ pub fn chi_square_independence(table: &[Vec<f64>]) -> MetaResult<ChiSquare> {
         .map(|j| table.iter().map(|r| r[j]).sum::<f64>())
         .collect();
     let total: f64 = row_sums.iter().sum();
-    if !(total > 0.0) || row_sums.iter().chain(&col_sums).any(|s| *s <= 0.0) {
+    if total.is_nan() || total <= 0.0 || row_sums.iter().chain(&col_sums).any(|s| *s <= 0.0) {
         return Err(MetaError::InvalidInput(
             "every row and column needs a positive total".into(),
         ));

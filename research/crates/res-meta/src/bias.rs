@@ -154,7 +154,7 @@ fn ols(x: &[f64], y: &[f64]) -> MetaResult<(f64, f64, f64, f64, f64)> {
     let xbar = x.iter().sum::<f64>() / n;
     let ybar = y.iter().sum::<f64>() / n;
     let sxx: f64 = x.iter().map(|xi| (xi - xbar).powi(2)).sum();
-    if !(sxx > 0.0) {
+    if sxx.is_nan() || sxx <= 0.0 {
         return Err(MetaError::InvalidInput(
             "regression predictor has no variation".into(),
         ));
