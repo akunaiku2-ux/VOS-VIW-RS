@@ -635,7 +635,7 @@ pub struct ImpactReport {
 pub fn h_index_sorted(desc: &[u64]) -> usize {
     desc.iter()
         .enumerate()
-        .take_while(|(i, c)| **c >= (*i as u64) + 1)
+        .take_while(|(i, c)| **c > (*i as u64))
         .count()
 }
 
