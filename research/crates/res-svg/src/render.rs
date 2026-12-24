@@ -71,9 +71,14 @@ pub fn svg_to_png(
     }
     check_cancel(token)?;
     report(progress, 0.0);
-    let mut options = resvg::usvg::Options::default();
-    options.fontdb_mut().load_system_fonts();
-    let tree = resvg::usvg::Tree::from_str(svg, &options)
+    // usvg 0.51 selects fonts through a resolver; system fonts load lazily on first use.
+    let fonts = resvg::usvg::FontdbResolver::system();
+    let resolvers = resvg::usvg::Resolvers {
+        font: &fonts,
+        ..Default::default()
+    };
+    let options = resvg::usvg::Options::default();
+    let tree = resvg::usvg::Tree::from_str(svg, &options, &resolvers)
         .map_err(|e| SvgError::Render(format!("svg parse: {e}")))?;
 
     let scale = f64::from(dpi) / CSS_DPI;
