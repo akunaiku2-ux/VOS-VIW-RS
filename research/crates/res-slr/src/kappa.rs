@@ -58,7 +58,11 @@ pub fn cohen_kappa(a: &[&str], b: &[&str]) -> SlrResult<Agreement> {
         .collect::<BTreeSet<&str>>()
         .into_iter()
         .collect();
-    let index: BTreeMap<&str, usize> = categories.iter().enumerate().map(|(i, c)| (*c, i)).collect();
+    let index: BTreeMap<&str, usize> = categories
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (*c, i))
+        .collect();
     let k = categories.len();
     let mut confusion = vec![vec![0usize; k]; k];
     for (x, y) in a.iter().zip(b) {
@@ -76,7 +80,11 @@ pub fn cohen_kappa(a: &[&str], b: &[&str]) -> SlrResult<Agreement> {
         })
         .sum();
     let kappa = if (1.0 - expected).abs() < 1e-12 {
-        if (1.0 - observed).abs() < 1e-12 { 1.0 } else { 0.0 }
+        if (1.0 - observed).abs() < 1e-12 {
+            1.0
+        } else {
+            0.0
+        }
     } else {
         (observed - expected) / (1.0 - expected)
     };
@@ -132,7 +140,11 @@ pub fn detect_conflicts(
                 paper_id: paper.clone(),
                 first: da.clone(),
                 second: db.clone(),
-                kind: if hard { ConflictKind::Hard } else { ConflictKind::Soft },
+                kind: if hard {
+                    ConflictKind::Hard
+                } else {
+                    ConflictKind::Soft
+                },
             })
         })
         .collect()
@@ -219,22 +231,14 @@ mod tests {
 
     #[test]
     fn conflicts_are_classified() -> SlrResult<()> {
-        let a: BTreeMap<String, String> = [
-            ("p1", "include"),
-            ("p2", "exclude"),
-            ("p3", "maybe"),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
-        let b: BTreeMap<String, String> = [
-            ("p1", "exclude"),
-            ("p2", "exclude"),
-            ("p3", "include"),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
+        let a: BTreeMap<String, String> = [("p1", "include"), ("p2", "exclude"), ("p3", "maybe")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        let b: BTreeMap<String, String> = [("p1", "exclude"), ("p2", "exclude"), ("p3", "include")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         let conflicts = reveal_conflicts(3, &a, &b)?;
         assert_eq!(conflicts.len(), 2);
         assert_eq!(conflicts[0].kind, ConflictKind::Hard);

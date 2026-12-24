@@ -138,7 +138,8 @@ mod tests {
     fn literal_match_is_case_insensitive_and_word_bounded() -> SlrResult<()> {
         let rule = HighlightRule::new(Polarity::Include, "cat", false)?;
         let spans = rule.find("Cat catalog cat.");
-        let ranges: Vec<(usize, usize)> = spans.iter().map(|s| (s.char_start, s.char_end)).collect();
+        let ranges: Vec<(usize, usize)> =
+            spans.iter().map(|s| (s.char_start, s.char_end)).collect();
         assert_eq!(ranges, vec![(0, 3), (12, 15)]);
         Ok(())
     }

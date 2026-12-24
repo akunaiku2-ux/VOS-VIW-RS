@@ -198,16 +198,23 @@ mod tests {
     #[test]
     fn rejects_bad_size_colour_and_coordinates() {
         assert_eq!(SvgDoc::new(0.0, 10.0).unwrap_err(), SvgError::InvalidSize);
-        assert_eq!(SvgDoc::new(f64::NAN, 10.0).unwrap_err(), SvgError::InvalidSize);
+        assert_eq!(
+            SvgDoc::new(f64::NAN, 10.0).unwrap_err(),
+            SvgError::InvalidSize
+        );
         let mut doc = SvgDoc::new(10.0, 10.0).expect("doc");
         assert!(doc.rect(0.0, 0.0, 1.0, 1.0, "red").is_err());
         assert!(doc.rect(0.0, 0.0, 1.0, 1.0, "#0072B2").is_ok());
         assert_eq!(
-            doc.line(0.0, f64::INFINITY, 1.0, 1.0, "#000000").unwrap_err(),
+            doc.line(0.0, f64::INFINITY, 1.0, 1.0, "#000000")
+                .unwrap_err(),
             SvgError::NonFinite
         );
         assert!(doc.polygon(&[(0.0, 0.0), (1.0, 0.0)], "#000000").is_err());
-        assert!(doc.rect_stroked(0.0, 0.0, 1.0, 1.0, "#ffffff", "#zzzzzz").is_err());
+        assert!(
+            doc.rect_stroked(0.0, 0.0, 1.0, 1.0, "#ffffff", "#zzzzzz")
+                .is_err()
+        );
     }
 
     #[test]

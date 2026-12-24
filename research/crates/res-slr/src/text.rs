@@ -34,7 +34,11 @@ pub fn feature_tokens(text: &str) -> Vec<String> {
         .filter(|w| !is_stopword(w))
         .collect();
     let mut out = words.clone();
-    out.extend(words.windows(2).map(|pair| format!("{} {}", pair[0], pair[1])));
+    out.extend(
+        words
+            .windows(2)
+            .map(|pair| format!("{} {}", pair[0], pair[1])),
+    );
     out
 }
 
@@ -157,7 +161,10 @@ mod tests {
 
     #[test]
     fn min_df_removes_singletons() {
-        let docs = vec![feature_tokens("unique term here"), feature_tokens("other words")];
+        let docs = vec![
+            feature_tokens("unique term here"),
+            feature_tokens("other words"),
+        ];
         let model = TfidfModel::fit(&docs, 100).expect("fit");
         assert_eq!(model.vocabulary_size(), 0);
     }

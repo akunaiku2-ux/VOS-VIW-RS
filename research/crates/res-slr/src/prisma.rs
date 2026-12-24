@@ -74,9 +74,8 @@ fn add(a: u64, b: u64, what: &str) -> SlrResult<u64> {
 }
 
 fn sub(a: u64, b: u64, what: &str) -> SlrResult<u64> {
-    a.checked_sub(b).ok_or_else(|| {
-        SlrError::PrismaBalance(format!("{what}: {b} exceeds available {a}"))
-    })
+    a.checked_sub(b)
+        .ok_or_else(|| SlrError::PrismaBalance(format!("{what}: {b} exceeds available {a}")))
 }
 
 impl PrismaFlow {
@@ -88,12 +87,24 @@ impl PrismaFlow {
             .iter()
             .try_fold(0u64, |acc, (_, n)| add(acc, *n, "identified total"))?;
         let removed = add(
-            add(input.duplicates_removed, input.removed_automation, "removals")?,
+            add(
+                input.duplicates_removed,
+                input.removed_automation,
+                "removals",
+            )?,
             input.removed_other,
             "removals",
         )?;
-        let screened_ta = sub(identified_total, removed, "records removed before screening")?;
-        let after_ta = add(input.excluded_ta, input.pending_ta, "title/abstract outcomes")?;
+        let screened_ta = sub(
+            identified_total,
+            removed,
+            "records removed before screening",
+        )?;
+        let after_ta = add(
+            input.excluded_ta,
+            input.pending_ta,
+            "title/abstract outcomes",
+        )?;
         let sought_ft = sub(screened_ta, after_ta, "title/abstract exclusions")?;
         let assessed_ft = sub(sought_ft, input.not_retrieved, "not-retrieved reports")?;
         let excluded_ft = input
@@ -143,25 +154,40 @@ impl PrismaFlow {
     pub fn check_balance(&self) -> SlrResult<()> {
         let sources: u64 = self.identified_by_source.iter().map(|(_, n)| n).sum();
         if sources != self.identified_total {
-            return Err(SlrError::PrismaBalance("identified_total != sum of sources".into()));
+            return Err(SlrError::PrismaBalance(
+                "identified_total != sum of sources".into(),
+            ));
         }
         if self.identified_total
-            != self.duplicates_removed + self.removed_automation + self.removed_other + self.screened_ta
+            != self.duplicates_removed
+                + self.removed_automation
+                + self.removed_other
+                + self.screened_ta
         {
-            return Err(SlrError::PrismaBalance("identified != removed + screened".into()));
+            return Err(SlrError::PrismaBalance(
+                "identified != removed + screened".into(),
+            ));
         }
         if self.screened_ta != self.excluded_ta + self.pending_ta + self.sought_ft {
-            return Err(SlrError::PrismaBalance("screened != excluded + pending + sought".into()));
+            return Err(SlrError::PrismaBalance(
+                "screened != excluded + pending + sought".into(),
+            ));
         }
         if self.sought_ft != self.not_retrieved + self.assessed_ft {
-            return Err(SlrError::PrismaBalance("sought != not retrieved + assessed".into()));
+            return Err(SlrError::PrismaBalance(
+                "sought != not retrieved + assessed".into(),
+            ));
         }
         let reasons: u64 = self.excluded_ft_reasons.iter().map(|(_, n)| n).sum();
         if reasons != self.excluded_ft {
-            return Err(SlrError::PrismaBalance("full-text reasons do not sum to total".into()));
+            return Err(SlrError::PrismaBalance(
+                "full-text reasons do not sum to total".into(),
+            ));
         }
         if self.assessed_ft != self.excluded_ft + self.pending_ft + self.included_final {
-            return Err(SlrError::PrismaBalance("assessed != excluded + pending + included".into()));
+            return Err(SlrError::PrismaBalance(
+                "assessed != excluded + pending + included".into(),
+            ));
         }
         Ok(())
     }
@@ -205,11 +231,21 @@ pub fn render_svg(flow: &PrismaFlow) -> SlrResult<String> {
         doc.text_rotated(30.0, y + h / 2.0, -90.0, label)?;
     }
 
-    let mut id_lines = vec![format!("Records identified (n = {})", flow.identified_total)];
+    let mut id_lines = vec![format!(
+        "Records identified (n = {})",
+        flow.identified_total
+    )];
     for (src, n) in flow.identified_by_source.iter().take(8) {
         id_lines.push(format!("{src} (n = {n})"));
     }
-    boxed(&mut doc, 120.0, 20.0, 520.0, 40.0 + 22.0 * (id_lines.len() as f64 - 1.0), &id_lines)?;
+    boxed(
+        &mut doc,
+        120.0,
+        20.0,
+        520.0,
+        40.0 + 22.0 * (id_lines.len() as f64 - 1.0),
+        &id_lines,
+    )?;
 
     let removed_lines = vec![
         format!("Duplicates removed (n = {})", flow.duplicates_removed),
@@ -242,7 +278,10 @@ pub fn render_svg(flow: &PrismaFlow) -> SlrResult<String> {
         430.0,
         520.0,
         60.0,
-        &[format!("Reports sought for retrieval (n = {})", flow.sought_ft)],
+        &[format!(
+            "Reports sought for retrieval (n = {})",
+            flow.sought_ft
+        )],
     )?;
     boxed(
         &mut doc,
@@ -250,7 +289,10 @@ pub fn render_svg(flow: &PrismaFlow) -> SlrResult<String> {
         430.0,
         400.0,
         60.0,
-        &[format!("Reports not retrieved (n = {})", flow.not_retrieved)],
+        &[format!(
+            "Reports not retrieved (n = {})",
+            flow.not_retrieved
+        )],
     )?;
     boxed(
         &mut doc,
@@ -258,18 +300,35 @@ pub fn render_svg(flow: &PrismaFlow) -> SlrResult<String> {
         530.0,
         520.0,
         60.0,
-        &[format!("Reports assessed for eligibility (n = {})", flow.assessed_ft)],
+        &[format!(
+            "Reports assessed for eligibility (n = {})",
+            flow.assessed_ft
+        )],
     )?;
     let mut reason_lines = vec![format!("Reports excluded (n = {})", flow.excluded_ft)];
     for (i, (code, n)) in flow.excluded_ft_reasons.iter().take(5).enumerate() {
         reason_lines.push(format!("Reason {} {code} (n = {n})", i + 1));
     }
-    boxed(&mut doc, 720.0, 530.0, 400.0, 40.0 + 22.0 * (reason_lines.len() as f64 - 1.0), &reason_lines)?;
+    boxed(
+        &mut doc,
+        720.0,
+        530.0,
+        400.0,
+        40.0 + 22.0 * (reason_lines.len() as f64 - 1.0),
+        &reason_lines,
+    )?;
     let mut final_lines = vec![format!("Studies included (n = {})", flow.included_final)];
     if flow.draft_incomplete {
         final_lines.push("DRAFT: numbers incomplete".to_string());
     }
-    boxed(&mut doc, 120.0, 730.0, 520.0, 60.0 + if flow.draft_incomplete { 22.0 } else { 0.0 }, &final_lines)?;
+    boxed(
+        &mut doc,
+        120.0,
+        730.0,
+        520.0,
+        60.0 + if flow.draft_incomplete { 22.0 } else { 0.0 },
+        &final_lines,
+    )?;
 
     // Connectors: thin rectangles keep the SVG free of line-cap quirks.
     doc.rect(378.0, 130.0, 4.0, 200.0, "#333333")?;
@@ -291,7 +350,10 @@ mod tests {
             duplicates_removed: 30,
             excluded_ta: 80,
             not_retrieved: 10,
-            excluded_ft_reasons: vec![("wrong_outcome".into(), 12), ("wrong_study_design".into(), 3)],
+            excluded_ft_reasons: vec![
+                ("wrong_outcome".into(), 12),
+                ("wrong_study_design".into(), 3),
+            ],
             ..PrismaInput::default()
         }
     }
@@ -355,7 +417,13 @@ mod tests {
              VALUES ('p1','a1','primary','title_abstract','exclude',0)",
             [],
         )?;
-        let n = count_decisions(&conn, "p1", "primary", Stage::TitleAbstract, Decision::Exclude)?;
+        let n = count_decisions(
+            &conn,
+            "p1",
+            "primary",
+            Stage::TitleAbstract,
+            Decision::Exclude,
+        )?;
         assert_eq!(n, 1);
         Ok(())
     }

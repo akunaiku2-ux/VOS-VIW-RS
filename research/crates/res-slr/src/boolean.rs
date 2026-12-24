@@ -442,7 +442,10 @@ fn term_text(term: &Term, db: Database, warnings: &mut Vec<String>) -> String {
         Term::Word(w) => w.clone(),
         Term::Wildcard(w) => {
             if db == Database::PubMed && w.contains('?') {
-                push_warning(warnings, "PubMed does not support the '?' single-character wildcard");
+                push_warning(
+                    warnings,
+                    "PubMed does not support the '?' single-character wildcard",
+                );
             }
             if db == Database::OpenAlex {
                 push_warning(
@@ -455,7 +458,12 @@ fn term_text(term: &Term, db: Database, warnings: &mut Vec<String>) -> String {
     }
 }
 
-fn field_clause(field: Option<Field>, term: &Term, db: Database, warnings: &mut Vec<String>) -> String {
+fn field_clause(
+    field: Option<Field>,
+    term: &Term,
+    db: Database,
+    warnings: &mut Vec<String>,
+) -> String {
     let text = term_text(term, db, warnings);
     match db {
         Database::Scopus => match field.unwrap_or(Field::TitleAbsKey) {
@@ -485,7 +493,10 @@ fn field_clause(field: Option<Field>, term: &Term, db: Database, warnings: &mut 
             Field::Abstract => format!("{text}[ab]"),
             Field::TitleAbs => format!("{text}[Title/Abstract]"),
             Field::TitleAbsKey => {
-                push_warning(warnings, "PubMed has no keyword tag; TITLE-ABS-KEY was mapped to [Title/Abstract]");
+                push_warning(
+                    warnings,
+                    "PubMed has no keyword tag; TITLE-ABS-KEY was mapped to [Title/Abstract]",
+                );
                 format!("{text}[Title/Abstract]")
             }
             Field::Author => format!("{text}[au]"),
@@ -500,7 +511,10 @@ fn field_clause(field: Option<Field>, term: &Term, db: Database, warnings: &mut 
             Some(Field::Source) => format!("journal:({text})"),
             Some(Field::Year) => format!("year:{}", value_text(term)),
             Some(Field::TitleAbsKey) | Some(Field::All) => {
-                push_warning(warnings, "Dimensions default search covers title and abstract only; keyword/all-field scope was not applied");
+                push_warning(
+                    warnings,
+                    "Dimensions default search covers title and abstract only; keyword/all-field scope was not applied",
+                );
                 text
             }
             Some(Field::TitleAbs) | None => text,
@@ -510,7 +524,10 @@ fn field_clause(field: Option<Field>, term: &Term, db: Database, warnings: &mut 
             Field::Abstract => format!("abstract.search:{text}"),
             Field::TitleAbs => format!("title_and_abstract.search:{text}"),
             Field::TitleAbsKey | Field::All => {
-                push_warning(warnings, "OpenAlex has no keyword/all-field filter here; title and abstract were searched");
+                push_warning(
+                    warnings,
+                    "OpenAlex has no keyword/all-field filter here; title and abstract were searched",
+                );
                 format!("title_and_abstract.search:{text}")
             }
             Field::Author => format!("raw_author_name.search:{text}"),
@@ -550,7 +567,10 @@ pub fn translate(parsed: &ParsedQuery, database: Database) -> Translation {
     let mut warnings = parsed.warnings.clone();
     let query = render(&parsed.expr, database, &mut warnings);
     if database == Database::Dimensions {
-        push_warning(&mut warnings, "Dimensions field tags and proximity support vary by version; verify the translated query in Dimensions before use");
+        push_warning(
+            &mut warnings,
+            "Dimensions field tags and proximity support vary by version; verify the translated query in Dimensions before use",
+        );
     }
     Translation {
         database,
@@ -575,7 +595,11 @@ mod tests {
     #[test]
     fn translates_the_spec_example_for_each_database() -> SlrResult<()> {
         let all = translate_all(r#""machine learning" AND health*"#)?;
-        let by = |db: Database| all.iter().find(|t| t.database == db).map(|t| t.query.clone());
+        let by = |db: Database| {
+            all.iter()
+                .find(|t| t.database == db)
+                .map(|t| t.query.clone())
+        };
         assert_eq!(
             by(Database::Scopus).as_deref(),
             Some(r#"TITLE-ABS-KEY("machine learning") AND TITLE-ABS-KEY(health*)"#)
@@ -594,7 +618,9 @@ mod tests {
         );
         assert_eq!(
             by(Database::OpenAlex).as_deref(),
-            Some(r#"title_and_abstract.search:"machine learning" AND title_and_abstract.search:health*"#)
+            Some(
+                r#"title_and_abstract.search:"machine learning" AND title_and_abstract.search:health*"#
+            )
         );
         Ok(())
     }
@@ -614,7 +640,10 @@ mod tests {
     fn field_tags_and_years_translate() -> SlrResult<()> {
         let parsed = parse_query(r#"ti:"deep learning" AND py:2020"#)?;
         let scopus = translate(&parsed, Database::Scopus);
-        assert_eq!(scopus.query, r#"TITLE("deep learning") AND PUBYEAR IS 2020"#);
+        assert_eq!(
+            scopus.query,
+            r#"TITLE("deep learning") AND PUBYEAR IS 2020"#
+        );
         let pubmed = translate(&parsed, Database::PubMed);
         assert_eq!(pubmed.query, r#""deep learning"[ti] AND "2020"[dp]"#);
         Ok(())
@@ -625,7 +654,10 @@ mod tests {
         let parsed = parse_query("vaccine NEAR/3 children")?;
         assert_eq!(parsed.warnings.len(), 1);
         let scopus = translate(&parsed, Database::Scopus);
-        assert_eq!(scopus.query, "TITLE-ABS-KEY(vaccine) AND TITLE-ABS-KEY(children)");
+        assert_eq!(
+            scopus.query,
+            "TITLE-ABS-KEY(vaccine) AND TITLE-ABS-KEY(children)"
+        );
         Ok(())
     }
 

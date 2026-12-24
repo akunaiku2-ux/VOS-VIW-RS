@@ -53,10 +53,16 @@ fn valid_iso_date(text: &str) -> bool {
     if y.len() != 4 || m.len() != 2 || d.len() != 2 {
         return false;
     }
-    if !y.chars().chain(m.chars()).chain(d.chars()).all(|c| c.is_ascii_digit()) {
+    if !y
+        .chars()
+        .chain(m.chars())
+        .chain(d.chars())
+        .all(|c| c.is_ascii_digit())
+    {
         return false;
     }
-    let (Ok(year), Ok(month), Ok(day)) = (y.parse::<u32>(), m.parse::<u32>(), d.parse::<u32>()) else {
+    let (Ok(year), Ok(month), Ok(day)) = (y.parse::<u32>(), m.parse::<u32>(), d.parse::<u32>())
+    else {
         return false;
     };
     (1..=12).contains(&month) && (1..=days_in_month(year, month)).contains(&day)
@@ -119,7 +125,9 @@ pub fn csv_escape(value: &str) -> String {
 
 fn check_shape(headers: &[&str], rows: &[Vec<String>]) -> SlrResult<()> {
     if rows.iter().any(|r| r.len() != headers.len()) {
-        return Err(SlrError::InvalidInput("every row must match the header width".into()));
+        return Err(SlrError::InvalidInput(
+            "every row must match the header width".into(),
+        ));
     }
     Ok(())
 }
@@ -128,10 +136,21 @@ fn check_shape(headers: &[&str], rows: &[Vec<String>]) -> SlrResult<()> {
 pub fn to_csv(headers: &[&str], rows: &[Vec<String>]) -> SlrResult<String> {
     check_shape(headers, rows)?;
     let mut out = String::new();
-    out.push_str(&headers.iter().map(|h| csv_escape(h)).collect::<Vec<_>>().join(","));
+    out.push_str(
+        &headers
+            .iter()
+            .map(|h| csv_escape(h))
+            .collect::<Vec<_>>()
+            .join(","),
+    );
     out.push('\n');
     for row in rows {
-        out.push_str(&row.iter().map(|c| csv_escape(c)).collect::<Vec<_>>().join(","));
+        out.push_str(
+            &row.iter()
+                .map(|c| csv_escape(c))
+                .collect::<Vec<_>>()
+                .join(","),
+        );
         out.push('\n');
     }
     Ok(out)
@@ -204,7 +223,10 @@ mod tests {
 
     #[test]
     fn csv_neutralises_formulas_and_quotes_cells() {
-        assert_eq!(csv_escape("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
+        assert_eq!(
+            csv_escape("=HYPERLINK(\"x\")"),
+            "\"'=HYPERLINK(\"\"x\"\")\""
+        );
         assert_eq!(csv_escape("+1"), "'+1");
         assert_eq!(csv_escape("a,b"), "\"a,b\"");
         assert_eq!(csv_escape("plain"), "plain");

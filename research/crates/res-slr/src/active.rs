@@ -38,9 +38,9 @@ impl NaiveBayes {
             let c = usize::from(label);
             n[c] += 1;
             for &(i, w) in v {
-                let slot = counts[c]
-                    .get_mut(i)
-                    .ok_or_else(|| crate::SlrError::InvalidInput(format!("feature {i} outside dimension {dim}")))?;
+                let slot = counts[c].get_mut(i).ok_or_else(|| {
+                    crate::SlrError::InvalidInput(format!("feature {i} outside dimension {dim}"))
+                })?;
                 *slot += w;
                 totals[c] += w;
             }
@@ -55,7 +55,9 @@ impl NaiveBayes {
             .zip(totals.iter())
             .map(|(cnt, total)| {
                 let denom = total + dim as f64;
-                cnt.iter().map(|c| ((c + 1.0) / denom).ln()).collect::<Vec<f64>>()
+                cnt.iter()
+                    .map(|c| ((c + 1.0) / denom).ln())
+                    .collect::<Vec<f64>>()
             })
             .collect();
         Ok(Self {
@@ -297,14 +299,7 @@ mod tests {
         .into_iter()
         .map(String::from)
         .collect();
-        let labels = vec![
-            Some(true),
-            Some(true),
-            Some(false),
-            Some(false),
-            None,
-            None,
-        ];
+        let labels = vec![Some(true), Some(true), Some(false), Some(false), None, None];
         (texts, labels)
     }
 
@@ -320,7 +315,14 @@ mod tests {
     fn ranks_similar_records_higher() -> SlrResult<()> {
         let (texts, labels) = corpus();
         let token = CancellationToken::new();
-        let scores = prioritise(&texts, &labels, 42, DEFAULT_MAX_FEATURES, &token, &mut |_| {})?;
+        let scores = prioritise(
+            &texts,
+            &labels,
+            42,
+            DEFAULT_MAX_FEATURES,
+            &token,
+            &mut |_| {},
+        )?;
         assert!(scores[4] > scores[5]);
         assert!(scores.iter().all(|s| (0.0..=1.0).contains(s)));
         Ok(())
