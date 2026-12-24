@@ -1,14 +1,15 @@
 //! `bibsna-ffi` — UniFFI boundary for Android (see docs/contracts/uniffi-contract.md).
 //!
-//! v1 API is synchronous (ADR-0012): graph payloads cross the boundary
+//! v1 API is synchronous (ADR-0012): input payloads cross the boundary
 //! as JSON strings and every export is wrapped in a panic boundary
-//! (HC-08) that converts panics into [`FfiError::Panic`]. Legacy entry
-//! points retain their original signatures; cancellable variants accept
-//! an explicit [`FfiCancellationToken`].
+//! (HC-08) that converts panics into [`FfiError::Panic`]. The additive PNG
+//! DPI entry point returns an owned byte buffer. Legacy entry points retain
+//! their original signatures; cancellable variants accept an explicit
+//! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, NetworkSnapshot,
-    PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, MapFormat,
+    NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_render::GraphExportFormat;
@@ -42,6 +43,44 @@ fn map_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_additive_core_error(err: CoreError) -> FfiError {
+    match &err {
+        CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::InvalidWeight(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::InvalidParameter(message))
+        | CoreError::Stats(bibsna_stats::StatsError::InvalidInput(message)) => {
+            FfiError::InvalidInput(message.clone())
+        }
+        _ => map_core_error(err),
+    }
+}
+
+fn map_openalex_core_error(err: CoreError) -> FfiError {
+    match &err {
+        CoreError::Ingest(bibsna_ingest::IngestError::InvalidInput(message))
+        | CoreError::Ingest(bibsna_ingest::IngestError::InvalidUrl(message))
+        | CoreError::Ingest(bibsna_ingest::IngestError::LimitExceeded(message))
+        | CoreError::Model(bibsna_model::ModelError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message.clone())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::ResponseTooLarge) => {
+            FfiError::InvalidInput("OpenAlex response exceeds the configured limit".to_string())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::Network(_)) => {
+            FfiError::Internal("OpenAlex network request failed".to_string())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::HttpStatus(status)) => {
+            FfiError::Internal(format!("OpenAlex HTTP status {status}"))
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::Parse { message, .. })
+        | CoreError::Ingest(bibsna_ingest::IngestError::Json(message)) => {
+            FfiError::Internal(format!("OpenAlex response error: {message}"))
+        }
+        _ => map_additive_core_error(err),
+    }
+}
+
 fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
     serde_json::from_str::<Graph>(json)
         .map_err(|e| FfiError::InvalidInput(format!("graph JSON: {e}")))
@@ -49,6 +88,74 @@ fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
 
 fn to_json<T: serde::Serialize>(value: &T) -> std::result::Result<String, FfiError> {
     serde_json::to_string(value).map_err(|e| FfiError::Internal(e.to_string()))
+}
+
+fn parse_optional_json<T: serde::de::DeserializeOwned>(
+    value: Option<String>,
+    field: &str,
+) -> std::result::Result<Option<T>, FfiError> {
+    value
+        .map(|json| {
+            serde_json::from_str(&json)
+                .map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
+        })
+        .transpose()
+}
+
+fn map_render_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Render(bibsna_render::RenderError::InvalidInput(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_core_error(other),
+    }
+}
+
+const MAX_PNG_BYTE_PAYLOAD_BYTES: usize = 64 * 1024 * 1024;
+
+fn check_cancellation(token: &CancellationToken) -> Result<(), FfiError> {
+    token.check().map_err(|err| match err {
+        bibsna_model::ModelError::Cancelled => FfiError::Cancelled,
+        other => FfiError::Internal(other.to_string()),
+    })
+}
+
+fn check_png_byte_len(len: usize) -> Result<(), FfiError> {
+    if len > MAX_PNG_BYTE_PAYLOAD_BYTES {
+        Err(FfiError::InvalidInput(format!(
+            "PNG output size {len} bytes exceeds the 64 MiB limit"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn render_map_png_dpi_impl(
+    graph_json: &str,
+    positions_json: &str,
+    clusters_json: Option<String>,
+    dpi: f64,
+    token: &CancellationToken,
+) -> Result<Vec<u8>, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
+        .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
+    let clusters: Option<Vec<u32>> = parse_optional_json(clusters_json, "clusters")?;
+    check_cancellation(token)?;
+    let bytes = BibSnaEngine::new()
+        .render_map_with_dpi(
+            &graph,
+            &positions,
+            clusters.as_deref(),
+            None,
+            MapFormat::Png,
+            dpi,
+        )
+        .map_err(map_render_core_error)?;
+    check_cancellation(token)?;
+    check_png_byte_len(bytes.len())?;
+    Ok(bytes)
 }
 
 /// Run `f`, converting any panic into [`FfiError::Panic`] (HC-08).
@@ -166,6 +273,163 @@ fn analyze_graph_json_impl(
     to_json(&doc)
 }
 
+fn ego_network_json_impl(
+    graph_json: &str,
+    seed_id: &str,
+    max_hops: u32,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .ego_network(&graph, seed_id, max_hops as usize, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn shortest_path_json_impl(
+    graph_json: &str,
+    source_id: &str,
+    target_id: &str,
+    weighted: bool,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .shortest_path(&graph, source_id, target_id, weighted, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn validate_oql_json_impl(
+    query: &str,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .validate_oql(query, api_key, token)
+        .map_err(map_openalex_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn execute_oql_json_impl(
+    query: &str,
+    per_page: u32,
+    cursor: Option<&str>,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .execute_oql(query, per_page as usize, cursor, api_key, token, &None)
+        .map_err(map_openalex_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn search_works_json_impl(
+    search: Option<&str>,
+    filter: Option<&str>,
+    per_page: u32,
+    max_records: u32,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .search_works(
+            search,
+            filter,
+            per_page as usize,
+            max_records as usize,
+            api_key,
+            token,
+            &None,
+        )
+        .map_err(map_openalex_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn callon_themes_json_impl(
+    graph_json: &str,
+    assignment_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let assignment: Vec<u32> = serde_json::from_str(assignment_json)
+        .map_err(|e| FfiError::InvalidInput(format!("assignment JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .callon_themes(&graph, &assignment, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn detect_bursts_json_impl(
+    years_json: &str,
+    counts_json: &str,
+    scale: f64,
+    gamma: f64,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let years: Vec<i32> = serde_json::from_str(years_json)
+        .map_err(|e| FfiError::InvalidInput(format!("years JSON: {e}")))?;
+    let counts: Vec<u64> = serde_json::from_str(counts_json)
+        .map_err(|e| FfiError::InvalidInput(format!("counts JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .detect_bursts(&years, &counts, scale, gamma, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn trend_topics_json_impl(
+    term_years_json: &str,
+    corpus_end_year: i32,
+    top_n: u32,
+    min_total: u32,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let term_years: Vec<(String, Vec<i32>)> = serde_json::from_str(term_years_json)
+        .map_err(|e| FfiError::InvalidInput(format!("term years JSON: {e}")))?;
+    let result = BibSnaEngine::new()
+        .trend_topics(
+            &term_years,
+            corpus_end_year,
+            top_n as usize,
+            min_total as usize,
+            token,
+            &None,
+        )
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn leiden_json_impl(
+    graph_json: &str,
+    resolution: f64,
+    seed: u64,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .leiden(&graph, resolution, seed, token, &None)
+        .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
 fn import_papers_summary_json_impl(
     content: &str,
     format: &str,
@@ -272,6 +536,286 @@ impl FfiEngine {
         guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
     }
 
+    /// Return an induced ego network within `max_hops` of `seed_id` as JSON.
+    /// Directed graphs follow outgoing edges; undirected graphs follow both
+    /// directions. Use `ego_network_json_cancellable` for cooperative cancellation.
+    pub fn ego_network_json(
+        &self,
+        graph_json: &str,
+        seed_id: &str,
+        max_hops: u32,
+    ) -> Result<String, FfiError> {
+        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of `ego_network_json` with the same JSON envelope.
+    /// Core callers can additionally supply a `ProgressCallback`; this
+    /// synchronous UniFFI boundary intentionally has no retained UI listener.
+    pub fn ego_network_json_cancellable(
+        &self,
+        graph_json: &str,
+        seed_id: &str,
+        max_hops: u32,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &token.token))
+    }
+
+    /// Return a shortest path as JSON. `weighted=false` uses BFS hops and
+    /// `weighted=true` uses non-negative edge costs with Dijkstra. A
+    /// disconnected target returns `reachable=false` and an empty path.
+    pub fn shortest_path_json(
+        &self,
+        graph_json: &str,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            shortest_path_json_impl(
+                graph_json,
+                source_id,
+                target_id,
+                weighted,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `shortest_path_json` with the same JSON envelope.
+    pub fn shortest_path_json_cancellable(
+        &self,
+        graph_json: &str,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token))
+    }
+
+    /// Compute Callon themes from a graph and cluster assignment JSON.
+    pub fn callon_themes_json(
+        &self,
+        graph_json: &str,
+        assignment_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of `callon_themes_json` with the same JSON envelope.
+    pub fn callon_themes_json_cancellable(
+        &self,
+        graph_json: &str,
+        assignment_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| callon_themes_json_impl(graph_json, assignment_json, &token.token))
+    }
+
+    /// Detect bursts from yearly counts and return a JSON array.
+    pub fn detect_bursts_json(
+        &self,
+        years_json: &str,
+        counts_json: &str,
+        scale: f64,
+        gamma: f64,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            detect_bursts_json_impl(
+                years_json,
+                counts_json,
+                scale,
+                gamma,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `detect_bursts_json` with the same JSON envelope.
+    pub fn detect_bursts_json_cancellable(
+        &self,
+        years_json: &str,
+        counts_json: &str,
+        scale: f64,
+        gamma: f64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token))
+    }
+
+    /// Rank trend topics from `[[term, [year, ...]], ...]` JSON input.
+    pub fn trend_topics_json(
+        &self,
+        term_years_json: &str,
+        corpus_end_year: i32,
+        top_n: u32,
+        min_total: u32,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            trend_topics_json_impl(
+                term_years_json,
+                corpus_end_year,
+                top_n,
+                min_total,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `trend_topics_json` with the same JSON envelope.
+    pub fn trend_topics_json_cancellable(
+        &self,
+        term_years_json: &str,
+        corpus_end_year: i32,
+        top_n: u32,
+        min_total: u32,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            trend_topics_json_impl(
+                term_years_json,
+                corpus_end_year,
+                top_n,
+                min_total,
+                &token.token,
+            )
+        })
+    }
+
+    /// Detect Leiden communities and return assignment/count/modularity/
+    /// iterations as JSON. The synchronous FFI boundary has no retained UI
+    /// progress listener; Rust callers can use `ProgressCallback` directly.
+    pub fn leiden_json(
+        &self,
+        graph_json: &str,
+        resolution: f64,
+        seed: u64,
+    ) -> Result<String, FfiError> {
+        guard(|| leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of `leiden_json` with the same JSON envelope.
+    pub fn leiden_json_cancellable(
+        &self,
+        graph_json: &str,
+        resolution: f64,
+        seed: u64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| leiden_json_impl(graph_json, resolution, seed, &token.token))
+    }
+
+    /// Validate an OpenAlex OQL query and return the server verdict as a JSON
+    /// string. `api_key` is optional and is used only in the Authorization
+    /// header for this call; it is never retained by `FfiEngine`.
+    pub fn validate_oql_json(
+        &self,
+        query: &str,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of `validate_oql_json` with the same JSON envelope.
+    pub fn validate_oql_json_cancellable(
+        &self,
+        query: &str,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &token.token))
+    }
+
+    /// Execute one OpenAlex OQL page and return its paper-list JSON envelope.
+    /// `cursor` is optional; pass it back to request a continuation page.
+    pub fn execute_oql_json(
+        &self,
+        query: &str,
+        per_page: u32,
+        cursor: Option<String>,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            execute_oql_json_impl(
+                query,
+                per_page,
+                cursor.as_deref(),
+                api_key.as_deref(),
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `execute_oql_json` with the same JSON envelope.
+    pub fn execute_oql_json_cancellable(
+        &self,
+        query: &str,
+        per_page: u32,
+        cursor: Option<String>,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            execute_oql_json_impl(
+                query,
+                per_page,
+                cursor.as_deref(),
+                api_key.as_deref(),
+                &token.token,
+            )
+        })
+    }
+
+    /// Search OpenAlex works with cursor pagination and return paper-list JSON.
+    /// `max_records` and page/response limits use the core defaults. The
+    /// optional API key is supplied explicitly by the UI for this call.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works_json(
+        &self,
+        search: Option<String>,
+        filter: Option<String>,
+        per_page: u32,
+        max_records: u32,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            search_works_json_impl(
+                search.as_deref(),
+                filter.as_deref(),
+                per_page,
+                max_records,
+                api_key.as_deref(),
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `search_works_json` with the same JSON envelope.
+    /// Core progress is available to Rust callers; this synchronous boundary
+    /// does not retain a UI progress listener.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works_json_cancellable(
+        &self,
+        search: Option<String>,
+        filter: Option<String>,
+        per_page: u32,
+        max_records: u32,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            search_works_json_impl(
+                search.as_deref(),
+                filter.as_deref(),
+                per_page,
+                max_records,
+                api_key.as_deref(),
+                &token.token,
+            )
+        })
+    }
+
     /// Import a graph from text content; returns the graph as JSON.
     ///
     /// `format` is one of `"gexf"`, `"graphml"`, `"gml"`, `"pajek"`,
@@ -364,6 +908,47 @@ impl FfiEngine {
             BibSnaEngine::new()
                 .export_graph(&graph, fmt)
                 .map_err(map_core_error)
+        })
+    }
+
+    /// Render a PNG at an explicit DPI and return owned PNG bytes.
+    ///
+    /// `clusters_json` is an optional JSON array aligned with `graph.nodes`.
+    /// `None` gives every node the renderer's default cluster (one community).
+    /// The core facade's default PNG options are used: 960x720 logical pixels
+    /// at 96 DPI with a white background. Output is limited to 64 MiB.
+    pub fn render_map_png_dpi(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        clusters_json: Option<String>,
+        dpi: f64,
+    ) -> Result<Vec<u8>, FfiError> {
+        guard(|| {
+            render_map_png_dpi_impl(
+                graph_json,
+                positions_json,
+                clusters_json,
+                dpi,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `render_map_png_dpi`.
+    ///
+    /// The token is checked before rendering and again after rendering. There
+    /// is no per-tile progress callback; the operation is treated as short.
+    pub fn render_map_png_dpi_cancellable(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        clusters_json: Option<String>,
+        dpi: f64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<Vec<u8>, FfiError> {
+        guard(|| {
+            render_map_png_dpi_impl(graph_json, positions_json, clusters_json, dpi, &token.token)
         })
     }
 
@@ -485,6 +1070,7 @@ impl FfiEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bibsna_core::OpenAlexFetchOutcome;
     use bibsna_model::{GraphBuilder, GraphEdge, PaperRecord};
 
     fn tiny_graph_json() -> String {
@@ -541,6 +1127,138 @@ mod tests {
         // Rust struct serialization inside the core crates).
         assert!(density.get("name").is_none());
         assert!(density.get("note").is_some());
+    }
+
+    #[test]
+    fn ego_and_path_json_envelopes_support_cancellation() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let ego_text = engine.ego_network_json(&graph, "a", 0).expect("ego JSON");
+        let ego: serde_json::Value = serde_json::from_str(&ego_text).expect("ego document");
+        assert_eq!(ego["nodes"].as_array().map(Vec::len), Some(1));
+        assert_eq!(ego["edges"].as_array().map(Vec::len), Some(0));
+        assert_eq!(ego["directed"], false);
+
+        let path_text = engine
+            .shortest_path_json(&graph, "a", "c", false)
+            .expect("path JSON");
+        let path: serde_json::Value = serde_json::from_str(&path_text).expect("path document");
+        assert_eq!(path["reachable"], true);
+        assert_eq!(path["node_ids"], serde_json::json!(["a", "c"]));
+        assert_eq!(path["hops"], 1);
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine
+            .ego_network_json_cancellable(&graph, "a", 1, std::sync::Arc::clone(&token))
+            .expect_err("pre-cancelled FFI traversal");
+        assert!(matches!(cancelled, FfiError::Cancelled));
+        let cancelled = engine
+            .shortest_path_json_cancellable(&graph, "a", "c", false, std::sync::Arc::clone(&token))
+            .expect_err("pre-cancelled FFI path");
+        assert!(matches!(cancelled, FfiError::Cancelled));
+    }
+
+    #[test]
+    fn statistics_and_leiden_json_envelopes_are_structured() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let themes_text = engine
+            .callon_themes_json(&graph, "[0, 0, 1]")
+            .expect("Callon JSON");
+        let themes: serde_json::Value =
+            serde_json::from_str(&themes_text).expect("Callon document");
+        assert_eq!(themes.as_array().map(Vec::len), Some(2));
+
+        let bursts_text = engine
+            .detect_bursts_json("[2000, 2001, 2002]", "[1, 8, 1]", 3.0, 1.0)
+            .expect("burst JSON");
+        let bursts: serde_json::Value = serde_json::from_str(&bursts_text).expect("burst document");
+        assert!(bursts.is_array());
+
+        let trends_text = engine
+            .trend_topics_json("[[\"ai\", [2023, 2024]], [\"old\", [2000]]]", 2024, 1, 1)
+            .expect("trend JSON");
+        let trends: serde_json::Value = serde_json::from_str(&trends_text).expect("trend document");
+        assert_eq!(trends[0]["term"], "ai");
+
+        let communities_text = engine.leiden_json(&graph, 1.0, 42).expect("Leiden JSON");
+        let communities: serde_json::Value =
+            serde_json::from_str(&communities_text).expect("Leiden document");
+        assert_eq!(communities["assignment"].as_array().map(Vec::len), Some(3));
+        assert!(communities.get("modularity").is_some());
+        assert!(communities.get("iterations").is_some());
+
+        let invalid = engine
+            .callon_themes_json(&graph, "[0]")
+            .expect_err("misaligned assignment");
+        assert!(matches!(invalid, FfiError::InvalidInput(_)));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine
+            .detect_bursts_json_cancellable(
+                "[2000, 2001]",
+                "[1, 1]",
+                2.0,
+                1.0,
+                std::sync::Arc::clone(&token),
+            )
+            .expect_err("pre-cancelled statistics FFI");
+        assert!(matches!(cancelled, FfiError::Cancelled));
+    }
+
+    #[test]
+    fn openalex_json_envelopes_and_cancellation_are_structured() {
+        let engine = FfiEngine::new(1);
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let api_key = Some("test-only-secret".to_string());
+
+        let cancelled = engine.validate_oql_json_cancellable(
+            "select id",
+            api_key.clone(),
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.execute_oql_json_cancellable(
+            "select id",
+            10,
+            None,
+            api_key.clone(),
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.search_works_json_cancellable(
+            None,
+            None,
+            10,
+            1,
+            api_key,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+
+        // No live request is needed for the zero-record envelope or for
+        // serializing a representative fetched outcome.
+        let empty = engine
+            .search_works_json(None, None, 10, 0, None)
+            .expect("empty OpenAlex search JSON");
+        let empty: serde_json::Value = serde_json::from_str(&empty).expect("empty document");
+        assert_eq!(empty["pages_fetched"], 0);
+        assert!(empty["records"].is_array());
+
+        let outcome = OpenAlexFetchOutcome {
+            records: vec![PaperRecord::new("p1")],
+            partial: true,
+            pages_fetched: 1,
+            total_count: Some(1),
+        };
+        let text = to_json(&outcome).expect("OpenAlex outcome JSON");
+        let document: serde_json::Value = serde_json::from_str(&text).expect("outcome document");
+        assert_eq!(document["records"][0]["id"], "p1");
+        assert_eq!(document["partial"], true);
+        assert!(document.get("api_key").is_none());
     }
 
     #[test]
@@ -748,6 +1466,116 @@ mod tests {
             .expect_err("blank node ID must fail");
         assert!(matches!(&error, FfiError::InvalidInput(_)));
         assert!(error.to_string().contains("empty"));
+    }
+
+    #[test]
+    fn render_map_png_dpi_returns_byte_payload() {
+        let engine = FfiEngine::new(1);
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let bytes = engine
+            .render_map_png_dpi(
+                &tiny_graph_json(),
+                &positions,
+                Some("[0, 1, 1]".to_string()),
+                300.0,
+            )
+            .expect("PNG byte payload");
+        assert!(bytes.len() >= 8);
+        assert_eq!(&bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        let ihdr = bytes
+            .windows(4)
+            .position(|window| window == b"IHDR")
+            .expect("IHDR chunk");
+        let width = u32::from_be_bytes(bytes[ihdr + 4..ihdr + 8].try_into().expect("width"));
+        let height = u32::from_be_bytes(bytes[ihdr + 8..ihdr + 12].try_into().expect("height"));
+        assert_eq!((width, height), (3000, 2250));
+        let phys = bytes
+            .windows(4)
+            .position(|window| window == b"pHYs")
+            .expect("pHYs chunk");
+        let data = &bytes[phys + 4..phys + 13];
+        assert_eq!(
+            u32::from_be_bytes(data[0..4].try_into().expect("x ppm")),
+            11_811
+        );
+        assert_eq!(data[8], 1);
+    }
+
+    #[test]
+    fn render_map_png_dpi_none_clusters_matches_zero_cluster() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let default_bytes = engine
+            .render_map_png_dpi(&graph, &positions, None, 96.0)
+            .expect("default cluster PNG");
+        let zero_bytes = engine
+            .render_map_png_dpi(&graph, &positions, Some("[0, 0, 0]".to_string()), 96.0)
+            .expect("zero cluster PNG");
+        assert_eq!(default_bytes, zero_bytes);
+    }
+
+    #[test]
+    fn render_map_png_dpi_cancellable_preserves_bytes_and_checks_token() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let expected = engine
+            .render_map_png_dpi(&graph, &positions, None, 96.0)
+            .expect("legacy additive PNG");
+        let actual = engine
+            .render_map_png_dpi_cancellable(
+                &graph,
+                &positions,
+                None,
+                96.0,
+                FfiCancellationToken::new(),
+            )
+            .expect("cancellable PNG");
+        assert_eq!(expected, actual);
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.render_map_png_dpi_cancellable(
+            &graph,
+            &positions,
+            None,
+            96.0,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn render_map_png_dpi_rejects_invalid_input_and_enforces_byte_limit() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let error = engine
+            .render_map_png_dpi(&graph, "not JSON", None, 300.0)
+            .expect_err("malformed positions must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_map_png_dpi(&graph, &positions, None, 0.0)
+            .expect_err("zero DPI must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_map_png_dpi(&graph, &positions, Some("not JSON".to_string()), 96.0)
+            .expect_err("malformed clusters must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_map_png_dpi(&graph, &positions, Some("[0]".to_string()), 96.0)
+            .expect_err("misaligned clusters must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        assert!(check_png_byte_len(MAX_PNG_BYTE_PAYLOAD_BYTES).is_ok());
+        assert!(matches!(
+            check_png_byte_len(MAX_PNG_BYTE_PAYLOAD_BYTES + 1),
+            Err(FfiError::InvalidInput(_))
+        ));
     }
 
     #[test]

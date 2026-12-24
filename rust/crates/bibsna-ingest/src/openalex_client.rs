@@ -22,13 +22,15 @@ use bibsna_model::text::normalize_openalex_id;
 use bibsna_model::{
     emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent, ResourceLimits,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::fmt;
 use std::time::Duration;
 
 /// Client configuration. The API key is optional; without it only the first
 /// cursor page is retrievable (OpenAlex policy).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct OpenAlexConfig {
     pub base_url: String,
     pub api_key: Option<String>,
@@ -37,6 +39,22 @@ pub struct OpenAlexConfig {
     pub max_retries: u32,
     pub user_agent: String,
     pub max_pages: usize,
+}
+
+impl fmt::Debug for OpenAlexConfig {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let api_key = self.api_key.as_ref().map(|_| "[redacted]");
+        formatter
+            .debug_struct("OpenAlexConfig")
+            .field("base_url", &self.base_url)
+            .field("api_key", &api_key)
+            .field("timeout_secs", &self.timeout_secs)
+            .field("max_response_bytes", &self.max_response_bytes)
+            .field("max_retries", &self.max_retries)
+            .field("user_agent", &self.user_agent)
+            .field("max_pages", &self.max_pages)
+            .finish()
+    }
 }
 
 impl Default for OpenAlexConfig {
@@ -54,7 +72,7 @@ impl Default for OpenAlexConfig {
 }
 
 /// Outcome of a paginated works fetch.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenAlexFetchOutcome {
     pub records: Vec<PaperRecord>,
     /// True when the server reported a timeout/partial result on any page.
@@ -252,10 +270,14 @@ impl OpenAlexClient {
     fn fetch_page(
         &self,
         path_and_query: &str,
+        limits: &ResourceLimits,
         token: &CancellationToken,
     ) -> Result<(Value, OpenAlexPageMeta)> {
         let url = self.build_url(path_and_query)?;
         let text = self.get_text(&url, token)?;
+        if u64::try_from(text.len()).unwrap_or(u64::MAX) > limits.max_http_response_bytes {
+            return Err(IngestError::ResponseTooLarge);
+        }
         let value: Value =
             serde_json::from_str(&text).map_err(|e| IngestError::Json(e.to_string()))?;
         let meta = OpenAlexPageMeta {
@@ -294,6 +316,21 @@ impl OpenAlexClient {
         token: &CancellationToken,
         progress: &Option<ProgressCallback>,
     ) -> Result<OpenAlexFetchOutcome> {
+        token.check()?;
+        limits.ensure_record_count(max_records)?;
+        if max_records == 0 || self.config.max_pages == 0 || limits.max_pagination_pages == 0 {
+            emit_progress(
+                progress,
+                ProgressEvent::new("openalex-search", "fetch", 1.0, "no pages requested")
+                    .with_counts(0, 0),
+            );
+            return Ok(OpenAlexFetchOutcome {
+                records: Vec::new(),
+                partial: false,
+                pages_fetched: 0,
+                total_count: None,
+            });
+        }
         let per_page = per_page.clamp(1, 100);
         let mut cursor = "*".to_string();
         let mut records: Vec<PaperRecord> = Vec::new();
@@ -314,7 +351,7 @@ impl OpenAlexClient {
             if let Some(f) = filter {
                 query.push_str(&format!("&filter={}", percent_encode(f)));
             }
-            let (value, meta) = self.fetch_page(&format!("/works?{query}"), token)?;
+            let (value, meta) = self.fetch_page(&format!("/works?{query}"), limits, token)?;
             pages += 1;
             if meta.timed_out {
                 partial = true;
@@ -385,7 +422,7 @@ impl OpenAlexClient {
         let id = normalize_openalex_id(openalex_id).ok_or_else(|| {
             IngestError::InvalidInput(format!("invalid OpenAlex id: {openalex_id}"))
         })?;
-        let (value, _meta) = self.fetch_page(&format!("/works/{id}"), token)?;
+        let (value, _meta) = self.fetch_page(&format!("/works/{id}"), limits, token)?;
         crate::openalex_parse::parse_openalex_work(&value, limits)
     }
 
@@ -415,9 +452,13 @@ impl OpenAlexClient {
         let url = self.build_url(&path)?;
         let body = serde_json::json!({ "oql": query });
         let text = self.request_text("POST", &url, Some(&body), token)?;
+        if u64::try_from(text.len()).unwrap_or(u64::MAX) > limits.max_http_response_bytes {
+            return Err(IngestError::ResponseTooLarge);
+        }
         let value: Value =
             serde_json::from_str(&text).map_err(|e| IngestError::Json(e.to_string()))?;
         let (records, meta, _skipped) = parse_openalex_page(&value, limits)?;
+        limits.ensure_record_count(records.len())?;
         Ok(OpenAlexFetchOutcome {
             partial: meta.timed_out,
             records,
@@ -452,5 +493,56 @@ mod tests {
         let client = OpenAlexClient::without_key();
         let url = client.build_url("/works?per_page=10").expect("url");
         assert!(url.starts_with("https://api.openalex.org/works"));
+    }
+
+    #[test]
+    fn api_key_is_redacted_from_debug_output() {
+        let config = OpenAlexConfig {
+            api_key: Some("test-only-secret".to_string()),
+            ..OpenAlexConfig::default()
+        };
+        let debug = format!("{config:?}");
+        assert!(!debug.contains("test-only-secret"));
+        assert!(debug.contains("[redacted]"));
+    }
+
+    #[test]
+    fn fetch_outcome_has_a_neutral_json_envelope() {
+        let outcome = OpenAlexFetchOutcome {
+            records: Vec::new(),
+            partial: true,
+            pages_fetched: 2,
+            total_count: Some(3),
+        };
+        let value = serde_json::to_value(&outcome).expect("outcome JSON");
+        assert_eq!(value["partial"], true);
+        assert_eq!(value["pages_fetched"], 2);
+        assert_eq!(value["total_count"], 3);
+        assert!(value.get("api_key").is_none());
+    }
+
+    #[test]
+    fn zero_record_search_returns_without_network_access() {
+        let outcome = OpenAlexClient::without_key()
+            .search_works(
+                None,
+                None,
+                10,
+                0,
+                &ResourceLimits::default(),
+                &CancellationToken::new(),
+                &None,
+            )
+            .expect("empty search");
+        assert!(outcome.records.is_empty());
+        assert_eq!(outcome.pages_fetched, 0);
+        assert!(!outcome.partial);
+
+        let token = CancellationToken::new();
+        token.cancel();
+        let error = OpenAlexClient::without_key()
+            .search_works(None, None, 10, 0, &ResourceLimits::default(), &token, &None)
+            .expect_err("cancelled empty search");
+        assert!(matches!(error, IngestError::Cancelled));
     }
 }

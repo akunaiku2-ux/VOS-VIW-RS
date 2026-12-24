@@ -13,9 +13,9 @@ pub mod graph_idx;
 pub mod layouts;
 pub mod metrics;
 
-pub use community::{leiden, louvain, Communities};
+pub use community::{leiden, leiden_with_progress, louvain, Communities};
 pub use error::{AlgoError, Result};
-pub use graph_idx::IndexedGraph;
+pub use graph_idx::{IndexedGraph, TraversalResult};
 pub use layouts::{
     force_atlas2, fruchterman_reingold, vos_mapping, ForceAtlas2Params, Layout, LayoutParams,
     VosParams,

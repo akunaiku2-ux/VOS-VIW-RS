@@ -4,11 +4,14 @@
 
 use crate::error::{CoreError, Result};
 use bibsna_algo::{
-    betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
-    vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
-    Layout, LayoutParams, VosParams,
+    betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics,
+    leiden_with_progress, louvain, vos_mapping, BetweennessParams, Communities, DegreeKind,
+    ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
 };
-use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
+use bibsna_ingest::{
+    DedupAuditEntry, DedupConfig, ImportReport, OpenAlexClient, OpenAlexConfig,
+    OpenAlexFetchOutcome,
+};
 use bibsna_model::{
     CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord, ProgressCallback,
     ResourceLimits, Rng,
@@ -23,7 +26,11 @@ use bibsna_render::{
     export_graph, render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat,
     PdfOptions, PngOptions, SvgOptions,
 };
-use bibsna_stats::{BradfordResult, LotkaResult, PublicationIndices};
+use bibsna_stats::{
+    callon_themes as compute_callon_themes, detect_bursts as compute_bursts,
+    trend_topics as rank_trend_topics, BradfordResult, Burst, LotkaResult, PublicationIndices,
+    ThemeMetrics, TrendTopic,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -102,6 +109,75 @@ pub struct DedupOutcome {
 pub struct GraphImportOutcome {
     pub graph: Graph,
     pub warnings: Vec<String>,
+}
+
+/// Node and edge membership in an ego network, using graph insertion order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoNetwork {
+    /// Hop distance from the seed; the seed has hop zero.
+    pub nodes: Vec<EgoNode>,
+    pub edges: Vec<EgoEdge>,
+    pub directed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoNode {
+    pub index: usize,
+    pub id: String,
+    pub label: String,
+    pub hops: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoEdge {
+    pub source: usize,
+    pub target: usize,
+}
+
+/// A shortest path between two node IDs. A disconnected destination is a
+/// successful query with `reachable=false`, not an algorithmic failure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShortestPath {
+    pub source: String,
+    pub target: String,
+    pub reachable: bool,
+    pub weighted: bool,
+    pub distance: Option<f64>,
+    pub hops: Option<usize>,
+    /// Node indices in traversal order, including both endpoints.
+    pub path: Vec<usize>,
+    pub node_ids: Vec<String>,
+}
+
+fn reconstruct_shortest_path(
+    source: usize,
+    target: usize,
+    predecessors: &[Option<usize>],
+) -> Option<Vec<usize>> {
+    let mut path = vec![target];
+    let mut current = target;
+    while current != source {
+        current = predecessors.get(current).copied().flatten()?;
+        path.push(current);
+        if path.len() > predecessors.len() + 1 {
+            return None;
+        }
+    }
+    path.reverse();
+    Some(path)
+}
+
+fn emit_boundary_progress(
+    progress: &Option<ProgressCallback>,
+    job_id: &str,
+    stage: &str,
+    fraction: f64,
+    message: &str,
+) {
+    bibsna_model::emit_progress(
+        progress,
+        bibsna_model::ProgressEvent::new(job_id, stage, fraction, message),
+    );
 }
 
 /// Options for [`BibSnaEngine::analyze_graph`].
@@ -228,6 +304,21 @@ impl BibSnaEngine {
     /// Engine resource limits.
     pub fn limits(&self) -> &ResourceLimits {
         &self.limits
+    }
+
+    /// Build a short-lived OpenAlex client without retaining the UI-provided
+    /// API key in the engine. Resource limits come from this engine.
+    fn openalex_client(&self, api_key: Option<&str>) -> OpenAlexClient {
+        let config = OpenAlexConfig {
+            api_key: api_key
+                .filter(|key| !key.trim().is_empty())
+                .map(str::to_owned),
+            max_response_bytes: usize::try_from(self.limits.max_http_response_bytes)
+                .unwrap_or(usize::MAX),
+            max_pages: self.limits.max_pagination_pages,
+            ..OpenAlexConfig::default()
+        };
+        OpenAlexClient::new(config)
     }
 
     /// Crate/engine version string.
@@ -550,6 +641,278 @@ impl BibSnaEngine {
             betweenness,
             closeness,
         })
+    }
+
+    /// Breadth-first ego network within `max_hops` edges of `seed_id`.
+    ///
+    /// Directed graphs follow outgoing edges; undirected graphs follow both
+    /// directions. The result always includes the seed and is an induced
+    /// subgraph: original edges are retained when both endpoints are selected.
+    /// Progress reports visited nodes; cancellation is checked between nodes.
+    pub fn ego_network(
+        &self,
+        graph: &Graph,
+        seed_id: &str,
+        max_hops: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<EgoNetwork> {
+        let idx = IndexedGraph::build(graph)?;
+        let source = IndexedGraph::index_of(graph, seed_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown seed node: {seed_id}")))?;
+        let adjacency = if idx.directed {
+            &idx.out_adj
+        } else {
+            &idx.und_adj
+        };
+        let distances =
+            IndexedGraph::bfs_tree_cancellable(adjacency, source, Some(max_hops), token, progress)?
+                .0;
+        let mut selected = vec![false; idx.n];
+        for (index, distance) in distances.iter().enumerate() {
+            if let Some(hops) = distance {
+                selected[index] = *hops <= max_hops;
+            }
+        }
+        token.check()?;
+        let nodes = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| selected[*index])
+            .map(|(index, node)| EgoNode {
+                index,
+                id: node.id.clone(),
+                label: node.label.clone(),
+                hops: distances[index].unwrap_or(0),
+            })
+            .collect();
+        let mut edges = Vec::new();
+        for &(source, target, _) in &idx.edges {
+            if selected[source] && selected[target] {
+                edges.push(EgoEdge { source, target });
+            }
+        }
+        Ok(EgoNetwork {
+            nodes,
+            edges,
+            directed: idx.directed,
+        })
+    }
+
+    /// Shortest path using unweighted hops (`weighted=false`) or edge costs
+    /// (`weighted=true`). Directed graphs follow outgoing edges; undirected
+    /// graphs follow both directions. Weighted traversal rejects negative edges.
+    pub fn shortest_path(
+        &self,
+        graph: &Graph,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<ShortestPath> {
+        let idx = IndexedGraph::build(graph)?;
+        let source = IndexedGraph::index_of(graph, source_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown source node: {source_id}")))?;
+        let target = IndexedGraph::index_of(graph, target_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown target node: {target_id}")))?;
+        let adjacency = if idx.directed {
+            &idx.out_adj
+        } else {
+            &idx.und_adj
+        };
+        let (distance, hops, path) = if weighted {
+            if idx.edges.iter().any(|&(_, _, weight)| weight < 0.0) {
+                return Err(CoreError::InvalidInput(
+                    "weighted shortest path requires non-negative weights".to_string(),
+                ));
+            }
+            let (distances, predecessors) =
+                IndexedGraph::dijkstra_cancellable(adjacency, source, token, progress)?;
+            let distance = distances[target];
+            let path = if distance.is_some() {
+                reconstruct_shortest_path(source, target, &predecessors).ok_or_else(|| {
+                    CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(
+                        "invalid shortest-path predecessor chain".to_string(),
+                    ))
+                })?
+            } else {
+                Vec::new()
+            };
+            let hops = distance.map(|_| path.len().saturating_sub(1));
+            (distance, hops, path)
+        } else {
+            let (distances, predecessors) =
+                IndexedGraph::bfs_tree_cancellable(adjacency, source, None, token, progress)?;
+            let hops = distances[target];
+            let path = if hops.is_some() {
+                reconstruct_shortest_path(source, target, &predecessors).ok_or_else(|| {
+                    CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(
+                        "invalid shortest-path predecessor chain".to_string(),
+                    ))
+                })?
+            } else {
+                Vec::new()
+            };
+            (hops.map(|value| value as f64), hops, path)
+        };
+        token.check()?;
+        let reachable = distance.is_some();
+        let node_ids = path
+            .iter()
+            .map(|&index| graph.nodes[index].id.clone())
+            .collect();
+        Ok(ShortestPath {
+            source: graph.nodes[source].id.clone(),
+            target: graph.nodes[target].id.clone(),
+            reachable,
+            weighted,
+            distance,
+            hops,
+            path,
+            node_ids,
+        })
+    }
+
+    /// Compute Callon centrality, density, and quadrants for a clustered graph.
+    /// `assignment` must align with `graph.nodes`. The statistics primitive is
+    /// synchronous, so progress and cancellation are checked at its boundaries.
+    pub fn callon_themes(
+        &self,
+        graph: &Graph,
+        assignment: &[u32],
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<ThemeMetrics>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "callon", 0.0, "computing themes");
+        let themes = compute_callon_themes(graph, assignment)?;
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "callon", 1.0, "themes ready");
+        Ok(themes)
+    }
+
+    /// Detect Kleinberg bursts in strictly increasing yearly counts.
+    /// Progress and cancellation are checked at the primitive boundaries.
+    pub fn detect_bursts(
+        &self,
+        years: &[i32],
+        counts: &[u64],
+        scale: f64,
+        gamma: f64,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<Burst>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "bursts", 0.0, "detecting bursts");
+        let bursts = compute_bursts(years, counts, scale, gamma)?;
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "bursts", 1.0, "bursts ready");
+        Ok(bursts)
+    }
+
+    /// Rank trend topics from per-term occurrence years.
+    /// Progress and cancellation are checked at the wrapper boundaries.
+    pub fn trend_topics(
+        &self,
+        term_years: &[(String, Vec<i32>)],
+        corpus_end_year: i32,
+        top_n: usize,
+        min_total: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<TrendTopic>> {
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "trends", 0.0, "ranking topics");
+        let topics = rank_trend_topics(term_years, corpus_end_year, top_n, min_total);
+        token.check()?;
+        emit_boundary_progress(progress, "statistics", "trends", 1.0, "topics ready");
+        Ok(topics)
+    }
+
+    /// Detect communities with the simplified Leiden algorithm.
+    /// Token checkpoints cover node moves and pass/level progress is emitted
+    /// through `ProgressCallback` when supplied.
+    pub fn leiden(
+        &self,
+        graph: &Graph,
+        resolution: f64,
+        seed: u64,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Communities> {
+        let communities = leiden_with_progress(graph, resolution, seed, token, progress)?;
+        Ok(communities)
+    }
+
+    /// Validate an OpenAlex OQL query through the free validation endpoint.
+    /// The optional UI-provided API key is used only for this call's HTTP
+    /// header and is never retained by the engine.
+    pub fn validate_oql(
+        &self,
+        query: &str,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+    ) -> Result<String> {
+        token.check()?;
+        Ok(self.openalex_client(api_key).validate_oql(query, token)?)
+    }
+
+    /// Execute one OpenAlex OQL page. The returned paper list includes
+    /// `partial`, page count, and total count metadata. Progress is emitted at
+    /// the request boundaries; cursor continuation is a separate call.
+    #[allow(clippy::too_many_arguments)]
+    pub fn execute_oql(
+        &self,
+        query: &str,
+        per_page: usize,
+        cursor: Option<&str>,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<OpenAlexFetchOutcome> {
+        token.check()?;
+        emit_boundary_progress(progress, "openalex-oql", "execute", 0.0, "executing query");
+        let outcome = self.openalex_client(api_key).execute_oql(
+            query,
+            per_page,
+            cursor,
+            &self.limits,
+            token,
+        )?;
+        token.check()?;
+        emit_boundary_progress(progress, "openalex-oql", "execute", 1.0, "query complete");
+        Ok(outcome)
+    }
+
+    /// Search OpenAlex works with cursor pagination. `max_records` is checked
+    /// against the engine's record limit; progress is reported after each
+    /// fetched page and cancellation is checked between requests.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works(
+        &self,
+        search: Option<&str>,
+        filter: Option<&str>,
+        per_page: usize,
+        max_records: usize,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<OpenAlexFetchOutcome> {
+        token.check()?;
+        self.limits.ensure_record_count(max_records)?;
+        let outcome = self.openalex_client(api_key).search_works(
+            search,
+            filter,
+            per_page,
+            max_records,
+            &self.limits,
+            token,
+            progress,
+        )?;
+        token.check()?;
+        Ok(outcome)
     }
 
     /// Indices (in graph order) of nodes inside `bounds`.
@@ -925,6 +1288,24 @@ mod tests {
         p
     }
 
+    fn path_test_graph() -> Graph {
+        let mut builder = GraphBuilder::new(false);
+        for id in ["a", "b", "c", "d", "isolated"] {
+            builder.add_node(id, id);
+        }
+        for (source, target, weight) in [
+            ("a", "b", 5.0),
+            ("a", "c", 1.0),
+            ("c", "b", 1.0),
+            ("c", "d", 1.0),
+        ] {
+            builder
+                .add_edge(GraphEdge::new(source, target, weight))
+                .expect("valid test edge");
+        }
+        builder.build()
+    }
+
     #[test]
     fn self_check_passes() {
         let engine = BibSnaEngine::new();
@@ -1072,6 +1453,219 @@ mod tests {
         ] {
             assert!(bare_json.get(key).is_some(), "missing paper field {key}");
         }
+    }
+
+    #[test]
+    fn ego_network_and_shortest_path_are_deterministic() {
+        let engine = BibSnaEngine::new();
+        let graph = path_test_graph();
+        let token = CancellationToken::new();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(
+            Vec::<bibsna_model::ProgressEvent>::new(),
+        ));
+        let sink = std::sync::Arc::clone(&events);
+        let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
+            if let Ok(mut events) = sink.lock() {
+                events.push(event);
+            }
+        }));
+        let ego = engine
+            .ego_network(&graph, "a", 1, &token, &progress)
+            .expect("ego network");
+        assert_eq!(
+            ego.nodes
+                .iter()
+                .map(|node| node.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "b", "c"]
+        );
+        assert_eq!(ego.edges.len(), 3, "induced edges include c-b");
+        assert!(!events.lock().expect("progress lock").is_empty());
+
+        let unweighted = engine
+            .shortest_path(&graph, "a", "d", false, &token, &None)
+            .expect("unweighted path");
+        assert!(unweighted.reachable);
+        assert_eq!(unweighted.node_ids, vec!["a", "c", "d"]);
+        assert_eq!(unweighted.hops, Some(2));
+        assert_eq!(unweighted.distance, Some(2.0));
+
+        let weighted = engine
+            .shortest_path(&graph, "a", "b", true, &token, &None)
+            .expect("weighted path");
+        assert_eq!(weighted.node_ids, vec!["a", "c", "b"]);
+        assert_eq!(weighted.distance, Some(2.0));
+        assert_eq!(weighted.hops, Some(2));
+
+        let disconnected = engine
+            .shortest_path(&graph, "a", "isolated", false, &token, &None)
+            .expect("disconnected query is not an error");
+        assert!(!disconnected.reachable);
+        assert!(disconnected.path.is_empty());
+        assert_eq!(disconnected.distance, None);
+
+        let mut directed_builder = GraphBuilder::new(true);
+        for id in ["a", "b"] {
+            directed_builder.add_node(id, id);
+        }
+        directed_builder
+            .add_edge(GraphEdge::new("a", "b", 1.0))
+            .expect("directed edge");
+        let directed = directed_builder.build();
+        let reverse = engine
+            .shortest_path(&directed, "b", "a", false, &token, &None)
+            .expect("directed disconnected query");
+        assert!(!reverse.reachable);
+        let directed_ego = engine
+            .ego_network(&directed, "b", 3, &token, &None)
+            .expect("directed ego");
+        assert_eq!(directed_ego.nodes.len(), 1);
+
+        token.cancel();
+        let cancelled = engine
+            .ego_network(&graph, "a", 1, &token, &None)
+            .expect_err("pre-cancelled traversal");
+        assert!(matches!(
+            cancelled,
+            CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn statistics_and_leiden_facade_cover_results_and_cancellation() {
+        let engine = BibSnaEngine::new();
+        let graph = path_test_graph();
+        let token = CancellationToken::new();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(
+            Vec::<bibsna_model::ProgressEvent>::new(),
+        ));
+        let sink = std::sync::Arc::clone(&events);
+        let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
+            if let Ok(mut events) = sink.lock() {
+                events.push(event);
+            }
+        }));
+
+        let themes = engine
+            .callon_themes(&graph, &[0, 0, 0, 1, 1], &token, &progress)
+            .expect("Callon themes");
+        assert_eq!(themes.len(), 2);
+
+        let years: Vec<i32> = (2000..=2019).collect();
+        let mut counts = vec![1u64; 20];
+        counts[15] = 8;
+        counts[16] = 9;
+        counts[17] = 7;
+        let bursts = engine
+            .detect_bursts(&years, &counts, 3.0, 1.0, &token, &None)
+            .expect("burst detection");
+        assert_eq!(bursts.len(), 1);
+        assert_eq!(bursts[0].start_year, 2015);
+
+        let term_years = vec![
+            ("ai".to_string(), vec![2022, 2023, 2024]),
+            ("old".to_string(), vec![2000]),
+        ];
+        let topics = engine
+            .trend_topics(&term_years, 2024, 1, 1, &token, &None)
+            .expect("trend topics");
+        assert_eq!(topics.len(), 1);
+        assert_eq!(topics[0].term, "ai");
+
+        let mut community_builder = GraphBuilder::new(false);
+        for id in ["a", "b", "c", "d", "e", "f"] {
+            community_builder.add_node(id, id);
+        }
+        for (source, target, weight) in [
+            ("a", "b", 1.0),
+            ("b", "c", 1.0),
+            ("c", "a", 1.0),
+            ("d", "e", 1.0),
+            ("e", "f", 1.0),
+            ("f", "d", 1.0),
+            ("c", "d", 0.05),
+        ] {
+            community_builder
+                .add_edge(GraphEdge::new(source, target, weight))
+                .expect("community edge");
+        }
+        let community_graph = community_builder.build();
+        let progress_before_leiden = events.lock().expect("progress lock").len();
+        let communities = engine
+            .leiden(&community_graph, 1.0, 42, &token, &progress)
+            .expect("Leiden communities");
+        assert_eq!(communities.assignment.len(), 6);
+        assert!(events.lock().expect("progress lock").len() > progress_before_leiden);
+
+        token.cancel();
+        let cancelled = engine
+            .callon_themes(&graph, &[0, 0, 0, 1, 1], &token, &None)
+            .expect_err("pre-cancelled statistics");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .leiden(&community_graph, 1.0, 42, &token, &None)
+            .expect_err("pre-cancelled Leiden");
+        assert!(matches!(
+            cancelled,
+            CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn openalex_facade_methods_cover_cancellation_and_limits() {
+        let engine = BibSnaEngine::new();
+        let token = CancellationToken::new();
+        token.cancel();
+        let api_key = Some("test-only-secret");
+
+        // CI intentionally makes no live OpenAlex request. Each network method
+        // is checked at its cancellation boundary with a UI-provided key.
+        let cancelled = engine
+            .validate_oql("select id", api_key, &token)
+            .expect_err("pre-cancelled OQL validation");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .execute_oql("select id", 10, None, api_key, &token, &None)
+            .expect_err("pre-cancelled OQL execution");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .search_works(None, None, 10, 1, api_key, &token, &None)
+            .expect_err("pre-cancelled OpenAlex search");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+
+        // A zero-record request is a successful offline operation and must not
+        // contact the network. Larger requests than the engine limit fail
+        // structurally instead of being silently truncated.
+        let outcome = engine
+            .search_works(None, None, 10, 0, api_key, &CancellationToken::new(), &None)
+            .expect("zero-record search");
+        assert!(outcome.records.is_empty());
+        assert_eq!(outcome.pages_fetched, 0);
+
+        let limits = ResourceLimits {
+            max_records: 1,
+            ..ResourceLimits::default()
+        };
+        let limited = BibSnaEngine::with_limits(limits);
+        let error = limited
+            .search_works(None, None, 10, 2, None, &CancellationToken::new(), &None)
+            .expect_err("record limit");
+        assert!(matches!(
+            error,
+            CoreError::Model(bibsna_model::ModelError::LimitExceeded(_))
+        ));
     }
 
     #[test]

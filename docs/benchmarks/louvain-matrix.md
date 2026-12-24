@@ -95,11 +95,14 @@ tidak digabungkan menjadi baseline tunggal.
   `b23cb4b`) dengan 36 samples/12 cases; batas annotation dicatat di
   `docs/benchmarks/viewport-query-evidence.md`. Peak memory, CPU utilization,
   allocation count, latency cancellation untuk operasi selain Louvain,
-  throughput yang dipublikasikan, fixture nyata berskala, dan import skala besar
-  tetap `not-started`. Benchmark renderer export 300–600 DPI telah diverifikasi
-  pada dispatch aktual `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases;
-  detail di `docs/benchmarks/dpi-matrix.md`. Method FFI DPI dan konsumsi UI tetap
-  terbuka. Detail viewport node-filter ada di `docs/benchmarks/viewport-matrix.md`.
+  throughput yang dipublikasikan, fixture nyata berskala, dan benchmark import
+  format lain tetap `not-started`.
+  Import RIS sintetis 20.000 record telah diverifikasi pada dispatch aktual
+  `51658588958` (head `0d0e5a9`); detail di `docs/benchmarks/import-matrix.md`.
+  Benchmark renderer export 300–600 DPI telah diverifikasi pada dispatch aktual
+  `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases;
+  detail di `docs/benchmarks/dpi-matrix.md`. Boundary FFI DPI byte payload aditif
+  ditambahkan melalui ADR-0021; konsumsi UI tetap terbuka. Detail viewport node-filter ada di `docs/benchmarks/viewport-matrix.md`.
 - Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Satu runner tidak menjadi baseline

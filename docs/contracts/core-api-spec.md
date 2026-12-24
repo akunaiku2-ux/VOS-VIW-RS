@@ -1,8 +1,9 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.2.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.4.0
 
-Versi kontrak pada branch ini: **1.2.0**. Tag `core-ready-v1.0.0` tetap menjadi
-baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019), dan
-export JSON netral (ADR-0020) bersifat aditif dan belum merupakan tag rilis baru.
+Versi kontrak pada branch ini: **1.4.0**. Tag `core-ready-v1.0.0` tetap menjadi
+baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
+export JSON netral (ADR-0020), dan OpenAlex facade/FFI (ADR-0011) bersifat
+aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -93,6 +94,14 @@ android_mode: bool }`. Android mode membatasi pool ≤ 4 thread.
   `Authorization: Bearer` (tidak pernah di URL/log/export). Hasil parsial
   (`meta.timed_out`) ditandai `partial=true`, bukan sukses penuh.
   Rekonstruksi abstrak dari `abstract_inverted_index` berdasarkan posisi.
+- Facade aditif kontrak `1.4.0` menyediakan `BibSnaEngine::validate_oql`,
+  `execute_oql`, dan `search_works`. Kunci API opsional diterima eksplisit per
+  panggilan sebagai `api_key: Option<&str>` dari UI; client bersifat short-lived,
+  engine tidak menyimpan key, dan key hanya dikirim melalui header
+  `Authorization`. `execute_oql` memancarkan progress pada boundary request;
+  `search_works` memancarkan progress setelah setiap halaman dan memeriksa
+  cancellation antarhalaman. Batas record, halaman, dan byte respons memakai
+  `ResourceLimits` engine.
 - SNA: `parse_edge_list_csv`, `parse_node_list_csv` (mapping kolom manual
   opsional), `parse_gml`, `parse_pajek_net`, `parse_gexf`, `parse_graphml`,
   `parse_vosviewer_json`, `parse_vosviewer_map`. Parser XML internal aman
@@ -148,6 +157,15 @@ Brandes + approximate sampling deterministik, PageRank, eigenvector,
 k-core, clustering lokal, structural holes Burt), `ego_network`,
 `shortest_path` (BFS/Dijkstra; konversi strength→distance hanya eksplisit).
 
+Facade aditif kontrak `1.3.0` menyediakan `BibSnaEngine::ego_network` dan
+`BibSnaEngine::shortest_path`. Ego network adalah induced subgraph dalam radius
+`max_hops`; directed graph mengikuti edge outgoing, sedangkan undirected graph
+mengikuti kedua arah. Shortest path memakai BFS untuk hop dan Dijkstra untuk
+cost non-negatif, dengan predecessor indeks terkecil sebagai tie-break. Target
+yang disconnected dikembalikan sebagai `reachable=false`, path kosong, dan distance
+`null`; unknown node adalah `CoreError::InvalidInput`. Traversal memeriksa token
+per node dan mengeluarkan progress melalui `ProgressCallback`.
+
 ## 8. Statistik (bibsna-stats)
 
 `overview`, `annual_production`, `growth_rate`, `average_citations_per_year`,
@@ -156,6 +174,14 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
 `thematic_map` (centrality/density + kuadran), `time_slices`,
 `kleinberg_bursts` (model 2-state terdokumentasi), `Anonymizer`
 (`Actor_001…`, mapping privat opsional terpisah dari export publik).
+
+Facade aditif kontrak `1.3.0` juga mengekspos `callon_themes`, `detect_bursts`,
+`trend_topics`, dan `leiden`. Ketiga operasi statistik memeriksa token sebelum
+dan sesudah primitive serta memancarkan progress boundary; primitive statistik
+yang synchronous tidak diklaim memiliki checkpoint di dalam loop. Leiden
+memeriksa token pada setiap node local-moving dan pass, dengan progress per
+level/pass melalui `ProgressCallback`. Signature `leiden` lama tetap tersedia;
+`leiden_with_progress` adalah entry point aditif pada `bibsna-algo`.
 
 ## 9. Rendering & export (bibsna-render)
 
@@ -178,6 +204,13 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
 - `BibSnaEngine::render_map_with_dpi(..., format, dpi)` menyediakan akses
   aditif melalui facade; saat ini hanya `MapFormat::Png` yang menerima DPI.
   SVG/PDF tetap vektor dan tidak disamarkan sebagai raster DPI.
+- FFI aditif `FfiEngine::render_map_png_dpi(graph_json, positions_json,
+  clusters_json, dpi)` dan varian `render_map_png_dpi_cancellable` mengembalikan
+  owned `Vec<u8>` PNG (Kotlin `ByteArray` pada UniFFI 0.32.2). Cluster bersifat
+  optional JSON array; `None` berarti semua node memakai cluster default yang
+  sama. Method memakai default `PngOptions`, output maksimal 64 MiB, dan varian
+  cancellable memeriksa token sebelum/sesudah render. API legacy dan envelope
+  tidak berubah. Detail dan batas ada di ADR-0021.
 
 ### 9.1 Format JSON netral untuk konsumen eksternal (termasuk AGENT-RESEARCH)
 
@@ -187,7 +220,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.2.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.4.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -319,7 +352,7 @@ Kunci dan aturan dokumen:
   Pemeriksaan ini hanya menginspeksi ID dan tidak mengubah atau mem-trim nilai;
   aturan `Graph::validate` dan API legacy tetap dipertahankan. Dokumen tidak
   membawa field versi; pin pada (`network_snapshot.json`,
-  `contract_version() == "1.2.0"`).
+  `contract_version() == "1.4.0"`).
 
 Pada FFI, JSON malformed atau panjang array yang tidak cocok mengembalikan
 `FfiError::InvalidInput` dengan konteks field/panjang. Metadata snapshot yang
@@ -361,6 +394,35 @@ setelah deserialisasi.
 `multiplier` (float|null), `unknown_source_articles`. `lotka`:
 `exponent`, `entries`, `author_count`. Null berarti tidak terdefinisi
 untuk korpus tersebut, bukan nol.
+
+**Ego/path FFI** — `ego_network_json(graph_json, seed_id, max_hops)` mengembalikan
+`{"nodes": [{"index", "id", "label", "hops"}], "edges": [{"source", "target"}],
+"directed": bool}`. `shortest_path_json(graph_json, source_id, target_id, weighted)`
+mengembalikan `source`, `target`, `reachable`, `weighted`, `distance`, `hops`,
+`path` (indeks), dan `node_ids`. Varian `*_cancellable` menerima token di akhir
+signature dan memiliki envelope yang sama.
+
+**Statistics/Leiden FFI** — `callon_themes_json(graph_json, assignment_json)`
+mengembalikan array `ThemeMetrics` (`cluster`, `terms`, `centrality`, `density`,
+`quadrant`). `detect_bursts_json(years_json, counts_json, scale, gamma)`
+mengembalikan array `Burst`; `trend_topics_json(term_years_json, corpus_end_year,
+top_n, min_total)` mengembalikan array `TrendTopic`. Input term years berbentuk
+`[[term, [year, ...]], ...]`. `leiden_json(graph_json, resolution, seed)`
+mengembalikan `{"assignment": [int], "count": int, "modularity": float,
+"iterations": int}`. Semua method memiliki varian `*_cancellable`; error tetap
+`FfiError`, bukan dokumen JSON error. Boundary sinkron FFI tidak memiliki
+retained UI progress listener.
+
+**OpenAlex FFI** — `validate_oql_json(query, api_key)` mengembalikan verdict
+sebagai JSON string. `execute_oql_json(query, per_page, cursor, api_key)` dan
+`search_works_json(search, filter, per_page, max_records, api_key)` mengembalikan
+`{"records": [paper, ...], "partial": bool, "pages_fetched": int,
+"total_count": int|null}`. Setiap method memiliki varian `*_cancellable` dengan
+token di akhir signature dan envelope yang sama. `api_key` adalah `string|null`
+yang dikirim eksplisit oleh UI per panggilan; core/FFI tidak menyimpannya di
+engine, tidak menuliskannya ke URL/log/export, dan hanya memakainya sebagai
+header `Authorization: Bearer`. Boundary sinkron tidak memiliki retained UI
+progress listener; `ProgressCallback` tetap tersedia pada facade Rust.
 
 **VOSviewer JSON** — `export_graph_text(..., "vos_json")` /
 `GraphExportFormat::VosJson`:
@@ -412,3 +474,12 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
+
+- **1.4.0**: aditif OpenAlex `validate_oql`, `execute_oql`, dan `search_works`
+  pada facade/FFI dengan API key opsional eksplisit per panggilan, cancellation,
+  progress, dan batas `ResourceLimits`. API legacy dan envelope lama tidak berubah.
+- **1.3.0**: aditif ego network, shortest path, Callon themes, burst detection,
+  trend topics, dan Leiden pada facade/FFI. API legacy dan envelope lama tidak
+  berubah. OpenAlex tidak termasuk increment ini dan menyusul pada `1.4.0`.
+- **1.2.0**: export JSON netral dan viewport aditif sebelumnya; **1.1.0**: PNG
+  DPI aditif sebelumnya. Riwayat tersebut tidak mengubah baseline rilis.

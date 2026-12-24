@@ -10,12 +10,13 @@ pub mod error;
 pub mod export;
 pub mod viewport;
 
+pub use bibsna_ingest::OpenAlexFetchOutcome;
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
-    GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind, MapFormat, MemoryEstimate,
-    MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport, ViewportBounds,
-    MIN_SQLITE,
+    EgoEdge, EgoNetwork, EgoNode, GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind,
+    MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind, PaperImportFormat,
+    SelfCheckReport, ShortestPath, ViewportBounds, MIN_SQLITE,
 };
 pub use error::{CoreError, Result};
 pub use export::{
@@ -27,4 +28,4 @@ pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.2.0";
+pub const CONTRACT_VERSION: &str = "1.4.0";

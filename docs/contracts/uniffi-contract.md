@@ -10,7 +10,8 @@ lisensi MPL-2.0). Scaffolding via `uniffi::setup_scaffolding!()` di
 
 - Hanya tipe/fungsi yang dibutuhkan Android. Tidak mengekspos struct internal
   Rust yang belum stabil, generics, borrowed reference ber-lifetime rumit,
-  atau pohon objek graf raksasa (data besar melewati JSON string / file).
+  atau pohon objek graf raksasa. Input data besar tetap melewati JSON string;
+  PNG DPI aditif adalah pengecualian output owned-byte yang diatur ADR-0021.
 - Semua panggilan dibungkus panic boundary: panic di Rust diterjemahkan
   menjadi `FfiError::Panic` (pesan generik, tanpa payload sensitif), bukan
   menjatuhkan proses aplikasi. Validasi input tetap memakai `Result` di core.
@@ -18,9 +19,9 @@ lisensi MPL-2.0). Scaffolding via `uniffi::setup_scaffolding!()` di
   `Cancelled`, `InvalidInput(String)`, `LimitExceeded(String)`,
   `Io(String)`, `Parse(String)`, `Network(String)`, `Database(String)`,
   `Internal(String)`, `Panic`.
-- V1 sinkron. Pekerjaan berat tetap dapat dibatalkan melalui objek token;
-  operasi async UniFFI tidak diekspos pada v1 (keputusan ADR-0012; dapat
-  ditambah non-breaking pada kontrak berikutnya).
+- V1 sinkron. Operasi yang menyediakan varian cancellable dapat dibatalkan
+  melalui objek token; operasi async UniFFI tidak diekspos pada v1 (keputusan
+  ADR-0012; dapat ditambah non-breaking pada kontrak berikutnya).
 
 ## Tipe
 
@@ -41,16 +42,17 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.2.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.4.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
 | `louvain_labels_json(graph_json: String, seed: u64) -> Result<String, FfiError>` | JSON assignment cluster |
 | `viewport_json(graph_json: String, layout_json: String, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<String, FfiError>` | JSON buffer viewport |
 
-JSON di batas FFI adalah keputusan sadar v1: menghindari pohon objek raksasa
-dan perubahan breaking saat internal berubah; buffer numerik biner adalah
-pekerjaan kontrak berikutnya bila benchmark FFI membuktikan kebutuhan.
+JSON di batas FFI adalah keputusan sadar v1 untuk input: menghindari pohon
+objek raksasa dan perubahan breaking saat internal berubah. Output owned-byte
+hanya ditambahkan untuk `render_map_png_dpi` melalui ADR-0021; base64 dan path
+file tidak dipakai untuk method tersebut.
 
 ## Lifecycle listener & event
 
@@ -71,11 +73,16 @@ di perangkat (lihat keterbatasan jujur di README).
 ## Implementasi aktual & ekstensi aditif (2026-12-24)
 
 Contract version bersama dinaikkan ke **1.1.0** pada branch ini untuk ekstensi
-rendering core aditif (ADR-0018). Tidak ada method FFI DPI baru pada increment
-ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`. Export JSON
-netral pada ADR-0020 kemudian menaikkan kontrak secara aditif ke **1.2.0**.
+rendering core aditif (ADR-0018), lalu ke **1.2.0** melalui export JSON netral
+(ADR-0020). `contract_version()` tetap meneruskan nilai dari `bibsna-core`.
 Method `papers_json` dan `network_snapshot_json` baru; seluruh method legacy dan
-envelope-nya tetap dipertahankan.
+envelope-nya tetap dipertahankan. ADR-0021 kemudian menambahkan
+`render_map_png_dpi` dan varian `render_map_png_dpi_cancellable` sebagai API FFI
+aditif dengan output owned bytes, pemeriksaan token sebelum/sesudah render, dan
+batas 64 MiB; kontrak saat ADR-0021 tetap `1.2.0`. Increment ego/path dan
+statistik/Leiden berikutnya menaikkan kontrak aditif ke `1.3.0`; eksposur
+OpenAlex facade/FFI dengan API key eksplisit per panggilan menaikkannya ke
+`1.4.0`.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -91,14 +98,42 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
+| `render_map_png_dpi(graph_json, positions_json, clusters_json, dpi)` | API aditif; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster JSON, default `PngOptions`, maksimal 64 MiB; ADR-0021 |
+| `render_map_png_dpi_cancellable(..., token: Arc<FfiCancellationToken>)` | varian cancellable; token diperiksa sebelum dan sesudah render, tanpa progress per tile |
 | `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
 | `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
 | `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
+| `ego_network_json(graph_json, seed_id, max_hops)` dan `shortest_path_json(...)` | induced ego network dan shortest path sebagai JSON; varian `*_cancellable` menerima token |
+| `callon_themes_json(graph_json, assignment_json)` | array Callon `ThemeMetrics`; varian `*_cancellable` tersedia |
+| `detect_bursts_json(years_json, counts_json, scale, gamma)` | array `Burst`; varian `*_cancellable` tersedia |
+| `trend_topics_json(term_years_json, corpus_end_year, top_n, min_total)` | array `TrendTopic`; input term years `[[term, [year, ...]], ...]`; varian `*_cancellable` tersedia |
+| `leiden_json(graph_json, resolution, seed)` | JSON `assignment`, `count`, `modularity`, `iterations`; varian `*_cancellable` tersedia |
+| `validate_oql_json(query, api_key)` | verdict OQL sebagai JSON string; varian `*_cancellable` tersedia |
+| `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
+| `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
+
+Method kontrak `1.3.0` dan `1.4.0` di atas memakai JSON string untuk input/output dan
+panic boundary yang sama. Ego/path mengembalikan indeks dan ID node; statistik
+mengembalikan array serializable result; Leiden mengembalikan assignment dan
+metrik komunitas. Varian cancellable memeriksa token sebelum/sesudah operasi
+serta meneruskan checkpoint core. Tidak ada retained UI progress listener pada
+boundary sinkron ini; `ProgressCallback` tetap tersedia bagi pemanggil Rust.
+Error input algoritma/statistik baru dipetakan ke `FfiError::InvalidInput`, sedangkan
+mapping error method legacy tidak diubah.
+
+Untuk `render_map_png_dpi` dan varian cancellable-nya, `clusters_json` bersifat
+nullable; `None` berarti semua node memakai cluster default renderer yang sama
+(satu komunitas). Method memakai default `PngOptions` (960×720 logical pixel pada
+96 DPI, background putih) dan mengembalikan owned PNG bytes. Output maksimal
+64 MiB; kelebihan ditolak dengan `FfiError::InvalidInput` sebelum byte
+dikembalikan, bukan dipotong. Varian cancellable memeriksa token sebelum dan
+sesudah render tanpa progress per tile. Batas safe pixel renderer yang sudah ada
+tetap berlaku. Konsumsi UI dan runtime device tetap milestone M4.
 
 Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
 Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output
-lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Kedua method
-baru memakai panic boundary yang sama dengan method FFI lainnya.
+lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Method aditif
+tersebut memakai panic boundary yang sama dengan method FFI lainnya.
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
@@ -114,6 +149,17 @@ Varian error aktual adalah `Cancelled`, `InvalidInput(String)`, `Internal(String
 dan `Panic`. Async UniFFI dan `read_file_fd` tetap deferred. Perbedaan antara
 target dan implementasi ini didokumentasikan supaya tidak menimbulkan klaim
 konsumsi UI yang salah; konsumsi aktual oleh AGENT-UI tetap milestone M4.
+
+OpenAlex `validate_oql`, `execute_oql`, dan `search_works` diekspos pada facade
+dan FFI pada kontrak `1.4.0`. Setiap method FFI menerima `api_key: string|null`
+eksplisit dari UI; core membuat client short-lived, tidak menyimpan key di
+`BibSnaEngine`/`FfiEngine`, dan hanya mengirimnya melalui header
+`Authorization: Bearer`. Key tidak ditulis ke URL, log, cache, atau export;
+`Debug` konfigurasi client menyembunyikan nilainya sebagai `[redacted]`.
+Hasil fetch memakai envelope `records`, `partial`, `pages_fetched`, dan
+`total_count`; varian cancellable memakai token yang sama dan envelope yang
+sama. Panggilan jaringan nyata tidak dijalankan sebagai tes CI; tes offline
+menutup cancellation, batas resource, redaction, dan serialisasi envelope.
 
 ## Target & verifikasi
 
