@@ -4,10 +4,10 @@
 [1m[92m    Checking[0m res-uniffi-bindgen v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-uniffi-bindgen)
 [1m[92m    Checking[0m res-svg v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-svg)
 [1m[92m    Checking[0m res-discovery v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-discovery)
-[1m[92m    Checking[0m res-corpus v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-corpus)
 [1m[92m    Checking[0m res-core v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-core)
+[1m[92m    Checking[0m res-slr v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-slr)
 [1m[92m    Checking[0m res-meta v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-meta)
 [1m[92m    Checking[0m res-ffi v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-ffi)
-[1m[92m    Checking[0m res-slr v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-slr)
 [1m[92m    Checking[0m res-viz-adv v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-viz-adv)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 2.87s
+[1m[92m    Checking[0m res-corpus v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-corpus)
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 3.09s
