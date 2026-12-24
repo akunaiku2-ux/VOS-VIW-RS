@@ -57,8 +57,21 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      # TEMP-DIAG-CLIPPY (remove before merge, master prompt §13.1)
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings > "$GITHUB_WORKSPACE/clippy-out.txt" 2>&1
+          rc=$?
+          tail -c 30000 "$GITHUB_WORKSPACE/clippy-out.txt"
+          exit $rc
+      - name: TEMP upload clippy output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clippy-diag
+          path: clippy-out.txt
+          if-no-files-found: ignore
+      # END TEMP-DIAG-CLIPPY
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
