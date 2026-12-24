@@ -89,8 +89,8 @@ Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions se
 | T2-06 | sebagian | Penghitungan PRISMA dengan persamaan RES-HC-09 dan render SVG 1200×980. PDF (`svg2pdf`) dan PNG (`resvg`) belum: belum masuk lockfile. |
 | T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
 | T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
-| T2-09 | belum | Risk-of-bias plot dan ringkasan (RoB 2 / ROBINS-I / CASP / JBI). |
-| T2-10 | belum | Paket reproduksi ZIP. |
+| T2-09 | diimplementasikan (sebagian) | Template RoB 2 (5 domain) dan ROBINS-I (7 domain), aturan overall sederhana, traffic-light SVG (+/-/×), ringkasan bar SVG. CASP dan JBI belum. Aturan overall perlu ditinjau reviewer terhadap algoritma resmi. |
+| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. |
 
 Deviasi tercatat:
 - `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
@@ -98,3 +98,5 @@ Deviasi tercatat:
 - Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::Field`, bukan sebagai node terpisah.
 
 Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan mengunci `Cargo.lock` (`dc1617f`). Commit ini memicu ulang CI pada HEAD.
+
+Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2 masih belum lengkap: ekspor PDF/PNG untuk T2-06 belum ada.
