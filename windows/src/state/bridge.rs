@@ -8,8 +8,8 @@
 //! ulang di UI.
 
 use bibsna_core::engine::{
-    AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, MapFormat, NetworkKind,
-    PaperImportFormat, SelfCheckReport,
+    AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, LayoutKind, MapFormat,
+    NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
@@ -204,4 +204,32 @@ fn write_then_rename(tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<(
     file.sync_all()?;
     drop(file);
     std::fs::rename(tmp, path)
+}
+
+/// Layout yang ditawarkan Inspector (urutan = indeks radio).
+pub const LAYOUTS: [LayoutKind; 3] = [
+    LayoutKind::Vos,
+    LayoutKind::ForceAtlas2,
+    LayoutKind::FruchtermanReingold,
+];
+
+/// Nama layout untuk tampilan (nama algoritma, bukan terjemahan).
+pub fn layout_label(layout: LayoutKind) -> &'static str {
+    match layout {
+        LayoutKind::Vos => "VOS",
+        LayoutKind::ForceAtlas2 => "ForceAtlas2",
+        LayoutKind::FruchtermanReingold => "Fruchterman–Reingold",
+    }
+}
+
+/// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
+pub fn reanalyze(
+    graph: &Graph,
+    options: &AnalyzeOptions,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let analysis = BibSnaEngine::new()
+        .analyze_graph(graph, options, token, &None)
+        .map_err(|e| e.to_string())?;
+    Ok((graph.clone(), analysis))
 }

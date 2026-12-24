@@ -11,7 +11,7 @@ use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
-use bibsna_core::engine::{AnalysisBundle, CorpusStatistics};
+use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
 use bibsna_core::MapFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use std::sync::mpsc::{self, TryRecvError};
@@ -24,6 +24,7 @@ enum Screen {
     Import,
     Canvas,
     Table,
+    Inspector,
     Export,
     Stats,
     Settings,
@@ -75,6 +76,10 @@ pub struct App {
     table_sort: SortState,
     export_format: usize,
     export_dpi: usize,
+    inspector_layout: usize,
+    inspector_seed: u64,
+    inspector_resolution: f64,
+    inspector_exact: bool,
 }
 
 /// Jalankan jendela aplikasi.
@@ -118,6 +123,10 @@ impl App {
             table_sort: SortState::default(),
             export_format: 0,
             export_dpi: 1,
+            inspector_layout: 0,
+            inspector_seed: 42,
+            inspector_resolution: 1.0,
+            inspector_exact: true,
         }
     }
 
@@ -246,6 +255,7 @@ impl App {
             (Screen::Import, "nav.import"),
             (Screen::Canvas, "nav.canvas"),
             (Screen::Table, "nav.table"),
+            (Screen::Inspector, "nav.inspector"),
             (Screen::Export, "nav.export"),
             (Screen::Stats, "nav.stats"),
             (Screen::Settings, "nav.settings"),
@@ -398,6 +408,75 @@ impl App {
                     &pal,
                     &mut self.selected,
                 );
+            }
+        }
+    }
+
+    /// Inspector (W-06): layout, seed, resolusi komunitas, dan detail node.
+    fn inspector_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.inspector"));
+        if self.graph.is_none() || self.analysis.is_none() {
+            ui.label(t(lang, "inspector.empty"));
+            return;
+        }
+        ui.label(t(lang, "inspector.layout"));
+        for (i, layout) in bridge::LAYOUTS.iter().enumerate() {
+            ui.radio_value(&mut self.inspector_layout, i, bridge::layout_label(*layout));
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "inspector.seed"));
+            ui.add(egui::DragValue::new(&mut self.inspector_seed));
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "inspector.resolution"));
+            ui.add(egui::Slider::new(&mut self.inspector_resolution, 0.1..=5.0));
+        });
+        ui.checkbox(&mut self.inspector_exact, t(lang, "inspector.exact"));
+        ui.add_space(8.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "inspector.recompute")))
+            .clicked()
+        {
+            let options = AnalyzeOptions {
+                seed: self.inspector_seed,
+                layout: bridge::LAYOUTS[self.inspector_layout],
+                resolution: self.inspector_resolution,
+                betweenness_exact: self.inspector_exact,
+            };
+            if let Some(graph) = self.graph.clone() {
+                self.start_job("analysis".to_string(), move |token| {
+                    match bridge::reanalyze(&graph, &options, &token) {
+                        Ok(pair) => JobOutput::Mapped(Box::new(pair)),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    }
+                });
+            }
+        }
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "inspector.node")).strong());
+        match (self.selected, &self.scene) {
+            (Some(i), Some(scene)) if i < scene.labels.len() => {
+                egui::Grid::new("inspector_node").striped(true).show(ui, |ui| {
+                    ui.label(t(lang, "inspector.label_col"));
+                    ui.label(scene.labels[i].as_str());
+                    ui.end_row();
+                    ui.label(t(lang, "inspector.degree"));
+                    ui.label(scene.degree[i].to_string());
+                    ui.end_row();
+                    ui.label("PageRank");
+                    ui.label(format!("{:.5}", scene.pagerank[i]));
+                    ui.end_row();
+                    ui.label(t(lang, "inspector.cluster"));
+                    ui.label(scene.clusters[i].to_string());
+                    ui.end_row();
+                });
+            }
+            _ => {
+                ui.label(t(lang, "inspector.no_selection"));
             }
         }
     }
@@ -723,6 +802,7 @@ impl eframe::App for App {
             Screen::Canvas => self.canvas_screen(ui),
             Screen::Table => self.table_screen(ui),
             Screen::Export => self.export_screen(ui),
+            Screen::Inspector => self.inspector_screen(ui),
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
         });

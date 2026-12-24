@@ -283,6 +283,15 @@ pub const EN: &[(&str, &str)] = &[
     ),
     ("exp.save", "Save…"),
     ("exp.done", "Exported to {path}"),
+    ("nav.inspector", "Inspector"),
+    ("inspector.empty", "Build a map on the Canvas first."),
+    ("inspector.exact", "Exact betweenness (slower)"),
+    ("inspector.recompute", "Recompute"),
+    ("inspector.node", "Selected node"),
+    ("inspector.label_col", "Label"),
+    ("inspector.degree", "Degree"),
+    ("inspector.cluster", "Cluster"),
+    ("inspector.no_selection", "Click a node on the Canvas to see its details."),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -556,6 +565,15 @@ pub const ID: &[(&str, &str)] = &[
     ("exp.empty", "Bangun peta di Canvas dulu, lalu ekspor."),
     ("exp.save", "Simpan…"),
     ("exp.done", "Diekspor ke {path}"),
+    ("nav.inspector", "Inspector"),
+    ("inspector.empty", "Bangun peta di Canvas dulu."),
+    ("inspector.exact", "Betweenness eksak (lebih lambat)"),
+    ("inspector.recompute", "Hitung ulang"),
+    ("inspector.node", "Node terpilih"),
+    ("inspector.label_col", "Label"),
+    ("inspector.degree", "Derajat"),
+    ("inspector.cluster", "Klaster"),
+    ("inspector.no_selection", "Klik node di Canvas untuk melihat detailnya."),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu
