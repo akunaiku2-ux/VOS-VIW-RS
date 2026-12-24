@@ -237,7 +237,7 @@ impl IndexedGraph {
     /// cancellation or progress should use [`Self::bfs_distances_cancellable`].
     pub fn bfs_distances(adj: &[Vec<(usize, f64)>], source: usize) -> Vec<Option<usize>> {
         assert!(source < adj.len(), "source index out of bounds");
-        match bfs_distances_impl(adj, source, None, |_, _| Ok(())) {
+        match Self::bfs_distances_impl(adj, source, None, |_, _| Ok(())) {
             Ok((dist, _)) => dist,
             Err(_) => unreachable!("legacy BFS callback is infallible"),
         }
@@ -265,7 +265,7 @@ impl IndexedGraph {
     ) -> Result<(Vec<Option<usize>>, Vec<Option<usize>>)> {
         let n = adj.len();
         let mut visited = 0usize;
-        let result = bfs_distances_impl(adj, source, max_depth, |_, processed| {
+        let result = Self::bfs_distances_impl(adj, source, max_depth, |_, processed| {
             token.check()?;
             let completed = processed + 1;
             visited = completed;
@@ -350,7 +350,7 @@ impl IndexedGraph {
         source: usize,
     ) -> (Vec<Option<f64>>, Vec<Option<usize>>) {
         assert!(source < adj.len(), "source index out of bounds");
-        match dijkstra_impl(adj, source, |_, _| Ok(())) {
+        match Self::dijkstra_impl(adj, source, |_, _| Ok(())) {
             Ok(result) => result,
             Err(_) => unreachable!("legacy Dijkstra callback is infallible"),
         }
@@ -365,7 +365,7 @@ impl IndexedGraph {
     ) -> Result<(Vec<Option<f64>>, Vec<Option<usize>>)> {
         let n = adj.len();
         let mut reported = vec![false; n];
-        let result = dijkstra_impl(adj, source, |v, _| {
+        let result = Self::dijkstra_impl(adj, source, |v, _| {
             token.check()?;
             if let Some(seen) = reported.get_mut(v) {
                 if !*seen {
