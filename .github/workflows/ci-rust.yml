@@ -75,10 +75,10 @@ jobs:
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ ! -f Cargo.lock ]; then
-            cargo generate-lockfile
-            echo "Cargo.lock generated (bootstrap)"
-          fi
+          # Always re-resolve: creates the lockfile on first bootstrap and
+          # updates it minimally when manifests changed (e.g. a version pin).
+          cargo generate-lockfile
+          echo "Cargo.lock generated/updated (bootstrap)"
           cargo fmt --all
           if [ -n "$(git status --porcelain)" ]; then
             git add -A
