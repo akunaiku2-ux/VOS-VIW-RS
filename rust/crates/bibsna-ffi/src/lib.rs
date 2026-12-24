@@ -187,13 +187,7 @@ fn import_papers_summary_json_impl(
         }
     };
     let outcome = BibSnaEngine::new()
-        .import_papers(
-            content,
-            fmt,
-            source_database,
-            token,
-            &None,
-        )
+        .import_papers(content, fmt, source_database, token, &None)
         .map_err(map_core_error)?;
     let doc = serde_json::json!({
         "paper_count": outcome.papers.len(),
@@ -275,15 +269,7 @@ impl FfiEngine {
         exact_betweenness: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            analyze_graph_json_impl(
-                graph_json,
-                seed,
-                layout,
-                exact_betweenness,
-                &token.token,
-            )
-        })
+        guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
     }
 
     /// Import a graph from text content; returns the graph as JSON.
@@ -352,14 +338,7 @@ impl FfiEngine {
         source_database: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            import_papers_summary_json_impl(
-                content,
-                format,
-                source_database,
-                &token.token,
-            )
-        })
+        guard(|| import_papers_summary_json_impl(content, format, source_database, &token.token))
     }
 
     /// Export a graph (JSON input) to a text format.
@@ -526,13 +505,7 @@ mod tests {
             .analyze_graph_json(&graph, 42, "vos", true)
             .expect("legacy analyze");
         let current = engine
-            .analyze_graph_json_cancellable(
-                &graph,
-                42,
-                "vos",
-                true,
-                FfiCancellationToken::new(),
-            )
+            .analyze_graph_json_cancellable(&graph, 42, "vos", true, FfiCancellationToken::new())
             .expect("cancellable analyze");
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&legacy).expect("legacy json"),
