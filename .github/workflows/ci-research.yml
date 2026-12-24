@@ -67,18 +67,23 @@ jobs:
         if: always()
         run: |
           set +e
-          mkdir -p "$GITHUB_WORKSPACE/ci-diagnostics"
-          cargo clippy --workspace --all-targets -- -D warnings > "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt" 2>&1
-          echo "clippy exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt"
-          cargo test --workspace --locked --no-fail-fast > "$GITHUB_WORKSPACE/ci-diagnostics/test.txt" 2>&1
-          echo "test exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/test.txt"
+          D="$GITHUB_WORKSPACE/ci-diagnostics"
+          mkdir -p "$D"
+          cargo clippy --workspace --all-targets -- -D warnings > "$D/clippy.txt" 2>&1
+          echo "clippy exit=$?" >> "$D/clippy.txt"
+          cargo test --workspace --locked --no-fail-fast > "$D/test.txt" 2>&1
+          echo "test exit=$?" >> "$D/test.txt"
+          enc() { head -n "$2" "$1" | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | tr '\n' '\001' | sed 's/\x01/%0A/g'; }
+          echo "::warning::CLIPPY $(enc "$D/clippy.txt" 60)"
+          echo "::warning::TEST $(enc "$D/test.txt" 60)"
           cd "$GITHUB_WORKSPACE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-diagnostics
           git commit -q -m "ci: TEMP diagnostics output (github-actions[bot])"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
-          echo "::warning::diagnostics push exit=$? ; lines clippy=$(wc -l < ci-diagnostics/clippy.txt) test=$(wc -l < ci-diagnostics/test.txt)"
+          C=$?
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" 2>&1 | tail -5
+          echo "::warning::commit=$C push=${PIPESTATUS[0]} status=$(git status --short | head -3 | tr '\n' ' ')"
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
