@@ -254,43 +254,39 @@ impl BibSnaEngine {
         const ATTRIBUTE_BYTES: u64 = 48;
         const EDGE_BYTES: u64 = 112;
         const RECORD_BYTES: u64 = 3072;
-        let mut saturated = false;
-        let mut mul_usize = |count: usize, unit: u64| -> u64 {
+        fn mul_usize(count: usize, unit: u64) -> (u64, bool) {
             match u64::try_from(count)
                 .ok()
                 .and_then(|value| value.checked_mul(unit))
             {
-                Some(value) => value,
+                Some(value) => (value, false),
+                None => (u64::MAX, true),
+            }
+        }
+        let attrs = u64::try_from(input.avg_attributes_per_node).unwrap_or(u64::MAX);
+        let (per_node, attrs_saturated) = match attrs
+            .checked_mul(ATTRIBUTE_BYTES)
+            .and_then(|extra| extra.checked_add(NODE_BASE_BYTES))
+        {
+            Some(value) => (value, false),
+            None => (u64::MAX, true),
+        };
+        let (nodes_bytes, nodes_saturated) = mul_usize(input.node_count, per_node);
+        let (edges_bytes, edges_saturated) = mul_usize(input.edge_count, EDGE_BYTES);
+        let (records_bytes, records_saturated) = mul_usize(input.record_count, RECORD_BYTES);
+        let mut saturated = attrs_saturated
+            || nodes_saturated
+            || edges_saturated
+            || records_saturated;
+        let total_bytes = [nodes_bytes, edges_bytes, records_bytes]
+            .iter()
+            .fold(0u64, |acc, value| match acc.checked_add(*value) {
+                Some(sum) => sum,
                 None => {
                     saturated = true;
                     u64::MAX
                 }
-            }
-        };
-        let attrs = u64::try_from(input.avg_attributes_per_node).unwrap_or(u64::MAX);
-        let per_node = match attrs
-            .checked_mul(ATTRIBUTE_BYTES)
-            .and_then(|extra| extra.checked_add(NODE_BASE_BYTES))
-        {
-            Some(value) => value,
-            None => {
-                saturated = true;
-                u64::MAX
-            }
-        };
-        let nodes_bytes = mul_usize(input.node_count, per_node);
-        let edges_bytes = mul_usize(input.edge_count, EDGE_BYTES);
-        let records_bytes = mul_usize(input.record_count, RECORD_BYTES);
-        let total_bytes =
-            [nodes_bytes, edges_bytes, records_bytes]
-                .iter()
-                .fold(0u64, |acc, value| match acc.checked_add(*value) {
-                    Some(sum) => sum,
-                    None => {
-                        saturated = true;
-                        u64::MAX
-                    }
-                });
+            });
         MemoryEstimate {
             nodes_bytes,
             edges_bytes,
