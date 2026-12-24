@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import uniffi.bibsna_ffi.FfiEngine
 
-/** Lima tab utama (master §6.2). Isi layar menunggu binding FFI (M4). */
+/** Lima tab utama (master §6.2). Status engine ditampilkan dari binding FFI (M4). */
 private val TABS = listOf(
     R.string.nav_projects,
     R.string.nav_import,
@@ -77,10 +81,47 @@ private fun AppShell() {
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = stringResource(R.string.pending_ffi),
-                style = MaterialTheme.typography.bodyLarge,
+            EngineStatus()
+        }
+    }
+}
+
+/** Hasil pemuatan engine; dihitung di luar main thread (FFI v1 sinkron). */
+private sealed interface EngineState {
+    data object Loading : EngineState
+    data class Ready(val core: String, val contract: String, val sqlite: String, val selfCheck: String?) : EngineState
+    data class Failed(val reason: String) : EngineState
+}
+
+@Composable
+private fun EngineStatus() {
+    val state by produceState<EngineState>(initialValue = EngineState.Loading) {
+        value = withContext(Dispatchers.Default) {
+            try {
+                val engine = FfiEngine(4u)
+                val check = runCatching { engine.selfCheckJson() }
+                EngineState.Ready(
+                    core = engine.coreVersion(),
+                    contract = engine.contractVersion(),
+                    sqlite = engine.sqliteVersion(),
+                    selfCheck = check.exceptionOrNull()?.message,
+                )
+            } catch (t: Throwable) {
+                EngineState.Failed(t.message ?: t::class.java.simpleName)
+            }
+        }
+    }
+    val text = when (val s = state) {
+        EngineState.Loading -> stringResource(R.string.engine_loading)
+        is EngineState.Failed -> stringResource(R.string.engine_failed, s.reason)
+        is EngineState.Ready -> buildString {
+            append(stringResource(R.string.engine_ready, s.core, s.contract, s.sqlite))
+            append("\n")
+            append(
+                if (s.selfCheck == null) stringResource(R.string.engine_selfcheck_ok)
+                else stringResource(R.string.engine_selfcheck_failed, s.selfCheck),
             )
         }
     }
+    Text(text = text, style = MaterialTheme.typography.bodyLarge)
 }

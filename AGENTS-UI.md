@@ -165,3 +165,19 @@ Auto-commit workflow (mis. `Cargo.lock` bootstrap) memakai:
 
 - `user.name`: `github-actions[bot]`
 - `user.email`: `41898282+github-actions[bot]@users.noreply.github.com`
+
+## Batas AGENT-RESEARCH & gerbang integrasi ekstensi (koordinasi 3-agen)
+
+- AGENT-RESEARCH (label `agent:research`, branch `research/*`, commit `[RESEARCH]`,
+  ADR `0200–0299`) memiliki `research/**`, `docs/contracts/research-*.md`,
+  `docs/adr/0200-0299*.md`, `AGENTS-RESEARCH.md`, `NOTICE-RESEARCH.md`,
+  `ci-research.yml`, `ci-research-ffi.yml`. AGENT-UI **dilarang** menyentuhnya.
+- Urutan integrasi:
+  1. v1.0: `core-ready-v1.0.0` (`bibsna-core` / `libbibsna_ffi.so`) selesai dulu.
+  2. Setelah tag `research-ready-v1.0.0` terbit: tambahkan
+     `res-core = { path = "../research/crates/res-core" }` di `windows/Cargo.toml`
+     dan muat `libres_ffi.so` terpisah di `app-android/`. Sebelum tag ini terbit,
+     dependensi tersebut **belum** ditambahkan.
+- Kebutuhan API/bug engine ekstensi dikirim sebagai issue `handoff:ui-to-research`.
+  Layar Tier 2 & Tier 3 menampilkan form parameter, tabel interaktif, dan viewer
+  SVG/PNG hasil render AGENT-RESEARCH.

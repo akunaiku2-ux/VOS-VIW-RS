@@ -1,1 +1,5 @@
-# Aturan ProGuard minimal. Tambahkan aturan JNA/UniFFI saat FFI diintegrasikan (M4).
+# Aturan ProGuard: JNA (runtime UniFFI) dan binding UniFFI yang dihasilkan CI.
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-keep class uniffi.** { *; }
+-dontwarn java.awt.**

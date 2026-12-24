@@ -100,6 +100,19 @@ jobs:
           print("16 KB alignment OK")
           PY
 
+      - name: Generate Kotlin bindings with local bibsna-uniffi-bindgen (ADR-0012)
+        working-directory: rust
+        run: |
+          set -e
+          cargo build --locked --release -p bibsna-uniffi-bindgen
+          ../rust/target/release/bibsna-uniffi-bindgen generate \
+            --library ../app-android/app/src/main/jniLibs/arm64-v8a/libbibsna_ffi.so \
+            --language kotlin --out-dir ../app-android/app/build/generated/uniffi/kotlin
+          KT=$(find ../app-android/app/build/generated/uniffi/kotlin -name '*.kt' | head -n1)
+          test -n "$KT"
+          grep -q "class FfiEngine" "$KT"
+          echo "generated: $KT"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
@@ -146,6 +159,28 @@ jobs:
             other=$(find apkcheck/lib -mindepth 1 -maxdepth 1 ! -name arm64-v8a || true)
             if [ -n "$other" ]; then echo "Non arm64 ABI packaged:"; echo "$other"; exit 1; fi
           fi
+          # 16 KB gate untuk SEMUA .so di APK (termasuk libjnidispatch dari JNA).
+          readelf_bin="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          bad=0
+          for so in apkcheck/lib/arm64-v8a/*.so; do
+            "$readelf_bin" -lW "$so" > "$so.load.txt"
+            python3 - "$so" "$so.load.txt" <<'PY' || bad=1
+          import sys
+          so, path = sys.argv[1], sys.argv[2]
+          aligns = []
+          for line in open(path):
+              parts = line.split()
+              if parts and parts[0] == "LOAD":
+                  aligns.append(int(parts[-1], 0))
+          if not aligns:
+              print(f"NO LOAD segments: {so}"); sys.exit(1)
+          low = [hex(a) for a in aligns if a < 0x4000]
+          if low:
+              print(f"UNALIGNED {so}: {low}"); sys.exit(1)
+          print(f"16 KB OK: {so} {[hex(a) for a in aligns]}")
+          PY
+          done
+          test "$bad" -eq 0
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -6,5 +6,9 @@
     <string name="nav_map">Peta</string>
     <string name="nav_stats">Statistik</string>
     <string name="nav_settings">Pengaturan</string>
-    <string name="pending_ffi">Menunggu binding engine (handoff:ui-to-core). Belum ada data yang ditampilkan.</string>
+    <string name="engine_loading">Memuat engine…</string>
+    <string name="engine_ready">Engine %1$s · kontrak %2$s · SQLite %3$s</string>
+    <string name="engine_selfcheck_ok">Self-check: lulus</string>
+    <string name="engine_selfcheck_failed">Self-check gagal: %1$s</string>
+    <string name="engine_failed">Engine tidak tersedia: %1$s</string>
 </resources>

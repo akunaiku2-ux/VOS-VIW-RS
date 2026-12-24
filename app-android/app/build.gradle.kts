@@ -43,6 +43,13 @@ android {
         }
     }
 
+    // Binding Kotlin UniFFI dihasilkan CI (bibsna-uniffi-bindgen) ke build/generated.
+    sourceSets {
+        getByName("main") {
+            java.srcDir(layout.buildDirectory.dir("generated/uniffi/kotlin"))
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -61,6 +68,8 @@ kotlin {
 }
 
 dependencies {
+    // JNA (runtime UniFFI). 5.19.1: semua libjnidispatch 64-bit ber-LOAD 16 KB (master §6.9).
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.ui:ui:1.8.3")
     implementation("androidx.compose.ui:ui-tooling-preview:1.8.3")
