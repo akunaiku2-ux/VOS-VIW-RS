@@ -1,0 +1,31 @@
+[1m[92m    Updating[0m crates.io index
+[1m[92m    Checking[0m res-model v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-model)
+[1m[92m    Checking[0m res-db v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-db)
+[1m[92m    Checking[0m res-uniffi-bindgen v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-uniffi-bindgen)
+[1m[92m    Checking[0m res-svg v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-svg)
+[1m[92m    Checking[0m res-discovery v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-discovery)
+[1m[92m    Checking[0m res-core v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-core)
+[1m[92m    Checking[0m res-slr v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-slr)
+[1m[92m    Checking[0m res-meta v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-meta)
+[1m[92m    Checking[0m res-ffi v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-ffi)
+[1m[92m    Checking[0m res-viz-adv v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-viz-adv)
+[1m[92m    Checking[0m res-corpus v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-corpus)
+[1m[91merror[0m[1m: casting to the same type is unnecessary (`i32` -> `i32`)[0m
+   [1m[94m--> [0mcrates/res-corpus/src/topics.rs:438:29
+    [1m[94m|[0m
+[1m[94m438[0m [1m[94m|[0m                 Some(2020 + (i % 3) as i32),
+    [1m[94m|[0m                             [1m[91m^^^^^^^^^^^^^^[0m [1m[91mhelp: try: `(i % 3)`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_cast
+    [1m[94m= [0m[1mnote[0m: `-D clippy::unnecessary-cast` implied by `-D warnings`
+    [1m[94m= [0m[1mhelp[0m: to override `-D warnings` add `#[allow(clippy::unnecessary_cast)]`
+
+[1m[91merror[0m[1m: casting to the same type is unnecessary (`i32` -> `i32`)[0m
+   [1m[94m--> [0mcrates/res-corpus/src/topics.rs:443:29
+    [1m[94m|[0m
+[1m[94m443[0m [1m[94m|[0m                 Some(2021 + (i % 2) as i32),
+    [1m[94m|[0m                             [1m[91m^^^^^^^^^^^^^^[0m [1m[91mhelp: try: `(i % 2)`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_cast
+
+[1m[91merror[0m: could not compile `res-corpus` (lib test) due to 2 previous errors
