@@ -68,7 +68,7 @@ pub enum Expr {
     /// Negation.
     Not(Box<Expr>),
     /// A term restricted to one field.
-    Field {
+    FieldClause {
         /// Field tag.
         field: Field,
         /// The term.
@@ -336,7 +336,7 @@ impl Parser {
             }
             Some((_, Tok::Term(term))) => Ok(Expr::Term(term)),
             Some((_, Tok::Field(field))) => match self.bump() {
-                Some((_, Tok::Term(term))) => Ok(Expr::Field { field, term }),
+                Some((_, Tok::Term(term))) => Ok(Expr::FieldClause { field, term }),
                 _ => self.fail("a field tag must be followed by a term"),
             },
             Some((pos, other)) => Err(SlrError::BooleanSyntax {
@@ -558,7 +558,7 @@ fn render(expr: &Expr, db: Database, warnings: &mut Vec<String>) -> String {
         Expr::Or(items) => join(items, " OR ", db, warnings),
         Expr::Not(inner) => format!("NOT {}", wrap(inner, db, warnings)),
         Expr::Term(term) => field_clause(None, term, db, warnings),
-        Expr::Field { field, term } => field_clause(Some(*field), term, db, warnings),
+        Expr::FieldClause { field, term } => field_clause(Some(*field), term, db, warnings),
     }
 }
 

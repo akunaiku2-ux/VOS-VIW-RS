@@ -1,9 +1,13 @@
-//! `res-corpus` — AGENT-RESEARCH module family (milestone-scoped; see docs/research-algorithms.md).
+//! `res-corpus` — AGENT-RESEARCH corpus-level modules (T3-11, T3-12, T3-16).
 //!
-//! M0 scope: this crate only publishes its module registry so the workspace
-//! graph, CI gates and contract documents can be frozen (research-contract-v0.1.0).
-//! Algorithms for these modules are delivered in the milestones listed in
-//! `docs/research-audit.md`.
+//! Status (see `docs/research-audit.md`): T3-11 topic models (NMF, LDA, UMass),
+//! T3-12 qualitative coding and T3-16 author disambiguation are implemented
+//! with unit tests. T3-14 (open-access enrichment) and T3-18 (report builder)
+//! are not yet implemented.
+
+pub mod disambiguation;
+pub mod qualcoding;
+pub mod topics;
 
 use res_model::CONTRACT_VERSION;
 
