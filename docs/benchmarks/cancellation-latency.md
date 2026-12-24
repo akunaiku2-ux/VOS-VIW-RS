@@ -49,10 +49,11 @@ untuk SLO, interval kepercayaan, atau baseline regresi.
 - Cancellation latency untuk import, layout, betweenness, KDE, dan export besar.
 - Peak memory, CPU utilization, allocation count, dan variasi statistik lintas
   beberapa run/runner.
-- Fixture nyata berskala, import skala besar, dan benchmark export 300–600 DPI.
-  API PNG DPI sudah diimplementasikan dan diuji unit (ADR-0018), tetapi benchmark
-  export DPI dan konsumsi API oleh UI tetap belum diverifikasi; tidak ada method
-  FFI DPI baru.
+- Fixture nyata berskala dan import skala besar tetap `not-started`. Benchmark
+  renderer export 300–600 DPI pada fixture sintetis telah diverifikasi pada
+  dispatch aktual `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; detail
+  di `docs/benchmarks/dpi-matrix.md`. Konsumsi API oleh UI tetap belum diverifikasi;
+  tidak ada method FFI DPI baru.
 
 Log mentah diunggah sebagai artifact `benchmark-cancellation-latency-log`;
 ringkasan juga tersedia sebagai annotation CI agar dapat diaudit melalui API.
