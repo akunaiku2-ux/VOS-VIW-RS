@@ -1,6 +1,23 @@
-//! `bibsna-core` — public engine facade.
+//! `bibsna-core` — the public Biblionexa engine facade.
+//!
+//! [`BibSnaEngine`] wires ingestion, NLP, network generation,
+//! algorithms, statistics, rendering, and the SQLite-backed store
+//! behind one deterministic, cancellable API (master §18). See
+//! `docs/contracts/core-api-spec.md`.
+
+pub mod engine;
+pub mod error;
+
+pub use bibsna_netgen::{CountingMethod, WeightNormalization};
+pub use engine::{
+    AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
+    GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind, MapFormat, NetworkKind,
+    PaperImportFormat, SelfCheckReport, ViewportBounds, MIN_SQLITE,
+};
+pub use error::{CoreError, Result};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";
-/// Frozen public contract version.
+
+/// Contract version shared with UI/FFI (`docs/contracts`).
 pub const CONTRACT_VERSION: &str = "1.0.0";

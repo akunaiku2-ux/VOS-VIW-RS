@@ -136,7 +136,29 @@ jobs:
           tool: cargo-deny,cargo-audit
 
       - name: cargo deny check (license & dependency policy)
-        run: cargo deny check
+        id: cargodeny
+        continue-on-error: true
+        run: |
+          set +e
+          cargo deny check 2>&1 | tee "${RUNNER_TEMP}/deny-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface cargo-deny failures (annotations)
+        if: steps.cargodeny.outputs.exit != '0'
+        run: |
+          {
+            echo "## cargo deny failures"
+            echo '```'
+            grep -iE "error|not allowed|denied|unknown|invalid" "${RUNNER_TEMP}/deny-output.txt" | head -n 80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -oE "error(\[[^]]*\])?: [^\\\"]{1,240}" "${RUNNER_TEMP}/deny-output.txt" | head -n 30 | while IFS= read -r line; do
+            echo "::error::cargo-deny: ${line}"
+          done
+          grep -E "^error" "${RUNNER_TEMP}/deny-output.txt" | head -n 30 | while IFS= read -r line; do
+            echo "::error::cargo-deny: ${line}"
+          done
+          exit 1
 
       - name: cargo audit (RustSec advisories)
         run: cargo audit

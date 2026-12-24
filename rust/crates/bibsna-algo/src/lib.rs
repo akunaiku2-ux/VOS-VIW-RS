@@ -1,4 +1,31 @@
-//! `bibsna-algo` — graph algorithms and layouts.
+//! `bibsna-algo` — graph algorithms for Biblionexa.
+//!
+//! Indexed adjacency conversion, SNA metrics (degree, betweenness exact
+//! & sampled, closeness, harmonic, PageRank, eigenvector, k-core,
+//! structural holes, graph-level density/diameter/transitivity/
+//! reciprocity/assortativity), Louvain & simplified Leiden communities,
+//! and layouts (VOS mapping, clean-room ForceAtlas2 with Barnes–Hut,
+//! Fruchterman–Reingold). See `docs/algorithms.md` for conventions.
+
+pub mod community;
+pub mod error;
+pub mod graph_idx;
+pub mod layouts;
+pub mod metrics;
+
+pub use community::{leiden, louvain, Communities};
+pub use error::{AlgoError, Result};
+pub use graph_idx::IndexedGraph;
+pub use layouts::{
+    force_atlas2, fruchterman_reingold, vos_mapping, ForceAtlas2Params, Layout, LayoutParams,
+    VosParams,
+};
+pub use metrics::{
+    betweenness, by_node_id, closeness, core_numbers, degree, eigenvector_centrality,
+    graph_metrics, harmonic_centrality, k_core_nodes, local_clustering, modularity, pagerank,
+    strength, structural_holes, BetweennessParams, DegreeKind, GraphMetricParams, GraphMetrics,
+    PageRankParams, StructuralHole,
+};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";
