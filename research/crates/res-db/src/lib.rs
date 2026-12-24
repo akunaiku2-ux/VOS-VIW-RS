@@ -6,8 +6,8 @@
 //!   `schema_migrations` and a later mismatch is rejected (tamper detection).
 
 use rusqlite::{Connection, OptionalExtension};
-use std::fmt::Write as _;
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use thiserror::Error;
 
 pub use rusqlite::Connection as SqliteConnection;
@@ -210,7 +210,9 @@ mod tests {
     fn migration_creates_all_tables() {
         let conn = migrated();
         let mut stmt = conn
-            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+            )
             .expect("prepare");
         let mut names: Vec<String> = stmt
             .query_map([], |row| row.get(0))
