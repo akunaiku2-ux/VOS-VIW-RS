@@ -474,47 +474,40 @@ impl App {
             return;
         };
         let idx = &stats.indices;
-        let none = "—";
+        let none = "—".to_string();
+        let years = match stats.year_range {
+            Some((a, b)) => format!("{a}–{b}"),
+            None => none.clone(),
+        };
+        let cpd = if idx.publications == 0 {
+            none.clone()
+        } else {
+            let value = idx.total_citations as f64 / idx.publications as f64;
+            format!("{value:.2}")
+        };
+        let m = match idx.m_index {
+            Some(v) => format!("{v:.2}"),
+            None => none.clone(),
+        };
+        let span = match (idx.first_year, idx.last_year) {
+            (Some(a), Some(b)) => format!("{a}–{b}"),
+            _ => none.clone(),
+        };
+        let rows = vec![
+            (t(lang, "stats.documents"), idx.publications.to_string()),
+            (t(lang, "stats.authors"), stats.author_count.to_string()),
+            (t(lang, "stats.sources"), stats.source_count.to_string()),
+            (t(lang, "stats.years"), years),
+            (t(lang, "stats.total_citations"), idx.total_citations.to_string()),
+            (t(lang, "stats.citations_per_doc"), cpd),
+            ("h-index", idx.h_index.to_string()),
+            ("g-index", idx.g_index.to_string()),
+            ("m-index", m),
+            (t(lang, "stats.years_active"), idx.years_active.to_string()),
+            (t(lang, "stats.first_last_year"), span),
+        ];
         ui.label(egui::RichText::new(t(lang, "stats.kpi")).strong());
         egui::Grid::new("stats_grid").striped(true).show(ui, |ui| {
-            let rows: [(&str, String); 11] = [
-                (t(lang, "stats.documents"), idx.publications.to_string()),
-                (t(lang, "stats.authors"), stats.author_count.to_string()),
-                (t(lang, "stats.sources"), stats.source_count.to_string()),
-                (
-                    t(lang, "stats.years"),
-                    match stats.year_range {
-                        Some((a, b)) => format!("{a}–{b}"),
-                        None => none.to_string(),
-                    },
-                ),
-                (t(lang, "stats.total_citations"), idx.total_citations.to_string()),
-                (
-                    t(lang, "stats.citations_per_doc"),
-                    if idx.publications == 0 {
-                        none.to_string()
-                    } else {
-                        format!("{:.2}", idx.total_citations as f64 / idx.publications as f64)
-                    },
-                ),
-                ("h-index", idx.h_index.to_string()),
-                ("g-index", idx.g_index.to_string()),
-                (
-                    "m-index",
-                    match idx.m_index {
-                        Some(m) => format!("{m:.2}"),
-                        None => none.to_string(),
-                    },
-                ),
-                (t(lang, "stats.years_active"), idx.years_active.to_string()),
-                (
-                    t(lang, "stats.first_last_year"),
-                    match (idx.first_year, idx.last_year) {
-                        (Some(a), Some(b)) => format!("{a}–{b}"),
-                        _ => none.to_string(),
-                    },
-                ),
-            ];
             for (label, value) in rows {
                 ui.label(label);
                 ui.label(egui::RichText::new(value).monospace());
@@ -529,17 +522,14 @@ impl App {
                 ui.label(t(lang, "stats.not_enough_data"));
             }
             Some(b) => {
-                ui.label(fill(
-                    t(lang, "stats.core_sources"),
-                    &[("count", &b.core_sources.len().to_string())],
-                ));
-                match b.multiplier {
-                    Some(m) => ui.label(fill(
-                        t(lang, "stats.multiplier"),
-                        &[("value", &format!("{m:.2}"))],
-                    )),
-                    None => ui.label(t(lang, "stats.not_enough_zones")),
-                };
+                let core = b.core_sources.len().to_string();
+                ui.label(fill(t(lang, "stats.core_sources"), &[("count", &core)]));
+                if let Some(mult) = b.multiplier {
+                    let value = format!("{mult:.2}");
+                    ui.label(fill(t(lang, "stats.multiplier"), &[("value", &value)]));
+                } else {
+                    ui.label(t(lang, "stats.not_enough_zones"));
+                }
                 egui::Grid::new("bradford_grid").striped(true).show(ui, |ui| {
                     ui.label(t(lang, "stats.zone"));
                     ui.label(t(lang, "stats.sources"));
@@ -555,10 +545,8 @@ impl App {
                     }
                 });
                 if b.unknown_source_articles > 0 {
-                    ui.label(fill(
-                        t(lang, "stats.unknown_source"),
-                        &[("count", &b.unknown_source_articles.to_string())],
-                    ));
+                    let count = b.unknown_source_articles.to_string();
+                    ui.label(fill(t(lang, "stats.unknown_source"), &[("count", &count)]));
                 }
             }
         }
@@ -570,10 +558,8 @@ impl App {
                 ui.label(t(lang, "stats.not_enough_data"));
             }
             Some(l) => {
-                ui.label(fill(
-                    t(lang, "stats.exponent"),
-                    &[("value", &format!("{:.2}", l.exponent))],
-                ));
+                let exponent = format!("{:.2}", l.exponent);
+                ui.label(fill(t(lang, "stats.exponent"), &[("value", &exponent)]));
                 egui::Grid::new("lotka_grid").striped(true).show(ui, |ui| {
                     ui.label(t(lang, "stats.papers_per_author"));
                     ui.label(t(lang, "stats.observed_authors"));
