@@ -85,11 +85,7 @@ fn build_fixture() -> (Graph, Vec<(f64, f64)>) {
         let band = index / NODE_COUNT;
         let target = (source + 1 + band * 1_009) % NODE_COUNT;
         builder
-            .add_edge(GraphEdge::new(
-                source.to_string(),
-                target.to_string(),
-                1.0,
-            ))
+            .add_edge(GraphEdge::new(source.to_string(), target.to_string(), 1.0))
             .expect("viewport fixture endpoints must exist");
     }
     let graph = builder.build();
