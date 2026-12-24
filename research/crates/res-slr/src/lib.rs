@@ -53,6 +53,9 @@ pub enum SlrError {
     /// Database-layer error (open, pragmas, migrations).
     #[error(transparent)]
     Db(#[from] res_db::DbError),
+    /// I/O error while reading or writing a package.
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
     /// ZIP container error.
     #[error(transparent)]
     Zip(#[from] zip::result::ZipError),
