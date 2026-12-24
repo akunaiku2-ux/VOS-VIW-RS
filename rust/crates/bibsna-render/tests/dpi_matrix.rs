@@ -150,9 +150,8 @@ fn scale_dpi_matrix() {
 
         let mut samples = Vec::with_capacity(MEASURED_RUNS);
         for repeat in 0..MEASURED_RUNS {
-            let (bytes, elapsed) = render_case(
-                &graph, &positions, &clusters, &weights, &options, case,
-            );
+            let (bytes, elapsed) =
+                render_case(&graph, &positions, &clusters, &weights, &options, case);
             assert_eq!(&bytes, &reference, "measured determinism {}", case.name);
             samples.push(elapsed);
             eprintln!(
