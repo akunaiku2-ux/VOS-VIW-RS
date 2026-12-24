@@ -1,0 +1,47 @@
+# Benchmark 50k — Louvain ring
+
+Status: **verified for the two recorded CI runs only**. Angka berikut berasal
+from annotation CI aktual, bukan estimasi atau target.
+
+## Konteks dan parameter
+
+- Benchmark: `scale_ring_50k_louvain` di `bibsna-algo`.
+- Graph sintetis: ring undirected, 50.000 node dan 50.000 edge, weight `1.0`.
+- Seed: `42`; resolution Louvain: `1.0`.
+- Toolchain: Rust `1.100.1` (sesuai `rust/rust-toolchain.toml`).
+- Runner: GitHub Actions `ubuntu-latest`; spesifikasi CPU/memory runner tidak
+  diklaim karena tidak diukur pada run ini.
+- Source commit untuk kedua run: `30912e25f32d2935c208900cfd06722307a98d3f`.
+
+## Hasil aktual
+
+| Run CI | Nodes | Edges | Communities | Modularity | Iterations | Louvain wall-clock |
+|---|---:|---:|---:|---:|---:|---:|
+| [`51622451747`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51622451747) | 50.000 | 50.000 | 22.910 | 0.541754984 | 2 | 8.898350809 s |
+| [`51622827476`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51622827476) | 50.000 | 50.000 | 22.910 | 0.541754984 | 2 | 6.961186382 s |
+
+Kedua run lulus assertion correctness yang sama: jumlah node/edge, minimal dua
+komunitas, modularity finite, dan iterasi positif. Rata-rata dua run adalah
+approximately 7.929769 s; range 1.937164 s dan rasio slowest/fastest 1.2783.
+Ini adalah variasi dua runner run, bukan interval kepercayaan statistik.
+
+## Regression gate
+
+`docs/benchmarks/50k-louvain-baseline.json` menyimpan baseline pertama
+(8.898350809 s) dan threshold relatif awal `2.0×` (limit 17.796701618 s).
+Job benchmark opt-in membandingkan run berikutnya dengan baseline yang sama,
+memeriksa nodes/edges, dan gagal jika wall-clock melebihi limit. Angka absolut
+tetap informasional sesuai ADR-0015; threshold ini bukan SLO universal dan
+perlu ditinjau setelah lebih banyak runner/dataset.
+
+## Cakupan yang belum diukur
+
+- Dataset lain (random/degree distribution/components/directedness/weights)
+  dan viewport 50k node/200k edge: **not-started**.
+- Peak memory, CPU utilization, allocation count, cancellation latency, dan
+  variance statistik yang lebih luas: **not-started**.
+- Import puluhan ribu record dan export 300–600 DPI: **not-started**.
+
+Bukti mentah disimpan sebagai artifact `benchmark-50k-log` pada setiap run;
+jika artifact tidak dapat di-download, annotation CI memuat baris metrik yang
+sama.

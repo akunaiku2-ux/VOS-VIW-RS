@@ -367,6 +367,34 @@ jobs:
           grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Check 50k performance regression
+        if: success()
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-50k.log"
+          baseline="docs/benchmarks/50k-louvain-baseline.json"
+          current_line=$(grep 'scale_ring_50k_louvain:' "$log" | tail -n 1 || true)
+          if [ -z "$current_line" ]; then
+            echo "::error::missing 50k benchmark metric"
+            exit 1
+          fi
+          current=$(printf '%s\n' "$current_line" | sed -n 's/.*elapsed_secs=\([0-9][0-9.]*\).*/\1/p')
+          reference=$(jq -r '.elapsed_secs' "$baseline")
+          ratio=$(jq -r '.regression_threshold_ratio' "$baseline")
+          test -n "$current"
+          printf '%s\n' "$current_line" | grep -q 'nodes=50000 edges=50000'
+          jq -e '.benchmark == "scale_ring_50k_louvain" and .nodes == 50000 and .edges == 50000' "$baseline" >/dev/null
+          if awk -v current="$current" -v reference="$reference" -v ratio="$ratio" 'BEGIN {
+            limit = reference * ratio;
+            printf "current=%.9f baseline=%.9f limit=%.9f ratio=%.4f\n", current, reference, limit, current / reference;
+            exit (current > limit ? 1 : 0);
+          }'; then
+            echo "::notice::50k performance regression check passed"
+          else
+            echo "::error::50k performance regression: current=${current}s baseline=${reference}s max_ratio=${ratio}"
+            exit 1
+          fi
       - name: Upload benchmark log
         if: always()
         uses: actions/upload-artifact@v4
