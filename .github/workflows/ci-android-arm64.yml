@@ -121,18 +121,14 @@ jobs:
             fi
           fi
 
-      - name: Locate APK outputs (diagnostic)
+      - name: Surface Gradle failure tail (diagnostic)
         if: always()
         run: |
-          grep -E "BUILD|Task :app:assemble" app-android/gradle.log | tail -20 | while IFS= read -r l; do
-            echo "::notice title=gradle-result::${l//%/%25}"
-          done
-          find app-android -name '*.apk' -print | while IFS= read -r l; do
-            echo "::notice title=apk-found::$l"
-          done
-          find app-android/app/build/outputs -maxdepth 3 -print | head -40 | while IFS= read -r l; do
-            echo "::notice title=outputs-tree::$l"
-          done
+          if [ -f app-android/gradle.log ]; then
+            tail -n 70 app-android/gradle.log | grep -v '^[[:space:]]*$' | while IFS= read -r l; do
+              echo "::error title=gradle-tail::${l//%/%25}"
+            done
+          fi
 
       - name: Verify APK native libraries are arm64-v8a and 16 KB aligned
         run: |
