@@ -311,8 +311,14 @@ pub const EN: &[(&str, &str)] = &[
     ("canvas.clear", "Clear highlight"),
     ("canvas.ego_done", "Ego network highlighted."),
     ("canvas.path_done", "Path highlighted: {hops} hops."),
-    ("canvas.start_set", "Path start set. Select a second node and press Path to selected."),
-    ("canvas.unreachable", "No path: the nodes are not connected."),
+    (
+        "canvas.start_set",
+        "Path start set. Select a second node and press Path to selected.",
+    ),
+    (
+        "canvas.unreachable",
+        "No path: the nodes are not connected.",
+    ),
     ("canvas.failed", "Failed: {reason}"),
 ];
 
@@ -615,8 +621,14 @@ pub const ID: &[(&str, &str)] = &[
     ("canvas.clear", "Hapus sorotan"),
     ("canvas.ego_done", "Jaringan ego disorot."),
     ("canvas.path_done", "Jalur disorot: {hops} lompatan."),
-    ("canvas.start_set", "Awal jalur ditetapkan. Pilih node kedua lalu tekan Jalur ke terpilih."),
-    ("canvas.unreachable", "Tidak ada jalur: node tidak terhubung."),
+    (
+        "canvas.start_set",
+        "Awal jalur ditetapkan. Pilih node kedua lalu tekan Jalur ke terpilih.",
+    ),
+    (
+        "canvas.unreachable",
+        "Tidak ada jalur: node tidak terhubung.",
+    ),
     ("canvas.failed", "Gagal: {reason}"),
 ];
 

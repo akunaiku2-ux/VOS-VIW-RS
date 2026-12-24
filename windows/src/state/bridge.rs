@@ -267,7 +267,12 @@ pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Ve
 
 /// Indeks node dalam ego network (W-05) dari node `seed` sampai `hops` lompatan.
 pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>, String> {
-    let seed_id = graph.nodes.get(seed).ok_or("seed out of range")?.id.as_str();
+    let seed_id = graph
+        .nodes
+        .get(seed)
+        .ok_or("seed out of range")?
+        .id
+        .as_str();
     BibSnaEngine::new()
         .ego_network(graph, seed_id, hops, &CancellationToken::new(), &None)
         .map(|ego| ego.nodes.iter().map(|n| n.index).collect())
@@ -275,12 +280,23 @@ pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>
 }
 
 /// Jalur terpendek tak berbobot (W-05). `Ok(None)` bila tidak terhubung.
-pub fn path_indices(graph: &Graph, source: usize, target: usize) -> Result<Option<Vec<usize>>, String> {
+pub fn path_indices(
+    graph: &Graph,
+    source: usize,
+    target: usize,
+) -> Result<Option<Vec<usize>>, String> {
     let (Some(src), Some(dst)) = (graph.nodes.get(source), graph.nodes.get(target)) else {
         return Err("node out of range".to_string());
     };
     BibSnaEngine::new()
-        .shortest_path(graph, &src.id, &dst.id, false, &CancellationToken::new(), &None)
+        .shortest_path(
+            graph,
+            &src.id,
+            &dst.id,
+            false,
+            &CancellationToken::new(),
+            &None,
+        )
         .map(|p| p.reachable.then_some(p.path))
         .map_err(|e| e.to_string())
 }
