@@ -44,10 +44,14 @@ fn check_rows(data: &[Vec<f64>], what: &str) -> VizResult<usize> {
     }
     let width = data[0].len();
     if width == 0 || data.iter().any(|r| r.len() != width) {
-        return Err(VizError::InvalidInput(format!("{what}: ragged or empty matrix")));
+        return Err(VizError::InvalidInput(format!(
+            "{what}: ragged or empty matrix"
+        )));
     }
     if data.iter().flatten().any(|x| !x.is_finite()) {
-        return Err(VizError::InvalidInput(format!("{what}: values must be finite")));
+        return Err(VizError::InvalidInput(format!(
+            "{what}: values must be finite"
+        )));
     }
     Ok(width)
 }
@@ -57,10 +61,14 @@ pub fn pca(data: &[Vec<f64>], k: usize) -> VizResult<Pca> {
     let n = data.len();
     let p = check_rows(data, "pca")?;
     if p > MAX_SIDE {
-        return Err(VizError::InvalidInput(format!("pca: at most {MAX_SIDE} variables")));
+        return Err(VizError::InvalidInput(format!(
+            "pca: at most {MAX_SIDE} variables"
+        )));
     }
     if k == 0 || k > p {
-        return Err(VizError::InvalidInput(format!("pca: k must be within 1..={p}")));
+        return Err(VizError::InvalidInput(format!(
+            "pca: k must be within 1..={p}"
+        )));
     }
     let means: Vec<f64> = (0..p)
         .map(|j| data.iter().map(|r| r[j]).sum::<f64>() / n as f64)
@@ -117,7 +125,9 @@ pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
         )));
     }
     if dist.iter().any(|r| r.len() != n) {
-        return Err(VizError::InvalidInput("mds: distance matrix must be square".into()));
+        return Err(VizError::InvalidInput(
+            "mds: distance matrix must be square".into(),
+        ));
     }
     for i in 0..n {
         if dist[i][i].abs() > 1e-9 {
@@ -131,12 +141,16 @@ pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
                 ));
             }
             if (d - dist[j][i]).abs() > 1e-9 {
-                return Err(VizError::InvalidInput("mds: matrix must be symmetric".into()));
+                return Err(VizError::InvalidInput(
+                    "mds: matrix must be symmetric".into(),
+                ));
             }
         }
     }
     if k == 0 || k >= n {
-        return Err(VizError::InvalidInput(format!("mds: k must be within 1..{n}")));
+        return Err(VizError::InvalidInput(format!(
+            "mds: k must be within 1..{n}"
+        )));
     }
     let sq: Vec<Vec<f64>> = dist
         .iter()
@@ -198,7 +212,9 @@ pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
 pub fn mca(indicator: &[Vec<f64>]) -> VizResult<Ca> {
     check_rows(indicator, "mca")?;
     if indicator.iter().flatten().any(|x| *x != 0.0 && *x != 1.0) {
-        return Err(VizError::InvalidInput("mca: indicator must contain only 0 and 1".into()));
+        return Err(VizError::InvalidInput(
+            "mca: indicator must contain only 0 and 1".into(),
+        ));
     }
     conceptual::correspondence(indicator)
 }
@@ -206,7 +222,9 @@ pub fn mca(indicator: &[Vec<f64>]) -> VizResult<Ca> {
 /// Scatter plot of 2-D points with text labels, as a standalone SVG string.
 pub fn scatter_svg(points: &[[f64; 2]], labels: &[String], title: &str) -> VizResult<String> {
     if points.len() != labels.len() {
-        return Err(VizError::InvalidInput("scatter: labels must match points".into()));
+        return Err(VizError::InvalidInput(
+            "scatter: labels must match points".into(),
+        ));
     }
     const W: f64 = 900.0;
     const H: f64 = 620.0;
@@ -293,10 +311,22 @@ mod tests {
 
     #[test]
     fn mds_rejects_bad_matrices() {
-        assert!(mds(&[vec![0.0, 1.0], vec![2.0, 0.0]], 1).is_err(), "asymmetric");
-        assert!(mds(&[vec![1.0, 1.0], vec![1.0, 0.0]], 1).is_err(), "diagonal");
-        assert!(mds(&[vec![0.0, -1.0], vec![-1.0, 0.0]], 1).is_err(), "negative");
-        assert!(mds(&[vec![0.0, 1.0, 2.0], vec![1.0, 0.0]], 1).is_err(), "ragged");
+        assert!(
+            mds(&[vec![0.0, 1.0], vec![2.0, 0.0]], 1).is_err(),
+            "asymmetric"
+        );
+        assert!(
+            mds(&[vec![1.0, 1.0], vec![1.0, 0.0]], 1).is_err(),
+            "diagonal"
+        );
+        assert!(
+            mds(&[vec![0.0, -1.0], vec![-1.0, 0.0]], 1).is_err(),
+            "negative"
+        );
+        assert!(
+            mds(&[vec![0.0, 1.0, 2.0], vec![1.0, 0.0]], 1).is_err(),
+            "ragged"
+        );
     }
 
     #[test]
