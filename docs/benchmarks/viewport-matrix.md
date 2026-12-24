@@ -61,9 +61,10 @@ perangkat.
   viewport, dan variasi statistik lintas beberapa run/runner. Cancellation
   latency Louvain pada ring 50k dicatat terpisah di
   `docs/benchmarks/cancellation-latency.md`.
-- Fixture nyata berskala, import puluhan ribu record, dan benchmark export
-  300–600 DPI. API PNG DPI sudah tersedia, tetapi benchmark DPI dan konsumsi
-  UI tetap terbuka.
+- Fixture nyata berskala dan import puluhan ribu record tetap `not-started`.
+  Benchmark renderer export 300–600 DPI pada fixture sintetis telah diverifikasi
+  pada dispatch aktual `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases;
+  detail di `docs/benchmarks/dpi-matrix.md`. Konsumsi UI tetap terbuka.
 
 Log mentah diunggah sebagai artifact `benchmark-viewport-matrix-log`; ringkasan
 juga tersedia sebagai annotation CI agar dapat diaudit melalui API.

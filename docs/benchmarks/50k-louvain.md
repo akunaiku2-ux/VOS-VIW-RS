@@ -67,9 +67,11 @@ lebih banyak runner/dataset.
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain
   tetap **not-started**.
-- Import puluhan ribu record dan benchmark export 300–600 DPI: **not-started**.
-  API PNG DPI sudah diimplementasikan dan diuji unit (ADR-0018), tetapi tidak
-  ada method FFI DPI baru dan konsumsi UI serta benchmark DPI tetap terbuka.
+- Import puluhan ribu record tetap **not-started**. Benchmark renderer export
+  300–600 DPI pada fixture sintetis telah diverifikasi pada dispatch aktual
+  `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; detail di
+  `docs/benchmarks/dpi-matrix.md`. Tidak ada method FFI DPI baru dan konsumsi UI
+  tetap terbuka.
 
 Bukti mentah disimpan sebagai artifact `benchmark-50k-log` pada setiap run;
 jika artifact tidak dapat di-download, annotation CI memuat baris metrik yang

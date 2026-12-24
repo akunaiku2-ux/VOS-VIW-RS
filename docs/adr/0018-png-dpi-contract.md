@@ -41,6 +41,9 @@ Unit test memeriksa signature PNG, dimensi 300 DPI, nilai `pHYs`, determinisme
 legacy, dan penolakan DPI nol/NaN/infinite. Implementasi DPI pada commit
 `ac9a15b` diverifikasi melalui `ci-rust` run `51630802938` dan
 `ci-ffi-check` run `51630802975`; run lanjutan pada `7f52a48` juga hijau pada
-`51630917342`/`51630917369`. Tidak ada method FFI DPI baru. Benchmark DPI dan
-konsumsi API oleh UI tetap `not-started`; angka performa DPI tidak diklaim dari
-signature API.
+`51630917342`/`51630917369`. Benchmark renderer 300/600 DPI telah diverifikasi
+pada dispatch `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; mean
+`0.263376547 s` pada 300 DPI dan `1.029252566 s` pada 600 DPI. Detail dan batas
+satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Benchmark ini tidak mengklaim
+SLO atau konsumsi facade oleh UI. Tidak ada method FFI DPI baru; konsumsi API
+oleh UI tetap `not-started`.
