@@ -158,6 +158,7 @@ pub fn draw(
     overlay: Overlay,
     pal: &Palette,
     selected: &mut Option<usize>,
+    highlight: Option<&[bool]>,
 ) {
     let size = ui.available_size();
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
@@ -251,6 +252,13 @@ pub fn draw(
                 let t = (scene.pagerank[i] - pr_min) / pr_span;
                 palette::to_color32(colormaps::sample(table, t))
             }
+        };
+        // Sorotan (ego/path): node di luar sorotan dipudarkan.
+        let color = match highlight {
+            Some(h) if !h.get(i).copied().unwrap_or(false) => {
+                egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 40)
+            }
+            _ => color,
         };
         let r = (3.0 + (scene.degree[i] as f32).sqrt() * 1.2).min(14.0);
         match palette::shape_for_cluster(cluster) {

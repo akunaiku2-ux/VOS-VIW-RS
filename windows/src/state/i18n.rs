@@ -304,6 +304,16 @@ pub const EN: &[(&str, &str)] = &[
         "settings.about_body",
         "Clean-room Apache-2.0. No telemetry. This screen makes no network calls.",
     ),
+    ("canvas.hops", "Hops"),
+    ("canvas.ego", "Ego network"),
+    ("canvas.path_start", "Set path start"),
+    ("canvas.path_to", "Path to selected"),
+    ("canvas.clear", "Clear highlight"),
+    ("canvas.ego_done", "Ego network highlighted."),
+    ("canvas.path_done", "Path highlighted: {hops} hops."),
+    ("canvas.start_set", "Path start set. Select a second node and press Path to selected."),
+    ("canvas.unreachable", "No path: the nodes are not connected."),
+    ("canvas.failed", "Failed: {reason}"),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -598,6 +608,16 @@ pub const ID: &[(&str, &str)] = &[
         "settings.about_body",
         "Clean-room Apache-2.0. Tanpa telemetri. Layar ini tidak melakukan panggilan jaringan.",
     ),
+    ("canvas.hops", "Lompatan"),
+    ("canvas.ego", "Jaringan ego"),
+    ("canvas.path_start", "Atur awal jalur"),
+    ("canvas.path_to", "Jalur ke terpilih"),
+    ("canvas.clear", "Hapus sorotan"),
+    ("canvas.ego_done", "Jaringan ego disorot."),
+    ("canvas.path_done", "Jalur disorot: {hops} lompatan."),
+    ("canvas.start_set", "Awal jalur ditetapkan. Pilih node kedua lalu tekan Jalur ke terpilih."),
+    ("canvas.unreachable", "Tidak ada jalur: node tidak terhubung."),
+    ("canvas.failed", "Gagal: {reason}"),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu

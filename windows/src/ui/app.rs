@@ -69,6 +69,12 @@ pub struct App {
     view: View,
     overlay: Overlay,
     selected: Option<usize>,
+    /// Sorotan ego/path per node (W-05); None = tanpa sorotan.
+    highlight: Option<Vec<bool>>,
+    /// Lompatan ego network (1–3).
+    ego_hops: usize,
+    /// Node awal jalur terpendek yang dipilih pengguna.
+    path_start: Option<usize>,
     job: Option<RunningJob>,
     status: String,
     self_check_lines: Vec<String>,
@@ -119,6 +125,9 @@ impl App {
             view: View::default(),
             overlay: Overlay::Clusters,
             selected: None,
+            highlight: None,
+            ego_hops: 1,
+            path_start: None,
             job: None,
             status: String::new(),
             self_check_lines: Vec::new(),
@@ -204,6 +213,8 @@ impl App {
                     self.analysis = Some(analysis);
                     self.view = View::default();
                     self.selected = None;
+                    self.highlight = None;
+                    self.path_start = None;
                     self.screen = Screen::Canvas;
                     self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
                 }
@@ -400,9 +411,47 @@ impl App {
 
     fn canvas_screen(&mut self, ui: &mut egui::Ui) {
         let pal = self.mode.palette();
+        let lang = self.lang;
+        if self.graph.is_some() && self.scene.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(t(lang, "canvas.hops"));
+                for h in 1..=3usize {
+                    ui.selectable_value(&mut self.ego_hops, h, h.to_string());
+                }
+                let has_sel = self.selected.is_some();
+                if ui
+                    .add_enabled(has_sel, egui::Button::new(t(lang, "canvas.ego")))
+                    .clicked()
+                {
+                    self.run_ego();
+                }
+                if ui
+                    .add_enabled(has_sel, egui::Button::new(t(lang, "canvas.path_start")))
+                    .clicked()
+                {
+                    self.path_start = self.selected;
+                    self.status = t(lang, "canvas.start_set").to_string();
+                }
+                let can_path = has_sel && self.path_start.is_some();
+                if ui
+                    .add_enabled(can_path, egui::Button::new(t(lang, "canvas.path_to")))
+                    .clicked()
+                {
+                    self.run_path();
+                }
+                let can_clear = self.highlight.is_some() || self.path_start.is_some();
+                if ui
+                    .add_enabled(can_clear, egui::Button::new(t(lang, "canvas.clear")))
+                    .clicked()
+                {
+                    self.highlight = None;
+                    self.path_start = None;
+                }
+            });
+        }
         match &self.scene {
             None => {
-                ui.label(t(self.lang, "canvas.empty"));
+                ui.label(t(lang, "canvas.empty"));
             }
             Some(scene) => {
                 canvas::draw(
@@ -412,8 +461,43 @@ impl App {
                     self.overlay,
                     &pal,
                     &mut self.selected,
+                    self.highlight.as_deref(),
                 );
             }
+        }
+    }
+
+    /// Sorot ego network dari node terpilih (W-05).
+    fn run_ego(&mut self) {
+        let lang = self.lang;
+        let (Some(graph), Some(seed)) = (self.graph.as_ref(), self.selected) else {
+            return;
+        };
+        match bridge::ego_indices(graph, seed, self.ego_hops) {
+            Ok(indices) => {
+                self.highlight = Some(bridge::mark(graph.nodes.len(), &indices));
+                self.status = t(lang, "canvas.ego_done").to_string();
+            }
+            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+        }
+    }
+
+    /// Sorot jalur terpendek dari node awal ke node terpilih (W-05).
+    fn run_path(&mut self) {
+        let lang = self.lang;
+        let (Some(graph), Some(start), Some(target)) =
+            (self.graph.as_ref(), self.path_start, self.selected)
+        else {
+            return;
+        };
+        match bridge::path_indices(graph, start, target) {
+            Ok(Some(path)) => {
+                let hops = path.len().saturating_sub(1).to_string();
+                self.highlight = Some(bridge::mark(graph.nodes.len(), &path));
+                self.status = fill(t(lang, "canvas.path_done"), &[("hops", &hops)]);
+            }
+            Ok(None) => self.status = t(lang, "canvas.unreachable").to_string(),
+            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
         }
     }
 
