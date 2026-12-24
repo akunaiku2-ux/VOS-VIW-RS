@@ -11,6 +11,9 @@ on:
       - "research/**"
       - ".github/workflows/ci-research.yml"
 
+permissions:
+  contents: write
+
 concurrency:
   group: ci-research-${{ github.ref }}
   cancel-in-progress: true
