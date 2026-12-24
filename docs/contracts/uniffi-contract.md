@@ -51,7 +51,7 @@ Objects (`#[derive(uniffi::Object)]`):
 
 JSON di batas FFI adalah keputusan sadar v1 untuk input: menghindari pohon
 objek raksasa dan perubahan breaking saat internal berubah. Output owned-byte
-hanya ditambahkan untuk `render_png_with_dpi` melalui ADR-0021; base64 dan path
+hanya ditambahkan untuk `render_map_png_dpi` melalui ADR-0021; base64 dan path
 file tidak dipakai untuk method tersebut.
 
 ## Lifecycle listener & event
@@ -77,8 +77,9 @@ rendering core aditif (ADR-0018), lalu ke **1.2.0** melalui export JSON netral
 (ADR-0020). `contract_version()` tetap meneruskan nilai dari `bibsna-core`.
 Method `papers_json` dan `network_snapshot_json` baru; seluruh method legacy dan
 envelope-nya tetap dipertahankan. ADR-0021 kemudian menambahkan
-`render_png_with_dpi` sebagai API FFI aditif sinkron dengan output owned bytes;
-kontrak tetap `1.2.0` karena tidak ada envelope legacy yang berubah.
+`render_map_png_dpi` dan varian `render_map_png_dpi_cancellable` sebagai API FFI
+aditif dengan output owned bytes, pemeriksaan token sebelum/sesudah render, dan
+batas 64 MiB; kontrak tetap `1.2.0` sesuai keputusan sesi ini.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -94,17 +95,20 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
-| `render_png_with_dpi(graph_json, positions_json, clusters_json, weights_json, dpi)` | API aditif sinkron; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster/weight JSON, default `PngOptions`; ADR-0021 |
+| `render_map_png_dpi(graph_json, positions_json, clusters_json, dpi)` | API aditif; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster JSON, default `PngOptions`, maksimal 64 MiB; ADR-0021 |
+| `render_map_png_dpi_cancellable(..., token: Arc<FfiCancellationToken>)` | varian cancellable; token diperiksa sebelum dan sesudah render, tanpa progress per tile |
 | `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
 | `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
 | `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
 
-Untuk `render_png_with_dpi`, `clusters_json` dan `weights_json` bersifat nullable;
-`None` berarti array tidak diberikan. Method memakai default `PngOptions`
-(960×720 logical pixel pada 96 DPI, background putih), mengembalikan owned PNG
-bytes, dan tidak menambahkan cancellation/progress atau batas byte baru. Batas
-safe pixel renderer yang sudah ada tetap berlaku. Konsumsi UI dan runtime device
-tetap milestone M4.
+Untuk `render_map_png_dpi` dan varian cancellable-nya, `clusters_json` bersifat
+nullable; `None` berarti semua node memakai cluster default renderer yang sama
+(satu komunitas). Method memakai default `PngOptions` (960×720 logical pixel pada
+96 DPI, background putih) dan mengembalikan owned PNG bytes. Output maksimal
+64 MiB; kelebihan ditolak dengan `FfiError::InvalidInput` sebelum byte
+dikembalikan, bukan dipotong. Varian cancellable memeriksa token sebelum dan
+sesudah render tanpa progress per tile. Batas safe pixel renderer yang sudah ada
+tetap berlaku. Konsumsi UI dan runtime device tetap milestone M4.
 
 Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
 Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output

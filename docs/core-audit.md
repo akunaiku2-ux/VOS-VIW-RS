@@ -50,7 +50,7 @@ CI hijau yang dapat ditautkan.
 | M1 model/db/ingestion | ya, termasuk `bibsna-db` (schema v1, migrasi `user_version`, FTS5+trigger, `integrity_check`, audit dedup) | ya — parser fixtures, dedup, migrasi+FTS5+integrity test DB | ya — run CI hijau (tautan run terbaru di Status Board/PR) |
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
-| M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor, `viewport_query_json`, dan core PNG DPI API sudah diimplementasikan di PR #3; konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation/viewport/DPI + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI; issue #4 tetap terbuka) |
+| M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor, `viewport_query_json`, dan FFI PNG DPI byte payload sudah diimplementasikan di PR #13; konsumsi kontrak oleh AGENT-UI belum terjadi; handoff kontrak dicatat di issue #4 | test token/cancellation/viewport/DPI + CI FFI pada head final PR #13 | implementasi core-side; CI head final dicatat di PR #13; verifikasi UI not-started (issue #4 tetap terbuka) |
 | M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + PNG DPI 300/600 matrix + import RIS 20k matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, dan satu run matrix cancellation serta run PNG DPI dan import RIS aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case, cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
@@ -85,9 +85,12 @@ CI hijau yang dapat ditautkan.
   telah diimplementasikan dan diuji unit pada increment kontrak `1.1.0`.
   Benchmark renderer 300/600 DPI telah diverifikasi pada dispatch aktual
   `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; detail dan batas
-  satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Boundary FFI DPI byte
-  payload aditif ditambahkan melalui ADR-0021. Konsumsi facade/API oleh UI tetap
-  `not-started`; detail di ADR-0018 dan ADR-0021.
+  satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Boundary FFI aditif
+  `render_map_png_dpi` dan `render_map_png_dpi_cancellable` ditambahkan melalui
+  ADR-0021: owned byte, optional cluster (`None` = satu komunitas), batas output
+  64 MiB, dan pemeriksaan token sebelum/sesudah render tanpa progress per tile.
+  Core tidak menulis file; konsumsi facade/API oleh UI tetap `not-started`;
+  detail di ADR-0018 dan ADR-0021.
 - Import RIS sintetis 20.000 record (`scale_import_matrix`) telah diverifikasi
   pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan satu warm-up dan
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput

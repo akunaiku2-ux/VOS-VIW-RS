@@ -24,11 +24,15 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   lulus 6 sampel/2 cases dengan correctness/determinism; mean `0.263376547 s`
   pada 300 DPI dan `1.029252566 s` pada 600 DPI. Bukti satu-runner dan batasnya
   ada di `docs/benchmarks/dpi-matrix.md`.
-- API FFI aditif `render_png_with_dpi` mengembalikan owned PNG `Vec<u8>`
-  (Kotlin `ByteArray` pada UniFFI 0.32.2) dengan input graph/positions dan
-  optional cluster/weight JSON. Method memakai facade core dan default
-  `PngOptions`, bersifat sinkron, serta tidak mengubah API/envelope legacy;
-  lihat ADR-0021.
+- API FFI aditif `render_map_png_dpi(graph_json, positions_json, clusters_json, dpi)`
+  dan `render_map_png_dpi_cancellable(..., token)` mengembalikan owned PNG
+  `Vec<u8>` (Kotlin `ByteArray` pada UniFFI 0.32.2) dengan input graph/positions
+  dan optional cluster JSON; `None` berarti semua node satu komunitas. Method
+  memakai facade core dan default `PngOptions`, output maksimal 64 MiB, serta
+  varian cancellable memeriksa token sebelum/sesudah render tanpa progress per
+  tile. Core tidak menulis file; UI bertanggung jawab menyimpan byte. API dan
+  envelope legacy tetap tidak berubah, dengan `contract_version()` tetap
+  `1.2.0`; lihat ADR-0021.
 - Matrix opt-in `scale_import_matrix` untuk facade import RIS pada 20.000 record
   sintetis dengan DOI unik. Dispatch aktual `51658588958` (head `0d0e5a9`) lulus
   3 sampel/1 case dengan satu warm-up, correctness/determinism; min/mean/max
@@ -76,9 +80,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   `not-started`. Import RIS sintetis 20.000 record telah diverifikasi pada run
   `51658588958`; fixture import nyata tetap terbuka. Benchmark renderer PNG DPI
   300/600 telah diverifikasi pada run `51653982372`; konsumsi FFI DPI oleh UI
-  tetap terbuka. Method DPI baru bersifat sinkron dan belum memiliki
-  cancellation/progress atau batas byte khusus FFI. Matrix cancellation Louvain
-  telah diverifikasi pada satu run (`51629036032`),
+  tetap terbuka. Render FFI tetap sinkron; varian cancellable memeriksa token
+  sebelum/sesudah render, tetapi tidak ada cancellation di tengah rasterisasi
+  atau progress per tile. Output di atas 64 MiB ditolak, bukan dipotong. Matrix
+  cancellation Louvain telah diverifikasi pada satu run (`51629036032`),
   bukan SLO lintas runner. Adapter `papers.json` ke DTO research dan konsumsi
   X-01/X-02/X-06/X-07/X-10 tetap diverifikasi pada sisi research; raw reference
   core belum otomatis menjadi ID paper lokal. Audit lisensi/atribusi fixture
