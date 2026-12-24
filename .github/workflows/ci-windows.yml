@@ -117,14 +117,30 @@ jobs:
           ./target/release/Biblionexa.exe --version
           ./target/release/Biblionexa.exe --self-check
 
-      - name: Package portable zip (master §5.19)
+      - name: Verify EXE has no VC runtime DLL dependency (CRT static)
+        shell: pwsh
+        run: |
+          $dump = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $dump) { Write-Error "dumpbin.exe not found"; exit 1 }
+          $deps = & $dump.FullName /nologo /dependents "target\release\Biblionexa.exe"
+          $deps | Out-File -Encoding utf8 deps.txt
+          $deps | ForEach-Object { Write-Output $_ }
+          if ($deps -match 'VCRUNTIME|MSVCP') {
+            Write-Error "VC runtime DLL dependency found (CRT must be static)"
+            exit 1
+          }
+          Write-Output "OK: no VCRUNTIME/MSVCP dependency"
+
+      - name: Package portable zip (master §5.19, §7.6)
         run: |
           rm -rf dist && mkdir -p dist/Biblionexa-portable
           cp target/release/Biblionexa.exe dist/Biblionexa-portable/
-          cp ../NOTICE-UI.md dist/Biblionexa-portable/
+          cp ../NOTICE-UI.md ../NOTICE-CORE.md README-PORTABLE.txt dist/Biblionexa-portable/
           touch dist/Biblionexa-portable/portable.mode
+          (cd dist/Biblionexa-portable && sha256sum Biblionexa.exe NOTICE-UI.md NOTICE-CORE.md README-PORTABLE.txt > SHA256SUMS-windows.txt)
           (cd dist && 7z a -tzip ../app-windows-x64-portable.zip Biblionexa-portable)
           ls -l app-windows-x64-portable.zip
+          sha256sum app-windows-x64-portable.zip
 
       - name: Surface errors as annotations (readable via API)
         if: always()
