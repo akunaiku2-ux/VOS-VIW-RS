@@ -130,14 +130,12 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS papers_ad
 AFTER DELETE ON papers BEGIN
-    INSERT INTO papers_fts(papers_fts, rowid, title, abstract_text, authors)
-    VALUES ('delete', old.rowid, old.title, old.abstract_text, old.authors_text);
+    DELETE FROM papers_fts WHERE rowid = old.rowid;
 END;
 
 CREATE TRIGGER IF NOT EXISTS papers_au
 AFTER UPDATE ON papers BEGIN
-    INSERT INTO papers_fts(papers_fts, rowid, title, abstract_text, authors)
-    VALUES ('delete', old.rowid, old.title, old.abstract_text, old.authors_text);
+    DELETE FROM papers_fts WHERE rowid = old.rowid;
     INSERT INTO papers_fts(rowid, title, abstract_text, authors)
     VALUES (new.rowid, new.title, new.abstract_text, new.authors_text);
 END;
@@ -529,51 +527,45 @@ where
 }
 
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<PaperRecord> {
-    let authors_json: String = row.get(6)?;
-    let affiliations_json: String = row.get(7)?;
-    let extra_json: String = row.get(25)?;
-    let author_kw_json: String = row.get(26)?;
-    let index_kw_json: String = row.get(27)?;
-    let references_json: String = row.get(28)?;
-    let countries_json: String = row.get(31)?;
-    let funding_json: String = row.get(32)?;
-    let raw_json: Option<String> = row.get(36)?;
+    // Access columns by name: positional indices drift silently whenever
+    // the SELECT list changes.
+    let raw_json: Option<String> = row.get("raw_metadata_json")?;
     Ok(PaperRecord {
-        id: row.get(0)?,
-        title: row.get(1)?,
-        abstract_text: row.get(2)?,
-        publication_year: row.get(3)?,
-        publication_date: row.get(4)?,
-        document_type: row.get(5)?,
-        authors: parse_or_default(&authors_json),
-        affiliations: parse_or_default(&affiliations_json),
-        corresponding_author: row.get(8)?,
-        source: row.get(9)?,
-        publisher: row.get(10)?,
-        volume: row.get(11)?,
-        issue: row.get(12)?,
-        pages: row.get(13)?,
-        doi: row.get(14)?,
-        issn: row.get(15)?,
-        isbn: row.get(16)?,
-        pmid: row.get(17)?,
-        pmcid: row.get(18)?,
-        openalex_id: row.get(19)?,
-        scopus_eid: row.get(20)?,
-        wos_id: row.get(21)?,
-        dimensions_id: row.get(22)?,
-        lens_id: row.get(23)?,
-        extra_identifiers: parse_or_default(&extra_json),
-        author_keywords: parse_or_default(&author_kw_json),
-        index_keywords: parse_or_default(&index_kw_json),
-        references: parse_or_default(&references_json),
-        cited_by_count: row.get(29)?,
-        language: row.get(30)?,
-        countries: parse_or_default(&countries_json),
-        funding: parse_or_default(&funding_json),
-        url: row.get(33)?,
-        source_database: row.get(34)?,
-        import_timestamp: row.get(35)?,
+        id: row.get("id")?,
+        title: row.get("title")?,
+        abstract_text: row.get("abstract_text")?,
+        publication_year: row.get("publication_year")?,
+        publication_date: row.get("publication_date")?,
+        document_type: row.get("document_type")?,
+        authors: parse_or_default(&row.get::<_, String>("authors_json")?),
+        affiliations: parse_or_default(&row.get::<_, String>("affiliations_json")?),
+        corresponding_author: row.get("corresponding_author")?,
+        source: row.get("source")?,
+        publisher: row.get("publisher")?,
+        volume: row.get("volume")?,
+        issue: row.get("issue")?,
+        pages: row.get("pages")?,
+        doi: row.get("doi")?,
+        issn: row.get("issn")?,
+        isbn: row.get("isbn")?,
+        pmid: row.get("pmid")?,
+        pmcid: row.get("pmcid")?,
+        openalex_id: row.get("openalex_id")?,
+        scopus_eid: row.get("scopus_eid")?,
+        wos_id: row.get("wos_id")?,
+        dimensions_id: row.get("dimensions_id")?,
+        lens_id: row.get("lens_id")?,
+        extra_identifiers: parse_or_default(&row.get::<_, String>("extra_identifiers_json")?),
+        author_keywords: parse_or_default(&row.get::<_, String>("author_keywords_json")?),
+        index_keywords: parse_or_default(&row.get::<_, String>("index_keywords_json")?),
+        references: parse_or_default(&row.get::<_, String>("references_json")?),
+        cited_by_count: row.get("cited_by_count")?,
+        language: row.get("language")?,
+        countries: parse_or_default(&row.get::<_, String>("countries_json")?),
+        funding: parse_or_default(&row.get::<_, String>("funding_json")?),
+        url: row.get("url")?,
+        source_database: row.get("source_database")?,
+        import_timestamp: row.get("import_timestamp")?,
         raw_metadata: raw_json
             .as_deref()
             .and_then(|text| serde_json::from_str(text).ok()),
