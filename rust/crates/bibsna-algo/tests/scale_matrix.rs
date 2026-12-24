@@ -89,8 +89,7 @@ fn apply_attributes(graph: &mut Graph, count: usize) {
                 1 => AttrValue::Text(format!("value-{attribute_index}")),
                 _ => AttrValue::Bool((node_index + attribute_index) % 2 == 0),
             };
-            node
-                .attributes
+            node.attributes
                 .insert(format!("attr_{attribute_index}"), value);
         }
     }
@@ -291,8 +290,8 @@ fn scale_louvain_matrix() {
 
         let token = CancellationToken::new();
         for _ in 0..WARMUP_RUNS {
-            let communities = louvain(&graph, case.resolution, case.seed, &token)
-                .expect("warm-up Louvain run");
+            let communities =
+                louvain(&graph, case.resolution, case.seed, &token).expect("warm-up Louvain run");
             assert_correctness(&graph, &communities);
         }
 
@@ -301,8 +300,8 @@ fn scale_louvain_matrix() {
         let mut samples = Vec::with_capacity(MEASURED_RUNS);
         for repeat in 0..MEASURED_RUNS {
             let started = Instant::now();
-            let communities = louvain(&graph, case.resolution, case.seed, &token)
-                .expect("measured Louvain run");
+            let communities =
+                louvain(&graph, case.resolution, case.seed, &token).expect("measured Louvain run");
             let elapsed = started.elapsed().as_secs_f64();
             assert_correctness(&graph, &communities);
             if let Some(expected) = &first_assignment {
