@@ -281,15 +281,16 @@ impl BibSnaEngine {
         let nodes_bytes = mul_usize(input.node_count, per_node);
         let edges_bytes = mul_usize(input.edge_count, EDGE_BYTES);
         let records_bytes = mul_usize(input.record_count, RECORD_BYTES);
-        let total_bytes = [nodes_bytes, edges_bytes, records_bytes]
-            .iter()
-            .fold(0u64, |acc, value| match acc.checked_add(*value) {
-                Some(sum) => sum,
-                None => {
-                    saturated = true;
-                    u64::MAX
-                }
-            });
+        let total_bytes =
+            [nodes_bytes, edges_bytes, records_bytes]
+                .iter()
+                .fold(0u64, |acc, value| match acc.checked_add(*value) {
+                    Some(sum) => sum,
+                    None => {
+                        saturated = true;
+                        u64::MAX
+                    }
+                });
         MemoryEstimate {
             nodes_bytes,
             edges_bytes,
@@ -774,8 +775,7 @@ impl BibSnaEngine {
         // 6) Bundled SQLite offers FTS5 and a fresh database passes
         // integrity_check (contract §11).
         let fts5_ok = (|| -> std::result::Result<(), String> {
-            let db =
-                bibsna_db::BibSnaDb::open_in_memory().map_err(|e| e.to_string())?;
+            let db = bibsna_db::BibSnaDb::open_in_memory().map_err(|e| e.to_string())?;
             if !db.fts5_available() {
                 return Err("FTS5 module not available in bundled SQLite".to_string());
             }
