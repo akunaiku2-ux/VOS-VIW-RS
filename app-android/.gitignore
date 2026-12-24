@@ -1,0 +1,8 @@
+build/
+.gradle/
+local.properties
+*.iml
+app/src/main/jniLibs/
+.idea/
+# Binding UniFFI Kotlin: dihasilkan CI dari libbibsna_ffi.so (jangan dikomit)
+app/src/main/kotlin/uniffi/

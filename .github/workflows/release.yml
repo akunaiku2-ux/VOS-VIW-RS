@@ -1,0 +1,43 @@
+# AGENT-UI — rilis v*.*.* (master §7.4). Hanya dipicu oleh tag.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    uses: ./.github/workflows/ci-windows.yml
+
+  android:
+    uses: ./.github/workflows/ci-android-arm64.yml
+
+  publish:
+    name: Publish GitHub release
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-windows-x64-portable
+          path: release-files
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-android-arm64-release
+          path: release-files
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l release-files
+          gh release create "$GITHUB_REF_NAME" release-files/* \
+            --title "Biblionexa $GITHUB_REF_NAME" --generate-notes

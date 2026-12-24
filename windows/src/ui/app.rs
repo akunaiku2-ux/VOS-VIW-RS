@@ -1,0 +1,495 @@
+//! Shell aplikasi 3-pane (master §4.2): navigasi kiri, kanvas/konten
+//! tengah, inspector kanan (kanvas), dan status bar bawah.
+//!
+//! Operasi berat berjalan di thread latar; UI hanya memolling kanal
+//! hasil tiap frame. Pembatalan lewat `CancellationToken` engine.
+
+use crate::portable::DataLocation;
+use crate::state::bridge::{self, PAPER_FORMATS};
+use crate::state::i18n::{fill, t, Lang};
+use crate::theme;
+use crate::theme::palette::ThemeMode;
+use crate::ui::canvas::{self, Overlay, Scene, View};
+use bibsna_core::engine::{AnalysisBundle, CorpusStatistics};
+use bibsna_model::{CancellationToken, Graph, PaperRecord};
+use std::sync::mpsc::{self, TryRecvError};
+use std::thread;
+use std::time::Duration;
+
+/// Layar yang bisa dipilih dari navigasi.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Import,
+    Canvas,
+    Stats,
+    Settings,
+}
+
+/// Hasil pekerjaan latar.
+enum JobOutput {
+    Imported(bridge::ImportSummary),
+    Mapped(Box<(Graph, AnalysisBundle)>),
+    Cancelled,
+    Failed(String),
+}
+
+/// Pekerjaan yang sedang berjalan.
+struct RunningJob {
+    label: String,
+    token: CancellationToken,
+    rx: mpsc::Receiver<JobOutput>,
+}
+
+/// Berkas yang sudah dibaca dan menunggu diimpor.
+struct PendingFile {
+    name: String,
+    text: String,
+}
+
+/// Keadaan utama aplikasi.
+pub struct App {
+    location: DataLocation,
+    lang: Lang,
+    mode: ThemeMode,
+    screen: Screen,
+    import_format: usize,
+    pending: Option<PendingFile>,
+    papers: Vec<PaperRecord>,
+    import_log: Vec<String>,
+    stats: Option<CorpusStatistics>,
+    graph: Option<Graph>,
+    analysis: Option<AnalysisBundle>,
+    scene: Option<Scene>,
+    view: View,
+    overlay: Overlay,
+    selected: Option<usize>,
+    job: Option<RunningJob>,
+    status: String,
+    self_check_lines: Vec<String>,
+}
+
+/// Jalankan jendela aplikasi.
+pub fn run(location: DataLocation) -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Biblionexa")
+            .with_inner_size([1440.0, 900.0])
+            .with_min_inner_size([1024.0, 640.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "Biblionexa",
+        options,
+        Box::new(move |_cc| Ok(Box::new(App::new(location)))),
+    )
+}
+
+impl App {
+    fn new(location: DataLocation) -> Self {
+        Self {
+            location,
+            lang: Lang::En,
+            mode: ThemeMode::Light,
+            screen: Screen::Import,
+            import_format: 0,
+            pending: None,
+            papers: Vec::new(),
+            import_log: Vec::new(),
+            stats: None,
+            graph: None,
+            analysis: None,
+            scene: None,
+            view: View::default(),
+            overlay: Overlay::Clusters,
+            selected: None,
+            job: None,
+            status: String::new(),
+            self_check_lines: Vec::new(),
+        }
+    }
+
+    /// Mulai pekerjaan latar dan simpan kanal hasilnya.
+    fn start_job(
+        &mut self,
+        label: String,
+        work: impl FnOnce(CancellationToken) -> JobOutput + Send + 'static,
+    ) {
+        let token = CancellationToken::new();
+        let (tx, rx) = mpsc::channel();
+        let worker_token = token.clone();
+        thread::spawn(move || {
+            let out = work(worker_token);
+            // Penerima bisa sudah hilang bila aplikasi ditutup; itu aman.
+            let _ = tx.send(out);
+        });
+        self.job = Some(RunningJob { label, token, rx });
+    }
+
+    /// Periksa hasil pekerjaan; jangan blokir UI.
+    fn poll_job(&mut self, ctx: &egui::Context) {
+        let Some(job) = self.job.take() else {
+            return;
+        };
+        match job.rx.try_recv() {
+            Ok(out) => self.finish_job(&job.label, out),
+            Err(TryRecvError::Empty) => {
+                self.job = Some(job);
+                ctx.request_repaint_after(Duration::from_millis(120));
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.status = fill(
+                    t(self.lang, "status.job_failed"),
+                    &[("job", &job.label), ("detail", "worker stopped")],
+                );
+            }
+        }
+    }
+
+    fn finish_job(&mut self, label: &str, out: JobOutput) {
+        let lang = self.lang;
+        match out {
+            JobOutput::Imported(summary) => {
+                let merged = summary.parsed.saturating_sub(summary.papers.len());
+                self.import_log.push(fill(
+                    t(lang, "import.summary_flow"),
+                    &[
+                        ("input", &summary.rows_read.to_string()),
+                        ("failed", &summary.rejected.to_string()),
+                        ("merged", &merged.to_string()),
+                        ("final", &summary.papers.len().to_string()),
+                    ],
+                ));
+                self.stats = Some(bridge::corpus_stats(&summary.papers));
+                self.papers = summary.papers;
+                self.graph = None;
+                self.analysis = None;
+                self.scene = None;
+                self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+            }
+            JobOutput::Mapped(pair) => match Scene::from_analysis(&pair.0, &pair.1) {
+                Some(scene) => {
+                    let (graph, analysis) = *pair;
+                    self.scene = Some(scene);
+                    self.graph = Some(graph);
+                    self.analysis = Some(analysis);
+                    self.view = View::default();
+                    self.selected = None;
+                    self.screen = Screen::Canvas;
+                    self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+                }
+                None => {
+                    self.status = fill(
+                        t(lang, "status.job_failed"),
+                        &[("job", label), ("detail", "node index mismatch")],
+                    );
+                }
+            },
+            JobOutput::Cancelled => {
+                self.status = fill(t(lang, "status.job_cancelled"), &[("job", label)]);
+            }
+            JobOutput::Failed(detail) => {
+                self.status = fill(
+                    t(lang, "status.job_failed"),
+                    &[("job", label), ("detail", &detail)],
+                );
+            }
+        }
+    }
+
+    /// Buka berkas dengan dialog native (tanpa WebView).
+    fn pick_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter(
+                "bibliographic",
+                &["ris", "bib", "nbib", "enw", "xml", "csv"],
+            )
+            .pick_file()
+        else {
+            return;
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                if let Some(idx) = bridge::format_index_for_path(&path) {
+                    self.import_format = idx;
+                }
+                self.pending = Some(PendingFile {
+                    name: path.display().to_string(),
+                    text,
+                });
+            }
+            Err(e) => {
+                self.status = fill(t(self.lang, "error.read"), &[("detail", &e.to_string())]);
+            }
+        }
+    }
+
+    fn nav(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.add_space(8.0);
+        let items = [
+            (Screen::Import, "nav.import"),
+            (Screen::Canvas, "nav.canvas"),
+            (Screen::Stats, "nav.stats"),
+            (Screen::Settings, "nav.settings"),
+        ];
+        for (screen, key) in items {
+            if ui
+                .selectable_label(self.screen == screen, t(lang, key))
+                .clicked()
+            {
+                self.screen = screen;
+            }
+        }
+        ui.separator();
+        if self.location.portable {
+            ui.label(t(lang, "badge.portable"));
+        }
+    }
+
+    fn inspector(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "inspector.appearance"));
+        egui::ComboBox::from_id_salt("overlay")
+            .selected_text(self.overlay.label())
+            .show_ui(ui, |ui| {
+                for o in Overlay::ALL {
+                    ui.selectable_value(&mut self.overlay, o, o.label());
+                }
+            });
+        if ui.button(t(lang, "action.fit")).clicked() {
+            self.view = View::default();
+        }
+        ui.separator();
+        if let Some(scene) = &self.scene {
+            ui.label(fill(
+                t(lang, "inspector.clusters"),
+                &[
+                    ("count", &scene.community_count.to_string()),
+                    ("q", &format!("{:.3}", scene.modularity)),
+                ],
+            ));
+            if let Some(i) = self.selected {
+                ui.separator();
+                ui.strong(scene.labels[i].as_str());
+                ui.label(format!("degree: {}", scene.degree[i]));
+                ui.label(format!("PageRank: {:.5}", scene.pagerank[i]));
+                ui.small(t(lang, "tooltip.degree"));
+            }
+        }
+    }
+
+    fn status_bar(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.horizontal(|ui| {
+            ui.label(self.status.as_str());
+            if let Some(job) = &self.job {
+                ui.label(fill(t(lang, "status.job_busy"), &[("job", &job.label)]));
+                if ui.button(t(lang, "action.cancel")).clicked() {
+                    job.token.cancel();
+                }
+            }
+            if let Some(g) = &self.graph {
+                ui.label(fill(
+                    t(lang, "status.nodes_edges"),
+                    &[
+                        ("nodes", &g.nodes.len().to_string()),
+                        ("edges", &g.edges.len().to_string()),
+                    ],
+                ));
+            }
+        });
+    }
+
+    fn import_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.import"));
+        ui.label(t(lang, "drop.hint"));
+        ui.small(t(lang, "drop.formats"));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button(t(lang, "action.open")).clicked() {
+                self.pick_file();
+            }
+            egui::ComboBox::from_id_salt("format")
+                .selected_text(bridge::format_label(PAPER_FORMATS[self.import_format]))
+                .show_ui(ui, |ui| {
+                    for (i, f) in PAPER_FORMATS.iter().enumerate() {
+                        ui.selectable_value(&mut self.import_format, i, bridge::format_label(*f));
+                    }
+                });
+        });
+        if let Some(pending) = &self.pending {
+            ui.label(fill(
+                t(lang, "import.pending_file"),
+                &[("name", &pending.name)],
+            ));
+            let idle = self.job.is_none();
+            if ui
+                .add_enabled(idle, egui::Button::new(t(lang, "action.import")))
+                .clicked()
+            {
+                if let Some(p) = self.pending.take() {
+                    let format = PAPER_FORMATS[self.import_format];
+                    self.start_job(p.name.clone(), move |token| match bridge::import_and_dedup(
+                        &p.text, format, &token,
+                    ) {
+                        Ok(summary) => JobOutput::Imported(summary),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    });
+                }
+            }
+        }
+        ui.add_space(8.0);
+        if !self.papers.is_empty() {
+            let idle = self.job.is_none();
+            if ui
+                .add_enabled(idle, egui::Button::new(t(lang, "action.build")))
+                .clicked()
+            {
+                let papers = self.papers.clone();
+                self.start_job("keyword map".to_string(), move |token| {
+                    match bridge::build_keyword_map(&papers, &token) {
+                        Ok(pair) => JobOutput::Mapped(Box::new(pair)),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    }
+                });
+            }
+        }
+        for line in &self.import_log {
+            ui.label(line.as_str());
+        }
+        if self.papers.is_empty() && self.pending.is_none() {
+            ui.label(t(lang, "common.empty"));
+        }
+    }
+
+    fn canvas_screen(&mut self, ui: &mut egui::Ui) {
+        let pal = self.mode.palette();
+        match &self.scene {
+            None => {
+                ui.label(t(self.lang, "canvas.empty"));
+            }
+            Some(scene) => {
+                canvas::draw(
+                    ui,
+                    scene,
+                    &mut self.view,
+                    self.overlay,
+                    &pal,
+                    &mut self.selected,
+                );
+            }
+        }
+    }
+
+    fn stats_screen(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.stats"));
+        let Some(stats) = &self.stats else {
+            ui.label(t(lang, "stats.empty"));
+            return;
+        };
+        egui::Grid::new("stats_grid").striped(true).show(ui, |ui| {
+            ui.label(t(lang, "stats.documents"));
+            ui.label(stats.indices.publications.to_string());
+            ui.end_row();
+            ui.label(t(lang, "stats.authors"));
+            ui.label(stats.author_count.to_string());
+            ui.end_row();
+            ui.label(t(lang, "stats.sources"));
+            ui.label(stats.source_count.to_string());
+            ui.end_row();
+            ui.label(t(lang, "stats.years"));
+            ui.label(match stats.year_range {
+                Some((a, b)) => format!("{a}–{b}"),
+                None => "—".to_string(),
+            });
+            ui.end_row();
+            ui.label("h-index");
+            ui.label(stats.indices.h_index.to_string());
+            ui.end_row();
+        });
+    }
+
+    fn settings_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.settings"));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "settings.language"));
+            ui.selectable_value(&mut self.lang, Lang::En, "English");
+            ui.selectable_value(&mut self.lang, Lang::Id, "Bahasa Indonesia");
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "settings.theme"));
+            ui.selectable_value(&mut self.mode, ThemeMode::Light, t(lang, "settings.light"));
+            ui.selectable_value(&mut self.mode, ThemeMode::Dark, t(lang, "settings.dark"));
+        });
+        ui.add_space(8.0);
+        ui.label(format!(
+            "{}: {}",
+            t(lang, "settings.data_dir"),
+            self.location.data_dir.display()
+        ));
+        ui.label(format!(
+            "Biblionexa {} · engine {}",
+            env!("CARGO_PKG_VERSION"),
+            bridge::engine_version()
+        ));
+        ui.add_space(8.0);
+        if ui.button(t(lang, "settings.self_check")).clicked() {
+            let report = bridge::self_check();
+            self.self_check_lines = report
+                .checks
+                .iter()
+                .map(|c| {
+                    format!(
+                        "[{}] {}: {}",
+                        if c.passed { "PASS" } else { "FAIL" },
+                        c.name,
+                        c.detail
+                    )
+                })
+                .collect();
+        }
+        for line in &self.self_check_lines {
+            ui.monospace(line.as_str());
+        }
+    }
+}
+
+impl eframe::App for App {
+    // egui/eframe 0.38: `ui` menggantikan `update`; `logic` untuk state.
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        theme::apply(&ctx, self.mode);
+        self.poll_job(&ctx);
+
+        egui::Panel::top("top").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading(t(self.lang, "app.title"));
+                ui.label(t(self.lang, "app.tagline"));
+            });
+        });
+        egui::Panel::bottom("status").show(ui, |ui| {
+            self.status_bar(ui);
+        });
+        egui::Panel::left("nav")
+            .exact_size(180.0)
+            .resizable(false)
+            .show(ui, |ui| self.nav(ui));
+        if self.screen == Screen::Canvas {
+            egui::Panel::right("inspector")
+                .default_size(260.0)
+                .show(ui, |ui| self.inspector(ui));
+        }
+        egui::CentralPanel::default().show(ui, |ui| match self.screen {
+            Screen::Import => self.import_screen(ui),
+            Screen::Canvas => self.canvas_screen(ui),
+            Screen::Stats => self.stats_screen(ui),
+            Screen::Settings => self.settings_screen(ui),
+        });
+    }
+}
