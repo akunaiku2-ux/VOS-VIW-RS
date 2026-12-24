@@ -200,10 +200,15 @@ pub fn candidates(records: &[AuthorRecord], threshold: f64) -> ModelResult<Vec<M
     let mut ids = BTreeSet::new();
     for r in records {
         if r.id.trim().is_empty() {
-            return Err(ModelError::InvalidInput("author id must not be empty".into()));
+            return Err(ModelError::InvalidInput(
+                "author id must not be empty".into(),
+            ));
         }
         if !ids.insert(r.id.as_str()) {
-            return Err(ModelError::InvalidInput(format!("duplicate author id {}", r.id)));
+            return Err(ModelError::InvalidInput(format!(
+                "duplicate author id {}",
+                r.id
+            )));
         }
     }
     let mut blocks: BTreeMap<(String, char), Vec<usize>> = BTreeMap::new();
@@ -338,7 +343,10 @@ mod tests {
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].score, 1.0);
         assert!(!cands[0].approved);
-        assert!(clusters(&cands).is_empty(), "unapproved candidate must not merge");
+        assert!(
+            clusters(&cands).is_empty(),
+            "unapproved candidate must not merge"
+        );
         Ok(())
     }
 
@@ -373,7 +381,10 @@ mod tests {
         assert_eq!(cands.len(), 1);
         assert!(approve(&mut cands, "a1", "zzz").is_err());
         approve(&mut cands, "b1", "a1")?;
-        assert_eq!(clusters(&cands), vec![vec!["a1".to_string(), "b1".to_string()]]);
+        assert_eq!(
+            clusters(&cands),
+            vec![vec!["a1".to_string(), "b1".to_string()]]
+        );
         let dup = [rec("x", "A, B"), rec("x", "A, B")];
         assert!(candidates(&dup, 0.5).is_err());
         assert!(candidates(&records, 1.5).is_err());

@@ -125,7 +125,9 @@ impl CodingBook {
     pub fn add_code(&mut self, name: &str) -> ModelResult<()> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(ModelError::InvalidInput("code name must not be empty".into()));
+            return Err(ModelError::InvalidInput(
+                "code name must not be empty".into(),
+            ));
         }
         self.codes.insert(name.to_string());
         Ok(())
@@ -386,10 +388,22 @@ mod tests {
     fn invalid_codings_are_rejected() {
         let ex = docs();
         let mut book = CodingBook::new();
-        assert!(book.add_coding(&ex, "missing", Span { start: 0, end: 1 }, "c").is_err());
-        assert!(book.add_coding(&ex, "d1", Span { start: 3, end: 3 }, "c").is_err());
-        assert!(book.add_coding(&ex, "d1", Span { start: 0, end: 999 }, "c").is_err());
-        assert!(book.add_coding(&ex, "d1", Span { start: 0, end: 3 }, "  ").is_err());
+        assert!(
+            book.add_coding(&ex, "missing", Span { start: 0, end: 1 }, "c")
+                .is_err()
+        );
+        assert!(
+            book.add_coding(&ex, "d1", Span { start: 3, end: 3 }, "c")
+                .is_err()
+        );
+        assert!(
+            book.add_coding(&ex, "d1", Span { start: 0, end: 999 }, "c")
+                .is_err()
+        );
+        assert!(
+            book.add_coding(&ex, "d1", Span { start: 0, end: 3 }, "  ")
+                .is_err()
+        );
         assert!(book.codings().is_empty());
     }
 
@@ -419,8 +433,14 @@ mod tests {
         book.add_coding(&ex, "d2", Span { start: 0, end: 10 }, "=cmd")?;
         book.set_code_memo("=cmd", "memo, with comma")?;
         let csv = book.excerpts_csv(&ex);
-        assert!(csv.contains("1,'=cmd,d2,0,10,"), "code formula not neutralised: {csv}");
-        assert!(csv.contains("'=HYPERLINK"), "formula text not neutralised: {csv}");
+        assert!(
+            csv.contains("1,'=cmd,d2,0,10,"),
+            "code formula not neutralised: {csv}"
+        );
+        assert!(
+            csv.contains("'=HYPERLINK"),
+            "formula text not neutralised: {csv}"
+        );
         let md = book.codebook_markdown(&ex);
         assert!(md.contains("## =cmd"));
         let json = book.to_json();

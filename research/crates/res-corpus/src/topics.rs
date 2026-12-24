@@ -62,7 +62,9 @@ pub fn build_corpus(docs: &[(String, Option<i32>, String)]) -> ModelResult<Corpu
     }
     let vocab_set: BTreeSet<String> = tokens.iter().flatten().cloned().collect();
     if vocab_set.is_empty() {
-        return Err(ModelError::InvalidInput("corpus vocabulary is empty".into()));
+        return Err(ModelError::InvalidInput(
+            "corpus vocabulary is empty".into(),
+        ));
     }
     let vocab: Vec<String> = vocab_set.into_iter().collect();
     let index: BTreeMap<&str, usize> = vocab
@@ -123,11 +125,8 @@ pub struct Topic {
 }
 
 fn top_terms(weights: &[f64], vocab: &[String], n: usize) -> Vec<(String, f64)> {
-    let mut pairs: Vec<(String, f64)> = vocab
-        .iter()
-        .cloned()
-        .zip(weights.iter().copied())
-        .collect();
+    let mut pairs: Vec<(String, f64)> =
+        vocab.iter().cloned().zip(weights.iter().copied()).collect();
     pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     pairs.truncate(n);
     pairs
@@ -138,7 +137,12 @@ fn matmul(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
     a.iter()
         .map(|row| {
             (0..cols)
-                .map(|j| row.iter().zip(b.iter()).map(|(x, brow)| x * brow[j]).sum::<f64>())
+                .map(|j| {
+                    row.iter()
+                        .zip(b.iter())
+                        .map(|(x, brow)| x * brow[j])
+                        .sum::<f64>()
+                })
                 .collect()
         })
         .collect()
@@ -178,7 +182,9 @@ pub fn nmf(
             "k must be between 1 and min(documents, terms)".into(),
         ));
     }
-    if v.iter().any(|row| row.len() != m || row.iter().any(|x| !x.is_finite() || *x < 0.0)) {
+    if v.iter()
+        .any(|row| row.len() != m || row.iter().any(|x| !x.is_finite() || *x < 0.0))
+    {
         return Err(ModelError::InvalidInput(
             "matrix must be rectangular, finite and non-negative".into(),
         ));
@@ -278,7 +284,11 @@ pub fn lda(
         .collect();
     let mut z: Vec<Vec<usize>> = docs
         .iter()
-        .map(|d| d.iter().map(|_| (rng.next_u64() % k as u64) as usize).collect())
+        .map(|d| {
+            d.iter()
+                .map(|_| (rng.next_u64() % k as u64) as usize)
+                .collect()
+        })
         .collect();
     let mut ndk = vec![vec![0f64; k]; docs_n];
     let mut nkw = vec![vec![0f64; v]; k];
@@ -386,16 +396,11 @@ pub fn umass_coherence(corpus: &Corpus, words: &[String]) -> f64 {
 }
 
 /// Mean topic proportion per publication year (documents without a year are ignored).
-pub fn proportions_by_year(
-    years: &[Option<i32>],
-    theta: &[Vec<f64>],
-) -> BTreeMap<i32, Vec<f64>> {
+pub fn proportions_by_year(years: &[Option<i32>], theta: &[Vec<f64>]) -> BTreeMap<i32, Vec<f64>> {
     let mut sums: BTreeMap<i32, (usize, Vec<f64>)> = BTreeMap::new();
     for (year, row) in years.iter().zip(theta.iter()) {
         if let Some(y) = year {
-            let entry = sums
-                .entry(*y)
-                .or_insert_with(|| (0, vec![0.0; row.len()]));
+            let entry = sums.entry(*y).or_insert_with(|| (0, vec![0.0; row.len()]));
             entry.0 += 1;
             for (acc, x) in entry.1.iter_mut().zip(row.iter()) {
                 *acc += x;
@@ -509,7 +514,17 @@ mod tests {
         }
         let topics = lda_topics(&a, &corpus.vocab, 4);
         assert_eq!(topics.len(), 2);
-        assert!(umass_coherence(&corpus, &topics[0].terms.iter().map(|t| t.0.clone()).collect::<Vec<_>>()).is_finite());
+        assert!(
+            umass_coherence(
+                &corpus,
+                &topics[0]
+                    .terms
+                    .iter()
+                    .map(|t| t.0.clone())
+                    .collect::<Vec<_>>()
+            )
+            .is_finite()
+        );
         Ok(())
     }
 
@@ -529,7 +544,12 @@ mod tests {
     #[test]
     fn yearly_proportions_average_documents() {
         let years = vec![Some(2020), Some(2020), Some(2021), None];
-        let theta = vec![vec![1.0, 0.0], vec![0.0, 1.0], vec![1.0, 0.0], vec![0.5, 0.5]];
+        let theta = vec![
+            vec![1.0, 0.0],
+            vec![0.0, 1.0],
+            vec![1.0, 0.0],
+            vec![0.5, 0.5],
+        ];
         let by_year = proportions_by_year(&years, &theta);
         assert_eq!(by_year.get(&2020), Some(&vec![0.5, 0.5]));
         assert_eq!(by_year.get(&2021), Some(&vec![1.0, 0.0]));
