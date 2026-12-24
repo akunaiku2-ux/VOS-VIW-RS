@@ -6,7 +6,9 @@
 //! are not started.
 
 pub mod active;
+pub mod appraisal;
 pub mod boolean;
+pub mod package;
 pub mod extraction;
 pub mod highlight;
 pub mod kappa;
@@ -51,6 +53,9 @@ pub enum SlrError {
     /// Database-layer error (open, pragmas, migrations).
     #[error(transparent)]
     Db(#[from] res_db::DbError),
+    /// ZIP container error.
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
     /// Shared model error (cancellation, progress).
     #[error(transparent)]
     Model(#[from] res_model::ModelError),

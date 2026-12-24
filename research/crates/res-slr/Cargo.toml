@@ -15,3 +15,4 @@ res-svg = { path = "../res-svg", version = "1.0.0" }
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
 serde_json = "1.0"
 thiserror = "2"
+zip = { version = "2.2", default-features = false }

@@ -88,6 +88,17 @@ impl SvgDoc {
         Ok(())
     }
 
+    /// Filled circle (traffic-light markers).
+    pub fn circle(&mut self, cx: f64, cy: f64, r: f64, fill: &str) -> Result<(), SvgError> {
+        validate_colour(fill)?;
+        check_finite(&[cx, cy, r])?;
+        let _ = writeln!(
+            self.body,
+            r#"  <circle cx="{cx:.2}" cy="{cy:.2}" r="{r:.2}" fill="{fill}"/>"#
+        );
+        Ok(())
+    }
+
     /// Filled rectangle with a stroke outline of width 1.5.
     pub fn rect_stroked(
         &mut self,
