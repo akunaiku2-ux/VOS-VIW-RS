@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "io.biblionexa.android"
-    compileSdk = 35
+    compileSdk = 37  // material3 1.5.0 mensyaratkan compile API 37 (checkReleaseAarMetadata)
 
     defaultConfig {
         applicationId = "io.biblionexa.android"
