@@ -161,7 +161,9 @@ pub struct WorkEnrichment {
 /// Parse an OpenAlex `works` response. Works without a valid DOI are skipped.
 pub fn parse_openalex_works(json: &str) -> ModelResult<Vec<WorkEnrichment>> {
     if json.len() > MAX_RESPONSE_BYTES {
-        return Err(ModelError::InvalidInput("response exceeds size limit".into()));
+        return Err(ModelError::InvalidInput(
+            "response exceeds size limit".into(),
+        ));
     }
     let root: Value = serde_json::from_str(json)
         .map_err(|e| ModelError::InvalidInput(format!("response is not valid JSON: {e}")))?;
@@ -171,7 +173,11 @@ pub fn parse_openalex_works(json: &str) -> ModelResult<Vec<WorkEnrichment>> {
         .ok_or_else(|| ModelError::InvalidInput("response has no results array".into()))?;
     let mut out = Vec::new();
     for item in results {
-        let Some(doi) = item.get("doi").and_then(Value::as_str).and_then(normalise_doi) else {
+        let Some(doi) = item
+            .get("doi")
+            .and_then(Value::as_str)
+            .and_then(normalise_doi)
+        else {
             continue;
         };
         let oa = item.get("open_access");
