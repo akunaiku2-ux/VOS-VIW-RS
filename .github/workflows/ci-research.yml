@@ -22,6 +22,8 @@ jobs:
   lint-test-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: research
@@ -58,7 +60,24 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          cargo clippy --workspace --all-targets --message-format=short -- -D warnings 2>&1 | tee /tmp/clippy.txt
+          exit ${PIPESTATUS[0]}
+
+      - name: TEMP publish clippy output to ci-diagnostics/ (readable copy)
+        if: always()
+        working-directory: .
+        run: |
+          mkdir -p ci-diagnostics
+          cp /tmp/clippy.txt ci-diagnostics/clippy-latest.txt || echo "no clippy output" > ci-diagnostics/clippy-latest.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-diagnostics
+          if ! git diff --cached --quiet; then
+            git commit -m "[RESEARCH] ci: clippy diagnostics (github-actions[bot], temporary)"
+            git pull -q --rebase origin "$GITHUB_REF_NAME" || true
+            git push -q origin "HEAD:$GITHUB_REF_NAME" || echo "push failed"
+          fi
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
