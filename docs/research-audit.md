@@ -62,7 +62,10 @@ Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
 | T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | scaffold (registry ID) — M2. |
 | T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | scaffold — M3. |
 | T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | scaffold — M3. |
-| T3-11, T3-12, T3-14, T3-16, T3-18 | Corpus, NLP, enrichment, report | `res-corpus` | scaffold — M4. |
+| T3-11 | Topic model NMF, LDA (Gibbs), UMass | `res-corpus` | **algoritma terimplementasi**: NMF multiplicative update (objektif tidak naik), LDA Gibbs `alpha=50/K`, `beta=0.01`, seed eksplisit, koherensi UMass, proporsi per tahun. **belum**: SVG area bertumpuk. |
+| T3-12 | Coding kualitatif & memo | `res-corpus` | **terimplementasi**: rentang span dalam skalar Unicode (bukan byte), tabel frekuensi Kode × kolom, ko-okurensi, ekspor Markdown/CSV/JSON dengan escape formula. |
+| T3-16 | Disambiguasi penulis | `res-corpus` | **terimplementasi**: blocking (nama belakang, inisial), ORCID 1.0 (konflik ORCID tidak pernah kandidat), Jaccard & Jaro–Winkler; penggabungan hanya setelah `approve`. |
+| T3-14, T3-18 | Enrichment OA/retraksi, laporan | `res-corpus` | **belum** diimplementasi. |
 
 Infrastruktur M1 yang diuji:
 - `res-db`: skema **V001 verbatim** dari master prompt §6 (19 tabel termasuk
@@ -95,8 +98,13 @@ Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions se
 Deviasi tercatat:
 - `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
 - Escape formula CSV menambahkan `'` di depan nilai negatif (trade-off yang disengaja, didokumentasikan di kode).
-- Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::Field`, bukan sebagai node terpisah.
+- Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::FieldClause` (`field`, `term`), sesuai nama node spesifikasi §8.6.
 
 Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan mengunci `Cargo.lock` (`dc1617f`). Commit ini memicu ulang CI pada HEAD.
 
 Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2: T2-01..T2-10 terimplementasi. Tersisa untuk verifikasi reviewer: aturan overall RoB dan teks resmi CASP/JBI.
+
+Catatan M3 (`res-corpus`): T3-11 memakai `SeededRng` (RES-HC-08); tidak ada dependensi baru, sehingga `Cargo.lock` tidak berubah. T3-14 dan T3-18 tetap pekerjaan berikutnya.
+
+Catatan handoff core (Issue #9): `core_adapter` sekarang menyelesaikan referensi mentah **hanya** melalui DOI yang cocok dengan tepat satu paper dalam batch impor. Referensi lain (tanpa DOI, DOI tidak ditemukan, DOI ambigu) dihitung di `unresolved_references` dan tidak pernah menjadi ID lokal.
+
