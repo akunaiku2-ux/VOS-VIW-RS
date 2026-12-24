@@ -473,13 +473,7 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<Vec<u8>, FfiError> {
         guard(|| {
-            render_map_png_dpi_impl(
-                graph_json,
-                positions_json,
-                clusters_json,
-                dpi,
-                &token.token,
-            )
+            render_map_png_dpi_impl(graph_json, positions_json, clusters_json, dpi, &token.token)
         })
     }
 
