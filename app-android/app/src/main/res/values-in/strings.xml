@@ -21,4 +21,16 @@
     <string name="settings_check_fail">gagal</string>
     <string name="settings_about_heading">Tentang</string>
     <string name="settings_about_text">Biblionexa — analisis bibliometrik offline. Berlisensi Apache-2.0.</string>
+    <string name="import_title">Impor makalah</string>
+    <string name="import_pick">Pilih berkas</string>
+    <string name="import_loaded">Dimuat: %1$s</string>
+    <string name="import_format">Format</string>
+    <string name="import_format_unknown">Format tidak dapat dikenali dari ekstensi berkas. Pilih di bawah.</string>
+    <string name="import_start">Impor</string>
+    <string name="import_cancel">Batal</string>
+    <string name="import_running">Mengimpor…</string>
+    <string name="import_cancelled">Impor dibatalkan.</string>
+    <string name="import_encoding_error">Berkas bukan UTF-8 yang valid. Impor dihentikan tanpa perubahan.</string>
+    <string name="import_failed">Impor gagal: %1$s</string>
+    <string name="import_summary">Makalah: %1$d · baris dibaca: %2$d · valid: %3$d · ditolak: %4$d · dengan peringatan: %5$d</string>
 </resources>

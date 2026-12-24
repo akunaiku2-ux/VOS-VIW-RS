@@ -38,6 +38,9 @@ private val TABS = listOf(
     R.string.nav_settings,
 )
 
+/** Indeks tab Import di [TABS]. */
+private const val IMPORT_TAB = 1
+
 /** Indeks tab Settings di [TABS]. */
 private const val SETTINGS_TAB = 4
 
@@ -84,10 +87,10 @@ private fun AppShell() {
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected == SETTINGS_TAB) {
-                SettingsScreen()
-            } else {
-                EngineStatus()
+            when (selected) {
+                IMPORT_TAB -> ImportScreen()
+                SETTINGS_TAB -> SettingsScreen()
+                else -> EngineStatus()
             }
         }
     }

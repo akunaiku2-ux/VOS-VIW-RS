@@ -38,7 +38,7 @@ sudah terbit. Tidak ada `preview-mock` pada build rilis (UI-HC-10).
 
 | ID | Platform | Nama | Aksi utama | Data yang dibutuhkan | Status kontrak | Kosong / Memuat / Error | Milestone |
 |---|---|---|---|---|---|---|---|
-| A-01 | Android | Projects | Buka proyek offline, import via SAF (`.json/.map/.net/.ris/.bib/.csv/.gexf`) | `import_graph_json`, `import_papers_summary_json` (FFI) | Tersedia | Kosong: ajakan buka file / Memuat: — / Error: format tak dikenal → pilih manual | M3 |
+| A-01 | Android | Projects | Buka proyek offline, import via SAF (`.json/.map/.net/.ris/.bib/.csv/.gexf`) | `import_graph_json`, `import_papers_summary_json` (FFI) | Tersedia | Kosong: ajakan buka file / Memuat: — / Error: format tak dikenal → pilih manual | M3 — sebagian: impor berkas (SAF, UTF-8 ketat, format manual, Batal via `FfiCancellationToken`, ringkasan `ImportReport`). Proyek tersimpan dan pemetaan kolom belum |
 | A-02 | Android | OpenAlex | OQL + Validate + Fetch, bangun peta ringkas (cap ≤1000 node) | FFI belum mengekspos OpenAlex → **handoff `ui-to-core`**; M3 memakai `search` via FFI yang tersedia atau menampilkan status jujur | **Belum tersedia di FFI** (handoff terbuka) | Kosong: editor / Memuat: progress / Error: offline → dinonaktifkan + penjelasan | M3 |
 | A-03 | Android | Explore + Viewer Fullscreen | Pinch/pan/rotate, tap node → Bottom Sheet, ego/path, mode Network/Overlay/Density | `analyze_graph_json`, `viewport_nodes_json` (FFI) | Tersedia | Kosong: "buka proyek" / Memuat: job / Error: graf kosong | M3 |
 | A-04 | Android | Stats | KPI, annual growth, top, Callon, cluster list, burst | `corpus_statistics_json` (FFI) | Tersedia (Callon/Burst belum di FFI → handoff) | Kosong: ringkasan kosong / Memuat: — / Error: — | M3 |

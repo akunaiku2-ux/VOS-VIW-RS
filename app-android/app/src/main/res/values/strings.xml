@@ -21,4 +21,16 @@
     <string name="settings_check_fail">failed</string>
     <string name="settings_about_heading">About</string>
     <string name="settings_about_text">Biblionexa — offline bibliometric analysis. Licensed under Apache-2.0.</string>
+    <string name="import_title">Import papers</string>
+    <string name="import_pick">Choose file</string>
+    <string name="import_loaded">Loaded: %1$s</string>
+    <string name="import_format">Format</string>
+    <string name="import_format_unknown">The format could not be detected from the file extension. Choose one below.</string>
+    <string name="import_start">Import</string>
+    <string name="import_cancel">Cancel</string>
+    <string name="import_running">Importing…</string>
+    <string name="import_cancelled">Import cancelled.</string>
+    <string name="import_encoding_error">The file is not valid UTF-8. Import stopped without changes.</string>
+    <string name="import_failed">Import failed: %1$s</string>
+    <string name="import_summary">Papers: %1$d · rows read: %2$d · valid: %3$d · rejected: %4$d · with warnings: %5$d</string>
 </resources>
