@@ -237,15 +237,14 @@ jobs:
       - name: Install cargo-fuzz
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-fuzz
-          tool-version: 0.13.2
+          tool: cargo-fuzz@0.13.2
       - name: Install audit tools
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-audit
       - name: Install Rust nightly and C++ compiler
         run: |
-          rustup toolchain install nightly --profile minimal
+          rustup toolchain install nightly --profile minimal --component rustfmt
           sudo apt-get update
           sudo apt-get install -y g++
       - name: Bootstrap fuzz Cargo.lock (bot auto-commit, non-PR only)
