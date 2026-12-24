@@ -424,4 +424,115 @@ mod tests {
         assert_eq!(c1.count, 1);
         assert_eq!(c1.assignment, vec![0]);
     }
+
+    #[test]
+    fn karate_club_louvain_quality() {
+        // Zachary's karate club (Zachary 1977): 34 nodes, 78 weighted
+        // edges. Edge list transcribed from the dataset as encoded in
+        // NetworkX `karate_club_graph` (networkx/generators/social.py;
+        // data from Zachary's Table 3). The source matrix has 7
+        // asymmetric entries; following NetworkX's row-major edge
+        // insertion, the lower-triangular entry is the surviving
+        // weight for those pairs (78 edges either way).
+        let mut b = GraphBuilder::new(false);
+        for i in 0..34usize {
+            let id = i.to_string();
+            b.add_node(id.clone(), id);
+        }
+        for &(u, v, w) in &[
+            (0, 1, 4.0),
+            (0, 2, 5.0),
+            (0, 3, 3.0),
+            (0, 4, 3.0),
+            (0, 5, 3.0),
+            (0, 6, 3.0),
+            (0, 7, 2.0),
+            (0, 8, 2.0),
+            (0, 10, 2.0),
+            (0, 11, 3.0),
+            (0, 12, 1.0),
+            (0, 13, 3.0),
+            (0, 17, 2.0),
+            (0, 19, 2.0),
+            (0, 21, 2.0),
+            (0, 31, 2.0),
+            (1, 2, 6.0),
+            (1, 3, 3.0),
+            (1, 7, 4.0),
+            (1, 13, 5.0),
+            (1, 17, 1.0),
+            (1, 19, 2.0),
+            (1, 21, 2.0),
+            (1, 30, 2.0),
+            (2, 3, 3.0),
+            (2, 7, 4.0),
+            (2, 8, 5.0),
+            (2, 9, 1.0),
+            (2, 13, 3.0),
+            (2, 27, 2.0),
+            (2, 28, 2.0),
+            (2, 32, 2.0),
+            (3, 7, 3.0),
+            (3, 12, 3.0),
+            (3, 13, 3.0),
+            (4, 6, 2.0),
+            (4, 10, 3.0),
+            (5, 6, 5.0),
+            (5, 10, 3.0),
+            (5, 16, 3.0),
+            (6, 16, 3.0),
+            (8, 30, 3.0),
+            (8, 32, 3.0),
+            (8, 33, 4.0),
+            (9, 33, 2.0),
+            (13, 33, 3.0),
+            (14, 32, 3.0),
+            (14, 33, 2.0),
+            (15, 32, 3.0),
+            (15, 33, 4.0),
+            (18, 32, 1.0),
+            (18, 33, 2.0),
+            (19, 33, 1.0),
+            (20, 32, 3.0),
+            (20, 33, 1.0),
+            (22, 32, 2.0),
+            (22, 33, 3.0),
+            (23, 25, 5.0),
+            (23, 27, 4.0),
+            (23, 29, 3.0),
+            (23, 32, 5.0),
+            (23, 33, 4.0),
+            (24, 25, 2.0),
+            (24, 27, 3.0),
+            (24, 31, 2.0),
+            (25, 31, 7.0),
+            (26, 29, 4.0),
+            (26, 33, 2.0),
+            (27, 33, 4.0),
+            (28, 31, 2.0),
+            (28, 33, 2.0),
+            (29, 32, 4.0),
+            (29, 33, 2.0),
+            (30, 32, 3.0),
+            (30, 33, 3.0),
+            (31, 32, 4.0),
+            (31, 33, 4.0),
+            (32, 33, 5.0),
+        ] {
+            b.add_edge(GraphEdge::new(u.to_string(), v.to_string(), w))
+                .expect("karate edge");
+        }
+        let g = b.build();
+        assert_eq!(g.node_count(), 34);
+        assert_eq!(g.edge_count(), 78);
+        let c = louvain(&g, 1.0, 42, &CancellationToken::new()).expect("louvain");
+        assert!(c.count >= 2, "communities: {}", c.count);
+        // Known optimum Q ~= 0.42 (weighted); a correct Louvain must
+        // land well above the trivial one-community partition (Q = 0).
+        assert!(
+            (0.35..=0.50).contains(&c.modularity),
+            "karate modularity {} outside [0.35, 0.50]",
+            c.modularity
+        );
+    }
 }
