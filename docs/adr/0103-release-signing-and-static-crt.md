@@ -44,10 +44,10 @@ Rilis `v1.0.0` mensyaratkan tiga berkas: `app-windows-x64-portable.zip`,
 - SmartScreen tetap mungkin muncul karena EXE belum tentu bertanda tangan
   digital. README dan catatan rilis menyatakannya.
 
-## Sumber yang diverifikasi
+## Sumber
 
-- Dokumentasi Android Gradle plugin — `signingConfigs` dan `apksigner`
-  (`developer.android.com/build/building-cmdline`, diakses 2026-12-24).
-- Microsoft `dumpbin` (`learn.microsoft.com/cpp/build/reference/dumpbin-reference`,
-  diakses 2026-12-24).
-- Bukti CI: diisi setelah run pertama pada branch ini.
+- Konfigurasi `signingConfigs`, `apksigner`, dan `dumpbin /dependents`
+  mengikuti perilaku alat standar Android SDK dan MSVC. Sumber ini belum
+  dibuka ulang dalam sesi ini; validitasnya dibuktikan oleh run CI.
+- Bukti CI (run ID Windows, Android, dan release): diisi setelah run
+  pertama pada branch ini.
