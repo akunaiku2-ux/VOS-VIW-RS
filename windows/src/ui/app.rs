@@ -72,6 +72,8 @@ pub struct App {
     job: Option<RunningJob>,
     status: String,
     self_check_lines: Vec<String>,
+    /// Kunci API OpenAlex: hanya di memori sesi, tidak pernah ditulis ke disk.
+    api_key: String,
     table_query: String,
     table_sort: SortState,
     export_format: usize,
@@ -120,6 +122,7 @@ impl App {
             job: None,
             status: String::new(),
             self_check_lines: Vec::new(),
+            api_key: String::new(),
             table_query: String::new(),
             table_sort: SortState::default(),
             export_format: 0,
@@ -810,6 +813,15 @@ impl App {
         for line in &self.self_check_lines {
             ui.monospace(line.as_str());
         }
+        ui.add_space(12.0);
+        ui.label(t(lang, "settings.api_key"));
+        ui.add(egui::TextEdit::singleline(&mut self.api_key).password(true));
+        ui.label(egui::RichText::new(t(lang, "settings.api_key_note")).weak());
+        ui.add_space(12.0);
+        ui.collapsing(t(lang, "settings.about"), |ui| {
+            ui.label(format!("Biblionexa {}", env!("CARGO_PKG_VERSION")));
+            ui.label(t(lang, "settings.about_body"));
+        });
     }
 }
 
