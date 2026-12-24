@@ -51,7 +51,7 @@ CI hijau yang dapat ditautkan.
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
 | M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor sudah diimplementasikan di PR #3; konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI) |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik untuk parser biblio/XML/SNA di PR #3 | ya | ya untuk gate CI tersebut dan fuzz-lite; cargo-fuzz coverage-guided & performance-regression gate **not-started** (lihat keterbatasan) |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in | fuzz-lite tested; harness fuzz implemented, run CI pada commit ini pending | gate CI sebelumnya hijau; coverage-guided fuzz **verification pending**; performance-regression gate & benchmark 50k **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
@@ -65,11 +65,13 @@ CI hijau yang dapat ditautkan.
   (`bibsna_core::estimate_memory`). **Tidak ada angka benchmark 50k yang
   diterbitkan** — target master §26 tetap target engineering sampai ada run
   aktual yang tercatat.
-- Cargo-fuzz/libFuzzer coverage-guided dan performance-regression gate:
-  not-started. Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk
-  parser biblio/XML/SNA sudah ditambahkan dan diuji di PR #3, tetapi bukan
-  harness fuzz coverage-guided. Permukaan parser tetap dibatasi
-  `ResourceLimits` dan diagnostics terstruktur, tanpa panic pada jalur runtime.
+- Cargo-fuzz/libFuzzer coverage-guided: harness untuk parser biblio/XML/SNA
+  telah diimplementasikan di `rust/fuzz` dengan seed corpus dan job dispatch
+  opt-in; `tested`/`verified` menunggu run CI pada commit ini. Fuzz-lite
+  deterministik tetap merupakan smoke test stable, bukan pengganti fuzzing
+  kontinu. Performance-regression gate dan publikasi benchmark 50k tetap
+  `not-started`. Permukaan parser tetap dibatasi `ResourceLimits` dan
+  diagnostics terstruktur.
 - Konsumsi kontrak oleh AGENT-UI (M4): belum terverifikasi — tidak ada issue
   `handoff:ui-to-core` yang terbuka pada saat tag diterbitkan.
 

@@ -6,6 +6,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      fuzz:
+        description: Run short parser fuzz targets with nightly Rust
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -219,3 +225,67 @@ jobs:
             exit 1
           fi
           echo "secret scan passed"
+
+  fuzz:
+    name: Parser fuzz smoke (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.fuzz == true && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+          tool-version: 0.13.2
+      - name: Install audit tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit
+      - name: Install Rust nightly and C++ compiler
+        run: |
+          rustup toolchain install nightly --profile minimal
+          sudo apt-get update
+          sudo apt-get install -y g++
+      - name: Bootstrap fuzz Cargo.lock (bot auto-commit, non-PR only)
+        working-directory: rust/fuzz
+        run: |
+          set -e
+          if [ -f Cargo.lock ]; then
+            cargo +nightly metadata --locked --format-version 1 >/dev/null
+            echo "fuzz Cargo.lock is present and locked"
+            exit 0
+          fi
+          cargo +nightly generate-lockfile
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          git commit -m "[CORE] chore: bootstrap fuzz Cargo.lock (github-actions[bot])"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "fuzz Cargo.lock committed by bot"
+      - name: cargo deny and audit (independent fuzz workspace)
+        working-directory: rust/fuzz
+        run: |
+          cargo +nightly deny check
+          cargo +nightly audit
+      - name: Check fuzz formatting
+        working-directory: rust/fuzz
+        run: cargo +nightly fmt --all -- --check
+      - name: Check registered fuzz targets
+        run: cargo +nightly fuzz list --fuzz-dir rust/fuzz
+      - name: Build fuzz targets
+        run: cargo +nightly fuzz build --fuzz-dir rust/fuzz
+      - name: Short parser fuzz smoke (45 seconds per target)
+        run: |
+          set -e
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_biblio -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_xml -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz fuzz_sna -- -max_total_time=45 -max_len=65536 -timeout=10
+      - name: Verify fuzz lockfile remained unchanged
+        run: git diff --exit-code -- rust/fuzz/Cargo.lock
+      - name: Preserve any crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parser-fuzz-artifacts
+          path: rust/fuzz/artifacts
+          if-no-files-found: ignore

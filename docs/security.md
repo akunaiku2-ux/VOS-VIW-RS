@@ -28,7 +28,7 @@
 | Secret leakage | API key hanya di header `Authorization: Bearer`; tidak di URL/cache/log/project export; pesan error menyensor; cache query menyimpan query kanonik tanpa key | grep CI secret scan; unit test cache key |
 | Decompression / alokasi tak terbatas | Batas eksplisit setiap parser (file/record/field/node/edge/pagination/dimensi export), `checked_mul` pada estimasi memori facade | limits tests |
 | Anonymization leakage | `Anonymizer` mengganti semua label; exporter menerima graph yang sudah dianonimkan; test memindaian seluruh output (label, description, atribut, url) untuk label asli | stats/render tests |
-| Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke: parser diberi input cacat acak deterministik tanpa panic | ingest tests |
+| Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke deterministik plus harness cargo-fuzz/libFuzzer coverage-guided pada workspace fuzz independen | ingest tests; `rust/fuzz` melalui job dispatch opt-in |
 | Supply chain | `cargo-deny` menolak GPL/AGPL & crate terlarang (forceatlas2/openssl-sys/iced/gpui/egui/slint); `cargo-audit` di CI; versi eksplisit + `--locked` | CI gates |
 
 ## RUSTSEC-2026-0459 (terverifikasi 2026-12-24)
@@ -60,4 +60,6 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
 - Rasterizer/PDF mandiri memakai font standar — tipografi terbatas.
 - Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
   dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
-- Fuzzing hanya smoke deterministik di CI; fuzzing berkelanjutan di luar cakupan v1.
+- Harness coverage-guided tersedia di `rust/fuzz`, tetapi hanya berjalan pada
+  dispatch opt-in dan hasilnya belum diklaim sampai run CI selesai. Fuzzing
+  berkelanjutan tetap di luar cakupan v1.

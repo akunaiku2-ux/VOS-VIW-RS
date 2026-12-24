@@ -1254,7 +1254,8 @@ mod tests {
     /// Deterministic robustness sweep (M5 hardening, fuzz-lite): every
     /// character truncation and a seeded set of mutations of valid
     /// samples must return Ok/Err from each bibliographic parser, never
-    /// panic. A cargo-fuzz/libFuzzer harness remains not-started.
+    /// panic. Coverage-guided harnesses live in `rust/fuzz`; this deterministic
+    /// sweep remains a stable-CI smoke test.
     #[test]
     fn parsers_survive_truncations_and_mutations() {
         use bibsna_model::Rng;
