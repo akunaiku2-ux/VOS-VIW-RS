@@ -33,6 +33,11 @@ jobs:
           if [ ! -f Cargo.lock ]; then
             cargo generate-lockfile
             echo "Cargo.lock generated"
+          else
+            # Re-resolve: adds packages for new dependencies while keeping
+            # existing pins (no upgrades). Writes Cargo.lock if it changed.
+            cargo metadata --format-version 1 > /dev/null
+            echo "Cargo.lock re-resolved"
           fi
           cargo fmt --all
           cd "$GITHUB_WORKSPACE"
