@@ -4,16 +4,19 @@
 //! `rust/**`. Mapping (core field → research DTO):
 //!
 //! * `id` → `id` (must be non-empty; otherwise the record is rejected)
-//! * `title` → `title` (required; `null` rejects the record, never `""`)
+//! * `title` → `title` (required; `null` rejects the record, never `\"\"`)
 //! * `publication_year` → `year` (range checked by [`ResearchPaper::validate`])
 //! * `abstract_text` → `abstract_text`
 //! * `doi`, `authors`, `source` → same-named fields
-//! * `references` / `raw_references` → **not resolved**. The strings are raw
-//!   source text, not local ids. They are counted in
-//!   [`CoreImport::unresolved_references`] and `ResearchPaper.references` stays
-//!   empty, so the loss is reported instead of hidden.
+//! * `references` / `raw_references` → **resolved by DOI only**. A raw string
+//!   becomes a local id only when it contains a DOI that matches exactly one
+//!   paper of the same import batch. Every other raw string is counted in
+//!   [`CoreImport::unresolved_references`]; it never becomes a local id.
+//!   Ambiguous DOIs (shared by several papers) are not resolved.
 //! * `issn` → no DTO field yet; the number of records carrying one is reported
 //!   in [`CoreImport::issn_not_carried`].
+
+use std::collections::BTreeMap;
 
 use crate::{ModelError, ModelResult, ResearchPaper};
 use serde_json::{Map, Value};
@@ -25,7 +28,7 @@ pub struct CoreImport {
     pub papers: Vec<ResearchPaper>,
     /// Rejected records: index in the source array and the reason.
     pub rejected: Vec<(usize, String)>,
-    /// Raw reference strings dropped because they are not resolved local ids.
+    /// Raw reference strings that did not resolve to a local id.
     pub unresolved_references: usize,
     /// Accepted records whose ISSN has no field in the research DTO.
     pub issn_not_carried: usize,
@@ -42,17 +45,62 @@ pub fn import_papers_json(json: &str) -> ModelResult<CoreImport> {
         ));
     };
     let mut out = CoreImport::default();
+    let mut pending: Vec<(ResearchPaper, Vec<String>)> = Vec::new();
     for (index, item) in items.iter().enumerate() {
         match convert(item) {
-            Ok((paper, unresolved, has_issn)) => {
-                out.unresolved_references += unresolved;
-                out.issn_not_carried += usize::from(has_issn);
-                out.papers.push(paper);
+            Ok(converted) => {
+                out.issn_not_carried += usize::from(converted.has_issn);
+                pending.push((converted.paper, converted.raw_refs));
             }
             Err(reason) => out.rejected.push((index, reason)),
         }
     }
+    // DOI → local id. `None` marks a DOI shared by several papers (ambiguous).
+    let mut by_doi: BTreeMap<String, Option<String>> = BTreeMap::new();
+    for (paper, _) in &pending {
+        if let Some(doi) = &paper.doi {
+            by_doi
+                .entry(doi.clone())
+                .and_modify(|slot| *slot = None)
+                .or_insert_with(|| Some(paper.id.clone()));
+        }
+    }
+    for (mut paper, raw_refs) in pending {
+        for raw in &raw_refs {
+            let target = doi_in_reference(raw).and_then(|doi| by_doi.get(&doi).cloned().flatten());
+            match target {
+                Some(id) => {
+                    if !paper.references.contains(&id) {
+                        paper.references.push(id);
+                    }
+                }
+                None => out.unresolved_references += 1,
+            }
+        }
+        out.papers.push(paper);
+    }
     Ok(out)
+}
+
+/// Extract a DOI from a raw reference string: lowercase, no resolver prefix,
+/// no trailing punctuation. Returns `None` when no well-formed DOI is present.
+pub fn doi_in_reference(raw: &str) -> Option<String> {
+    let lower = raw.to_lowercase();
+    for (start, _) in lower.match_indices("10.") {
+        let tail = &lower[start..];
+        let end = tail.find(char::is_whitespace).unwrap_or(tail.len());
+        let candidate = tail[..end].trim_end_matches(['.', ',', ';', ')', ']', '"', '\'']);
+        if let Some((prefix, suffix)) = candidate.split_once('/') {
+            let registrant = &prefix[3..];
+            if registrant.len() >= 4
+                && registrant.chars().all(|c| c.is_ascii_digit() || c == '.')
+                && !suffix.is_empty()
+            {
+                return Some(candidate.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn text(obj: &Map<String, Value>, key: &str) -> Option<String> {
@@ -71,8 +119,13 @@ fn strings(obj: &Map<String, Value>, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Returns the paper, the number of dropped raw references, and whether an ISSN was present.
-fn convert(item: &Value) -> Result<(ResearchPaper, usize, bool), String> {
+struct Converted {
+    paper: ResearchPaper,
+    raw_refs: Vec<String>,
+    has_issn: bool,
+}
+
+fn convert(item: &Value) -> Result<Converted, String> {
     let obj = item.as_object().ok_or("record is not a JSON object")?;
     let id = text(obj, "id")
         .filter(|s| !s.trim().is_empty())
@@ -86,7 +139,7 @@ fn convert(item: &Value) -> Result<(ResearchPaper, usize, bool), String> {
         }
     };
     let references = strings(obj, "references");
-    let raw = if references.is_empty() {
+    let raw_refs = if references.is_empty() {
         strings(obj, "raw_references")
     } else {
         references
@@ -102,7 +155,11 @@ fn convert(item: &Value) -> Result<(ResearchPaper, usize, bool), String> {
         references: Vec::new(),
     };
     paper.validate().map_err(|e| e.to_string())?;
-    Ok((paper, raw.len(), text(obj, "issn").is_some()))
+    Ok(Converted {
+        paper,
+        raw_refs,
+        has_issn: text(obj, "issn").is_some(),
+    })
 }
 
 #[cfg(test)]
@@ -147,5 +204,38 @@ mod tests {
     fn non_array_is_an_error() {
         assert!(import_papers_json(r#"{"paper_count": 0}"#).is_err());
         assert!(import_papers_json("not json").is_err());
+    }
+
+    #[test]
+    fn extracts_doi_from_raw_reference_text() {
+        assert_eq!(
+            doi_in_reference("Doe J. Title. https://doi.org/10.1000/XYZ."),
+            Some("10.1000/xyz".to_string())
+        );
+        assert_eq!(doi_in_reference("Smith 2010. Title"), None);
+        assert_eq!(doi_in_reference("see 10.5/abc"), None);
+    }
+
+    #[test]
+    fn resolves_references_by_unique_doi_only() -> ModelResult<()> {
+        let json = r#"[
+          {"id": "a", "title": "Cited", "doi": "10.1000/XYZ"},
+          {"id": "b", "title": "Citing", "raw_references": [
+              "Doe J. Cited work. https://doi.org/10.1000/xyz.",
+              "Doe J. Other work. 10.2000/missing",
+              "Smith 2010"
+          ]},
+          {"id": "c", "title": "Dup 1", "doi": "10.3000/dup"},
+          {"id": "d", "title": "Dup 2", "doi": "10.3000/dup"},
+          {"id": "e", "title": "Cites dup", "raw_references": ["x doi 10.3000/dup"]}
+        ]"#;
+        let got = import_papers_json(json)?;
+        let citing = got.papers.iter().find(|p| p.id == "b").map(|p| p.references.clone());
+        assert_eq!(citing, Some(vec!["a".to_string()]));
+        let ambiguous = got.papers.iter().find(|p| p.id == "e").map(|p| p.references.clone());
+        assert_eq!(ambiguous, Some(Vec::new()));
+        // b: two unresolved (missing DOI, plain text); e: one (ambiguous DOI).
+        assert_eq!(got.unresolved_references, 3);
+        Ok(())
     }
 }
