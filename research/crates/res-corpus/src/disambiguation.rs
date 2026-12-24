@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn different_initials_are_not_compared() -> ModelResult<()> {
         let a = rec("a1", "Smith, John");
-        let b = rec("b1", "Smith, Jane");
+        let b = rec("b1", "Smith, Anna");
         assert!(candidates(&[a, b], 0.0)?.is_empty());
         Ok(())
     }
