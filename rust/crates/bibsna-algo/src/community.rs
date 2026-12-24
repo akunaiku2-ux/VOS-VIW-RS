@@ -212,11 +212,7 @@ fn canonical_ranks(assignment: &[usize]) -> Vec<usize> {
     let mut uniq: Vec<usize> = assignment.to_vec();
     uniq.sort_unstable();
     uniq.dedup();
-    let rank: BTreeMap<usize, usize> = uniq
-        .iter()
-        .enumerate()
-        .map(|(i, &c)| (c, i))
-        .collect();
+    let rank: BTreeMap<usize, usize> = uniq.iter().enumerate().map(|(i, &c)| (c, i)).collect();
     assignment.iter().map(|&c| rank[&c]).collect()
 }
 
