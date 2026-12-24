@@ -1,0 +1,70 @@
+name: CI — Research FFI Check (Android arm64 16KB + Windows x64)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-ffi.yml"
+  pull_request:
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-ffi.yml"
+
+concurrency:
+  group: ci-research-ffi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64-res-ffi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+      - run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.100.1", targets: aarch64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: research, key: res-ffi-arm64 }
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-ndk }
+      - name: Build libres_ffi.so (arm64-v8a, 16 KB aligned)
+        working-directory: research
+        env:
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          cargo ndk -t arm64-v8a --platform 26 -o /tmp/resJni \
+            build --release -p res-ffi --locked
+      - name: Verify 16 KB ELF alignment & Kotlin binding generation
+        working-directory: research
+        run: |
+          SO="/tmp/resJni/arm64-v8a/libres_ffi.so"
+          READELF=$(find "$ANDROID_NDK_HOME" -name llvm-readelf | head -n1)
+          "$READELF" -l "$SO" | tee /tmp/readelf.txt
+          python3 -c "
+          import re, sys
+          data = open('/tmp/readelf.txt').read()
+          aligns = [int(m, 16) for m in re.findall(r'LOAD[\s\S]{0,160}?[RWE ]+\s+0x([0-9a-fA-F]+)\s*$', data, re.M)]
+          assert aligns and all(a >= 0x4000 for a in aligns), f'16 KB align failed: {aligns}'
+          print('16 KB alignments OK:', [hex(a) for a in aligns])
+          "
+          cargo run -p res-uniffi-bindgen -- \
+            generate --library "$SO" --language kotlin --out-dir /tmp/res-kt
+          test -n "$(find /tmp/res-kt -name '*.kt' | head -n1)"
+
+  windows-res-core-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.100.1", targets: x86_64-pc-windows-msvc }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: research, key: win-res-core }
+      - working-directory: research
+        run: cargo check --target x86_64-pc-windows-msvc -p res-core --locked

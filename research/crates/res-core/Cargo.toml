@@ -1,0 +1,15 @@
+[package]
+name = "res-core"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "In-process ResearchEngine facade for AGENT-RESEARCH (consumed by windows/)"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
+res-db = { path = "../res-db", version = "1.0.0" }
+res-svg = { path = "../res-svg", version = "1.0.0" }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2"

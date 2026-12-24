@@ -1,0 +1,46 @@
+# TEMPORARY (master prompt §13.1 note): bootstraps research/Cargo.lock and applies
+# rustfmt as github-actions[bot]. MUST be deleted before the PR is merged.
+name: TEMP research lockfile bootstrap
+
+on:
+  push:
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bootstrap-research-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate lockfile and format (github-actions[bot])
+        working-directory: research
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+            echo "Cargo.lock generated"
+          fi
+          cargo fmt --all
+          cd "$GITHUB_WORKSPACE"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A research
+            git commit -m "[RESEARCH] chore: bootstrap research/Cargo.lock and rustfmt (github-actions[bot])"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            echo "bot commit pushed"
+          else
+            echo "no bootstrap changes"
+          fi

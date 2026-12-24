@@ -1,0 +1,15 @@
+[package]
+name = "res-uniffi-bindgen"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Local UniFFI binding generator binary for AGENT-RESEARCH"
+publish = false
+
+[[bin]]
+name = "res-uniffi-bindgen"
+path = "src/main.rs"
+
+[dependencies]
+uniffi = { version = "0.32.2", features = ["cli"] }
