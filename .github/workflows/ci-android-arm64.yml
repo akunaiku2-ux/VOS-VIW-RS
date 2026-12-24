@@ -121,6 +121,16 @@ jobs:
             fi
           fi
 
+      - name: Locate APK outputs (diagnostic)
+        if: always()
+        run: |
+          echo "--- build result lines:"
+          grep -E "BUILD|Task :app:assemble" app-android/gradle.log | tail -20 || true
+          echo "--- apk files under app-android:"
+          find app-android -name '*.apk' -print || true
+          echo "--- output dirs:"
+          ls -R app-android/app/build/outputs 2>/dev/null | head -40 || true
+
       - name: Verify APK native libraries are arm64-v8a and 16 KB aligned
         run: |
           apk=$(find app-android/app/build/outputs/apk/release -name '*.apk' | head -n1)

@@ -250,8 +250,8 @@ mod tests {
     fn cluster_colors_unique_beyond_eight() {
         // Klaster 0..8 = Okabe-Ito persis; 8..16 = varian terang
         // (tidak mengulang polos).
-        for i in 0..8 {
-            assert_eq!(cluster_color(i), OKABE_ITO[i]);
+        for (i, expected) in OKABE_ITO.iter().enumerate() {
+            assert_eq!(cluster_color(i), *expected);
         }
         let first8: Vec<Rgb> = (0..8).map(cluster_color).collect();
         for i in 8..16 {
