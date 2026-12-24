@@ -1,9 +1,9 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.4.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.5.0
 
-Versi kontrak pada branch ini: **1.4.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.5.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
-export JSON netral (ADR-0020), dan OpenAlex facade/FFI (ADR-0011) bersifat
-aditif dan belum merupakan tag rilis baru.
+export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), dan paper-network
+FFI (ADR-0022) bersifat aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -220,7 +220,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.4.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.5.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -475,6 +475,18 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.5.0**: aditif JSON FFI `build_network_json(papers_json, kind, config_json, cancel)`,
+  `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)`,
+  dan `relevant_terms_json(papers_json, nlp_config_json, cancel)`, beserta alias
+  `_cancellable` dan convenience `_sync`. Facade Rust mendapatkan `*_with_progress`
+  aditif tanpa mengubah signature lama. `build_network_json` menerima kind
+  `NetworkKind` (nama friendly atau JSON serde) dan mengembalikan objek `BuiltNetwork`
+  (`graph`, `parameters`, `diagnostics`) sebagai payload JSON string;
+  `term_network_json` memakai envelope yang sama dan `relevant_terms_json` mengembalikan
+  array `TermRelevance`. Konfigurasi parsial `{}`, thesaurus, error, cancellation,
+  dan boundary progress didokumentasikan di
+  [`docs/adr/0022-paper-network-ffi.md`](../adr/0022-paper-network-ffi.md).
+  Schema ini aditif dan tidak menutup `papers.json` atau envelope legacy.
 - **1.4.0**: aditif OpenAlex `validate_oql`, `execute_oql`, dan `search_works`
   pada facade/FFI dengan API key opsional eksplisit per panggilan, cancellation,
   progress, dan batas `ResourceLimits`. API legacy dan envelope lama tidak berubah.
