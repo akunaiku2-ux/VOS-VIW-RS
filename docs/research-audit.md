@@ -60,8 +60,8 @@ Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
 | T1-07 | Impact profiler | `res-discovery` | **algoritma lengkap**: h, g, m, e, hI,norm, hI,annual, AWCR, AW, dan statistik dasar; diuji dengan nilai hitung manual. |
 | T1-08 | Update tracker | `res-discovery` | diff lokal item baru (unik, terurut). **belum**: panggilan OpenAlex, persistensi `watched_*`, event `NewAlertsDetected`. |
 | T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | scaffold (registry ID) — M2. |
-| T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | scaffold — M3. |
-| T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | scaffold — M3. |
+| T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | **terimplementasi dengan tes**: efek (MD, SMD, log OR/RR, Fisher z), fixed, Mantel-Haenszel, heterogenitas, DL, REML, prediction interval, forest/funnel (data + SVG), Egger, Begg, subgroup, leave-one-out, statistik deskriptif, Pearson/Spearman, chi-square, regresi. |
+| T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | **sebagian**: T3-01, T3-03 (CA, Ward, PCA, MDS klasik dengan stress-1, MCA), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15 terimplementasi. **belum**: T3-02 poligon negara (Natural Earth tidak tersedia di sandbox). |
 | T3-11 | Topic model NMF, LDA (Gibbs), UMass | `res-corpus` | **algoritma terimplementasi**: NMF multiplicative update (objektif tidak naik), LDA Gibbs `alpha=50/K`, `beta=0.01`, seed eksplisit, koherensi UMass, proporsi per tahun. **belum**: SVG area bertumpuk. |
 | T3-12 | Coding kualitatif & memo | `res-corpus` | **terimplementasi**: rentang span dalam skalar Unicode (bukan byte), tabel frekuensi Kode × kolom, ko-okurensi, ekspor Markdown/CSV/JSON dengan escape formula. |
 | T3-16 | Disambiguasi penulis | `res-corpus` | **terimplementasi**: blocking (nama belakang, inisial), ORCID 1.0 (konflik ORCID tidak pernah kandidat), Jaccard & Jaro–Winkler; penggabungan hanya setelah `approve`. |
