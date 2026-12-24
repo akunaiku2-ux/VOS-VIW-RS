@@ -46,7 +46,7 @@ android {
     // Binding Kotlin UniFFI dihasilkan CI (bibsna-uniffi-bindgen) ke build/generated.
     sourceSets {
         getByName("main") {
-            java.srcDir(layout.buildDirectory.dir("generated/uniffi/kotlin"))
+            java.srcDir(project.file("build/generated/uniffi/kotlin"))  // File, bukan Provider (AGP 9)
         }
     }
 
