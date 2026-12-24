@@ -171,14 +171,13 @@ impl ScreeningState {
             (Stage::TitleAbstract, Decision::NotRetrieved) => {
                 return invalid("'not_retrieved' applies only to the full_text stage");
             }
-            (Stage::FullText, _) => {
+            (Stage::FullText, _)
                 if self.decision(&input.paper_id, &input.reviewer_id, Stage::TitleAbstract)
-                    != Some(Decision::Include)
-                {
-                    return invalid(
-                        "full-text decision requires an 'include' title/abstract decision by the same reviewer",
-                    );
-                }
+                    != Some(Decision::Include) =>
+            {
+                return invalid(
+                    "full-text decision requires an 'include' title/abstract decision by the same reviewer",
+                );
             }
             _ => {}
         }
