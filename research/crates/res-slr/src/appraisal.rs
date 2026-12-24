@@ -147,14 +147,22 @@ pub fn traffic_light_svg(template: &[String], studies: &[StudyAppraisal]) -> Slr
     let height = TOP + ROW * studies.len() as f64 + 20.0;
     let mut doc = SvgDoc::new(width, height)?;
     doc.rect(0.0, 0.0, width, height, "#ffffff")?;
-    for (c, name) in template.iter().chain(std::iter::once(&"Overall".to_string())).enumerate() {
+    for (c, name) in template
+        .iter()
+        .chain(std::iter::once(&"Overall".to_string()))
+        .enumerate()
+    {
         let x = LEFT + COL * c as f64 + 10.0;
         doc.text(x, 30.0, &truncate(name, 14))?;
     }
     for (r, study) in studies.iter().enumerate() {
         let y = TOP + ROW * r as f64;
         doc.text(10.0, y + 24.0, &truncate(&study.study_id, 28))?;
-        let marks = study.domains.iter().copied().chain(std::iter::once(study.overall));
+        let marks = study
+            .domains
+            .iter()
+            .copied()
+            .chain(std::iter::once(study.overall));
         for (c, judgement) in marks.enumerate() {
             let cx = LEFT + COL * c as f64 + COL / 2.0 - 10.0;
             let cy = y + ROW / 2.0 - 2.0;
@@ -177,13 +185,23 @@ pub fn summary_bar_svg(template: &[String], studies: &[StudyAppraisal]) -> SlrRe
     let mut doc = SvgDoc::new(width, height)?;
     doc.rect(0.0, 0.0, width, height, "#ffffff")?;
     let n = studies.len() as f64;
-    let labels: Vec<String> = template.iter().cloned().chain(std::iter::once("Overall".to_string())).collect();
+    let labels: Vec<String> = template
+        .iter()
+        .cloned()
+        .chain(std::iter::once("Overall".to_string()))
+        .collect();
     for (r, label) in labels.iter().enumerate() {
         let y = 50.0 + 44.0 * r as f64;
         doc.text(10.0, y + 18.0, &truncate(label, 52))?;
         let picks: Vec<Judgement> = studies
             .iter()
-            .map(|s| if r < template.len() { s.domains[r] } else { s.overall })
+            .map(|s| {
+                if r < template.len() {
+                    s.domains[r]
+                } else {
+                    s.overall
+                }
+            })
             .collect();
         let mut x = 420.0;
         for kind in [Judgement::Low, Judgement::SomeConcerns, Judgement::High] {
@@ -224,7 +242,17 @@ mod tests {
     fn appraisal_checks_domain_count() -> SlrResult<()> {
         let t = rob2_domains();
         assert!(appraise(&t, "s1", vec![Judgement::Low; 4]).is_err());
-        let a = appraise(&t, "s1", vec![Judgement::Low, Judgement::High, Judgement::Low, Judgement::Low, Judgement::Low])?;
+        let a = appraise(
+            &t,
+            "s1",
+            vec![
+                Judgement::Low,
+                Judgement::High,
+                Judgement::Low,
+                Judgement::Low,
+                Judgement::Low,
+            ],
+        )?;
         assert_eq!(a.overall, Judgement::High);
         Ok(())
     }
@@ -234,7 +262,17 @@ mod tests {
         let t = rob2_domains();
         let studies = vec![
             appraise(&t, "A 2020", vec![Judgement::Low; 5])?,
-            appraise(&t, "B 2021", vec![Judgement::SomeConcerns, Judgement::High, Judgement::Low, Judgement::Low, Judgement::Low])?,
+            appraise(
+                &t,
+                "B 2021",
+                vec![
+                    Judgement::SomeConcerns,
+                    Judgement::High,
+                    Judgement::Low,
+                    Judgement::Low,
+                    Judgement::Low,
+                ],
+            )?,
         ];
         let svg = traffic_light_svg(&t, &studies)?;
         assert_eq!(svg.matches("<circle").count(), 2 * 6);

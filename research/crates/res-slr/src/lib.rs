@@ -8,10 +8,10 @@
 pub mod active;
 pub mod appraisal;
 pub mod boolean;
-pub mod package;
 pub mod extraction;
 pub mod highlight;
 pub mod kappa;
+pub mod package;
 pub mod prisma;
 pub mod screening;
 pub mod text;

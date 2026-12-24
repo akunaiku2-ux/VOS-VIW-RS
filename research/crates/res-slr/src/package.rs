@@ -92,8 +92,8 @@ pub fn build_package(
         "created_at_ms_utc": created_at_ms,
         "files": entries,
     });
-    let manifest_bytes = serde_json::to_vec_pretty(&manifest)
-        .map_err(|e| SlrError::InvalidInput(e.to_string()))?;
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(|e| SlrError::InvalidInput(e.to_string()))?;
 
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     writer.start_file(MANIFEST_NAME, stored_options())?;
@@ -146,7 +146,9 @@ pub fn read_package(bytes: &[u8]) -> SlrResult<Vec<(String, Vec<u8>)>> {
             .iter()
             .find(|f| f.get("name").and_then(Value::as_str) == Some(name.as_str()))
             .and_then(|f| f.get("sha256").and_then(Value::as_str))
-            .ok_or_else(|| SlrError::InvalidInput(format!("'{name}' is not listed in the manifest")))?;
+            .ok_or_else(|| {
+                SlrError::InvalidInput(format!("'{name}' is not listed in the manifest"))
+            })?;
         if sha256_hex(&data) != expected {
             return invalid(format!("checksum mismatch for '{name}'"));
         }
@@ -200,7 +202,10 @@ mod tests {
 
     #[test]
     fn duplicate_and_reserved_names_are_rejected() {
-        let dup = vec![("a.json".to_string(), vec![]), ("a.json".to_string(), vec![])];
+        let dup = vec![
+            ("a.json".to_string(), vec![]),
+            ("a.json".to_string(), vec![]),
+        ];
         assert!(build_package(&dup, "v", 0).is_err());
         let reserved = vec![(MANIFEST_NAME.to_string(), vec![])];
         assert!(build_package(&reserved, "v", 0).is_err());
