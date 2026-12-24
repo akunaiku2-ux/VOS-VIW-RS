@@ -51,7 +51,7 @@ CI hijau yang dapat ditautkan.
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
 | M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor sudah diimplementasikan di PR #3 (head branch saat verifikasi); konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI) |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter 50k/200k | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, dan satu run viewport aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`), cakupan penuh master §26 **not-started** |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter 50k/200k + matrix cancellation Louvain | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, satu run viewport, dan satu run matrix cancellation aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`), cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
@@ -78,6 +78,12 @@ CI hijau yang dapat ditautkan.
   lima bounds; 15 sampel, correctness, dan determinism lulus. Angka wall-clock
   informasional untuk satu runner. Visible-edge query, LOD, dan konsumsi buffer
   oleh UI tetap `not-started`; detail di `docs/benchmarks/viewport-matrix.md`.
+- Matrix cancellation Louvain `scale_cancellation_latency` telah diverifikasi pada satu
+  run aktual `51629036032` (commit `5503d67`) untuk ring 50k dengan delay 1/5/20 ms;
+  completeness 9 sampel/3 cases dan hasil `AlgoError::Cancelled` lulus. Angka latency
+  informasional untuk satu runner, bukan SLO atau baseline regresi; detail di
+  `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain tetap
+  `not-started`.
 - Cargo-fuzz/libFuzzer coverage-guided: harness untuk parser biblio/XML/SNA
   di `rust/fuzz` telah diverifikasi melalui build dan smoke 45 detik untuk ketiga
   target pada run `51621041221` (`1c311cf`); lockfile fuzz tidak berubah.

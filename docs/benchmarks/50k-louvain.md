@@ -59,8 +59,12 @@ lebih banyak runner/dataset.
   Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
   run `51627690723` (commit `d7d5bb5`); visible-edge query dan LOD tetap
   **not-started**. Detail ada di `docs/benchmarks/viewport-matrix.md`.
-- Peak memory, CPU utilization, allocation count, cancellation latency, dan
-  variance statistik yang lebih luas: **not-started**.
+- Peak memory, CPU utilization, allocation count, dan variance statistik yang
+  lebih luas: **not-started**.
+- Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
+  aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
+  `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain
+  tetap **not-started**.
 - Import puluhan ribu record dan export 300–600 DPI: **not-started**.
 
 Bukti mentah disimpan sebagai artifact `benchmark-50k-log` pada setiap run;

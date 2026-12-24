@@ -73,9 +73,14 @@ kepercayaan atau baseline regresi yang stabil.
 - Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
   satu run aktual (`51627690723`, commit `d7d5bb5`); visible-edge query dan
   LOD tetap `not-started`. Peak memory, CPU utilization, allocation count,
-  cancellation latency, throughput yang dipublikasikan, fixture nyata berskala,
-  import skala besar, dan export 300–600 DPI tetap `not-started`.
+  latency cancellation untuk operasi selain Louvain, throughput yang
+  dipublikasikan, fixture nyata berskala, import skala besar, dan export
+  300–600 DPI tetap `not-started`.
   Detail viewport ada di `docs/benchmarks/viewport-matrix.md`.
+- Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
+  aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
+  `docs/benchmarks/cancellation-latency.md`. Satu runner tidak menjadi baseline
+  atau SLO.
 
 Log mentah diunggah sebagai artifact `benchmark-louvain-matrix-log`. Karena
 download artifact dapat gagal di lingkungan ini, enam ringkasan per dataset

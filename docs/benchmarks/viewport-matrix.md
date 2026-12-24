@@ -52,8 +52,10 @@ perangkat.
 
 - Query visible edge, edge endpoint buffer, LOD/zoom, incremental update, dan
   konsumsi buffer oleh AGENT-UI.
-- Peak memory, CPU utilization, allocation count, cancellation latency, dan
-  variasi statistik lintas beberapa run/runner.
+- Peak memory, CPU utilization, allocation count, cancellation latency untuk
+  viewport, dan variasi statistik lintas beberapa run/runner. Cancellation
+  latency Louvain pada ring 50k dicatat terpisah di
+  `docs/benchmarks/cancellation-latency.md`.
 - Fixture nyata berskala, import puluhan ribu record, dan export 300–600 DPI.
 
 Log mentah diunggah sebagai artifact `benchmark-viewport-matrix-log`; ringkasan

@@ -27,6 +27,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   `51627690723` (commit `d7d5bb5`) lulus 15 sampel, correctness, dan
   determinism; visible-edge query/LOD tetap belum diukur. Bukti:
   `docs/benchmarks/viewport-matrix.md`.
+- Matrix opt-in `scale_cancellation_latency` untuk cooperative cancellation
+  Louvain pada ring 50k dengan delay 1/5/20 ms. Run aktual `51629036032`
+  (commit `5503d67`) lulus 9 sampel/3 cases dan seluruh hasil berupa
+  `AlgoError::Cancelled`; bukti satu runner di `docs/benchmarks/cancellation-latency.md`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
@@ -37,8 +41,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional.
   Viewport node-filter 50k/200k telah diverifikasi pada satu run (`51627690723`),
   tetapi visible-edge query/LOD dan cakupan penuh master §26—skala besar/fixture
-  nyata, memory/CPU/allocation/cancellation, import skala besar, dan export DPI—
-  tetap `not-started`.
+  nyata, memory/CPU/allocation, cancellation untuk operasi selain Louvain,
+  import skala besar, dan export DPI—tetap `not-started`. Matrix cancellation
+  Louvain telah diverifikasi pada satu run (`51629036032`), bukan SLO lintas runner.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 
