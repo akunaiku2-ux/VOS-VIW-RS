@@ -112,7 +112,7 @@ jobs:
         if: always()
         run: |
           if [ -f app-android/gradle.log ]; then
-            grep -E "What went wrong|^e: |error:|FAILURE|Could not|Caused by" app-android/gradle.log | head -80 | while IFS= read -r line; do
+            grep -E -A8 "What went wrong|^e: |error:|FAILURE|Could not|Caused by" app-android/gradle.log | head -120 | while IFS= read -r line; do
               echo "::error title=gradle::${line//%/%25}"
             done
           fi
