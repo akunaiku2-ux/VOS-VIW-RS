@@ -43,12 +43,7 @@ android {
         }
     }
 
-    // Binding Kotlin UniFFI dihasilkan CI (bibsna-uniffi-bindgen) ke build/generated.
-    sourceSets {
-        getByName("main") {
-            java.srcDir(project.file("build/generated/uniffi/kotlin"))  // File, bukan Provider (AGP 9)
-        }
-    }
+    // Binding Kotlin UniFFI dihasilkan CI ke src/main/kotlin/uniffi (lihat .gitignore).
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
