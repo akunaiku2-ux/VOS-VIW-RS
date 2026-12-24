@@ -72,16 +72,16 @@ pub fn detect_bursts(years: &[i32], counts: &[u64], scale: f64, gamma: f64) -> R
     let inf = f64::INFINITY;
     let mut dp_prev = [emission(counts[0], 0), inf];
     let mut back: Vec<[usize; 2]> = vec![[0, 0]];
-    for t in 1..t_bins {
+    for &count_t in &counts[1..] {
         let mut dp_cur = [inf, inf];
         let mut back_t = [0usize, 0usize];
         for q in 0..2usize {
             // Prefer staying (p == q) on ties: evaluate q first, then 1-q,
             // and replace only on a strictly smaller cost.
-            let mut best_cost = dp_prev[q] + emission(counts[t], q);
+            let mut best_cost = dp_prev[q] + emission(count_t, q);
             let mut best_prev = q;
             let other = 1 - q;
-            let alt = dp_prev[other] + transition + emission(counts[t], q);
+            let alt = dp_prev[other] + transition + emission(count_t, q);
             if alt < best_cost {
                 best_cost = alt;
                 best_prev = other;
@@ -94,20 +94,24 @@ pub fn detect_bursts(years: &[i32], counts: &[u64], scale: f64, gamma: f64) -> R
     }
     let mut states = vec![0usize; t_bins];
     states[t_bins - 1] = if dp_prev[1] < dp_prev[0] { 1 } else { 0 };
-    for t in (1..t_bins).rev() {
-        states[t - 1] = back[t][states[t]];
+    let mut current_state = states[t_bins - 1];
+    let mut idx = t_bins - 1;
+    while idx > 0 {
+        current_state = back[idx][current_state];
+        idx -= 1;
+        states[idx] = current_state;
     }
 
     let log_ratio = ln1 - ln0;
     let mut bursts = Vec::new();
     let mut start: Option<usize> = None;
-    for t in 0..t_bins {
-        if states[t] == 1 && start.is_none() {
+    for (t, &state) in states.iter().enumerate() {
+        if state == 1 && start.is_none() {
             start = Some(t);
         }
-        if (states[t] == 0 || t == t_bins - 1) && start.is_some() {
+        if (state == 0 || t == t_bins - 1) && start.is_some() {
             let s = start.expect("burst start recorded");
-            let e = if states[t] == 1 { t } else { t - 1 };
+            let e = if state == 1 { t } else { t - 1 };
             let total_events: u64 = counts[s..=e].iter().sum();
             let weight: f64 = counts[s..=e]
                 .iter()

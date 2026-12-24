@@ -1086,7 +1086,7 @@ mod tests {
 
     fn undirected(edges: &[(&str, &str, f64)], nodes: &[&str]) -> Graph {
         let mut b = GraphBuilder::new(false);
-        for id in nodes {
+        for &id in nodes {
             b.add_node(id, id);
         }
         for &(u, v, w) in edges {
