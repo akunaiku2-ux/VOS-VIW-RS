@@ -1,0 +1,3 @@
++ cargo fmt --all
++ git status --short
++ git diff --quiet -- .
