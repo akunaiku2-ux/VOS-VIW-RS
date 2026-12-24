@@ -15,6 +15,9 @@ use crate::error::{AlgoError, Result};
 use bibsna_model::{emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent};
 use std::collections::{BTreeSet, HashMap};
 
+/// Distances and predecessor indices produced by a graph traversal.
+pub type TraversalResult<T> = (Vec<Option<T>>, Vec<Option<usize>>);
+
 /// Integer-indexed view of a graph, aligned with node insertion order.
 #[derive(Debug, Clone)]
 pub struct IndexedGraph {
@@ -192,7 +195,7 @@ impl IndexedGraph {
         source: usize,
         max_depth: Option<usize>,
         mut on_visit: impl FnMut(usize, usize) -> Result<()>,
-    ) -> Result<(Vec<Option<usize>>, Vec<Option<usize>>)> {
+    ) -> Result<TraversalResult<usize>> {
         if source >= adj.len() {
             return Err(AlgoError::InvalidParameter(
                 "source index out of bounds".to_string(),
@@ -219,10 +222,13 @@ impl IndexedGraph {
                         pred[to] = Some(v);
                         queue.push_back(to);
                     }
-                    Some(existing) if existing == d + 1 => {
-                        if pred[to].map(|predecessor| v < predecessor).unwrap_or(false) {
-                            pred[to] = Some(v);
-                        }
+                    Some(existing)
+                        if existing == d + 1
+                            && pred[to]
+                                .map(|predecessor| v < predecessor)
+                                .unwrap_or(false) =>
+                    {
+                        pred[to] = Some(v);
                     }
                     _ => {}
                 }
@@ -262,7 +268,7 @@ impl IndexedGraph {
         max_depth: Option<usize>,
         token: &CancellationToken,
         progress: &Option<ProgressCallback>,
-    ) -> Result<(Vec<Option<usize>>, Vec<Option<usize>>)> {
+    ) -> Result<TraversalResult<usize>> {
         let n = adj.len();
         let mut visited = 0usize;
         let result = Self::bfs_distances_impl(adj, source, max_depth, |_, processed| {
@@ -294,7 +300,7 @@ impl IndexedGraph {
         adj: &[Vec<(usize, f64)>],
         source: usize,
         mut on_visit: impl FnMut(usize, usize) -> Result<()>,
-    ) -> Result<(Vec<Option<f64>>, Vec<Option<usize>>)> {
+    ) -> Result<TraversalResult<f64>> {
         if source >= adj.len() {
             return Err(AlgoError::InvalidParameter(
                 "source index out of bounds".to_string(),
@@ -348,7 +354,7 @@ impl IndexedGraph {
     pub fn dijkstra(
         adj: &[Vec<(usize, f64)>],
         source: usize,
-    ) -> (Vec<Option<f64>>, Vec<Option<usize>>) {
+    ) -> TraversalResult<f64> {
         assert!(source < adj.len(), "source index out of bounds");
         match Self::dijkstra_impl(adj, source, |_, _| Ok(())) {
             Ok(result) => result,
@@ -362,7 +368,7 @@ impl IndexedGraph {
         source: usize,
         token: &CancellationToken,
         progress: &Option<ProgressCallback>,
-    ) -> Result<(Vec<Option<f64>>, Vec<Option<usize>>)> {
+    ) -> Result<TraversalResult<f64>> {
         let n = adj.len();
         let mut reported = vec![false; n];
         let result = Self::dijkstra_impl(adj, source, |v, _| {
