@@ -73,6 +73,53 @@ fn map_render_core_error(err: CoreError) -> FfiError {
     }
 }
 
+const MAX_PNG_BYTE_PAYLOAD_BYTES: usize = 64 * 1024 * 1024;
+
+fn check_cancellation(token: &CancellationToken) -> Result<(), FfiError> {
+    token.check().map_err(|err| match err {
+        bibsna_model::ModelError::Cancelled => FfiError::Cancelled,
+        other => FfiError::Internal(other.to_string()),
+    })
+}
+
+fn check_png_byte_len(len: usize) -> Result<(), FfiError> {
+    if len > MAX_PNG_BYTE_PAYLOAD_BYTES {
+        Err(FfiError::InvalidInput(format!(
+            "PNG output size {len} bytes exceeds the 64 MiB limit"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn render_map_png_dpi_impl(
+    graph_json: &str,
+    positions_json: &str,
+    clusters_json: Option<String>,
+    dpi: f64,
+    token: &CancellationToken,
+) -> Result<Vec<u8>, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
+        .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
+    let clusters: Option<Vec<u32>> = parse_optional_json(clusters_json, "clusters")?;
+    check_cancellation(token)?;
+    let bytes = BibSnaEngine::new()
+        .render_map_with_dpi(
+            &graph,
+            &positions,
+            clusters.as_deref(),
+            None,
+            MapFormat::Png,
+            dpi,
+        )
+        .map_err(map_render_core_error)?;
+    check_cancellation(token)?;
+    check_png_byte_len(bytes.len())?;
+    Ok(bytes)
+}
+
 /// Run `f`, converting any panic into [`FfiError::Panic`] (HC-08).
 fn guard<T, F: FnOnce() -> std::result::Result<T, FfiError>>(f: F) -> Result<T, FfiError> {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| Err(FfiError::Panic))
@@ -391,35 +438,48 @@ impl FfiEngine {
 
     /// Render a PNG at an explicit DPI and return owned PNG bytes.
     ///
-    /// `clusters_json` and `weights_json` are optional JSON arrays aligned
-    /// with `graph.nodes`; `None` means the corresponding array is absent.
+    /// `clusters_json` is an optional JSON array aligned with `graph.nodes`.
+    /// `None` gives every node the renderer's default cluster (one community).
     /// The core facade's default PNG options are used: 960x720 logical pixels
-    /// at 96 DPI with a white background. This additive synchronous API does
-    /// not change any legacy JSON method or envelope.
-    pub fn render_png_with_dpi(
+    /// at 96 DPI with a white background. Output is limited to 64 MiB.
+    pub fn render_map_png_dpi(
         &self,
         graph_json: &str,
         positions_json: &str,
         clusters_json: Option<String>,
-        weights_json: Option<String>,
         dpi: f64,
     ) -> Result<Vec<u8>, FfiError> {
         guard(|| {
-            let graph = parse_graph(graph_json)?;
-            let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
-                .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
-            let clusters: Option<Vec<u32>> = parse_optional_json(clusters_json, "clusters")?;
-            let weights: Option<Vec<f64>> = parse_optional_json(weights_json, "weights")?;
-            BibSnaEngine::new()
-                .render_map_with_dpi(
-                    &graph,
-                    &positions,
-                    clusters.as_deref(),
-                    weights.as_deref(),
-                    MapFormat::Png,
-                    dpi,
-                )
-                .map_err(map_render_core_error)
+            render_map_png_dpi_impl(
+                graph_json,
+                positions_json,
+                clusters_json,
+                dpi,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `render_map_png_dpi`.
+    ///
+    /// The token is checked before rendering and again after rendering. There
+    /// is no per-tile progress callback; the operation is treated as short.
+    pub fn render_map_png_dpi_cancellable(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        clusters_json: Option<String>,
+        dpi: f64,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<Vec<u8>, FfiError> {
+        guard(|| {
+            render_map_png_dpi_impl(
+                graph_json,
+                positions_json,
+                clusters_json,
+                dpi,
+                &token.token,
+            )
         })
     }
 
@@ -807,16 +867,15 @@ mod tests {
     }
 
     #[test]
-    fn render_png_with_dpi_returns_byte_payload() {
+    fn render_map_png_dpi_returns_byte_payload() {
         let engine = FfiEngine::new(1);
         let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
             .expect("positions json");
         let bytes = engine
-            .render_png_with_dpi(
+            .render_map_png_dpi(
                 &tiny_graph_json(),
                 &positions,
                 Some("[0, 1, 1]".to_string()),
-                Some("[1.0, 2.0, 3.0]".to_string()),
                 300.0,
             )
             .expect("PNG byte payload");
@@ -842,27 +901,79 @@ mod tests {
     }
 
     #[test]
-    fn render_png_with_dpi_rejects_invalid_input() {
+    fn render_map_png_dpi_none_clusters_matches_zero_cluster() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let default_bytes = engine
+            .render_map_png_dpi(&graph, &positions, None, 96.0)
+            .expect("default cluster PNG");
+        let zero_bytes = engine
+            .render_map_png_dpi(&graph, &positions, Some("[0, 0, 0]".to_string()), 96.0)
+            .expect("zero cluster PNG");
+        assert_eq!(default_bytes, zero_bytes);
+    }
+
+    #[test]
+    fn render_map_png_dpi_cancellable_preserves_bytes_and_checks_token() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let expected = engine
+            .render_map_png_dpi(&graph, &positions, None, 96.0)
+            .expect("legacy additive PNG");
+        let actual = engine
+            .render_map_png_dpi_cancellable(
+                &graph,
+                &positions,
+                None,
+                96.0,
+                FfiCancellationToken::new(),
+            )
+            .expect("cancellable PNG");
+        assert_eq!(expected, actual);
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.render_map_png_dpi_cancellable(
+            &graph,
+            &positions,
+            None,
+            96.0,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn render_map_png_dpi_rejects_invalid_input_and_enforces_byte_limit() {
         let engine = FfiEngine::new(1);
         let graph = tiny_graph_json();
         let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
             .expect("positions json");
         let error = engine
-            .render_png_with_dpi(&graph, "not JSON", None, None, 300.0)
+            .render_map_png_dpi(&graph, "not JSON", None, 300.0)
             .expect_err("malformed positions must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
         let error = engine
-            .render_png_with_dpi(&graph, &positions, None, None, 0.0)
+            .render_map_png_dpi(&graph, &positions, None, 0.0)
             .expect_err("zero DPI must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
         let error = engine
-            .render_png_with_dpi(&graph, &positions, Some("not JSON".to_string()), None, 96.0)
+            .render_map_png_dpi(&graph, &positions, Some("not JSON".to_string()), 96.0)
             .expect_err("malformed clusters must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
         let error = engine
-            .render_png_with_dpi(&graph, &positions, Some("[0]".to_string()), None, 96.0)
+            .render_map_png_dpi(&graph, &positions, Some("[0]".to_string()), 96.0)
             .expect_err("misaligned clusters must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
+        assert!(check_png_byte_len(MAX_PNG_BYTE_PAYLOAD_BYTES).is_ok());
+        assert!(matches!(
+            check_png_byte_len(MAX_PNG_BYTE_PAYLOAD_BYTES + 1),
+            Err(FfiError::InvalidInput(_))
+        ));
     }
 
     #[test]
