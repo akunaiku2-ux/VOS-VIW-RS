@@ -392,17 +392,24 @@ pub fn parse_csv_bibliographic(
 
 /// Split a `TAG  - value` style line into (tag, value).
 fn split_tag_line(line: &str) -> Option<(String, String)> {
-    let mut chars = line.chars();
-    let t1 = chars.next()?;
-    let t2 = chars.next()?;
-    if !t1.is_ascii_alphanumeric() || !t2.is_ascii_alphanumeric() {
+    // The tag is the leading run of alphanumeric characters (2 chars for
+    // RIS; 2-4 for MEDLINE, e.g. FAU, LID, PMID), followed by optional
+    // spaces and a '-' separator.
+    let mut tag_end = 0usize;
+    for (i, c) in line.char_indices() {
+        if c.is_ascii_alphanumeric() {
+            tag_end = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    if tag_end < 2 {
         return None;
     }
-    let tag: String = [t1, t2].iter().collect();
-    let rest: String = chars.collect();
-    let rest = rest.trim_start();
+    let tag = &line[..tag_end];
+    let rest = line[tag_end..].trim_start();
     let value = rest.strip_prefix('-').unwrap_or(rest).trim();
-    Some((tag, value.to_string()))
+    Some((tag.to_string(), value.to_string()))
 }
 
 fn set_single(slot: &mut Option<String>, value: &str, append: bool) {
