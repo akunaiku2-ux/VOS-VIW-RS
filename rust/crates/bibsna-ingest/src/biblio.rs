@@ -1260,7 +1260,8 @@ mod tests {
         use bibsna_model::Rng;
         let limits = ResourceLimits::default();
         let token = CancellationToken::new();
-        let ris = "TY  - JOUR\nTI  - Deep Nets\nAU  - Smith, Jane\nPY  - 2020\nDO  - 10.1000/XYZ\nER  - ";
+        let ris =
+            "TY  - JOUR\nTI  - Deep Nets\nAU  - Smith, Jane\nPY  - 2020\nDO  - 10.1000/XYZ\nER  - ";
         let bib = "@article{smith2020, title={Deep Nets}, author={Smith, Jane}, year={2020}}";
         let nbib = "PMID- 12345\nTI  - Deep Nets Study\nFAU - Smith, Jane\nDP  - 2021 May\nLID - 10.1000/abc [doi]\n\n";
         let samples = [ris, bib, nbib];

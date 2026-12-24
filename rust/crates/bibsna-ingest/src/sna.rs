@@ -1109,7 +1109,10 @@ mod tests {
             <node id="b"><data key="d0">Bob</data></node>
             <edge source="a" target="b"><data key="d1">4.5</data></edge>
           </graph></graphml>"#;
-        let samples: [(&str, fn(&str, &ResourceLimits) -> Result<(Graph, Vec<String>)>); 4] = [
+        let samples: [(
+            &str,
+            fn(&str, &ResourceLimits) -> Result<(Graph, Vec<String>)>,
+        ); 4] = [
             (gml, parse_gml),
             (pajek, parse_pajek_net),
             (gexf, parse_gexf),
