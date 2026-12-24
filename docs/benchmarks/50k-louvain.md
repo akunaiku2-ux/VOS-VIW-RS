@@ -1,7 +1,8 @@
 # Benchmark 50k — Louvain ring
 
-Status: **verified for the three recorded CI runs only**. Angka berikut berasal
-from annotation CI aktual, bukan estimasi atau target.
+Status: **verified from actual CI runs**. Angka berikut berasal dari annotation
+CI aktual, bukan estimasi atau target. Baseline asli tetap dua run pertama;
+run konfirmasi tambahan tidak dimasukkan ke statistik baseline.
 
 ## Konteks dan parameter
 
@@ -26,6 +27,20 @@ komunitas, modularity finite, dan iterasi positif. Untuk dua run baseline,
 rata-rata adalah approximately 7.929769 s, range 1.937164 s, dan rasio
 slowest/fastest 1.2783. Ini adalah variasi dua runner run, bukan interval
 kepercayaan statistik; run gate ketiga tidak dimasukkan ke statistik baseline.
+
+## Konfirmasi tambahan
+
+Tiga run berikut juga berasal dari annotation CI aktual dan lulus gate relatif
+yang sama. Nilainya tidak dimasukkan ke baseline dua run di atas:
+
+| Run CI | Commit | Louvain wall-clock |
+|---|---|---:|
+| [`51625243268`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51625243268) | `10ebe4b` | 8.351490918 s |
+| [`51625827104`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51625827104) | `c51dcba` | 5.313464528 s |
+| [`51626056955`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51626056955) | `c51dcba` | 8.143811146 s |
+
+Matrix enam dataset dan analisis variasi lintas-run dicatat di
+`docs/benchmarks/louvain-matrix.md`.
 
 ## Regression gate
 

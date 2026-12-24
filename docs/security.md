@@ -64,7 +64,9 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   untuk ketiga target pada run `51621041221` (`1c311cf`), dengan lockfile
   fuzz tidak berubah; job hanya berjalan pada dispatch opt-in. Fuzzing
   berkelanjutan tetap di luar cakupan v1.
-- Benchmark ring 50k pada ADR-0015 mengukur wall-clock Louvain, bukan
-  ketahanan parser atau pemakaian memori. Tiga run aktual dan gate relatif
-  awal telah dicatat; metrik parser skala besar, memory/CPU/allocation, dan
-  variasi dataset tetap `not-started`.
+- Benchmark ring 50k dan matrix enam dataset pada ADR-0015 mengukur wall-clock
+  Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
+  relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
+  correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
+  penuh. Metrik parser skala besar, memory/CPU/allocation, fixture nyata
+  berskala, dan cakupan §26 lainnya tetap `not-started`.

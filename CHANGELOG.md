@@ -13,11 +13,15 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   SNA di `rust/fuzz`, dengan seed corpus dan job `workflow_dispatch` opt-in.
   Build serta smoke 45 detik untuk ketiga target telah lulus pada run
   `51621041221` (head `1c311cf`); lockfile fuzz tetap tidak berubah.
-- Benchmark opt-in `scale_ring_50k_louvain` dan job CI terkait. Tiga run aktual
-  mencatat 50.000 node/edge, 22.910 komunitas, modularity `0.541754984`, dan
-  wall-clock Louvain `8.898350809 s`, `6.961186382 s`, serta `5.716614290 s`.
-  Baseline relatif awal dan gate `2.0×` didokumentasikan di ADR-0015 serta
-  `docs/benchmarks/50k-louvain.md`.
+- Benchmark opt-in `scale_ring_50k_louvain` dan job CI terkait. Baseline relatif
+  awal dan gate `2.0×` didokumentasikan di ADR-0015 serta
+  `docs/benchmarks/50k-louvain.md`; run aktual dan konfirmasi tambahan dicatat
+  di dokumen tersebut.
+- Matrix opt-in `scale_louvain_matrix` untuk enam variasi sintetis (ring,
+  random sparse, hub, komponen, directed weighted, attribute/long-label).
+  Dua run aktual pada commit `c51dcba` mencatat satu warm-up dan tiga sampel
+  per dataset, correctness/determinism lulus, serta rasio mean lintas-run
+  `1.306233–1.417997`; bukti observasional di `docs/benchmarks/louvain-matrix.md`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
@@ -25,9 +29,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 - Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
   kontinu tetap `not-started`. Gate regresi relatif awal untuk ring 50k telah
-  diverifikasi, tetapi cakupan penuh master §26—dataset lain, viewport
-  50k/200k, memory/CPU/allocation/cancellation, import skala besar, dan export
-  DPI—tetap `not-started`.
+  diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional;
+  cakupan penuh master §26—skala besar/fixture nyata, viewport 50k/200k,
+  memory/CPU/allocation/cancellation, import skala besar, dan export DPI—tetap
+  `not-started`.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 

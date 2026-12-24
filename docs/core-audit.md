@@ -51,7 +51,7 @@ CI hijau yang dapat ditautkan.
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
 | M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor sudah diimplementasikan di PR #3 (head branch saat verifikasi); konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI) |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; tiga run benchmark aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`), cakupan penuh master §26 **not-started** |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring dan dua run matrix aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`), cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
@@ -62,13 +62,17 @@ CI hijau yang dapat ditautkan.
 - PDF memakai font standar; tidak ada embedding.
 - Benchmark skala 50k node: metodologi di ADR-0015; tersedia test `#[ignore]`
   (`scale_ring_50k_louvain`) dan estimator memori checked-arithmetic
-  (`bibsna_core::estimate_memory`). Tiga run aktual pada ring 50k mencatat
-  50.000 node/edge, 22.910 komunitas, modularity `0.541754984`, dan wall-clock
-  `8.898350809 s` / `6.961186382 s` / `5.716614290 s` (run `51622451747`,
-  `51622827476`, `51623072924`). Gate relatif awal `2.0×` lulus pada run
-  `51623072924`; detail dan keterbatasan ada di `docs/benchmarks/50k-louvain.md`.
-  Target master §26 untuk dataset/metrik lain tetap target engineering sampai
-  ada run aktual.
+  (`bibsna_core::estimate_memory`). Enam run aktual pada ring 50k telah dicatat;
+  baseline asli tetap dua run pertama (`8.898350809 s` / `6.961186382 s`) dan
+  gate relatif awal `2.0×` telah lulus. Detail dan run konfirmasi ada di
+  `docs/benchmarks/50k-louvain.md`.
+- Matrix `scale_louvain_matrix` telah diverifikasi pada dua run aktual
+  (`51625827104` / `51626056955`, commit `c51dcba`) untuk ring, random sparse,
+  hub, empat komponen, directed weighted, dan attribute/long-label. Setiap case
+  memiliki satu warm-up dan tiga sampel; correctness/determinism lulus. Rasio
+  mean lintas-run `1.306233–1.417997` menunjukkan variasi runner masih material.
+  Matrix bersifat observasional, bukan gate absolut atau gate penuh master §26;
+  detail di `docs/benchmarks/louvain-matrix.md`.
 - Cargo-fuzz/libFuzzer coverage-guided: harness untuk parser biblio/XML/SNA
   di `rust/fuzz` telah diverifikasi melalui build dan smoke 45 detik untuk ketiga
   target pada run `51621041221` (`1c311cf`); lockfile fuzz tidak berubah.
