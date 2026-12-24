@@ -1,14 +1,15 @@
 //! `bibsna-ffi` — UniFFI boundary for Android (see docs/contracts/uniffi-contract.md).
 //!
-//! v1 API is synchronous (ADR-0012): graph payloads cross the boundary
+//! v1 API is synchronous (ADR-0012): input payloads cross the boundary
 //! as JSON strings and every export is wrapped in a panic boundary
-//! (HC-08) that converts panics into [`FfiError::Panic`]. Legacy entry
-//! points retain their original signatures; cancellable variants accept
-//! an explicit [`FfiCancellationToken`].
+//! (HC-08) that converts panics into [`FfiError::Panic`]. The additive PNG
+//! DPI entry point returns an owned byte buffer. Legacy entry points retain
+//! their original signatures; cancellable variants accept an explicit
+//! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, NetworkSnapshot,
-    PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, MapFormat,
+    NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_render::GraphExportFormat;
@@ -49,6 +50,27 @@ fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
 
 fn to_json<T: serde::Serialize>(value: &T) -> std::result::Result<String, FfiError> {
     serde_json::to_string(value).map_err(|e| FfiError::Internal(e.to_string()))
+}
+
+fn parse_optional_json<T: serde::de::DeserializeOwned>(
+    value: Option<String>,
+    field: &str,
+) -> std::result::Result<Option<T>, FfiError> {
+    value
+        .map(|json| {
+            serde_json::from_str(&json)
+                .map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
+        })
+        .transpose()
+}
+
+fn map_render_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Render(bibsna_render::RenderError::InvalidInput(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_core_error(other),
+    }
 }
 
 /// Run `f`, converting any panic into [`FfiError::Panic`] (HC-08).
@@ -364,6 +386,40 @@ impl FfiEngine {
             BibSnaEngine::new()
                 .export_graph(&graph, fmt)
                 .map_err(map_core_error)
+        })
+    }
+
+    /// Render a PNG at an explicit DPI and return owned PNG bytes.
+    ///
+    /// `clusters_json` and `weights_json` are optional JSON arrays aligned
+    /// with `graph.nodes`; `None` means the corresponding array is absent.
+    /// The core facade's default PNG options are used: 960x720 logical pixels
+    /// at 96 DPI with a white background. This additive synchronous API does
+    /// not change any legacy JSON method or envelope.
+    pub fn render_png_with_dpi(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        clusters_json: Option<String>,
+        weights_json: Option<String>,
+        dpi: f64,
+    ) -> Result<Vec<u8>, FfiError> {
+        guard(|| {
+            let graph = parse_graph(graph_json)?;
+            let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
+                .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
+            let clusters: Option<Vec<u32>> = parse_optional_json(clusters_json, "clusters")?;
+            let weights: Option<Vec<f64>> = parse_optional_json(weights_json, "weights")?;
+            BibSnaEngine::new()
+                .render_map_with_dpi(
+                    &graph,
+                    &positions,
+                    clusters.as_deref(),
+                    weights.as_deref(),
+                    MapFormat::Png,
+                    dpi,
+                )
+                .map_err(map_render_core_error)
         })
     }
 
@@ -748,6 +804,72 @@ mod tests {
             .expect_err("blank node ID must fail");
         assert!(matches!(&error, FfiError::InvalidInput(_)));
         assert!(error.to_string().contains("empty"));
+    }
+
+    #[test]
+    fn render_png_with_dpi_returns_byte_payload() {
+        let engine = FfiEngine::new(1);
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let bytes = engine
+            .render_png_with_dpi(
+                &tiny_graph_json(),
+                &positions,
+                Some("[0, 1, 1]".to_string()),
+                Some("[1.0, 2.0, 3.0]".to_string()),
+                300.0,
+            )
+            .expect("PNG byte payload");
+        assert!(bytes.len() >= 8);
+        assert_eq!(&bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        let ihdr = bytes
+            .windows(4)
+            .position(|window| window == b"IHDR")
+            .expect("IHDR chunk");
+        let width = u32::from_be_bytes(bytes[ihdr + 4..ihdr + 8].try_into().expect("width"));
+        let height =
+            u32::from_be_bytes(bytes[ihdr + 8..ihdr + 12].try_into().expect("height"));
+        assert_eq!((width, height), (3000, 2250));
+        let phys = bytes
+            .windows(4)
+            .position(|window| window == b"pHYs")
+            .expect("pHYs chunk");
+        let data = &bytes[phys + 4..phys + 13];
+        assert_eq!(
+            u32::from_be_bytes(data[0..4].try_into().expect("x ppm")),
+            11_811
+        );
+        assert_eq!(data[8], 1);
+    }
+
+    #[test]
+    fn render_png_with_dpi_rejects_invalid_input() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let error = engine
+            .render_png_with_dpi(&graph, "not JSON", None, None, 300.0)
+            .expect_err("malformed positions must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_png_with_dpi(&graph, &positions, None, None, 0.0)
+            .expect_err("zero DPI must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_png_with_dpi(
+                &graph,
+                &positions,
+                Some("not JSON".to_string()),
+                None,
+                96.0,
+            )
+            .expect_err("malformed clusters must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+        let error = engine
+            .render_png_with_dpi(&graph, &positions, Some("[0]".to_string()), None, 96.0)
+            .expect_err("misaligned clusters must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
     }
 
     #[test]
