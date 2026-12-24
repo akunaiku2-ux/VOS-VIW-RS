@@ -74,23 +74,30 @@ jobs:
           DIAG_BRANCH: arena/7f33a1df-vos-viw-rs
         run: |
           set -ex
-          test -s "$GITHUB_WORKSPACE/clippy-out.txt"
-          cp "$GITHUB_WORKSPACE/clippy-out.txt" /tmp/clippy-out.txt
+                    cp "$GITHUB_WORKSPACE/clippy-out.txt" /tmp/clippy-out.txt 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/test-out.txt" /tmp/test-out.txt 2>/dev/null || true
           cd "$GITHUB_WORKSPACE"
           git fetch origin "$DIAG_BRANCH"
           git checkout -B "$DIAG_BRANCH" FETCH_HEAD
           mkdir -p ci-diagnostics
-          cp /tmp/clippy-out.txt ci-diagnostics/clippy-out.txt
+          cp /tmp/clippy-out.txt ci-diagnostics/clippy-out.txt 2>/dev/null || true
+          cp /tmp/test-out.txt ci-diagnostics/test-out.txt 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-diagnostics/clippy-out.txt
+          git add ci-diagnostics
           git commit -m "[RESEARCH] ci: TEMP clippy diagnostics [skip ci]"
           git status --short
           git push origin "HEAD:refs/heads/$DIAG_BRANCH"
       # END TEMP-DIAG-CLIPPY
 
       - name: Run workspace unit & mathematical correctness tests
-        run: cargo test --workspace --locked
+        # TEMP-DIAG-TEST: capture output for publish (remove before merge)
+        run: |
+          cargo test --workspace --locked > "$GITHUB_WORKSPACE/test-out.txt" 2>&1
+          rc=$?
+          grep -E "panicked|FAILED|failed|test result|error" "$GITHUB_WORKSPACE/test-out.txt" | head -150
+          tail -c 20000 "$GITHUB_WORKSPACE/test-out.txt"
+          exit $rc
 
       - name: Verify SQLite bundled version closes RUSTSEC-2026-0459
         run: |
