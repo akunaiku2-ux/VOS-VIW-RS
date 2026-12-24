@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Biblionexa</string>
+    <string name="nav_projects">Proyek</string>
+    <string name="nav_import">Impor</string>
+    <string name="nav_map">Peta</string>
+    <string name="nav_stats">Statistik</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="pending_ffi">Menunggu binding engine (handoff:ui-to-core). Belum ada data yang ditampilkan.</string>
+</resources>

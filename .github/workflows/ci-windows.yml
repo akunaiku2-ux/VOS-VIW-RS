@@ -1,0 +1,109 @@
+# AGENT-UI — Windows Pure Rust (master §7.2). Semua build/test di GitHub Actions.
+name: ci-windows
+
+on:
+  push:
+    paths:
+      - "windows/**"
+      - "rust/crates/**"
+      - "rust/Cargo.toml"
+      - ".github/workflows/ci-windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "rust/crates/**"
+      - "rust/Cargo.toml"
+      - ".github/workflows/ci-windows.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    name: Territory and purity guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zero JVM / zero web files in windows/ (UI-HC-02)
+        run: |
+          bad=$(find windows -type f \( -name '*.kt' -o -name '*.kts' -o -name '*.java' -o -name '*.jar' \
+                -o -name '*.js' -o -name '*.ts' -o -name '*.html' -o -name '*.css' \) || true)
+          if [ -n "$bad" ]; then
+            echo "Forbidden file types in windows/:"; echo "$bad"; exit 1
+          fi
+
+      - name: No todo!/unimplemented!/mock in shipped code (UI-HC-10)
+        run: |
+          if grep -rnE 'todo!\(|unimplemented!\(|preview-mock' windows/src; then
+            echo "Found placeholder code"; exit 1
+          fi
+
+      - name: No Slint / Tauri / Electron / WebView dependency (UI-HC-02, ADR-0100)
+        run: |
+          if grep -niE 'slint|tauri|electron|webview' windows/Cargo.toml; then
+            echo "Forbidden GUI dependency"; exit 1
+          fi
+
+  build:
+    name: Build, test, package (windows-latest)
+    needs: guards
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned toolchain
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          echo "Toolchain: $channel"
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          rustup default "$channel"
+          rustc --version
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (deny warnings)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --all-targets
+
+      - name: Release build
+        run: cargo build --release
+
+      - name: Smoke run (version and self-check)
+        run: |
+          ./target/release/Biblionexa.exe --version
+          ./target/release/Biblionexa.exe --self-check
+
+      - name: Package portable zip (master §5.19)
+        run: |
+          rm -rf dist && mkdir -p dist/Biblionexa-portable
+          cp target/release/Biblionexa.exe dist/Biblionexa-portable/
+          cp ../NOTICE-UI.md dist/Biblionexa-portable/
+          touch dist/Biblionexa-portable/portable.mode
+          (cd dist && 7z a -tzip ../app-windows-x64-portable.zip Biblionexa-portable)
+          ls -l app-windows-x64-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-windows-x64-portable
+          path: windows/app-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
