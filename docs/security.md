@@ -68,5 +68,7 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
   relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
   correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
-  penuh. Metrik parser skala besar, memory/CPU/allocation, fixture nyata
+  penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
+  `51627690723` (commit `d7d5bb5`), tetapi visible-edge query/LOD tetap
+  `not-started`. Metrik parser skala besar, memory/CPU/allocation, fixture nyata
   berskala, dan cakupan §26 lainnya tetap `not-started`.

@@ -22,6 +22,11 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   Dua run aktual pada commit `c51dcba` mencatat satu warm-up dan tiga sampel
   per dataset, correctness/determinism lulus, serta rasio mean lintas-run
   `1.306233–1.417997`; bukti observasional di `docs/benchmarks/louvain-matrix.md`.
+- Benchmark opt-in `scale_viewport_matrix` untuk filter node pada fixture
+  50.000 node/200.000 edge dengan lima variasi bounds. Run aktual
+  `51627690723` (commit `d7d5bb5`) lulus 15 sampel, correctness, dan
+  determinism; visible-edge query/LOD tetap belum diukur. Bukti:
+  `docs/benchmarks/viewport-matrix.md`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
@@ -29,10 +34,11 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 - Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
   kontinu tetap `not-started`. Gate regresi relatif awal untuk ring 50k telah
-  diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional;
-  cakupan penuh master §26—skala besar/fixture nyata, viewport 50k/200k,
-  memory/CPU/allocation/cancellation, import skala besar, dan export DPI—tetap
-  `not-started`.
+  diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional.
+  Viewport node-filter 50k/200k telah diverifikasi pada satu run (`51627690723`),
+  tetapi visible-edge query/LOD dan cakupan penuh master §26—skala besar/fixture
+  nyata, memory/CPU/allocation/cancellation, import skala besar, dan export DPI—
+  tetap `not-started`.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 

@@ -70,9 +70,12 @@ kepercayaan atau baseline regresi yang stabil.
 - Sebelum matrix diberi gate, kumpulkan minimal tiga run CI pada commit yang
   sama dan beberapa runner, simpan parameter/seed serta sampel mentah, lalu
   tetapkan threshold relatif setelah review variasi dan correctness.
-- Peak memory, CPU utilization, allocation count, cancellation latency,
-  throughput yang dipublikasikan, viewport 50k/200k, fixture nyata berskala,
+- Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
+  satu run aktual (`51627690723`, commit `d7d5bb5`); visible-edge query dan
+  LOD tetap `not-started`. Peak memory, CPU utilization, allocation count,
+  cancellation latency, throughput yang dipublikasikan, fixture nyata berskala,
   import skala besar, dan export 300–600 DPI tetap `not-started`.
+  Detail viewport ada di `docs/benchmarks/viewport-matrix.md`.
 
 Log mentah diunggah sebagai artifact `benchmark-louvain-matrix-log`. Karena
 download artifact dapat gagal di lingkungan ini, enam ringkasan per dataset

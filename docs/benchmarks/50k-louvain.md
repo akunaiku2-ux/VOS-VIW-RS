@@ -55,8 +55,10 @@ lebih banyak runner/dataset.
 
 ## Cakupan yang belum diukur
 
-- Dataset lain (random/degree distribution/components/directedness/weights)
-  dan viewport 50k node/200k edge: **not-started**.
+- Variasi dataset lebih lanjut dan fixture nyata berskala: **not-started**.
+  Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
+  run `51627690723` (commit `d7d5bb5`); visible-edge query dan LOD tetap
+  **not-started**. Detail ada di `docs/benchmarks/viewport-matrix.md`.
 - Peak memory, CPU utilization, allocation count, cancellation latency, dan
   variance statistik yang lebih luas: **not-started**.
 - Import puluhan ribu record dan export 300–600 DPI: **not-started**.
