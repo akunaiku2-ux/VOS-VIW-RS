@@ -927,6 +927,128 @@ mod tests {
     }
 
     #[test]
+    fn json_interchange_schema_is_stable() {
+        // Pin the neutral-consumer JSON schema (core-api-spec §9.1): key
+        // names and null/empty conventions are the contract for
+        // non-Rust consumers such as AGENT-RESEARCH.
+        let bare = PaperRecord::new("bare");
+        let bare_json = serde_json::to_value(&bare).expect("paper json");
+        assert_eq!(bare_json["id"], "bare");
+        assert!(bare_json["doi"].is_null());
+        assert!(bare_json["raw_metadata"].is_null());
+        assert_eq!(bare_json["authors"], serde_json::json!([]));
+        assert_eq!(bare_json["extra_identifiers"], serde_json::json!({}));
+        for key in [
+            "title",
+            "abstract_text",
+            "publication_year",
+            "publication_date",
+            "document_type",
+            "authors",
+            "affiliations",
+            "corresponding_author",
+            "source",
+            "publisher",
+            "volume",
+            "issue",
+            "pages",
+            "doi",
+            "issn",
+            "isbn",
+            "pmid",
+            "pmcid",
+            "openalex_id",
+            "scopus_eid",
+            "wos_id",
+            "dimensions_id",
+            "lens_id",
+            "extra_identifiers",
+            "author_keywords",
+            "index_keywords",
+            "references",
+            "cited_by_count",
+            "language",
+            "countries",
+            "funding",
+            "url",
+            "source_database",
+            "import_timestamp",
+            "raw_metadata",
+        ] {
+            assert!(bare_json.get(key).is_some(), "missing paper field {key}");
+        }
+
+        let engine = BibSnaEngine::new();
+        let papers = vec![
+            paper("p1", "Alpha", &["Ada", "Ben"], 2020),
+            paper("p2", "Beta", &["Ada", "Cid"], 2021),
+        ];
+        let token = CancellationToken::new();
+        let built = engine
+            .build_network(
+                &papers,
+                NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+                &NetworkBuildConfig::default(),
+                &token,
+            )
+            .expect("network");
+        let bundle = engine
+            .analyze_graph(&built.graph, &AnalyzeOptions::default(), &token, &None)
+            .expect("analyze");
+        let bundle_json = serde_json::to_value(&bundle).expect("bundle json");
+        for key in [
+            "metrics",
+            "communities",
+            "layout",
+            "degree",
+            "pagerank",
+            "betweenness",
+            "closeness",
+        ] {
+            assert!(
+                bundle_json.get(key).is_some(),
+                "missing bundle field {key}"
+            );
+        }
+        let status = bundle_json["metrics"]["density"]["status"]
+            .as_str()
+            .expect("density status");
+        assert!(
+            matches!(status, "Defined" | "Approximate"),
+            "unexpected density status {status}"
+        );
+        assert_eq!(
+            bundle_json["communities"]["assignment"]
+                .as_array()
+                .map(Vec::len),
+            Some(built.graph.nodes.len())
+        );
+        assert_eq!(
+            bundle_json["layout"]["positions"][0]
+                .as_array()
+                .map(Vec::len),
+            Some(2)
+        );
+
+        let stats = engine.corpus_statistics(&papers, 2024);
+        let stats_json = serde_json::to_value(&stats).expect("stats json");
+        for key in [
+            "indices",
+            "bradford",
+            "lotka",
+            "author_count",
+            "source_count",
+            "year_range",
+        ] {
+            assert!(
+                stats_json.get(key).is_some(),
+                "missing stats field {key}"
+            );
+        }
+        assert_eq!(stats_json["indices"]["publications"], 2);
+    }
+
+    #[test]
     fn viewport_filtering() {
         let positions = vec![(0.0, 0.0), (5.0, 5.0), (10.0, 0.0), (f64::NAN, 1.0)];
         let visible = BibSnaEngine::viewport_nodes(

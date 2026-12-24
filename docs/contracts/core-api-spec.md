@@ -169,6 +169,90 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
   (formula-injection escaping eksplisit untuk semua CSV).
   Setiap exporter mengembalikan warnings lossiness.
 
+### 9.1 Format JSON netral untuk konsumen eksternal (termasuk AGENT-RESEARCH)
+
+Konsumen netral (termasuk workspace `research/` milik AGENT-RESEARCH)
+membaca export core **tanpa dependensi ke crate Rust core**. Semua dokumen
+di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
+serde); urutan array objek mengikuti urutan node/record sumber; map selalu
+berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
+(`"1.0.0"`) — dokumen JSON tidak membawa field versi sendiri, jadi pin
+konsumen adalah pasangan (format, contract_version). Skema ini dibekukan
+pada `core-ready-v1.0.0`; test `json_interchange_schema_is_stable` di
+`bibsna-core` mengunci nama/bentuk kunci utamanya.
+
+**Paper-list** — envelope FFI `import_papers_summary_json`:
+`{"paper_count": int, "papers": [paper, ...], "report": {...}}`.
+Setiap `paper` selalu memuat **semua** field `PaperRecord` berikut —
+field tak dikenal bernilai `null`, vektor `[]`, map `{}`:
+
+`id` (string), `title`, `abstract_text`, `publication_year` (int|null),
+`publication_date`, `document_type`, `authors` [string], `affiliations`
+[string], `corresponding_author`, `source`, `publisher`, `volume`, `issue`,
+`pages`, `doi`, `issn`, `isbn`, `pmid`, `pmcid`, `openalex_id`, `scopus_eid`,
+`wos_id`, `dimensions_id`, `lens_id`, `extra_identifiers` {string: string},
+`author_keywords` [string], `index_keywords` [string], `references`
+[string mentah apa adanya], `cited_by_count` (int|null), `language`,
+`countries` [string], `funding` [string], `url`, `source_database`
+(string, bisa `""`), `import_timestamp`, `raw_metadata` (JSON arbitrer|null).
+`report`: `rows_read`, `records_valid`, `records_rejected`,
+`records_with_warnings`, `unknown_fields`, `failed_rows`, `encoding`,
+`delimiter` (string|null), `duration_ms`, `file_size_bytes`, `errors`
+[string], `warnings` [string].
+
+**Analysis bundle** — `analyze_graph_json`:
+`{"metrics": {...}, "communities": {...}, "layout": {...},
+"degree": [int], "pagerank": [float], "betweenness": [float],
+"closeness": [float]}` — array per-node sejajar urutan node graf input.
+
+- `metrics`: `node_count`, `edge_count`, `directed` (bool),
+  `weakly_connected_components`, `strongly_connected_components` (int),
+  `path_metrics_approximate` (bool), dan objek `MetricResult` untuk
+  `density`, `average_degree`, `average_strength`, `largest_wcc_ratio`,
+  `diameter`, `average_path_length`, `transitivity`, `reciprocity`,
+  `degree_assortativity`. `MetricResult` =
+  `{"name": str, "value": float|null, "status": str, "note"?: str}` dengan
+  `status` persis salah satu dari `"Defined"`, `"Undefined"`,
+  `"Approximate"`, `"FailedToConverge"` (ejaan PascalCase adalah bagian
+  kontrak v1.0.0 yang dibekukan). `value` adalah `null` bila undefined —
+  jangan pernah membaca null sebagai 0.
+- `communities`: `{"assignment": [int sejajar node], "count": int,
+  "modularity": float, "iterations": int}`.
+- `layout`: `{"positions": [[x, y], ...], "iterations_run": int,
+  "energy": float, "converged": bool}`.
+
+**Corpus statistics** — `corpus_statistics_json`:
+`{"indices": {"publications", "total_citations", "h_index", "g_index",
+"m_index", "first_year", "last_year", "years_active"},
+"bradford": {...}|null, "lotka": {...}|null, "author_count": int,
+"source_count": int, "year_range": [min, max]|null}`.
+`bradford`: `ranked_sources`, `zones`, `core_sources`,
+`multiplier` (float|null), `unknown_source_articles`. `lotka`:
+`exponent`, `entries`, `author_count`. Null berarti tidak terdefinisi
+untuk korpus tersebut, bukan nol.
+
+**VOSviewer JSON** — `export_graph_text(..., "vos_json")` /
+`GraphExportFormat::VosJson`:
+`{"network": {"items": [...], "links": [...]}}`.
+
+- Item: `{"id": str, "label": str, "x"?: num, "y"?: num, "cluster"?: num,
+  "weights": {"weight": num, ...}}`. `x`/`y`/`cluster` hanya hadir bila
+  atribut node numerik bernama sama ada; `weights` selalu hadir dan selalu
+  memuat `weight` (kuat insiden rata-rata terhitung bila atribut numerik
+  `weight` tidak ada pada node).
+- Link: `{"source": str, "target": str, "weight": num}` — selalu lengkap.
+
+Format teks lain (`gexf`, `graphml`, `gml`, `pajek`, `edge_csv`) mengikuti
+`docs/formats.md`. Kebalikannya, **graph JSON input** untuk FFI
+(`analyze_graph_json`/`export_graph_text`) adalah serialisasi `Graph`:
+`{"nodes": [{"id", "label", "attributes": {...}}], "edges": [{"source",
+"target", "weight", ...}], "directed": bool, "name": str|null,
+"metadata": ...}` dengan nilai atribut **untagged** — string JSON berarti
+teks, boolean berarti bool, number berarti number (tulis bertipe eksplisit;
+jangan mengandalkan coercion). Error FFI bukan dokumen JSON: dilempar
+sebagai error UniFFI terstruktur (`FfiError`), sehingga konsumen tidak
+perlu parser JSON untuk jalur error.
+
 ## 10. Database (bibsna-db)
 
 `BibSnaDb::open(path)` / `open_in_memory()`; migrasi `user_version`;
