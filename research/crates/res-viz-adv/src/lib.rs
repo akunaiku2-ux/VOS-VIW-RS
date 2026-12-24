@@ -1,16 +1,48 @@
-//! `res-viz-adv` — AGENT-RESEARCH module family (milestone-scoped; see docs/research-algorithms.md).
+//! `res-viz-adv` — advanced scientometric visualisations (AGENT-RESEARCH M3).
 //!
-//! M0 scope: this crate only publishes its module registry so the workspace
-//! graph, CI gates and contract documents can be frozen (research-contract-v0.1.0).
-//! Algorithms for these modules are delivered in the milestones listed in
-//! `docs/research-audit.md`.
+//! Each module returns structured data first and renders SVG second, so the
+//! numbers can be tested without parsing graphics.
+
+pub mod historiograph;
+pub mod rpys;
+pub mod sankey;
+pub mod timeline;
 
 use res_model::CONTRACT_VERSION;
+use res_svg::SvgError;
+use thiserror::Error;
 
-/// Feature identifiers (from the AGENT-RESEARCH spec) owned by this crate.
+/// Feature identifiers owned by this crate.
 pub const MODULE_IDS: [&str; 10] = [
     "T3-01", "T3-02", "T3-03", "T3-04", "T3-05", "T3-06", "T3-07", "T3-08", "T3-13", "T3-15",
 ];
+
+/// Okabe-Ito colour-blind-safe palette used for all categorical colours.
+pub const OKABE_ITO: [&str; 8] = [
+    "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#000000",
+];
+
+/// Palette colour for index `i` (wraps around).
+pub fn palette(i: usize) -> &'static str {
+    OKABE_ITO.get(i % OKABE_ITO.len()).copied().unwrap_or("#000000")
+}
+
+/// Errors for visualisation data preparation and rendering.
+#[derive(Debug, Error, PartialEq)]
+pub enum VizError {
+    /// Input violates a documented precondition.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+    /// A numerical routine failed.
+    #[error("numeric failure: {0}")]
+    Numeric(String),
+    /// SVG construction failed.
+    #[error(transparent)]
+    Svg(#[from] SvgError),
+}
+
+/// Result alias for this crate.
+pub type VizResult<T> = Result<T, VizError>;
 
 /// Contract version this crate is built against.
 pub fn contract_version() -> &'static str {
@@ -22,11 +54,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registry_is_non_empty_and_unique() {
-        assert!(!MODULE_IDS.is_empty());
+    fn registry_is_unique() {
         let mut sorted = MODULE_IDS.to_vec();
         sorted.sort_unstable();
         sorted.dedup();
         assert_eq!(sorted.len(), MODULE_IDS.len());
+    }
+
+    #[test]
+    fn palette_wraps() {
+        assert_eq!(palette(0), palette(8));
     }
 }

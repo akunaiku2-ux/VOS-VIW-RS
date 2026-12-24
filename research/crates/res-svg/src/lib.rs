@@ -33,6 +33,9 @@ pub enum SvgError {
     /// The caller cancelled the job (RES-HC-10).
     #[error("operation cancelled")]
     Cancelled,
+    /// Path data contains characters outside the allowed command set.
+    #[error("path data contains unsupported characters")]
+    InvalidPath,
 }
 
 /// Escape the five XML special characters.
@@ -49,6 +52,11 @@ pub fn escape_xml(text: &str) -> String {
         }
     }
     out
+}
+
+/// Accepts `#rrggbb` or the literal `none`.
+pub fn validate_paint(paint: &str) -> Result<(), SvgError> {
+    if paint == "none" { Ok(()) } else { validate_colour(paint) }
 }
 
 /// Accepts only `#rrggbb` hexadecimal colours.
@@ -147,6 +155,32 @@ impl SvgDoc {
         let _ = writeln!(
             self.body,
             r#"  <line x1="{x1:.2}" y1="{y1:.2}" x2="{x2:.2}" y2="{y2:.2}" stroke="{stroke}" stroke-width="1.5"/>"#
+        );
+        Ok(())
+    }
+
+    /// Path with `M L C Q Z` commands. `fill` and `stroke` accept `#rrggbb` or `none`.
+    pub fn path(
+        &mut self,
+        d: &str,
+        fill: &str,
+        stroke: &str,
+        opacity: f64,
+    ) -> Result<(), SvgError> {
+        validate_paint(fill)?;
+        validate_paint(stroke)?;
+        let allowed = |c: char| {
+            matches!(c, 'M' | 'L' | 'C' | 'Q' | 'Z' | '0'..='9' | ' ' | '.' | '-' | ',')
+        };
+        if d.is_empty() || !d.chars().all(allowed) {
+            return Err(SvgError::InvalidPath);
+        }
+        if !(opacity.is_finite() && (0.0..=1.0).contains(&opacity)) {
+            return Err(SvgError::NonFinite);
+        }
+        let _ = writeln!(
+            self.body,
+            r#"  <path d="{d}" fill="{fill}" stroke="{stroke}" fill-opacity="{opacity:.3}"/>"#
         );
         Ok(())
     }
