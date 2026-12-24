@@ -224,9 +224,7 @@ impl IndexedGraph {
                     }
                     Some(existing)
                         if existing == d + 1
-                            && pred[to]
-                                .map(|predecessor| v < predecessor)
-                                .unwrap_or(false) =>
+                            && pred[to].map(|predecessor| v < predecessor).unwrap_or(false) =>
                     {
                         pred[to] = Some(v);
                     }
@@ -351,10 +349,7 @@ impl IndexedGraph {
     ///
     /// This legacy signature is preserved. New callers that need cooperative
     /// cancellation or progress should use [`Self::dijkstra_cancellable`].
-    pub fn dijkstra(
-        adj: &[Vec<(usize, f64)>],
-        source: usize,
-    ) -> TraversalResult<f64> {
+    pub fn dijkstra(adj: &[Vec<(usize, f64)>], source: usize) -> TraversalResult<f64> {
         assert!(source < adj.len(), "source index out of bounds");
         match Self::dijkstra_impl(adj, source, |_, _| Ok(())) {
             Ok(result) => result,
