@@ -187,7 +187,10 @@ mod tests {
     fn round_trip_verifies_checksums() -> SlrResult<()> {
         let bytes = build_package(&sample(), "res-slr 1.0.0", 1_700_000_000_000)?;
         let back = read_package(&bytes)?;
-        assert_eq!(back, sample());
+        // read_package returns entries in deterministic (sorted) name order.
+        let mut expected = sample();
+        expected.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(back, expected);
         Ok(())
     }
 
