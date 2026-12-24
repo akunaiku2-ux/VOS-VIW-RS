@@ -105,8 +105,8 @@ jobs:
           gradle-version: "9.9.4"
 
       - name: Build release APK (arm64-v8a only)
+        run: gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle.log
         working-directory: app-android
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Verify APK native libraries are arm64-v8a and 16 KB aligned
         run: |
@@ -118,6 +118,16 @@ jobs:
             other=$(find apkcheck/lib -mindepth 1 -maxdepth 1 ! -name arm64-v8a || true)
             if [ -n "$other" ]; then echo "Non arm64 ABI packaged:"; echo "$other"; exit 1; fi
           fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-logs-android
+          path: |
+            app-android/gradle.log
+            gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
