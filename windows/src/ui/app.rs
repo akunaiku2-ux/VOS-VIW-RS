@@ -541,7 +541,11 @@ impl App {
         ui.add_space(16.0);
         ui.label(egui::RichText::new(t(lang, "exp.graph")).strong());
         for (i, format) in bridge::GRAPH_FORMATS.iter().enumerate() {
-            ui.radio_value(&mut self.graph_format, i, bridge::graph_format_label(*format));
+            ui.radio_value(
+                &mut self.graph_format,
+                i,
+                bridge::graph_format_label(*format),
+            );
         }
         ui.add_space(8.0);
         let idle = self.job.is_none();
