@@ -128,9 +128,9 @@ jobs:
             echo "::notice title=signing::no keystore secret; release APK is unsigned (CI build only)"
             exit 0
           fi
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
           {
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.p12"
             echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS"
             echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
             echo "ANDROID_KEY_PASSWORD=$KEY_PASS"

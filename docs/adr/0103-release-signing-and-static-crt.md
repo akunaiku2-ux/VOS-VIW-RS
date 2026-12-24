@@ -25,6 +25,11 @@ Rilis `v1.0.0` mensyaratkan tiga berkas: `app-windows-x64-portable.zip`,
 
 ## Keputusan
 
+Keystore: PKCS#12 (`storeType = "PKCS12"`), alias `biblionexa-release`,
+dibuat dengan OpenSSL (RSA 2048, 10000 hari). File dan password **tidak**
+pernah masuk git atau GitHub; disimpan internal di `.arena-secrets/` (diabaikan
+lewat `.git/info/exclude`). Cadangan offline wajib dibuat pemilik repo.
+
 1. Penandatanganan APK via secret CI (opsi B). Secret yang dibutuhkan:
    `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
    `ANDROID_KEY_PASSWORD`. Pemilik repo wajib membuat dan menyimpannya.
