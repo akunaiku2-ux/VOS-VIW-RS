@@ -291,7 +291,10 @@ pub const EN: &[(&str, &str)] = &[
     ("inspector.label_col", "Label"),
     ("inspector.degree", "Degree"),
     ("inspector.cluster", "Cluster"),
-    ("inspector.no_selection", "Click a node on the Canvas to see its details."),
+    (
+        "inspector.no_selection",
+        "Click a node on the Canvas to see its details.",
+    ),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -573,7 +576,10 @@ pub const ID: &[(&str, &str)] = &[
     ("inspector.label_col", "Label"),
     ("inspector.degree", "Derajat"),
     ("inspector.cluster", "Klaster"),
-    ("inspector.no_selection", "Klik node di Canvas untuk melihat detailnya."),
+    (
+        "inspector.no_selection",
+        "Klik node di Canvas untuk melihat detailnya.",
+    ),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu

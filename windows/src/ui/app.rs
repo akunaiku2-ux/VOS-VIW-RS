@@ -447,33 +447,36 @@ impl App {
                 betweenness_exact: self.inspector_exact,
             };
             if let Some(graph) = self.graph.clone() {
-                self.start_job("analysis".to_string(), move |token| {
-                    match bridge::reanalyze(&graph, &options, &token) {
+                self.start_job(
+                    "analysis".to_string(),
+                    move |token| match bridge::reanalyze(&graph, &options, &token) {
                         Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                         Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                         Err(e) => JobOutput::Failed(e),
-                    }
-                });
+                    },
+                );
             }
         }
         ui.add_space(12.0);
         ui.label(egui::RichText::new(t(lang, "inspector.node")).strong());
         match (self.selected, &self.scene) {
             (Some(i), Some(scene)) if i < scene.labels.len() => {
-                egui::Grid::new("inspector_node").striped(true).show(ui, |ui| {
-                    ui.label(t(lang, "inspector.label_col"));
-                    ui.label(scene.labels[i].as_str());
-                    ui.end_row();
-                    ui.label(t(lang, "inspector.degree"));
-                    ui.label(scene.degree[i].to_string());
-                    ui.end_row();
-                    ui.label("PageRank");
-                    ui.label(format!("{:.5}", scene.pagerank[i]));
-                    ui.end_row();
-                    ui.label(t(lang, "inspector.cluster"));
-                    ui.label(scene.clusters[i].to_string());
-                    ui.end_row();
-                });
+                egui::Grid::new("inspector_node")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(t(lang, "inspector.label_col"));
+                        ui.label(scene.labels[i].as_str());
+                        ui.end_row();
+                        ui.label(t(lang, "inspector.degree"));
+                        ui.label(scene.degree[i].to_string());
+                        ui.end_row();
+                        ui.label("PageRank");
+                        ui.label(format!("{:.5}", scene.pagerank[i]));
+                        ui.end_row();
+                        ui.label(t(lang, "inspector.cluster"));
+                        ui.label(scene.clusters[i].to_string());
+                        ui.end_row();
+                    });
             }
             _ => {
                 ui.label(t(lang, "inspector.no_selection"));
