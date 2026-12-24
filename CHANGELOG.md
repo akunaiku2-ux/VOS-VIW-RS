@@ -24,6 +24,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   lulus 6 sampel/2 cases dengan correctness/determinism; mean `0.263376547 s`
   pada 300 DPI dan `1.029252566 s` pada 600 DPI. Bukti satu-runner dan batasnya
   ada di `docs/benchmarks/dpi-matrix.md`.
+- Matrix opt-in `scale_import_matrix` untuk facade import RIS pada 20.000 record
+  sintetis dengan DOI unik. Dispatch aktual `51658588958` (head `0d0e5a9`) lulus
+  3 sampel/1 case dengan satu warm-up, correctness/determinism; min/mean/max
+  `0.190660124/0.194294952/0.199256087 s` dan mean throughput
+  `102936.282 records/s`. Bukti satu-runner dan batasnya ada di
+  `docs/benchmarks/import-matrix.md`.
 - Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
 - Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan
@@ -61,8 +67,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   Viewport node-filter 50k/200k dan visible-edge/LOD telah diverifikasi pada run
   aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
   skala besar/fixture nyata, memory/CPU/allocation, cancellation untuk operasi
-  selain Louvain, dan import skala besar—tetap `not-started`. Benchmark renderer
-  PNG DPI 300/600 telah diverifikasi pada run `51653982372`; method FFI DPI dan
+  selain Louvain, dan import format lain—tetap
+  `not-started`. Import RIS sintetis 20.000 record telah diverifikasi pada run
+  `51658588958`; fixture import nyata tetap terbuka. Benchmark renderer PNG DPI
+  300/600 telah diverifikasi pada run `51653982372`; method FFI DPI dan
   konsumsi UI tetap terbuka. Matrix cancellation Louvain telah diverifikasi pada
   satu run (`51629036032`),
   bukan SLO lintas runner. Adapter `papers.json` ke DTO research dan konsumsi
