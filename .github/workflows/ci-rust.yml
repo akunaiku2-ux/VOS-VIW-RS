@@ -185,13 +185,10 @@ jobs:
           {
             echo "## cargo deny failures"
             echo '```'
-            grep -iE "error|not allowed|denied|unknown|invalid" "${RUNNER_TEMP}/deny-output.txt" | head -n 80
+            grep -A 8 -E "error(\[[^]]*\])?:" "${RUNNER_TEMP}/deny-output.txt" | head -n 160
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep -oE "error(\[[^]]*\])?: [^\\\"]{1,240}" "${RUNNER_TEMP}/deny-output.txt" | head -n 30 | while IFS= read -r line; do
-            echo "::error::cargo-deny: ${line}"
-          done
-          grep -E "^error" "${RUNNER_TEMP}/deny-output.txt" | head -n 30 | while IFS= read -r line; do
+          grep -A 6 -E "error(\[[^]]*\])?:" "${RUNNER_TEMP}/deny-output.txt" | head -n 80 | while IFS= read -r line; do
             echo "::error::cargo-deny: ${line}"
           done
           exit 1
