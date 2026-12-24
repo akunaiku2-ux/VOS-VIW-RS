@@ -6,11 +6,12 @@
 //! * `bias` — forest rows, funnel data, Egger, Begg, subgroup, leave-one-out (T3-10).
 //! * `stats` — descriptive, Pearson, Spearman, chi-square independence, regression (T3-17).
 //!
-//! Forest/funnel SVG rendering is not in this crate yet (see docs/research-audit.md).
+//! * `plot` — forest and funnel plots as SVG (T3-10).
 
 pub mod bias;
 pub mod dist;
 pub mod effect;
+pub mod plot;
 pub mod pool;
 pub mod stats;
 
@@ -29,6 +30,9 @@ pub enum MetaError {
     /// A numerical routine failed (non-finite value, degenerate distribution).
     #[error("numeric failure: {0}")]
     Numeric(String),
+    /// SVG construction failed.
+    #[error(transparent)]
+    Svg(#[from] res_svg::SvgError),
 }
 
 /// Result alias used across the crate.
