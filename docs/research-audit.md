@@ -37,7 +37,11 @@ Kedua repositori dibaca sebagai sumber metodologi. Tidak ada kode dari keduanya 
   2. Lockfile `research/Cargo.lock` dibootstrap oleh workflow sementara
      `ci-research-bootstrap.yml` dengan identitas `github-actions[bot]`. Workflow ini
      **dihapus sebelum merge** sesuai master prompt §13.1.
-  3. Branch kerja memakai branch sesi Arena `arena/7f33a1df-vos-viw-rs`, bukan
+  3. Pada `ci-research-ffi.yml`, langkah `android-actions/setup-android@v3` + `sdkmanager`
+     digantikan `nttld/setup-ndk@v1` dengan `ndk-version: r27c` (= `ndk;27.2.12479018`),
+     pola yang sama dengan `ci-ffi-check` milik core yang sudah hijau. Alasan: langkah
+     setup-android gagal pada runner (log unduhan tidak tersedia dari sandbox).
+  4. Branch kerja memakai branch sesi Arena `arena/7f33a1df-vos-viw-rs`, bukan
      `research/init-prompt`, karena aturan sesi tidak mengizinkan branch lain.
 
 ## 4. Status 36 modul (per M0)
