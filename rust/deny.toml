@@ -1,0 +1,46 @@
+# cargo-deny policy (CORE-HC-03): permissive only, copyleft denied.
+[advisories]
+yanked = "deny"
+vulnerability = "deny"
+unmaintained = "warn"
+unsound = "warn"
+
+[licenses]
+unlicensed = "deny"
+copyleft = "deny"
+default = "deny"
+confidence-threshold = 0.8
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Unicode-DFS-2015",
+  "CC0-1.0",
+  "BSL-1.0",
+  "Unlicense",
+]
+deny = [
+  { name = "AGPL-3.0", copyleft = "deny" },
+  { name = "AGPL-1.0", copyleft = "deny" },
+  { name = "GPL-2.0", copyleft = "deny" },
+  { name = "GPL-3.0", copyleft = "deny" },
+  { name = "LGPL-2.1", copyleft = "deny" },
+  { name = "LGPL-3.0", copyleft = "deny" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "warn"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

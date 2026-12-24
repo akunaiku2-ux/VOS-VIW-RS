@@ -1,0 +1,12 @@
+[package]
+name = "bibsna-netgen"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Bibliometric network generation, counting, normalization, bipartite projection"
+
+[dependencies]
+bibsna-model = { path = "../bibsna-model", version = "1.0.0" }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2"

@@ -1,0 +1,169 @@
+name: ci-ffi-check
+
+# Android arm64-v8a build + 16 KB alignment check + Kotlin binding generation,
+# dan Windows x64 core check. Seluruh build Rust hanya di GitHub Actions.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ffi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android-arm64:
+    name: Android arm64-v8a + 16KB alignment + Kotlin bindings
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine locked mode
+        id: lockmode
+        working-directory: rust
+        run: |
+          if [ -f Cargo.lock ]; then
+            echo "flag=--locked" >> "$GITHUB_OUTPUT"
+          else
+            echo "flag=" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cargo.lock missing (bootstrap via ci-rust bot commit expected)"
+          fi
+
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: ${{ runner.os }}-ffi-cargo-${{ hashFiles('rust/Cargo.lock', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-ffi-cargo-
+
+      - name: Install Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26c
+          add-to-path: true
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Show toolchain
+        working-directory: rust
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add aarch64-linux-android
+
+      - name: Build bibsna-ffi for arm64-v8a (16 KB page size linker flags)
+        working-directory: rust
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
+        run: |
+          cargo ndk -t arm64-v8a -o ../android-artifacts build -p bibsna-ffi --release ${{ steps.lockmode.outputs.flag }}
+
+      - name: Verify 16 KB alignment of every LOAD segment (llvm-readelf)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -e
+          SO="$(find android-artifacts -name 'libbibsna_ffi.so' | head -n 1)"
+          echo "checking $SO"
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$READELF" -lW "$SO" | tee readelf.txt
+          python3 - <<'PY'
+          import re, sys
+          text = open("readelf.txt").read()
+          aligns = []
+          for line in text.splitlines():
+              m = re.match(r"\s*LOAD\s+0x", line)
+              if m:
+                  parts = line.split()
+                  # last numeric token is Align (after flags split like R E)
+                  for tok in reversed(parts):
+                      if tok.startswith("0x"):
+                          try:
+                              aligns.append(int(tok, 16))
+                          except ValueError:
+                              pass
+                          break
+          if not aligns:
+              print("::error::no LOAD segments found")
+              sys.exit(1)
+          print("LOAD alignments:", [hex(a) for a in aligns])
+          bad = [a for a in aligns if a < 0x4000]
+          if bad:
+              print(f"::error::LOAD alignment below 16KB (0x4000): {[hex(a) for a in bad]}")
+              sys.exit(1)
+          print("all LOAD segments >= 16KB aligned")
+          PY
+
+      - name: Generate Kotlin bindings with local bibsna-uniffi-bindgen
+        working-directory: rust
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -e
+          SO="$(find ../android-artifacts -name 'libbibsna_ffi.so' | head -n 1)"
+          cargo run -p bibsna-uniffi-bindgen ${{ steps.lockmode.outputs.flag }} -- generate --library "$SO" --language kotlin --out-dir ../bindings/kotlin
+          KT="$(find ../bindings -name '*.kt' | head -n 1)"
+          test -n "$KT"
+          echo "generated: $KT"
+          head -n 40 "$KT"
+          grep -Eiq 'bibsna|Biblionexa|FfiEngine' "$KT"
+          echo "Kotlin binding surface verified"
+
+      - name: Upload Android artifacts (so + bindings)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bibsna-android-arm64
+          path: |
+            android-artifacts/
+            bindings/
+          if-no-files-found: warn
+
+  windows-check:
+    name: Windows x86_64-msvc core check
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine locked mode
+        id: lockmode
+        run: |
+          if (Test-Path Cargo.lock) { echo "flag=--locked" >> $env:GITHUB_OUTPUT } else { echo "flag=" >> $env:GITHUB_OUTPUT }
+        shell: pwsh
+
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: ${{ runner.os }}-win-cargo-${{ hashFiles('rust/Cargo.lock', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-win-cargo-
+
+      - name: Toolchain & target
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: cargo check bibsna-core for x86_64-pc-windows-msvc
+        run: cargo check -p bibsna-core --target x86_64-pc-windows-msvc ${{ steps.lockmode.outputs.flag }}

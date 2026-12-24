@@ -1,0 +1,72 @@
+# Events and Errors Contract
+
+## 1. Progress events
+
+```rust
+pub struct ProgressEvent {
+    pub job_id: String,
+    pub stage: String,
+    pub fraction: f64,          // 0.0..=1.0
+    pub message: String,
+    pub processed: Option<u64>,
+    pub total: Option<u64>,
+    pub sequence: u64,          // monoton per job
+}
+```
+
+Aturan:
+
+- `fraction` monoton naik dalam satu stage; stage baru boleh me-reset
+  fraction (konsumen membedakan lewat `stage`).
+- Reporter adalah `Arc<dyn Fn(ProgressEvent) + Send + Sync>` (model).
+  Callback tidak boleh memblokir lama; error callback diabaikan oleh desain
+  (fire-and-forget) agar job tidak gagal karena UI.
+- Job lifecycle: Created → Queued → Running → Cancelling → Cancelled /
+  Completed / Failed (`JobState` di bibsna-model). Transisi terminal tidak
+  dapat diubah.
+
+## 2. Cancellation
+
+- `CancellationToken` (`Arc<AtomicBool>`): `cancel()` idempoten, aman setelah
+  job selesai, dapat dipakai ulang di banyak job (disarankan token baru per job).
+- Pemeriksaan dilakukan pada batas kerja wajar: per record (import),
+  per iterasi (layout/clustering), per halaman (OpenAlex), per sumber BFS
+  (betweenness), per baris grid (KDE), per elemen (export besar).
+- Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
+  Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
+  OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
+
+## 3. Error taxonomy
+
+Setiap crate mendefinisikan error enum sendiri dengan `thiserror`, lalu
+facade memetakannya. Pola:
+
+| Crate | Error utama |
+|---|---|
+| bibsna-model | `ModelError::{Cancelled, InvalidInput, LimitExceeded, Serialization}` |
+| bibsna-ingest | `IngestError::{Cancelled, LimitExceeded, Parse{line,message}, Io, Network{kind}, InvalidUrl, HttpStatus(u16), ResponseTooLarge, Json}` |
+| bibsna-nlp | `NlpError::{Cancelled, InvalidInput, CircularThesaurus, ConflictingThesaurus}` |
+| bibsna-netgen | `NetgenError::{Cancelled, InvalidInput, LimitExceeded}` |
+| bibsna-algo | `AlgoError::{Cancelled, InvalidGraph, InvalidWeight, InvalidParameter, LimitExceeded, NotConverged}` |
+| bibsna-stats | `StatsError::{Cancelled, InvalidInput, InsufficientData}` |
+| bibsna-render | `RenderError::{Cancelled, InvalidInput, Io, LimitExceeded}` |
+| bibsna-db | `DbError::{Cancelled, Sqlite(rusqlite::Error), Migration{found, required}, LimitExceeded}` |
+| bibsna-core | `CoreError` memetakan semua di atas + `Cancelled` |
+| bibsna-ffi | `FfiError` (aman UI; panic → `Panic`) |
+
+Aturan keras:
+
+- Pesan error tidak pernah memuat API key, konten abstrak penuh, atau daftar
+  penulis. URL pada error OpenAlex tidak memuat kredensial (key dikirim via
+  header, bukan query).
+- Baris/record yang gagal pada parser format baris dilaporkan dalam
+  `ImportReport.failed_rows` / warnings — bukan panic dan bukan pengabaian diam-diam.
+- Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
+  (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
+  memang tidak valid.
+
+## 4. Logging
+
+Core tidak menginisialisasi logger global. Bila UI menyediakan logger,
+kontraknya: level tersedia, redaction wajib untuk secret, tidak mencetak
+abstrak penuh secara default. Core sendiri bebas logging produksi.

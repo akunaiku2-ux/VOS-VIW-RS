@@ -1,0 +1,25 @@
+# Rust
+target/
+**/*.rs.bk
+rust/target/
+# generated bindings
+bindings/
+*.so
+*.dll
+*.dylib
+*.a
+# local data / secrets
+.env
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+# editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+# refs cloned for audit (never commit)
+refs/

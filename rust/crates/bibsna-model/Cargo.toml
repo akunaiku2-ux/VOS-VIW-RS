@@ -1,0 +1,12 @@
+[package]
+name = "bibsna-model"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Domain model, graph types, deterministic RNG, cancellation primitives for Biblionexa core"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2"
