@@ -325,9 +325,11 @@ mod tests {
     fn full_text_requires_title_abstract_include() -> SlrResult<()> {
         let mut state = ScreeningState::new(true);
         state.register_reason("both", "wrong_population")?;
-        assert!(state
-            .apply(input("a1", Stage::FullText, Decision::Include, None))
-            .is_err());
+        assert!(
+            state
+                .apply(input("a1", Stage::FullText, Decision::Include, None))
+                .is_err()
+        );
         state.apply(input("a1", Stage::TitleAbstract, Decision::Include, None))?;
         let audit = state.apply(input("a1", Stage::FullText, Decision::NotRetrieved, None))?;
         assert_eq!(audit.old_decision, None);
@@ -338,17 +340,21 @@ mod tests {
     fn exclusion_reasons_are_validated() -> SlrResult<()> {
         let mut state = ScreeningState::new(true);
         state.register_reason("title_abstract", "wrong_population")?;
-        assert!(state
-            .apply(input("a1", Stage::TitleAbstract, Decision::Exclude, None))
-            .is_err());
-        assert!(state
-            .apply(input(
-                "a1",
-                Stage::TitleAbstract,
-                Decision::Exclude,
-                Some("unknown_code")
-            ))
-            .is_err());
+        assert!(
+            state
+                .apply(input("a1", Stage::TitleAbstract, Decision::Exclude, None))
+                .is_err()
+        );
+        assert!(
+            state
+                .apply(input(
+                    "a1",
+                    Stage::TitleAbstract,
+                    Decision::Exclude,
+                    Some("unknown_code")
+                ))
+                .is_err()
+        );
         state.apply(input(
             "a1",
             Stage::TitleAbstract,
@@ -361,12 +367,26 @@ mod tests {
     #[test]
     fn unscreened_and_stage_mismatch_are_rejected() {
         let mut state = ScreeningState::new(false);
-        assert!(state
-            .apply(input("a1", Stage::TitleAbstract, Decision::Unscreened, None))
-            .is_err());
-        assert!(state
-            .apply(input("a1", Stage::TitleAbstract, Decision::NotRetrieved, None))
-            .is_err());
+        assert!(
+            state
+                .apply(input(
+                    "a1",
+                    Stage::TitleAbstract,
+                    Decision::Unscreened,
+                    None
+                ))
+                .is_err()
+        );
+        assert!(
+            state
+                .apply(input(
+                    "a1",
+                    Stage::TitleAbstract,
+                    Decision::NotRetrieved,
+                    None
+                ))
+                .is_err()
+        );
     }
 
     #[test]
@@ -403,10 +423,18 @@ mod tests {
             &mut conn,
             "p1",
             &mut state,
-            input("missing-paper", Stage::TitleAbstract, Decision::Include, None),
+            input(
+                "missing-paper",
+                Stage::TitleAbstract,
+                Decision::Include,
+                None,
+            ),
         );
         assert!(result.is_err());
-        assert_eq!(state.decision("missing-paper", "primary", Stage::TitleAbstract), None);
+        assert_eq!(
+            state.decision("missing-paper", "primary", Stage::TitleAbstract),
+            None
+        );
         let audit_rows: i64 =
             conn.query_row("SELECT COUNT(*) FROM screening_audit_log", [], |r| r.get(0))?;
         assert_eq!(audit_rows, 0);
