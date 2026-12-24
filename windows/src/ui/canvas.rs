@@ -256,7 +256,7 @@ pub fn draw(
             NodeShape::Square => {
                 painter.rect_filled(
                     egui::Rect::from_center_size(p, egui::Vec2::splat(r * 2.0)),
-                    0.0,
+                    egui::CornerRadius::ZERO,
                     color,
                 );
             }
