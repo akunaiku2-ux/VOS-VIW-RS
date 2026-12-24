@@ -5,8 +5,8 @@
 use crate::error::Result;
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
-    vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params,
-    GraphMetricParams, Layout, LayoutParams, VosParams,
+    vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
+    Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
 use bibsna_model::{
