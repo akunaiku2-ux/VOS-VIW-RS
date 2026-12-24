@@ -1,12 +1,16 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "io.biblionexa.android"
-    compileSdk = 37  // material3 1.5.0 mensyaratkan compile API 37 (checkReleaseAarMetadata)
+    // Compose 1.13 & Material3 1.5.0 mensyaratkan compile API 37.1 (checkReleaseAarMetadata).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.biblionexa.android"

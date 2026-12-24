@@ -54,17 +54,7 @@ jobs:
         run: |
           export PATH="$SDKMANAGER_DIR:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
-          for ch in 0 1 2 3; do
-            sdkmanager --channel=$ch --list 2>/dev/null | grep -E "android-37|android-3[6-9]\.|android-38" | sed "s/^/::notice title=sdk-channel-$ch::/" || true
-          done
-          for pkg in "platforms;android-37" "platforms;android-37.1" "platforms;android-37.0"; do
-            if sdkmanager "$pkg" > /tmp/sdk-try.log 2>&1; then
-              echo "::notice title=sdk-install-ok::$pkg"
-            else
-              echo "::notice title=sdk-install-fail::$pkg $(tail -n 2 /tmp/sdk-try.log | tr '\n' ' ')"
-            fi
-          done
-          sdkmanager "platforms;android-36" "platforms;android-35" "build-tools;35.0.0" "ndk;${NDK_VERSION}"
+          sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;${NDK_VERSION}"
 
       - name: Install pinned Rust toolchain and Android target
         working-directory: rust
@@ -112,7 +102,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "9.6.0"
 
       - name: Build release APK (arm64-v8a only)
         run: gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle.log
