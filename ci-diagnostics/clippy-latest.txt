@@ -10,4 +10,4 @@
 [1m[92m    Checking[0m res-ffi v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-ffi)
 [1m[92m    Checking[0m res-viz-adv v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-viz-adv)
 [1m[92m    Checking[0m res-corpus v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-corpus)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 3.09s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 3.21s
