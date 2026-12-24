@@ -33,6 +33,8 @@ allow = [
   "CC0-1.0",
   "BSL-1.0",
   "Unlicense",
+  # webpki-roots (Mozilla root store data) is CDLA-Permissive-2.0.
+  "CDLA-Permissive-2.0",
 ]
 # Anything not listed above is denied by default (GPL/LGPL/AGPL, SSPL,
 # unlicensed crates, ...). No exceptions are granted.
