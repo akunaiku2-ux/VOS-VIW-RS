@@ -268,28 +268,29 @@ jobs:
         run: |
           cargo +nightly deny check
           cargo +nightly audit
-      - name: Format fuzz targets (bot auto-commit, non-PR only)
-        working-directory: rust/fuzz
-        run: |
-          set -e
-          cargo +nightly fmt --all
-          if ! git diff --quiet -- fuzz_targets; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add fuzz_targets
-            git commit --no-verify -m "[CORE] chore: format fuzz targets (github-actions[bot])"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-            echo "fuzz formatting committed by bot"
-          else
-            echo "fuzz formatting already clean"
-          fi
       - name: Check fuzz formatting
         working-directory: rust/fuzz
         run: cargo +nightly fmt --all -- --check
       - name: Check registered fuzz targets
         run: cargo +nightly fuzz list --fuzz-dir rust/fuzz
       - name: Build fuzz targets
-        run: cargo +nightly fuzz build --fuzz-dir rust/fuzz
+        run: |
+          set -o pipefail
+          cargo +nightly fuzz build --fuzz-dir rust/fuzz 2>&1 | tee "${RUNNER_TEMP}/fuzz-build.log"
+      - name: Surface fuzz build failures
+        if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/fuzz-build.log" ]; then
+            {
+              echo '## cargo fuzz build output (tail)'
+              echo '```'
+              tail -n 240 "${RUNNER_TEMP}/fuzz-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'error(\[[^]]+\])?:|error:|failed|panic' "${RUNNER_TEMP}/fuzz-build.log" | head -n 80 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done || true
+          fi
       - name: Short parser fuzz smoke (45 seconds per target)
         run: |
           set -e
