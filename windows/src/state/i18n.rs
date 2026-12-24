@@ -493,7 +493,7 @@ pub const ID: &[(&str, &str)] = &[
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu
 /// sendiri (tidak pernah string kosong diam-diam).
-pub fn t(lang: Lang, key: &str) -> &'static str {
+pub fn t(lang: Lang, key: &'static str) -> &'static str {
     let table = match lang {
         Lang::En => EN,
         Lang::Id => ID,
