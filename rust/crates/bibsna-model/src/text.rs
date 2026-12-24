@@ -324,7 +324,10 @@ mod tests {
             normalize_openalex_id("https://openalex.org/W2741809807").as_deref(),
             Some("W2741809807")
         );
-        assert_eq!(normalize_openalex_id("openalex.org/A123").as_deref(), Some("A123"));
+        assert_eq!(
+            normalize_openalex_id("openalex.org/A123").as_deref(),
+            Some("A123")
+        );
         assert_eq!(normalize_openalex_id("not-an-id"), None);
     }
 

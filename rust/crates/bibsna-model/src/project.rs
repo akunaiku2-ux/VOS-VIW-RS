@@ -163,9 +163,18 @@ mod tests {
     fn cluster_result_helpers() {
         let r = ClusterResult {
             assignments: vec![
-                ClusterAssignment { id: "a".into(), cluster: 1 },
-                ClusterAssignment { id: "b".into(), cluster: 1 },
-                ClusterAssignment { id: "c".into(), cluster: 2 },
+                ClusterAssignment {
+                    id: "a".into(),
+                    cluster: 1,
+                },
+                ClusterAssignment {
+                    id: "b".into(),
+                    cluster: 1,
+                },
+                ClusterAssignment {
+                    id: "c".into(),
+                    cluster: 2,
+                },
             ],
             modularity: Some(0.4),
             objective: Some("modularity".into()),

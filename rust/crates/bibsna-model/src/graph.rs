@@ -94,11 +94,7 @@ pub struct GraphEdge {
 
 impl GraphEdge {
     /// Create an unweighted-relation edge with the given multiplicity weight.
-    pub fn new(
-        source: impl Into<String>,
-        target: impl Into<String>,
-        weight: f64,
-    ) -> Self {
+    pub fn new(source: impl Into<String>, target: impl Into<String>, weight: f64) -> Self {
         Self {
             source: source.into(),
             target: target.into(),
@@ -243,7 +239,9 @@ impl GraphBuilder {
             )));
         }
         if !edge.weight.is_finite() {
-            return Err(ModelError::InvalidInput("non-finite edge weight".to_string()));
+            return Err(ModelError::InvalidInput(
+                "non-finite edge weight".to_string(),
+            ));
         }
         self.graph.edges.push(edge);
         Ok(())

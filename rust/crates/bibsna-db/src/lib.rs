@@ -20,7 +20,11 @@ mod tests {
         println!("SQLITE_VERSION={version}");
         let parts: Vec<u64> = version
             .split('.')
-            .map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+            .map(|p| {
+                p.chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect::<String>()
+            })
             .map(|s| s.parse::<u64>().unwrap_or(0))
             .collect();
         assert!(parts.len() >= 2, "unparsable sqlite version: {version}");

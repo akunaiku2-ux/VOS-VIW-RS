@@ -153,9 +153,7 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let sink = seen.clone();
         let cb: Option<ProgressCallback> = Some(Arc::new(move |e| {
-            sink.lock()
-                .map(|mut v| v.push(e))
-                .unwrap_or_default();
+            sink.lock().map(|mut v| v.push(e)).unwrap_or_default();
         }));
         emit_progress(&cb, ProgressEvent::new("j1", "import", 0.5, "half"));
         let guardless = seen.lock().unwrap_or_else(|p| p.into_inner());

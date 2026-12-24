@@ -16,9 +16,7 @@ pub mod text;
 
 pub use error::{ModelError, Result};
 pub use graph::{AttrValue, Graph, GraphBuilder, GraphEdge, GraphNode};
-pub use job::{
-    emit_progress, CancellationToken, JobState, ProgressCallback, ProgressEvent,
-};
+pub use job::{emit_progress, CancellationToken, JobState, ProgressCallback, ProgressEvent};
 pub use limits::ResourceLimits;
 pub use paper::PaperRecord;
 pub use project::{
