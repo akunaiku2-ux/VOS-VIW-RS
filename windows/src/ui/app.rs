@@ -7,6 +7,7 @@
 use crate::portable::DataLocation;
 use crate::state::bridge::{self, PAPER_FORMATS};
 use crate::state::i18n::{fill, t, Lang};
+use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
@@ -21,6 +22,7 @@ use std::time::Duration;
 enum Screen {
     Import,
     Canvas,
+    Table,
     Stats,
     Settings,
 }
@@ -66,6 +68,8 @@ pub struct App {
     job: Option<RunningJob>,
     status: String,
     self_check_lines: Vec<String>,
+    table_query: String,
+    table_sort: SortState,
 }
 
 /// Jalankan jendela aplikasi.
@@ -105,6 +109,8 @@ impl App {
             job: None,
             status: String::new(),
             self_check_lines: Vec::new(),
+            table_query: String::new(),
+            table_sort: SortState::default(),
         }
     }
 
@@ -229,6 +235,7 @@ impl App {
         let items = [
             (Screen::Import, "nav.import"),
             (Screen::Canvas, "nav.canvas"),
+            (Screen::Table, "nav.table"),
             (Screen::Stats, "nav.stats"),
             (Screen::Settings, "nav.settings"),
         ];
@@ -384,6 +391,70 @@ impl App {
         }
     }
 
+    /// Data Table (W-08): filter, urut per kolom, tabel virtual.
+    fn table_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.table"));
+        if self.papers.is_empty() {
+            ui.label(t(lang, "table.empty"));
+            return;
+        }
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "table.filter"));
+            ui.add(egui::TextEdit::singleline(&mut self.table_query).desired_width(320.0));
+        });
+        let mut idx = table::filter_indices(&self.papers, &self.table_query);
+        table::sort_indices(&self.papers, &mut idx, self.table_sort);
+        ui.label(fill(
+            t(lang, "table.rows"),
+            &[
+                ("shown", &idx.len().to_string()),
+                ("total", &self.papers.len().to_string()),
+            ],
+        ));
+        ui.separator();
+
+        let sort = self.table_sort;
+        let papers = &self.papers;
+        let mut clicked: Option<Field> = None;
+        let row_h = 20.0;
+        egui_extras::TableBuilder::new(ui)
+            .striped(true)
+            .resizable(true)
+            .column(egui_extras::Column::remainder().at_least(180.0).clip(true))
+            .column(egui_extras::Column::initial(180.0).at_least(80.0).clip(true))
+            .column(egui_extras::Column::initial(60.0).at_least(50.0))
+            .column(egui_extras::Column::initial(200.0).at_least(80.0).clip(true))
+            .column(egui_extras::Column::initial(80.0).at_least(60.0))
+            .header(row_h + 4.0, |mut header| {
+                for field in Field::ALL {
+                    header.col(|ui| {
+                        let mark = match (sort.field == field, sort.descending) {
+                            (true, true) => " ▼",
+                            (true, false) => " ▲",
+                            _ => "",
+                        };
+                        if ui.button(format!("{}{mark}", t(lang, col_key(field)))).clicked() {
+                            clicked = Some(field);
+                        }
+                    });
+                }
+            })
+            .body(|body| {
+                body.rows(row_h, idx.len(), |mut row| {
+                    let paper = &papers[idx[row.index()]];
+                    for field in Field::ALL {
+                        row.col(|ui| {
+                            ui.label(table::cell_text(paper, field));
+                        });
+                    }
+                });
+            });
+        if let Some(field) = clicked {
+            self.table_sort = table::next_sort(self.table_sort, field);
+        }
+    }
+
     fn stats_screen(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
         ui.heading(t(lang, "nav.stats"));
@@ -488,8 +559,20 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ui, |ui| match self.screen {
             Screen::Import => self.import_screen(ui),
             Screen::Canvas => self.canvas_screen(ui),
+            Screen::Table => self.table_screen(ui),
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
         });
+    }
+}
+
+/// Kunci i18n untuk judul kolom tabel.
+fn col_key(field: Field) -> &'static str {
+    match field {
+        Field::Title => "table.col.title",
+        Field::Authors => "table.col.authors",
+        Field::Year => "table.col.year",
+        Field::Source => "table.col.source",
+        Field::Citations => "table.col.citations",
     }
 }
