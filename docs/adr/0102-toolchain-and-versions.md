@@ -28,7 +28,7 @@ statusnya dinyatakan jujur di bawah.
 | `cargo-ndk` | **4.1.2** | GitHub API `bbqsrc/cargo-ndk` releases | 2026-12-24 |
 | Kotlin | **2.5.0** (rilis stabil; 2.5.20-Beta1 adalah prarilis) | GitHub API `JetBrains/kotlin` releases | 2026-12-24 |
 | Gradle | **8.14.3** (dipakai CI via `gradle/actions/setup-gradle`; wrapper jar tidak dikomit karena tidak dapat diunduh dari sandbox). Dipilih karena Kotlin 2.5.0 mensyaratkan Gradle ≥ 8.14 (CI run `51622127528`: `Gradle Version Incompatible with Kotlin Gradle Plugin`). Gradle 9.9.4 tidak dipakai bersama AGP 8.7.3 (gagal). Tag `v8.14.3` terverifikasi via GitHub API | GitHub API `gradle/gradle` (`v8.14.3`, `v9.9.4`); CI sebagai bukti kompatibilitas | 2026-12-24 |
-| Android Gradle Plugin | **8.7.3** | Belum terverifikasi dari sandbox (Maven tak tercapai); resolusi diverifikasi CI `ci-android-arm64.yml` | 2026-12-24 |
+| Android Gradle Plugin | **8.9.1** | Kotlin 2.5.0 mensyaratkan AGP ≥ 8.8.2 (CI run `51623314110`: `Android Gradle Plugin Version Incompatible with Kotlin Gradle Plugin`). AGP 8.9.1 mensyaratkan Gradle ≥ 8.11.1; kompatibel dengan Gradle 8.14.3. Resolusi diverifikasi CI `ci-android-arm64.yml` | 2026-12-24 |
 | `compileSdk` / `targetSdk` / `minSdk` | **35 / 35 / 26** | Belum terverifikasi dari sandbox; dipasang CI via `sdkmanager` | 2026-12-24 |
 | NDK | **27.2.12479018** (sesuai master §7.2) | Belum terverifikasi dari sandbox; dipasang CI via `sdkmanager` | 2026-12-24 |
 | JDK | **17** (Temurin, sesuai master §7.2) | `actions/setup-java` di CI | 2026-12-24 |
