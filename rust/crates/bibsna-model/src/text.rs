@@ -141,14 +141,20 @@ pub fn normalize_pmcid(raw: &str) -> Option<String> {
     for prefix in [
         "https://www.ncbi.nlm.nih.gov/pmc/articles/pmc",
         "http://www.ncbi.nlm.nih.gov/pmc/articles/pmc",
-        "pmcid:",
-        "pmc:",
-        "pmc",
     ] {
         if let Some(r) = rest.strip_prefix(prefix) {
             rest = r;
             break;
         }
+    }
+    for prefix in ["pmcid:", "pmc:"] {
+        if let Some(r) = rest.strip_prefix(prefix) {
+            rest = r;
+            break;
+        }
+    }
+    if let Some(r) = rest.strip_prefix("pmc") {
+        rest = r;
     }
     let rest = rest.trim();
     if rest.is_empty() || rest.chars().any(|c| c.is_alphabetic()) {

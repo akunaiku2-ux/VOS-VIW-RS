@@ -105,7 +105,27 @@ jobs:
         run: cargo clippy --workspace --all-targets ${{ steps.lockmode2.outputs.flag }} -- -D warnings
 
       - name: cargo test --workspace
-        run: cargo test --workspace ${{ steps.lockmode2.outputs.flag }}
+        id: cargotest
+        continue-on-error: true
+        run: |
+          set +e
+          cargo test --workspace ${{ steps.lockmode2.outputs.flag }} 2>&1 | tee "${RUNNER_TEMP}/test-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface test failures (step summary + annotations)
+        if: steps.cargotest.outputs.exit != '0'
+        run: |
+          {
+            echo "## cargo test failures"
+            echo '```'
+            grep -E "^test .* FAILED|failures:$|^    [a-zA-Z0-9_:]+$|panicked at|test result:" "${RUNNER_TEMP}/test-output.txt" | head -n 120
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "FAILED|panicked at" "${RUNNER_TEMP}/test-output.txt" | head -n 20 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          echo "::error::cargo test exited ${{ steps.cargotest.outputs.exit }}"
+          exit 1
 
       - name: SQLite runtime version gate (bundled >= 3.54.1, RUSTSEC-2026-0459)
         run: cargo test -p bibsna-db ${{ steps.lockmode2.outputs.flag }} sqlite_runtime_version_meets_requirement -- --exact --nocapture
