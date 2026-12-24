@@ -827,8 +827,7 @@ mod tests {
             .position(|window| window == b"IHDR")
             .expect("IHDR chunk");
         let width = u32::from_be_bytes(bytes[ihdr + 4..ihdr + 8].try_into().expect("width"));
-        let height =
-            u32::from_be_bytes(bytes[ihdr + 8..ihdr + 12].try_into().expect("height"));
+        let height = u32::from_be_bytes(bytes[ihdr + 8..ihdr + 12].try_into().expect("height"));
         assert_eq!((width, height), (3000, 2250));
         let phys = bytes
             .windows(4)
@@ -857,13 +856,7 @@ mod tests {
             .expect_err("zero DPI must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
         let error = engine
-            .render_png_with_dpi(
-                &graph,
-                &positions,
-                Some("not JSON".to_string()),
-                None,
-                96.0,
-            )
+            .render_png_with_dpi(&graph, &positions, Some("not JSON".to_string()), None, 96.0)
             .expect_err("malformed clusters must fail");
         assert!(matches!(error, FfiError::InvalidInput(_)));
         let error = engine
