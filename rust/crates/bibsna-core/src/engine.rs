@@ -1005,10 +1005,7 @@ mod tests {
             "betweenness",
             "closeness",
         ] {
-            assert!(
-                bundle_json.get(key).is_some(),
-                "missing bundle field {key}"
-            );
+            assert!(bundle_json.get(key).is_some(), "missing bundle field {key}");
         }
         let status = bundle_json["metrics"]["density"]["status"]
             .as_str()
@@ -1040,10 +1037,7 @@ mod tests {
             "source_count",
             "year_range",
         ] {
-            assert!(
-                stats_json.get(key).is_some(),
-                "missing stats field {key}"
-            );
+            assert!(stats_json.get(key).is_some(), "missing stats field {key}");
         }
         assert_eq!(stats_json["indices"]["publications"], 2);
     }
