@@ -82,10 +82,8 @@ jobs:
         with:
           workspaces: windows
 
-      - name: Auto-format and bot commit (same-repo PRs and agent branch pushes)
-        if: >-
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-          (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/arena/'))
+      - name: Auto-format and bot commit (same-repo pull requests only)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           {
             set -x
