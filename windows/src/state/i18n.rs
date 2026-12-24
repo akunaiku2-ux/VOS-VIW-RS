@@ -277,6 +277,9 @@ pub const EN: &[(&str, &str)] = &[
     ("status.job_busy", "Working: {job}"),
     ("import.pending_file", "File ready: {name}"),
     ("error.read", "Could not read file: {detail}"),
+    ("exp.empty", "Build a map on the Canvas first, then export it."),
+    ("exp.save", "Save…"),
+    ("exp.done", "Exported to {path}"),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -547,6 +550,9 @@ pub const ID: &[(&str, &str)] = &[
     ("status.job_busy", "Bekerja: {job}"),
     ("import.pending_file", "File siap: {name}"),
     ("error.read", "Gagal membaca file: {detail}"),
+    ("exp.empty", "Bangun peta di Canvas dulu, lalu ekspor."),
+    ("exp.save", "Simpan…"),
+    ("exp.done", "Diekspor ke {path}"),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu

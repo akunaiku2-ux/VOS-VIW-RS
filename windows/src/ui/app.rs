@@ -12,6 +12,7 @@ use crate::theme;
 use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, CorpusStatistics};
+use bibsna_core::MapFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
@@ -23,6 +24,7 @@ enum Screen {
     Import,
     Canvas,
     Table,
+    Export,
     Stats,
     Settings,
 }
@@ -31,6 +33,7 @@ enum Screen {
 enum JobOutput {
     Imported(bridge::ImportSummary),
     Mapped(Box<(Graph, AnalysisBundle)>),
+    Exported(String),
     Cancelled,
     Failed(String),
 }
@@ -70,6 +73,8 @@ pub struct App {
     self_check_lines: Vec<String>,
     table_query: String,
     table_sort: SortState,
+    export_format: usize,
+    export_dpi: usize,
 }
 
 /// Jalankan jendela aplikasi.
@@ -111,6 +116,8 @@ impl App {
             self_check_lines: Vec::new(),
             table_query: String::new(),
             table_sort: SortState::default(),
+            export_format: 0,
+            export_dpi: 1,
         }
     }
 
@@ -171,6 +178,9 @@ impl App {
                 self.analysis = None;
                 self.scene = None;
                 self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+            }
+            JobOutput::Exported(path) => {
+                self.status = fill(t(lang, "exp.done"), &[("path", &path)]);
             }
             JobOutput::Mapped(pair) => match Scene::from_analysis(&pair.0, &pair.1) {
                 Some(scene) => {
@@ -236,6 +246,7 @@ impl App {
             (Screen::Import, "nav.import"),
             (Screen::Canvas, "nav.canvas"),
             (Screen::Table, "nav.table"),
+            (Screen::Export, "nav.export"),
             (Screen::Stats, "nav.stats"),
             (Screen::Settings, "nav.settings"),
         ];
@@ -387,6 +398,56 @@ impl App {
                     &pal,
                     &mut self.selected,
                 );
+            }
+        }
+    }
+
+    /// Export peta (W-09): SVG/PDF/PNG 150–600 DPI, simpan lewat dialog native.
+    fn export_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.export"));
+        if self.graph.is_none() || self.analysis.is_none() {
+            ui.label(t(lang, "exp.empty"));
+            return;
+        }
+        ui.label(t(lang, "export.format"));
+        for (i, format) in bridge::MAP_FORMATS.iter().enumerate() {
+            ui.radio_value(&mut self.export_format, i, bridge::map_format_label(*format));
+        }
+        let is_png = bridge::MAP_FORMATS[self.export_format] == MapFormat::Png;
+        ui.add_space(8.0);
+        ui.label(t(lang, "export.dpi"));
+        ui.add_enabled_ui(is_png, |ui| {
+            for (i, dpi) in bridge::EXPORT_DPI.iter().enumerate() {
+                ui.radio_value(&mut self.export_dpi, i, format!("{dpi:.0} DPI"));
+            }
+        });
+        ui.add_space(12.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "exp.save")))
+            .clicked()
+        {
+            let format = bridge::MAP_FORMATS[self.export_format];
+            let dpi = bridge::EXPORT_DPI[self.export_dpi];
+            let ext = bridge::map_format_extension(format);
+            let picked = rfd::FileDialog::new()
+                .add_filter(bridge::map_format_label(format), &[ext])
+                .set_file_name(format!("map.{ext}"))
+                .save_file();
+            if let Some(path) = picked {
+                if let (Some(graph), Some(analysis)) = (self.graph.clone(), self.analysis.clone()) {
+                    let label = path.display().to_string();
+                    self.start_job(label, move |_| {
+                        match bridge::render_map_bytes(&graph, &analysis, format, dpi) {
+                            Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
+                                Ok(()) => JobOutput::Exported(path.display().to_string()),
+                                Err(e) => JobOutput::Failed(e),
+                            },
+                            Err(e) => JobOutput::Failed(e),
+                        }
+                    });
+                }
             }
         }
     }
@@ -657,6 +718,7 @@ impl eframe::App for App {
             Screen::Import => self.import_screen(ui),
             Screen::Canvas => self.canvas_screen(ui),
             Screen::Table => self.table_screen(ui),
+            Screen::Export => self.export_screen(ui),
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
         });

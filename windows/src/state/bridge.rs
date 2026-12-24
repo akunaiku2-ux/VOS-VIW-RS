@@ -8,12 +8,15 @@
 //! ulang di UI.
 
 use bibsna_core::engine::{
+    MapFormat,
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, NetworkKind, PaperImportFormat,
     SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
+use std::fs::File;
+use std::io::Write;
 use std::path::Path;
 
 /// Tahun referensi untuk indeks statistik. Diset pada rilis; tidak
@@ -131,4 +134,75 @@ pub fn build_keyword_map(
 /// Statistik korpus (indeks h/g/m, Bradford, Lotka bila cocok).
 pub fn corpus_stats(papers: &[PaperRecord]) -> CorpusStatistics {
     BibSnaEngine::new().corpus_statistics(papers, CURRENT_YEAR)
+}
+
+/// Format peta yang ditawarkan layar Export (urutan = indeks radio).
+pub const MAP_FORMATS: [MapFormat; 3] = [MapFormat::Svg, MapFormat::Pdf, MapFormat::Png];
+
+/// Resolusi PNG yang ditawarkan (DPI); SVG dan PDF tetap vektor.
+pub const EXPORT_DPI: [f64; 3] = [150.0, 300.0, 600.0];
+
+/// Label tampilan format peta (nama produk).
+pub fn map_format_label(format: MapFormat) -> &'static str {
+    match format {
+        MapFormat::Svg => "SVG",
+        MapFormat::Pdf => "PDF",
+        MapFormat::Png => "PNG",
+    }
+}
+
+/// Ekstensi berkas untuk format peta.
+pub fn map_format_extension(format: MapFormat) -> &'static str {
+    match format {
+        MapFormat::Svg => "svg",
+        MapFormat::Pdf => "pdf",
+        MapFormat::Png => "png",
+    }
+}
+
+/// Render peta dari graf + hasil analisis. Posisi dan komunitas sejajar
+/// dengan urutan node graf. PNG memakai `dpi`; format lain mengabaikannya.
+pub fn render_map_bytes(
+    graph: &Graph,
+    analysis: &AnalysisBundle,
+    format: MapFormat,
+    dpi: f64,
+) -> Result<Vec<u8>, String> {
+    let engine = BibSnaEngine::new();
+    let positions = analysis.layout.positions.as_slice();
+    let clusters = Some(analysis.communities.assignment.as_slice());
+    let bytes = match format {
+        MapFormat::Png => engine.render_map_with_dpi(graph, positions, clusters, None, format, dpi),
+        _ => engine.render_map(graph, positions, clusters, None, format),
+    };
+    bytes.map_err(|e| e.to_string())
+}
+
+/// Tulis berkas secara atomik: data ke berkas sementara lalu ganti nama.
+/// Bila gagal (misalnya disk penuh), berkas tujuan lama tetap utuh.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "invalid file name".to_string())?;
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let tmp = dir.join(format!(".{name}.part"));
+    match write_then_rename(&tmp, path, bytes) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e.to_string())
+        }
+    }
+}
+
+fn write_then_rename(tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = File::create(tmp)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(tmp, path)
 }
