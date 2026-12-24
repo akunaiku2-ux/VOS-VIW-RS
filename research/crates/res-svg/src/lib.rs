@@ -108,7 +108,10 @@ mod tests {
     #[test]
     fn rejects_bad_size_and_colour() {
         assert_eq!(SvgDoc::new(0.0, 10.0).unwrap_err(), SvgError::InvalidSize);
-        assert_eq!(SvgDoc::new(f64::NAN, 10.0).unwrap_err(), SvgError::InvalidSize);
+        assert_eq!(
+            SvgDoc::new(f64::NAN, 10.0).unwrap_err(),
+            SvgError::InvalidSize
+        );
         let mut doc = SvgDoc::new(10.0, 10.0).expect("doc");
         assert!(doc.rect(0.0, 0.0, 1.0, 1.0, "red").is_err());
         assert!(doc.rect(0.0, 0.0, 1.0, 1.0, "#0072B2").is_ok());
