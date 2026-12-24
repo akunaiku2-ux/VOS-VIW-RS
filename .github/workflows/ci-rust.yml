@@ -13,7 +13,7 @@ on:
         default: false
         type: boolean
       benchmark:
-        description: Run the 50k-node Louvain scale benchmark with stable Rust
+        description: Run scale and PNG DPI benchmarks with stable Rust
         required: false
         default: false
         type: boolean
@@ -318,7 +318,7 @@ jobs:
           if-no-files-found: ignore
 
   benchmark:
-    name: Scale benchmark 50k (opt-in)
+    name: Scale and PNG DPI benchmarks (opt-in)
     if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.benchmark == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -358,10 +358,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test viewport_query_matrix -- --ignored scale_viewport_query_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-viewport-query.log"
+      - name: Run PNG DPI matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test dpi_matrix -- --ignored scale_dpi_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-dpi.log"
       - name: Surface benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Benchmark output (${log##*/})"
@@ -429,6 +433,18 @@ jobs:
           grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | sed -n '7,12p' | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record PNG DPI matrix
+        if: success()
+        run: |
+          {
+            echo '## PNG DPI matrix'
+            echo '```'
+            grep 'scale_dpi_matrix_summary:' "${RUNNER_TEMP}/benchmark-dpi.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_dpi_matrix_summary:' "${RUNNER_TEMP}/benchmark-dpi.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Check benchmark matrix completeness
         if: success()
         run: |
@@ -459,6 +475,16 @@ jobs:
           test "$samples" -eq 36
           test "$summaries" -eq 12
           echo "::notice::viewport query matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check PNG DPI matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-dpi.log"
+          samples=$(grep -c 'scale_dpi_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'scale_dpi_matrix_summary:.*deterministic=true' "$log" || true)
+          test "$samples" -eq 6
+          test "$summaries" -eq 2
+          echo "::notice::PNG DPI matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check 50k performance regression
         if: success()
         working-directory: ${{ github.workspace }}
@@ -514,6 +540,13 @@ jobs:
         with:
           name: benchmark-viewport-query-matrix-log
           path: ${{ runner.temp }}/benchmark-viewport-query.log
+          if-no-files-found: ignore
+      - name: Upload PNG DPI matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-dpi-matrix-log
+          path: ${{ runner.temp }}/benchmark-dpi.log
           if-no-files-found: ignore
 
   cancellation-benchmark:
