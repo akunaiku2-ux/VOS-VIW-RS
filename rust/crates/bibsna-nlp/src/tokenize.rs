@@ -27,7 +27,6 @@ pub struct TokenizeOptions {
     pub strip_accents: bool,
 }
 
-
 /// Remove HTML tags and simple LaTeX markup; collapse whitespace.
 pub fn normalize_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
