@@ -11,6 +11,10 @@ on:
       - "research/**"
       - ".github/workflows/ci-research.yml"
 
+# TEMP: write token for diagnostics publish (remove before merge)
+permissions:
+  contents: write
+
 concurrency:
   group: ci-research-${{ github.ref }}
   cancel-in-progress: true
