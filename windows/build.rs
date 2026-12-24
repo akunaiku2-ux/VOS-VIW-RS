@@ -11,7 +11,10 @@ fn main() {
     {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/app.ico");
-        res.set("FileDescription", "Biblionexa — Bibliometrics & SNA Workstation");
+        res.set(
+            "FileDescription",
+            "Biblionexa — Bibliometrics & SNA Workstation",
+        );
         res.set("ProductName", "Biblionexa");
         res.set("CompanyName", "Biblionexa");
         res.set("FileVersion", "1.0.0.0");

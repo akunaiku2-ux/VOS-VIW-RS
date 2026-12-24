@@ -50,13 +50,11 @@ pub fn resolve_data_location(exe_dir: &Path, appdata: Option<&Path>) -> DataLoca
             portable: true,
         };
     }
-    let base = appdata
-        .map(|p| p.join(APP_DIR_NAME))
-        .unwrap_or_else(|| {
-            dirs_home()
-                .map(|h| h.join(format!(".{APP_DIR_NAME}")))
-                .unwrap_or_else(|| PathBuf::from(format!(".{APP_DIR_NAME}")))
-        });
+    let base = appdata.map(|p| p.join(APP_DIR_NAME)).unwrap_or_else(|| {
+        dirs_home()
+            .map(|h| h.join(format!(".{APP_DIR_NAME}")))
+            .unwrap_or_else(|| PathBuf::from(format!(".{APP_DIR_NAME}")))
+    });
     DataLocation {
         data_dir: base,
         portable: false,

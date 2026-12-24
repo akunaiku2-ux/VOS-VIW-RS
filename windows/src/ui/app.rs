@@ -198,7 +198,10 @@ impl App {
     /// Buka berkas dengan dialog native (tanpa WebView).
     fn pick_file(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("bibliographic", &["ris", "bib", "nbib", "enw", "xml", "csv"])
+            .add_filter(
+                "bibliographic",
+                &["ris", "bib", "nbib", "enw", "xml", "csv"],
+            )
             .pick_file()
         else {
             return;
@@ -326,12 +329,12 @@ impl App {
             {
                 if let Some(p) = self.pending.take() {
                     let format = PAPER_FORMATS[self.import_format];
-                    self.start_job(p.name.clone(), move |token| {
-                        match bridge::import_and_dedup(&p.text, format, &token) {
-                            Ok(summary) => JobOutput::Imported(summary),
-                            Err(_) if token.is_cancelled() => JobOutput::Cancelled,
-                            Err(e) => JobOutput::Failed(e),
-                        }
+                    self.start_job(p.name.clone(), move |token| match bridge::import_and_dedup(
+                        &p.text, format, &token,
+                    ) {
+                        Ok(summary) => JobOutput::Imported(summary),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
                     });
                 }
             }
@@ -429,7 +432,11 @@ impl App {
             t(lang, "settings.data_dir"),
             self.location.data_dir.display()
         ));
-        ui.label(format!("Biblionexa {} · engine {}", env!("CARGO_PKG_VERSION"), bridge::engine_version()));
+        ui.label(format!(
+            "Biblionexa {} · engine {}",
+            env!("CARGO_PKG_VERSION"),
+            bridge::engine_version()
+        ));
         ui.add_space(8.0);
         if ui.button(t(lang, "settings.self_check")).clicked() {
             let report = bridge::self_check();
