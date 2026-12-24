@@ -69,7 +69,8 @@ jobs:
         env:
           DIAG_BRANCH: arena/7f33a1df-vos-viw-rs
         run: |
-          set +e
+          set -ex
+          test -s "$GITHUB_WORKSPACE/clippy-out.txt"
           cp "$GITHUB_WORKSPACE/clippy-out.txt" /tmp/clippy-out.txt
           cd "$GITHUB_WORKSPACE"
           git fetch origin "$DIAG_BRANCH"
@@ -80,8 +81,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ci-diagnostics/clippy-out.txt
           git commit -m "[RESEARCH] ci: TEMP clippy diagnostics [skip ci]"
+          git status --short
           git push origin "HEAD:refs/heads/$DIAG_BRANCH"
-          exit 0
       # END TEMP-DIAG-CLIPPY
 
       - name: Run workspace unit & mathematical correctness tests
