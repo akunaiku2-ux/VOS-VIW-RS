@@ -364,6 +364,9 @@ jobs:
             grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Upload benchmark log
         if: always()
         uses: actions/upload-artifact@v4
