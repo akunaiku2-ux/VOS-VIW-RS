@@ -1,9 +1,10 @@
 //! `bibsna-ffi` — UniFFI boundary for Android (see docs/contracts/uniffi-contract.md).
 //!
 //! v1 API is synchronous (ADR-0012): graph payloads cross the boundary
-//! as JSON strings, heavy work runs on the caller's thread with a
-//! non-cancellable token, and every export is wrapped in a panic
-//! boundary (HC-08) that converts panics into [`FfiError::Panic`].
+//! as JSON strings and every export is wrapped in a panic boundary
+//! (HC-08) that converts panics into [`FfiError::Panic`]. Legacy entry
+//! points retain their original signatures; cancellable variants accept
+//! an explicit [`FfiCancellationToken`].
 
 use bibsna_core::{
     AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, PaperImportFormat,
@@ -12,6 +13,7 @@ use bibsna_core::{
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_render::GraphExportFormat;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Arc;
 
 uniffi::setup_scaffolding!();
 
@@ -56,10 +58,149 @@ fn guard<T, F: FnOnce() -> std::result::Result<T, FfiError>>(f: F) -> Result<T, 
 
 type Result<T, E> = std::result::Result<T, E>;
 
+/// Cancellation handle shared with Android callers (ADR-0012).
+///
+/// The inner token is cloneable and thread-safe. Cancelling is idempotent,
+/// and all cancellable entry points pass this token to the core facade.
+#[derive(uniffi::Object)]
+pub struct FfiCancellationToken {
+    token: CancellationToken,
+}
+
+#[uniffi::export]
+impl FfiCancellationToken {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            token: CancellationToken::new(),
+        })
+    }
+
+    /// Request cancellation. Safe to call repeatedly and after completion.
+    pub fn cancel(&self) {
+        self.token.cancel();
+    }
+
+    /// Whether cancellation has been requested.
+    pub fn is_cancelled(&self) -> bool {
+        self.token.is_cancelled()
+    }
+}
+
 /// Biblionexa engine handle exposed to Android.
 #[derive(uniffi::Object)]
 pub struct FfiEngine {
     rayon_threads: u32,
+}
+
+fn analyze_graph_json_impl(
+    graph_json: &str,
+    seed: u64,
+    layout: &str,
+    exact_betweenness: bool,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    let graph = parse_graph(graph_json)?;
+    let layout_kind = match layout {
+        "vos" => LayoutKind::Vos,
+        "force_atlas2" => LayoutKind::ForceAtlas2,
+        "fruchterman_reingold" => LayoutKind::FruchtermanReingold,
+        other => {
+            return Err(FfiError::InvalidInput(format!(
+                "unknown layout '{other}' (expected vos|force_atlas2|fruchterman_reingold)"
+            )));
+        }
+    };
+    let engine = BibSnaEngine::new();
+    let options = AnalyzeOptions {
+        seed,
+        layout: layout_kind,
+        resolution: 1.0,
+        betweenness_exact: exact_betweenness,
+    };
+    let bundle = engine
+        .analyze_graph(&graph, &options, token, &None)
+        .map_err(map_core_error)?;
+    let m = &bundle.metrics;
+    let metric = |r: &bibsna_model::MetricResult| {
+        serde_json::json!({
+            "value": r.value,
+            "status": format!("{:?}", r.status).to_lowercase(),
+            "note": r.note,
+        })
+    };
+    let doc = serde_json::json!({
+        "metrics": {
+            "node_count": m.node_count,
+            "edge_count": m.edge_count,
+            "directed": m.directed,
+            "density": metric(&m.density),
+            "average_degree": metric(&m.average_degree),
+            "average_strength": metric(&m.average_strength),
+            "weakly_connected_components": m.weakly_connected_components,
+            "strongly_connected_components": m.strongly_connected_components,
+            "largest_wcc_ratio": metric(&m.largest_wcc_ratio),
+            "diameter": metric(&m.diameter),
+            "average_path_length": metric(&m.average_path_length),
+            "transitivity": metric(&m.transitivity),
+            "reciprocity": metric(&m.reciprocity),
+            "degree_assortativity": metric(&m.degree_assortativity),
+            "path_metrics_approximate": m.path_metrics_approximate,
+        },
+        "communities": {
+            "count": bundle.communities.count,
+            "modularity": bundle.communities.modularity,
+            "assignment": bundle.communities.assignment,
+        },
+        "layout": {
+            "positions": bundle.layout.positions,
+            "iterations_run": bundle.layout.iterations_run,
+            "converged": bundle.layout.converged,
+            "energy": bundle.layout.energy,
+        },
+        "degree": bundle.degree,
+        "pagerank": bundle.pagerank,
+        "betweenness": bundle.betweenness,
+        "closeness": bundle.closeness,
+    });
+    to_json(&doc)
+}
+
+fn import_papers_summary_json_impl(
+    content: &str,
+    format: &str,
+    source_database: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    let fmt = match format {
+        "ris" => PaperImportFormat::Ris,
+        "bibtex" => PaperImportFormat::Bibtex,
+        "medline" => PaperImportFormat::MedlineNbib,
+        "endnote_tagged" => PaperImportFormat::EndNoteTagged,
+        "pubmed_xml" => PaperImportFormat::PubMedXml,
+        "endnote_xml" => PaperImportFormat::EndNoteXml,
+        "csv" => PaperImportFormat::Csv,
+        other => {
+            return Err(FfiError::InvalidInput(format!(
+                "unknown paper format '{other}'"
+            )));
+        }
+    };
+    let outcome = BibSnaEngine::new()
+        .import_papers(
+            content,
+            fmt,
+            source_database,
+            token,
+            &None,
+        )
+        .map_err(map_core_error)?;
+    let doc = serde_json::json!({
+        "paper_count": outcome.papers.len(),
+        "papers": outcome.papers,
+        "report": outcome.report,
+    });
+    to_json(&doc)
 }
 
 #[uniffi::export]
@@ -101,6 +242,9 @@ impl FfiEngine {
     ///
     /// `layout` is one of `"vos"`, `"force_atlas2"`,
     /// `"fruchterman_reingold"`. Returns the analysis bundle as JSON.
+    /// This legacy entry point retains its original signature and uses a
+    /// fresh, non-cancellable token; use `analyze_graph_json_cancellable`
+    /// when the caller needs cooperative cancellation.
     pub fn analyze_graph_json(
         &self,
         graph_json: &str,
@@ -109,70 +253,36 @@ impl FfiEngine {
         exact_betweenness: bool,
     ) -> Result<String, FfiError> {
         guard(|| {
-            let graph = parse_graph(graph_json)?;
-            let layout_kind = match layout {
-                "vos" => LayoutKind::Vos,
-                "force_atlas2" => LayoutKind::ForceAtlas2,
-                "fruchterman_reingold" => LayoutKind::FruchtermanReingold,
-                other => {
-                    return Err(FfiError::InvalidInput(format!(
-                        "unknown layout '{other}' (expected vos|force_atlas2|fruchterman_reingold)"
-                    )));
-                }
-            };
-            let engine = BibSnaEngine::new();
-            let options = AnalyzeOptions {
+            analyze_graph_json_impl(
+                graph_json,
                 seed,
-                layout: layout_kind,
-                resolution: 1.0,
-                betweenness_exact: exact_betweenness,
-            };
-            let bundle = engine
-                .analyze_graph(&graph, &options, &CancellationToken::new(), &None)
-                .map_err(map_core_error)?;
-            let m = &bundle.metrics;
-            let metric = |r: &bibsna_model::MetricResult| {
-                serde_json::json!({
-                    "value": r.value,
-                    "status": format!("{:?}", r.status).to_lowercase(),
-                    "note": r.note,
-                })
-            };
-            let doc = serde_json::json!({
-                "metrics": {
-                    "node_count": m.node_count,
-                    "edge_count": m.edge_count,
-                    "directed": m.directed,
-                    "density": metric(&m.density),
-                    "average_degree": metric(&m.average_degree),
-                    "average_strength": metric(&m.average_strength),
-                    "weakly_connected_components": m.weakly_connected_components,
-                    "strongly_connected_components": m.strongly_connected_components,
-                    "largest_wcc_ratio": metric(&m.largest_wcc_ratio),
-                    "diameter": metric(&m.diameter),
-                    "average_path_length": metric(&m.average_path_length),
-                    "transitivity": metric(&m.transitivity),
-                    "reciprocity": metric(&m.reciprocity),
-                    "degree_assortativity": metric(&m.degree_assortativity),
-                    "path_metrics_approximate": m.path_metrics_approximate,
-                },
-                "communities": {
-                    "count": bundle.communities.count,
-                    "modularity": bundle.communities.modularity,
-                    "assignment": bundle.communities.assignment,
-                },
-                "layout": {
-                    "positions": bundle.layout.positions,
-                    "iterations_run": bundle.layout.iterations_run,
-                    "converged": bundle.layout.converged,
-                    "energy": bundle.layout.energy,
-                },
-                "degree": bundle.degree,
-                "pagerank": bundle.pagerank,
-                "betweenness": bundle.betweenness,
-                "closeness": bundle.closeness,
-            });
-            to_json(&doc)
+                layout,
+                exact_betweenness,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `analyze_graph_json`.
+    ///
+    /// The token is passed through every core work boundary. The JSON
+    /// envelope is identical to the legacy method.
+    pub fn analyze_graph_json_cancellable(
+        &self,
+        graph_json: &str,
+        seed: u64,
+        layout: &str,
+        exact_betweenness: bool,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            analyze_graph_json_impl(
+                graph_json,
+                seed,
+                layout,
+                exact_betweenness,
+                &token.token,
+            )
         })
     }
 
@@ -213,6 +323,9 @@ impl FfiEngine {
     ///
     /// `format` is one of `"ris"`, `"bibtex"`, `"medline"`,
     /// `"endnote_tagged"`, `"pubmed_xml"`, `"endnote_xml"`, `"csv"`.
+    /// This legacy entry point retains its original signature and uses a
+    /// fresh, non-cancellable token; use
+    /// `import_papers_summary_json_cancellable` for cooperative cancellation.
     pub fn import_papers_summary_json(
         &self,
         content: &str,
@@ -220,35 +333,32 @@ impl FfiEngine {
         source_database: &str,
     ) -> Result<String, FfiError> {
         guard(|| {
-            let fmt = match format {
-                "ris" => PaperImportFormat::Ris,
-                "bibtex" => PaperImportFormat::Bibtex,
-                "medline" => PaperImportFormat::MedlineNbib,
-                "endnote_tagged" => PaperImportFormat::EndNoteTagged,
-                "pubmed_xml" => PaperImportFormat::PubMedXml,
-                "endnote_xml" => PaperImportFormat::EndNoteXml,
-                "csv" => PaperImportFormat::Csv,
-                other => {
-                    return Err(FfiError::InvalidInput(format!(
-                        "unknown paper format '{other}'"
-                    )));
-                }
-            };
-            let outcome = BibSnaEngine::new()
-                .import_papers(
-                    content,
-                    fmt,
-                    source_database,
-                    &CancellationToken::new(),
-                    &None,
-                )
-                .map_err(map_core_error)?;
-            let doc = serde_json::json!({
-                "paper_count": outcome.papers.len(),
-                "papers": outcome.papers,
-                "report": outcome.report,
-            });
-            to_json(&doc)
+            import_papers_summary_json_impl(
+                content,
+                format,
+                source_database,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `import_papers_summary_json`.
+    ///
+    /// The token is passed to the core importer at its record boundaries.
+    pub fn import_papers_summary_json_cancellable(
+        &self,
+        content: &str,
+        format: &str,
+        source_database: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            import_papers_summary_json_impl(
+                content,
+                format,
+                source_database,
+                &token.token,
+            )
         })
     }
 
@@ -394,6 +504,67 @@ mod tests {
         // Rust struct serialization inside the core crates).
         assert!(density.get("name").is_none());
         assert!(density.get("note").is_some());
+    }
+
+    #[test]
+    fn ffi_cancellation_token_is_shared_and_idempotent() {
+        let token = FfiCancellationToken::new();
+        let clone = std::sync::Arc::clone(&token);
+        assert!(!token.is_cancelled());
+        token.cancel();
+        token.cancel();
+        assert!(clone.is_cancelled());
+        clone.cancel();
+        assert!(token.is_cancelled());
+    }
+
+    #[test]
+    fn cancellable_ffi_entry_points_preserve_json_and_propagate_cancellation() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let legacy = engine
+            .analyze_graph_json(&graph, 42, "vos", true)
+            .expect("legacy analyze");
+        let current = engine
+            .analyze_graph_json_cancellable(
+                &graph,
+                42,
+                "vos",
+                true,
+                FfiCancellationToken::new(),
+            )
+            .expect("cancellable analyze");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&legacy).expect("legacy json"),
+            serde_json::from_str::<serde_json::Value>(&current).expect("current json")
+        );
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.analyze_graph_json_cancellable(
+            &graph,
+            42,
+            "vos",
+            true,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+
+        let ris = "TY  - JOUR\nTI  - Deep Nets\nER  - ";
+        let imported = engine.import_papers_summary_json_cancellable(
+            ris,
+            "ris",
+            "",
+            FfiCancellationToken::new(),
+        );
+        assert!(imported.is_ok());
+        let cancelled = engine.import_papers_summary_json_cancellable(
+            ris,
+            "ris",
+            "",
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
     }
 
     #[test]
