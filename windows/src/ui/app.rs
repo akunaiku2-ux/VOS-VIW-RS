@@ -28,7 +28,7 @@ enum Screen {
 /// Hasil pekerjaan latar.
 enum JobOutput {
     Imported(bridge::ImportSummary),
-    Mapped(Graph, AnalysisBundle),
+    Mapped(Box<(Graph, AnalysisBundle)>),
     Cancelled,
     Failed(String),
 }
@@ -166,8 +166,9 @@ impl App {
                 self.scene = None;
                 self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
             }
-            JobOutput::Mapped(graph, analysis) => match Scene::from_analysis(&graph, &analysis) {
+            JobOutput::Mapped(pair) => match Scene::from_analysis(&pair.0, &pair.1) {
                 Some(scene) => {
+                    let (graph, analysis) = *pair;
                     self.scene = Some(scene);
                     self.graph = Some(graph);
                     self.analysis = Some(analysis);
@@ -349,7 +350,7 @@ impl App {
                 let papers = self.papers.clone();
                 self.start_job("keyword map".to_string(), move |token| {
                     match bridge::build_keyword_map(&papers, &token) {
-                        Ok((graph, analysis)) => JobOutput::Mapped(graph, analysis),
+                        Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                         Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                         Err(e) => JobOutput::Failed(e),
                     }

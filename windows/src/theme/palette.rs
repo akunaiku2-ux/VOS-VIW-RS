@@ -64,7 +64,7 @@ pub fn cluster_color(index: usize) -> Rgb {
     let cycle = index / 8;
     match cycle % 3 {
         0 => base,
-        1 => base.map(|c| c.saturating_add(40).min(255)),
+        1 => base.map(|c| c.saturating_add(40)),
         _ => base.map(|c| (c as f64 * 0.65) as u8),
     }
 }

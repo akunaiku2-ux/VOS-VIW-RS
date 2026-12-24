@@ -112,9 +112,13 @@ jobs:
         if: always()
         run: |
           if [ -f app-android/gradle.log ]; then
-            grep -E -B12 -A10 "What went wrong|^e: |error:|FAILURE|Could not|Caused by|Failed to apply" app-android/gradle.log | head -160 | while IFS= read -r line; do
-              echo "::error title=gradle::${line//%/%25}"
-            done
+            line=$(grep -n -m1 -E "What went wrong|^FAILURE:" app-android/gradle.log | cut -d: -f1 || true)
+            if [ -n "$line" ]; then
+              start=$(( line > 30 ? line - 30 : 1 ))
+              sed -n "${start},$((line + 30))p" app-android/gradle.log | while IFS= read -r l; do
+                echo "::error title=gradle::${l//%/%25}"
+              done
+            fi
           fi
 
       - name: Verify APK native libraries are arm64-v8a and 16 KB aligned
