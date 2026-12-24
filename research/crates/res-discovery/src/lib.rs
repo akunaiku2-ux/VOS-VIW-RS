@@ -771,24 +771,58 @@ mod tests {
 
     #[test]
     fn combined_similarity_matches_formula() {
-        let refs = adj(&[("u", "a"), ("u", "b"), ("u", "c"), ("u", "d"), ("s1", "a"), ("s1", "b"), ("s2", "c")]);
+        let refs = adj(&[
+            ("u", "a"),
+            ("u", "b"),
+            ("u", "c"),
+            ("u", "d"),
+            ("s1", "a"),
+            ("s1", "b"),
+            ("s2", "c"),
+        ]);
         let citers = adj(&[("a", "u"), ("a", "x"), ("b", "u"), ("s1", "x")]);
         // mean BC over {s1,s2}: (2/sqrt(8) + 1/sqrt(4)) / 2
         let mean_bc = (2.0 / 8f64.sqrt() + 0.5) / 2.0;
         // CC(u,s1): C_u={a,b}, C_s1={x} -> 0 ; CC(u,s2): C_s2 missing -> 0
-        let combined = seed_similarity("u", &["s1", "s2"], &refs, &citers, SimilarityMetric::CombinedSalton, 0.5)
-            .expect("sim");
+        let combined = seed_similarity(
+            "u",
+            &["s1", "s2"],
+            &refs,
+            &citers,
+            SimilarityMetric::CombinedSalton,
+            0.5,
+        )
+        .expect("sim");
         assert!(close(combined, 0.5 * mean_bc));
-        let bc_only = seed_similarity("u", &["s1", "s2"], &refs, &citers, SimilarityMetric::BibCoupling, 0.5)
-            .expect("sim");
+        let bc_only = seed_similarity(
+            "u",
+            &["s1", "s2"],
+            &refs,
+            &citers,
+            SimilarityMetric::BibCoupling,
+            0.5,
+        )
+        .expect("sim");
         assert!(close(bc_only, mean_bc));
     }
 
     #[test]
     fn seed_similarity_rejects_bad_input() {
         let empty = Adjacency::new();
-        assert!(seed_similarity("u", &[], &empty, &empty, SimilarityMetric::BibCoupling, 0.5).is_err());
-        assert!(seed_similarity("u", &["s"], &empty, &empty, SimilarityMetric::BibCoupling, 1.5).is_err());
+        assert!(
+            seed_similarity("u", &[], &empty, &empty, SimilarityMetric::BibCoupling, 0.5).is_err()
+        );
+        assert!(
+            seed_similarity(
+                "u",
+                &["s"],
+                &empty,
+                &empty,
+                SimilarityMetric::BibCoupling,
+                1.5
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -818,7 +852,8 @@ mod tests {
     fn prior_works_counts_seed_references() {
         let refs = adj(&[("s1", "a"), ("s1", "b"), ("s2", "a"), ("s2", "c")]);
         let seeds = set(&["s1", "s2"]);
-        let global: BTreeMap<PaperId, u64> = BTreeMap::from([("a".to_string(), 7), ("b".to_string(), 50)]);
+        let global: BTreeMap<PaperId, u64> =
+            BTreeMap::from([("a".to_string(), 7), ("b".to_string(), 50)]);
         let ranked = prior_works(&refs, &seeds, &global);
         assert_eq!(ranked[0].id, "a");
         assert_eq!(ranked[0].local_citations, 2);
@@ -858,14 +893,29 @@ mod tests {
     fn shortest_paths_finds_all_shortest_routes() {
         // diamond a-b-d and a-c-d, plus a longer detour a-e-f-d
         let undirected = symmetric_closure(&adj(&[
-            ("a", "b"), ("b", "d"), ("a", "c"), ("c", "d"), ("a", "e"), ("e", "f"), ("f", "d"),
+            ("a", "b"),
+            ("b", "d"),
+            ("a", "c"),
+            ("c", "d"),
+            ("a", "e"),
+            ("e", "f"),
+            ("f", "d"),
         ]));
         let paths = shortest_paths(&undirected, "a", "d", 5).expect("paths");
         assert_eq!(paths.len(), 2);
         assert!(paths.contains(&vec!["a".into(), "b".into(), "d".into()]));
         assert!(paths.contains(&vec!["a".into(), "c".into(), "d".into()]));
-        assert_eq!(shortest_paths(&undirected, "a", "d", 1).expect("paths").len(), 1);
-        assert!(shortest_paths(&undirected, "a", "zz", 3).expect("paths").is_empty());
+        assert_eq!(
+            shortest_paths(&undirected, "a", "d", 1)
+                .expect("paths")
+                .len(),
+            1
+        );
+        assert!(
+            shortest_paths(&undirected, "a", "zz", 3)
+                .expect("paths")
+                .is_empty()
+        );
         assert!(shortest_paths(&undirected, "a", "d", 6).is_err());
     }
 
@@ -963,9 +1013,21 @@ mod tests {
     #[test]
     fn awcr_and_normalised_h_index() {
         let papers = vec![
-            ImpactInput { year: 2020, citations: 10, authors: vec!["A".into()] },
-            ImpactInput { year: 2020, citations: 8, authors: vec!["A".into(), "B".into()] },
-            ImpactInput { year: 2020, citations: 5, authors: vec!["A".into(), "B".into(), "C".into(), "D".into()] },
+            ImpactInput {
+                year: 2020,
+                citations: 10,
+                authors: vec!["A".into()],
+            },
+            ImpactInput {
+                year: 2020,
+                citations: 8,
+                authors: vec!["A".into(), "B".into()],
+            },
+            ImpactInput {
+                year: 2020,
+                citations: 5,
+                authors: vec!["A".into(), "B".into(), "C".into(), "D".into()],
+            },
         ];
         let report = impact_profile(&papers, 2024).expect("impact");
         // normalised: 10, 4, 1 -> h = 2
@@ -982,14 +1044,26 @@ mod tests {
     #[test]
     fn impact_rejects_bad_input() {
         assert!(impact_profile(&[], 2024).is_err());
-        let future = vec![ImpactInput { year: 2030, citations: 1, authors: vec![] }];
+        let future = vec![ImpactInput {
+            year: 2030,
+            citations: 1,
+            authors: vec![],
+        }];
         assert!(impact_profile(&future, 2024).is_err());
     }
 
     #[test]
     fn new_watch_items_is_unique_and_sorted() {
         let known = set(&["W1"]);
-        let fetched = vec!["W3".to_string(), "W1".to_string(), "W2".to_string(), "W2".to_string()];
-        assert_eq!(new_watch_items(&known, &fetched), vec!["W2".to_string(), "W3".to_string()]);
+        let fetched = vec![
+            "W3".to_string(),
+            "W1".to_string(),
+            "W2".to_string(),
+            "W2".to_string(),
+        ];
+        assert_eq!(
+            new_watch_items(&known, &fetched),
+            vec!["W2".to_string(), "W3".to_string()]
+        );
     }
 }
