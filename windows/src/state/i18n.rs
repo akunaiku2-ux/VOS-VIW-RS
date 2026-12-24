@@ -277,7 +277,10 @@ pub const EN: &[(&str, &str)] = &[
     ("status.job_busy", "Working: {job}"),
     ("import.pending_file", "File ready: {name}"),
     ("error.read", "Could not read file: {detail}"),
-    ("exp.empty", "Build a map on the Canvas first, then export it."),
+    (
+        "exp.empty",
+        "Build a map on the Canvas first, then export it.",
+    ),
     ("exp.save", "Save…"),
     ("exp.done", "Exported to {path}"),
 ];

@@ -412,7 +412,11 @@ impl App {
         }
         ui.label(t(lang, "export.format"));
         for (i, format) in bridge::MAP_FORMATS.iter().enumerate() {
-            ui.radio_value(&mut self.export_format, i, bridge::map_format_label(*format));
+            ui.radio_value(
+                &mut self.export_format,
+                i,
+                bridge::map_format_label(*format),
+            );
         }
         let is_png = bridge::MAP_FORMATS[self.export_format] == MapFormat::Png;
         ui.add_space(8.0);
