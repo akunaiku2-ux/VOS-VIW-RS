@@ -41,7 +41,8 @@ isi artifact telah diperiksa secara terpisah.
 - Fixture sintetis kecil bukan fixture nyata berskala. Import RIS sintetis
   20.000 record diverifikasi terpisah pada dispatch `51658588958`; detail di
   `docs/benchmarks/import-matrix.md`. Export besar tetap di luar bukti ini.
-- Tidak ada method FFI DPI baru. Konsumsi facade/API oleh AGENT-UI tetap
+- Boundary FFI DPI byte payload aditif ditambahkan melalui ADR-0021; benchmark
+  ini tetap hanya mengukur renderer. Konsumsi facade/API oleh AGENT-UI tetap
   `not-started` pada handoff #4.
 - Cakupan penuh performance gate master §26 tetap `not-started`; bukti ini
   hanya menutup benchmark renderer 300/600 DPI pada fixture yang disebutkan.

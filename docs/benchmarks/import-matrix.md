@@ -54,4 +54,5 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
 - Peak memory, CPU utilization, allocation count, dan cancellation latency untuk
   import tetap **not-started**. Cakupan penuh performance gate master §26 tetap
   **not-started**; bukti ini hanya menutup import RIS sintetis 20.000 record.
-- Benchmark ini tidak menambahkan method FFI DPI atau memverifikasi konsumsi UI.
+- Benchmark ini tidak menguji method FFI DPI atau memverifikasi konsumsi UI;
+  boundary aditif dicatat di ADR-0021.

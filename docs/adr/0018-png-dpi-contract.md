@@ -45,5 +45,6 @@ legacy, dan penolakan DPI nol/NaN/infinite. Implementasi DPI pada commit
 pada dispatch `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; mean
 `0.263376547 s` pada 300 DPI dan `1.029252566 s` pada 600 DPI. Detail dan batas
 satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Benchmark ini tidak mengklaim
-SLO atau konsumsi facade oleh UI. Tidak ada method FFI DPI baru; konsumsi API
-oleh UI tetap `not-started`.
+SLO atau konsumsi facade oleh UI. Pada increment ADR-0018 belum ada method FFI
+DPI; boundary FFI byte payload aditif kemudian ditambahkan melalui ADR-0021.
+Konsumsi API oleh UI tetap `not-started`.

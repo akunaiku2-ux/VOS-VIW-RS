@@ -178,6 +178,11 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
 - `BibSnaEngine::render_map_with_dpi(..., format, dpi)` menyediakan akses
   aditif melalui facade; saat ini hanya `MapFormat::Png` yang menerima DPI.
   SVG/PDF tetap vektor dan tidak disamarkan sebagai raster DPI.
+- FFI aditif `FfiEngine::render_png_with_dpi(graph_json, positions_json,
+  clusters_json, weights_json, dpi)` mengembalikan owned `Vec<u8>` PNG
+  (Kotlin `ByteArray` pada UniFFI 0.32.2). Cluster/weight bersifat optional
+  JSON array; method memakai default `PngOptions`, bersifat sinkron, dan tidak
+  mengubah envelope legacy. Detail dan batas ada di ADR-0021.
 
 ### 9.1 Format JSON netral untuk konsumen eksternal (termasuk AGENT-RESEARCH)
 

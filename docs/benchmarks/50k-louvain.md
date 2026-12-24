@@ -73,7 +73,8 @@ lebih banyak runner/dataset.
   format lain tetap **not-started**. Benchmark renderer export 300–600 DPI pada fixture
   sintetis telah diverifikasi pada dispatch aktual `51653982372` (head
   `4da2f349`) dengan 6 sampel/2 cases; detail di `docs/benchmarks/dpi-matrix.md`.
-  Tidak ada method FFI DPI baru dan konsumsi UI tetap terbuka.
+  Boundary FFI DPI byte payload aditif ditambahkan melalui ADR-0021; konsumsi UI
+  tetap terbuka.
 
 Bukti mentah disimpan sebagai artifact `benchmark-50k-log` pada setiap run;
 jika artifact tidak dapat di-download, annotation CI memuat baris metrik yang

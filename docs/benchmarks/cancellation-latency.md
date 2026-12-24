@@ -55,7 +55,8 @@ untuk SLO, interval kepercayaan, atau baseline regresi.
   cancellation latency import. Benchmark renderer export 300–600 DPI pada fixture
   sintetis telah diverifikasi pada dispatch aktual `51653982372` (head
   `4da2f349`) dengan 6 sampel/2 cases; detail di `docs/benchmarks/dpi-matrix.md`.
-  Konsumsi API oleh UI tetap belum diverifikasi; tidak ada method FFI DPI baru.
+  Konsumsi API oleh UI tetap belum diverifikasi; boundary FFI DPI byte payload
+  aditif ditambahkan melalui ADR-0021.
 
 Log mentah diunggah sebagai artifact `benchmark-cancellation-latency-log`;
 ringkasan juga tersedia sebagai annotation CI agar dapat diaudit melalui API.

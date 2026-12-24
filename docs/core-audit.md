@@ -85,8 +85,9 @@ CI hijau yang dapat ditautkan.
   telah diimplementasikan dan diuji unit pada increment kontrak `1.1.0`.
   Benchmark renderer 300/600 DPI telah diverifikasi pada dispatch aktual
   `51653982372` (head `4da2f349`) dengan 6 sampel/2 cases; detail dan batas
-  satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Tidak ada method FFI DPI
-  baru. Konsumsi facade/API oleh UI tetap `not-started`; detail di ADR-0018.
+  satu-runner ada di `docs/benchmarks/dpi-matrix.md`. Boundary FFI DPI byte
+  payload aditif ditambahkan melalui ADR-0021. Konsumsi facade/API oleh UI tetap
+  `not-started`; detail di ADR-0018 dan ADR-0021.
 - Import RIS sintetis 20.000 record (`scale_import_matrix`) telah diverifikasi
   pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan satu warm-up dan
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput

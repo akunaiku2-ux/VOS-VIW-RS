@@ -10,7 +10,8 @@ lisensi MPL-2.0). Scaffolding via `uniffi::setup_scaffolding!()` di
 
 - Hanya tipe/fungsi yang dibutuhkan Android. Tidak mengekspos struct internal
   Rust yang belum stabil, generics, borrowed reference ber-lifetime rumit,
-  atau pohon objek graf raksasa (data besar melewati JSON string / file).
+  atau pohon objek graf raksasa. Input data besar tetap melewati JSON string;
+  PNG DPI aditif adalah pengecualian output owned-byte yang diatur ADR-0021.
 - Semua panggilan dibungkus panic boundary: panic di Rust diterjemahkan
   menjadi `FfiError::Panic` (pesan generik, tanpa payload sensitif), bukan
   menjatuhkan proses aplikasi. Validasi input tetap memakai `Result` di core.
@@ -18,9 +19,9 @@ lisensi MPL-2.0). Scaffolding via `uniffi::setup_scaffolding!()` di
   `Cancelled`, `InvalidInput(String)`, `LimitExceeded(String)`,
   `Io(String)`, `Parse(String)`, `Network(String)`, `Database(String)`,
   `Internal(String)`, `Panic`.
-- V1 sinkron. Pekerjaan berat tetap dapat dibatalkan melalui objek token;
-  operasi async UniFFI tidak diekspos pada v1 (keputusan ADR-0012; dapat
-  ditambah non-breaking pada kontrak berikutnya).
+- V1 sinkron. Operasi yang menyediakan varian cancellable dapat dibatalkan
+  melalui objek token; operasi async UniFFI tidak diekspos pada v1 (keputusan
+  ADR-0012; dapat ditambah non-breaking pada kontrak berikutnya).
 
 ## Tipe
 
@@ -48,9 +49,10 @@ Objects (`#[derive(uniffi::Object)]`):
 | `louvain_labels_json(graph_json: String, seed: u64) -> Result<String, FfiError>` | JSON assignment cluster |
 | `viewport_json(graph_json: String, layout_json: String, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<String, FfiError>` | JSON buffer viewport |
 
-JSON di batas FFI adalah keputusan sadar v1: menghindari pohon objek raksasa
-dan perubahan breaking saat internal berubah; buffer numerik biner adalah
-pekerjaan kontrak berikutnya bila benchmark FFI membuktikan kebutuhan.
+JSON di batas FFI adalah keputusan sadar v1 untuk input: menghindari pohon
+objek raksasa dan perubahan breaking saat internal berubah. Output owned-byte
+hanya ditambahkan untuk `render_png_with_dpi` melalui ADR-0021; base64 dan path
+file tidak dipakai untuk method tersebut.
 
 ## Lifecycle listener & event
 
@@ -71,11 +73,12 @@ di perangkat (lihat keterbatasan jujur di README).
 ## Implementasi aktual & ekstensi aditif (2026-12-24)
 
 Contract version bersama dinaikkan ke **1.1.0** pada branch ini untuk ekstensi
-rendering core aditif (ADR-0018). Tidak ada method FFI DPI baru pada increment
-ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`. Export JSON
-netral pada ADR-0020 kemudian menaikkan kontrak secara aditif ke **1.2.0**.
+rendering core aditif (ADR-0018), lalu ke **1.2.0** melalui export JSON netral
+(ADR-0020). `contract_version()` tetap meneruskan nilai dari `bibsna-core`.
 Method `papers_json` dan `network_snapshot_json` baru; seluruh method legacy dan
-envelope-nya tetap dipertahankan.
+envelope-nya tetap dipertahankan. ADR-0021 kemudian menambahkan
+`render_png_with_dpi` sebagai API FFI aditif sinkron dengan output owned bytes;
+kontrak tetap `1.2.0` karena tidak ada envelope legacy yang berubah.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -91,14 +94,22 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
+| `render_png_with_dpi(graph_json, positions_json, clusters_json, weights_json, dpi)` | API aditif sinkron; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster/weight JSON, default `PngOptions`; ADR-0021 |
 | `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
 | `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
 | `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
 
+Untuk `render_png_with_dpi`, `clusters_json` dan `weights_json` bersifat nullable;
+`None` berarti array tidak diberikan. Method memakai default `PngOptions`
+(960×720 logical pixel pada 96 DPI, background putih), mengembalikan owned PNG
+bytes, dan tidak menambahkan cancellation/progress atau batas byte baru. Batas
+safe pixel renderer yang sudah ada tetap berlaku. Konsumsi UI dan runtime device
+tetap milestone M4.
+
 Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
 Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output
-lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Kedua method
-baru memakai panic boundary yang sama dengan method FFI lainnya.
+lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Method aditif
+tersebut memakai panic boundary yang sama dengan method FFI lainnya.
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
