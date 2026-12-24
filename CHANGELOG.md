@@ -9,6 +9,8 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 - Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
+- `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
+  impor paper. Signature dan envelope JSON method lama dipertahankan.
 
 ### Known limitations
 

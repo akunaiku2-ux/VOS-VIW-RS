@@ -50,14 +50,14 @@ CI hijau yang dapat ditautkan.
 | M1 model/db/ingestion | ya, termasuk `bibsna-db` (schema v1, migrasi `user_version`, FTS5+trigger, `integrity_check`, audit dedup) | ya — parser fixtures, dedup, migrasi+FTS5+integrity test DB | ya — run CI hijau (tautan run terbaru di Status Board/PR) |
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
-| M4 handoff UI | tidak ada issue `handoff:ui-to-core` di repo (diperiksa sebelum tag); konsumsi kontrak oleh AGENT-UI belum terjadi | — | not-started (menunggu AGENT-UI) |
+| M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor sudah diimplementasikan di PR #3; konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI) |
 | M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik untuk parser biblio/XML/SNA di PR #3 | ya | ya untuk gate CI tersebut dan fuzz-lite; cargo-fuzz coverage-guided & performance-regression gate **not-started** (lihat keterbatasan) |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
 
 - Companion API (Crossref/Europe PMC/Semantic Scholar): not-started, tidak diklaim.
-- UniFFI async & `read_file_fd`: deferred ke kontrak berikutnya; permukaan v1 sinkron.
+- UniFFI async & `read_file_fd`: deferred ke kontrak berikutnya; permukaan v1 sinkron. Target-only record/API pada draf `uniffi-contract.md` tidak diklaim tersedia; permukaan aktual dicatat di bagian implementasi aktual dokumen tersebut (ADR-0016).
 - GEXF dynamic attributes, GraphML nested graph, EndNote XML subset: diagnostics eksplisit.
 - PDF memakai font standar; tidak ada embedding.
 - Benchmark skala 50k node: metodologi di ADR-0015; tersedia test `#[ignore]`

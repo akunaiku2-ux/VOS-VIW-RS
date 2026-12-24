@@ -36,7 +36,7 @@ Objects (`#[derive(uniffi::Object)]`):
 - `FfiCancellationToken` — `cancel()`, `is_cancelled()`; dapat dipanggil
   berulang dan aman setelah selesai.
 
-## Fungsi yang diekspor (FfiEngine)
+## Fungsi target awal (bukan daftar implementasi aktual)
 
 | Fungsi | Perilaku |
 |---|---|
@@ -67,6 +67,39 @@ membaca fd dan meneruskan byte/text) — core tidak menutup fd yang bukan
 miliknya dan tidak melakukan seek. `read_file_fd` berbasis fd langsung
 ditunda ke kontrak berikutnya karena kepemilikan/lifetime fd harus diuji
 di perangkat (lihat keterbatasan jujur di README).
+
+## Implementasi aktual & ekstensi aditif (2026-12-24)
+
+Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
+tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
+`bibsna-ffi` saat ini adalah:
+
+| API | Catatan |
+|---|---|
+| `FfiEngine::new(rayon_threads: u32)` | constructor aktual, satu argumen |
+| `core_version`, `contract_version`, `rayon_threads`, `sqlite_version` | metadata versi/thread/SQLite |
+| `self_check_json() -> Result<String, FfiError>` | JSON `SelfCheckReport` |
+| `analyze_graph_json(...)` | envelope analisis legacy; signature tidak berubah |
+| `analyze_graph_json_cancellable(..., token: Arc<FfiCancellationToken>)` | analisis dengan cancellation kooperatif |
+| `import_graph_json(...)` | impor graph JSON + warnings |
+| `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
+| `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
+| `export_graph_text(...)`, `viewport_nodes_json(...)`, `corpus_statistics_json(...)` | export, viewport, statistik |
+
+`FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
+`is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
+idempotent. Method legacy tetap memakai token segar yang tidak dapat
+dibatalkan oleh pemanggil; varian `*_cancellable` meneruskan token yang sama
+ke seluruh boundary kerja core. Envelope JSON legacy dan varian cancellable
+sama, sehingga konsumen yang belum menggunakan token tidak mengalami breaking
+change.
+
+Records `FfiSelfCheck`, `FfiViewport`, dan `FfiImportReport` pada bagian target
+belum diekspor sebagai record UniFFI v1; hasil aktual melewati JSON string.
+Varian error aktual adalah `Cancelled`, `InvalidInput(String)`, `Internal(String)`,
+dan `Panic`. Async UniFFI dan `read_file_fd` tetap deferred. Perbedaan antara
+target dan implementasi ini didokumentasikan supaya tidak menimbulkan klaim
+konsumsi UI yang salah; konsumsi aktual oleh AGENT-UI tetap milestone M4.
 
 ## Target & verifikasi
 
