@@ -152,7 +152,6 @@ struct Transform {
     off_y: f64,
     min_x: f64,
     min_y: f64,
-    width: f64,
     height: f64,
 }
 
@@ -180,7 +179,6 @@ impl Transform {
                 off_y: 0.0,
                 min_x: 0.0,
                 min_y: 0.0,
-                width,
                 height,
             };
         }
@@ -197,7 +195,6 @@ impl Transform {
             off_y,
             min_x,
             min_y,
-            width,
             height,
         }
     }

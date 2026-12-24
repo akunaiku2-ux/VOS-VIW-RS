@@ -64,7 +64,12 @@ pub fn render_pdf(
     let prep = prepare(graph, positions, clusters, weights)?;
     let pw = options.page_width.max(72.0);
     let ph = options.page_height.max(72.0);
-    let margin = options.margin.min(pw / 4.0).min(ph / 4.0).max(0.0);
+    let margin_raw = if options.margin.is_finite() {
+        options.margin
+    } else {
+        0.0
+    };
+    let margin = margin_raw.clamp(0.0, (pw / 4.0).min(ph / 4.0));
 
     // Data → page transform (PDF y grows upward; no flip needed).
     let (mut min_x, mut max_x, mut min_y, mut max_y) = (
@@ -86,8 +91,7 @@ pub fn render_pdf(
         let span_y = (max_y - min_y).max(1e-9);
         let s = ((pw - 2.0 * margin) / span_x)
             .min((ph - 2.0 * margin) / span_y)
-            .min(1.0e6)
-            .max(0.0);
+            .clamp(0.0, 1.0e6);
         let ox = margin + ((pw - 2.0 * margin) - span_x * s) / 2.0;
         let oy = margin + ((ph - 2.0 * margin) - span_y * s) / 2.0;
         (s, ox, oy)
@@ -182,7 +186,7 @@ pub fn render_pdf(
 
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"%PDF-1.4\n");
-    let mut offsets = vec![0usize; 6];
+    let mut offsets = [0usize; 6];
     for (i, obj) in objects.iter().enumerate() {
         offsets[i + 1] = out.len();
         out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
@@ -193,8 +197,8 @@ pub fn render_pdf(
     let mut xref = String::new();
     xref.push_str("xref\n0 6\n");
     xref.push_str("0000000000 65535 f \n");
-    for n in 1..=5 {
-        xref.push_str(&format!("{:010} 00000 n \n", offsets[n]));
+    for &off in &offsets[1..] {
+        xref.push_str(&format!("{:010} 00000 n \n", off));
     }
     xref.push_str("trailer\n<< /Size 6 /Root 1 0 R >>\n");
     xref.push_str(&format!("startxref\n{xref_pos}\n%%EOF\n"));
