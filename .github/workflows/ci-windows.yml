@@ -47,7 +47,7 @@ jobs:
 
       - name: No Slint / Tauri / Electron / WebView dependency (UI-HC-02, ADR-0100)
         run: |
-          if grep -niE 'slint|tauri|electron|webview' windows/Cargo.toml; then
+          if grep -niE '^[^#]*(slint|tauri|electron|webview)' windows/Cargo.toml; then
             echo "Forbidden GUI dependency"; exit 1
           fi
 
