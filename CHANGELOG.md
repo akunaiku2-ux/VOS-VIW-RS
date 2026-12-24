@@ -7,13 +7,22 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.4.0`: facade `BibSnaEngine` dan FFI JSON/cancellable untuk
+  OpenAlex `validate_oql`, `execute_oql`, dan `search_works`. API key opsional
+  diterima eksplisit per panggilan dari UI, hanya dikirim melalui header
+  `Authorization: Bearer`, tidak disimpan di engine, dan disamarkan pada output
+  `Debug`. Pencarian mendukung progress per halaman, cancellation, batas record/
+  halaman/byte respons melalui `ResourceLimits`, serta envelope paper-list yang
+  konsisten. Panggilan jaringan nyata tidak dijadikan tes CI; tes offline menutup
+  cancellation, limit, redaction, dan serialisasi. API legacy dan envelope lama
+  tetap dipertahankan.
 - Kontrak aditif `1.3.0`: facade dan FFI JSON/cancellable untuk ego network,
   shortest path (BFS/Dijkstra), Callon themes, burst detection, trend topics,
   dan Leiden. Traversal/path memiliki cancellation dan progress per node;
   Leiden menambah checkpoint local-moving serta progress per level/pass.
   Statistics wrapper melaporkan progress boundary apa adanya. Envelope dan
-  signature legacy tetap dipertahankan; OpenAlex masih menunggu keputusan API
-  key dari UI dan belum diklaim tersedia.
+  signature legacy tetap dipertahankan; OpenAlex tidak termasuk increment ini
+  dan menyusul pada kontrak `1.4.0`.
 - Export JSON netral aditif `papers.json` (termasuk `issn` dan alias
   `raw_references`) serta file-ready `network_snapshot.json` dengan graph,
   posisi/layout, peta `node_id_to_cluster_id`, parameter, dan seed. Validasi

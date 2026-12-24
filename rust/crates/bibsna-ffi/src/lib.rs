@@ -55,6 +55,32 @@ fn map_additive_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_openalex_core_error(err: CoreError) -> FfiError {
+    match &err {
+        CoreError::Ingest(bibsna_ingest::IngestError::InvalidInput(message))
+        | CoreError::Ingest(bibsna_ingest::IngestError::InvalidUrl(message))
+        | CoreError::Ingest(bibsna_ingest::IngestError::LimitExceeded(message))
+        | CoreError::Model(bibsna_model::ModelError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message.clone())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::ResponseTooLarge) => {
+            FfiError::InvalidInput("OpenAlex response exceeds the configured limit".to_string())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::Network(_)) => {
+            FfiError::Internal("OpenAlex network request failed".to_string())
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::HttpStatus(status)) => {
+            FfiError::Internal(format!("OpenAlex HTTP status {status}"))
+        }
+        CoreError::Ingest(bibsna_ingest::IngestError::Parse { message, .. })
+        | CoreError::Ingest(bibsna_ingest::IngestError::Json(message)) => {
+            FfiError::Internal(format!("OpenAlex response error: {message}"))
+        }
+        _ => map_additive_core_error(err),
+    }
+}
+
 fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
     serde_json::from_str::<Graph>(json)
         .map_err(|e| FfiError::InvalidInput(format!("graph JSON: {e}")))
@@ -274,6 +300,58 @@ fn shortest_path_json_impl(
     let result = BibSnaEngine::new()
         .shortest_path(&graph, source_id, target_id, weighted, token, &None)
         .map_err(map_additive_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn validate_oql_json_impl(
+    query: &str,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .validate_oql(query, api_key, token)
+        .map_err(map_openalex_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn execute_oql_json_impl(
+    query: &str,
+    per_page: u32,
+    cursor: Option<&str>,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .execute_oql(query, per_page as usize, cursor, api_key, token, &None)
+        .map_err(map_openalex_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn search_works_json_impl(
+    search: Option<&str>,
+    filter: Option<&str>,
+    per_page: u32,
+    max_records: u32,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let result = BibSnaEngine::new()
+        .search_works(
+            search,
+            filter,
+            per_page as usize,
+            max_records as usize,
+            api_key,
+            token,
+            &None,
+        )
+        .map_err(map_openalex_core_error)?;
     check_cancellation(token)?;
     to_json(&result)
 }
@@ -628,6 +706,118 @@ impl FfiEngine {
         guard(|| leiden_json_impl(graph_json, resolution, seed, &token.token))
     }
 
+    /// Validate an OpenAlex OQL query and return the server verdict as a JSON
+    /// string. `api_key` is optional and is used only in the Authorization
+    /// header for this call; it is never retained by `FfiEngine`.
+    pub fn validate_oql_json(
+        &self,
+        query: &str,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new())
+        })
+    }
+
+    /// Cancellable variant of `validate_oql_json` with the same JSON envelope.
+    pub fn validate_oql_json_cancellable(
+        &self,
+        query: &str,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &token.token))
+    }
+
+    /// Execute one OpenAlex OQL page and return its paper-list JSON envelope.
+    /// `cursor` is optional; pass it back to request a continuation page.
+    pub fn execute_oql_json(
+        &self,
+        query: &str,
+        per_page: u32,
+        cursor: Option<String>,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            execute_oql_json_impl(
+                query,
+                per_page,
+                cursor.as_deref(),
+                api_key.as_deref(),
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `execute_oql_json` with the same JSON envelope.
+    pub fn execute_oql_json_cancellable(
+        &self,
+        query: &str,
+        per_page: u32,
+        cursor: Option<String>,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            execute_oql_json_impl(
+                query,
+                per_page,
+                cursor.as_deref(),
+                api_key.as_deref(),
+                &token.token,
+            )
+        })
+    }
+
+    /// Search OpenAlex works with cursor pagination and return paper-list JSON.
+    /// `max_records` and page/response limits use the core defaults. The
+    /// optional API key is supplied explicitly by the UI for this call.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works_json(
+        &self,
+        search: Option<String>,
+        filter: Option<String>,
+        per_page: u32,
+        max_records: u32,
+        api_key: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            search_works_json_impl(
+                search.as_deref(),
+                filter.as_deref(),
+                per_page,
+                max_records,
+                api_key.as_deref(),
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `search_works_json` with the same JSON envelope.
+    /// Core progress is available to Rust callers; this synchronous boundary
+    /// does not retain a UI progress listener.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works_json_cancellable(
+        &self,
+        search: Option<String>,
+        filter: Option<String>,
+        per_page: u32,
+        max_records: u32,
+        api_key: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            search_works_json_impl(
+                search.as_deref(),
+                filter.as_deref(),
+                per_page,
+                max_records,
+                api_key.as_deref(),
+                &token.token,
+            )
+        })
+    }
+
     /// Import a graph from text content; returns the graph as JSON.
     ///
     /// `format` is one of `"gexf"`, `"graphml"`, `"gml"`, `"pajek"`,
@@ -882,6 +1072,7 @@ impl FfiEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bibsna_core::OpenAlexFetchOutcome;
     use bibsna_model::{GraphBuilder, GraphEdge, PaperRecord};
 
     fn tiny_graph_json() -> String {
@@ -1017,6 +1208,59 @@ mod tests {
             )
             .expect_err("pre-cancelled statistics FFI");
         assert!(matches!(cancelled, FfiError::Cancelled));
+    }
+
+    #[test]
+    fn openalex_json_envelopes_and_cancellation_are_structured() {
+        let engine = FfiEngine::new(1);
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let api_key = Some("test-only-secret".to_string());
+
+        let cancelled = engine.validate_oql_json_cancellable(
+            "select id",
+            api_key.clone(),
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.execute_oql_json_cancellable(
+            "select id",
+            10,
+            None,
+            api_key.clone(),
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.search_works_json_cancellable(
+            None,
+            None,
+            10,
+            1,
+            api_key,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+
+        // No live request is needed for the zero-record envelope or for
+        // serializing a representative fetched outcome.
+        let empty = engine
+            .search_works_json(None, None, 10, 0, None)
+            .expect("empty OpenAlex search JSON");
+        let empty: serde_json::Value = serde_json::from_str(&empty).expect("empty document");
+        assert_eq!(empty["pages_fetched"], 0);
+        assert!(empty["records"].is_array());
+
+        let outcome = OpenAlexFetchOutcome {
+            records: vec![PaperRecord::new("p1")],
+            partial: true,
+            pages_fetched: 1,
+            total_count: Some(1),
+        };
+        let text = to_json(&outcome).expect("OpenAlex outcome JSON");
+        let document: serde_json::Value = serde_json::from_str(&text).expect("outcome document");
+        assert_eq!(document["records"][0]["id"], "p1");
+        assert_eq!(document["partial"], true);
+        assert!(document.get("api_key").is_none());
     }
 
     #[test]

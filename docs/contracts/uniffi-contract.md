@@ -42,7 +42,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.3.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.4.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -80,7 +80,9 @@ envelope-nya tetap dipertahankan. ADR-0021 kemudian menambahkan
 `render_map_png_dpi` dan varian `render_map_png_dpi_cancellable` sebagai API FFI
 aditif dengan output owned bytes, pemeriksaan token sebelum/sesudah render, dan
 batas 64 MiB; kontrak saat ADR-0021 tetap `1.2.0`. Increment ego/path dan
-statistik/Leiden berikutnya menaikkan kontrak aditif ke `1.3.0`.
+statistik/Leiden berikutnya menaikkan kontrak aditif ke `1.3.0`; eksposur
+OpenAlex facade/FFI dengan API key eksplisit per panggilan menaikkannya ke
+`1.4.0`.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -106,8 +108,11 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `detect_bursts_json(years_json, counts_json, scale, gamma)` | array `Burst`; varian `*_cancellable` tersedia |
 | `trend_topics_json(term_years_json, corpus_end_year, top_n, min_total)` | array `TrendTopic`; input term years `[[term, [year, ...]], ...]`; varian `*_cancellable` tersedia |
 | `leiden_json(graph_json, resolution, seed)` | JSON `assignment`, `count`, `modularity`, `iterations`; varian `*_cancellable` tersedia |
+| `validate_oql_json(query, api_key)` | verdict OQL sebagai JSON string; varian `*_cancellable` tersedia |
+| `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
+| `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0` dan `1.4.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Ego/path mengembalikan indeks dan ID node; statistik
 mengembalikan array serializable result; Leiden mengembalikan assignment dan
 metrik komunitas. Varian cancellable memeriksa token sebelum/sesudah operasi
@@ -145,9 +150,16 @@ dan `Panic`. Async UniFFI dan `read_file_fd` tetap deferred. Perbedaan antara
 target dan implementasi ini didokumentasikan supaya tidak menimbulkan klaim
 konsumsi UI yang salah; konsumsi aktual oleh AGENT-UI tetap milestone M4.
 
-OpenAlex `validate_oql`, `execute_oql`, dan `search_works` belum diekspos pada
-facade/FFI pada increment ini. Kebijakan API key dan transport secret harus
-diputuskan oleh AGENT-UI; core tidak akan mengasumsikan atau mengekspor key.
+OpenAlex `validate_oql`, `execute_oql`, dan `search_works` diekspos pada facade
+dan FFI pada kontrak `1.4.0`. Setiap method FFI menerima `api_key: string|null`
+eksplisit dari UI; core membuat client short-lived, tidak menyimpan key di
+`BibSnaEngine`/`FfiEngine`, dan hanya mengirimnya melalui header
+`Authorization: Bearer`. Key tidak ditulis ke URL, log, cache, atau export;
+`Debug` konfigurasi client menyembunyikan nilainya sebagai `[redacted]`.
+Hasil fetch memakai envelope `records`, `partial`, `pages_fetched`, dan
+`total_count`; varian cancellable memakai token yang sama dan envelope yang
+sama. Panggilan jaringan nyata tidak dijalankan sebagai tes CI; tes offline
+menutup cancellation, batas resource, redaction, dan serialisasi envelope.
 
 ## Target & verifikasi
 

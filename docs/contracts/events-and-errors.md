@@ -61,7 +61,9 @@ Aturan keras:
 
 - Pesan error tidak pernah memuat API key, konten abstrak penuh, atau daftar
   penulis. URL pada error OpenAlex tidak memuat kredensial (key dikirim via
-  header, bukan query).
+  header, bukan query). Error input/limit OpenAlex di FFI dipetakan ke
+  `InvalidInput`; transport, HTTP status, dan response parse dipetakan ke
+  `Internal`; cancellation tetap `Cancelled`.
 - Baris/record yang gagal pada parser format baris dilaporkan dalam
   `ImportReport.failed_rows` / warnings — bukan panic dan bukan pengabaian diam-diam.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status

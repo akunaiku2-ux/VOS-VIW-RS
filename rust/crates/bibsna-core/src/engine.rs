@@ -8,7 +8,10 @@ use bibsna_algo::{
     leiden_with_progress, louvain, vos_mapping, BetweennessParams, Communities, DegreeKind,
     ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
 };
-use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
+use bibsna_ingest::{
+    DedupAuditEntry, DedupConfig, ImportReport, OpenAlexClient, OpenAlexConfig,
+    OpenAlexFetchOutcome,
+};
 use bibsna_model::{
     CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord, ProgressCallback,
     ResourceLimits, Rng,
@@ -301,6 +304,19 @@ impl BibSnaEngine {
     /// Engine resource limits.
     pub fn limits(&self) -> &ResourceLimits {
         &self.limits
+    }
+
+    /// Build a short-lived OpenAlex client without retaining the UI-provided
+    /// API key in the engine. Resource limits come from this engine.
+    fn openalex_client(&self, api_key: Option<&str>) -> OpenAlexClient {
+        let mut config = OpenAlexConfig::default();
+        config.api_key = api_key
+            .filter(|key| !key.trim().is_empty())
+            .map(str::to_owned);
+        config.max_response_bytes =
+            usize::try_from(self.limits.max_http_response_bytes).unwrap_or(usize::MAX);
+        config.max_pages = self.limits.max_pagination_pages;
+        OpenAlexClient::new(config)
     }
 
     /// Crate/engine version string.
@@ -826,6 +842,75 @@ impl BibSnaEngine {
     ) -> Result<Communities> {
         let communities = leiden_with_progress(graph, resolution, seed, token, progress)?;
         Ok(communities)
+    }
+
+    /// Validate an OpenAlex OQL query through the free validation endpoint.
+    /// The optional UI-provided API key is used only for this call's HTTP
+    /// header and is never retained by the engine.
+    pub fn validate_oql(
+        &self,
+        query: &str,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+    ) -> Result<String> {
+        token.check()?;
+        Ok(self.openalex_client(api_key).validate_oql(query, token)?)
+    }
+
+    /// Execute one OpenAlex OQL page. The returned paper list includes
+    /// `partial`, page count, and total count metadata. Progress is emitted at
+    /// the request boundaries; cursor continuation is a separate call.
+    #[allow(clippy::too_many_arguments)]
+    pub fn execute_oql(
+        &self,
+        query: &str,
+        per_page: usize,
+        cursor: Option<&str>,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<OpenAlexFetchOutcome> {
+        token.check()?;
+        emit_boundary_progress(progress, "openalex-oql", "execute", 0.0, "executing query");
+        let outcome = self.openalex_client(api_key).execute_oql(
+            query,
+            per_page,
+            cursor,
+            &self.limits,
+            token,
+        )?;
+        token.check()?;
+        emit_boundary_progress(progress, "openalex-oql", "execute", 1.0, "query complete");
+        Ok(outcome)
+    }
+
+    /// Search OpenAlex works with cursor pagination. `max_records` is checked
+    /// against the engine's record limit; progress is reported after each
+    /// fetched page and cancellation is checked between requests.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_works(
+        &self,
+        search: Option<&str>,
+        filter: Option<&str>,
+        per_page: usize,
+        max_records: usize,
+        api_key: Option<&str>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<OpenAlexFetchOutcome> {
+        token.check()?;
+        self.limits.ensure_record_count(max_records)?;
+        let outcome = self.openalex_client(api_key).search_works(
+            search,
+            filter,
+            per_page,
+            max_records,
+            &self.limits,
+            token,
+            progress,
+        )?;
+        token.check()?;
+        Ok(outcome)
     }
 
     /// Indices (in graph order) of nodes inside `bounds`.
@@ -1524,6 +1609,74 @@ mod tests {
         assert!(matches!(
             cancelled,
             CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn openalex_facade_methods_cover_cancellation_and_limits() {
+        let engine = BibSnaEngine::new();
+        let token = CancellationToken::new();
+        token.cancel();
+        let api_key = Some("test-only-secret");
+
+        // CI intentionally makes no live OpenAlex request. Each network method
+        // is checked at its cancellation boundary with a UI-provided key.
+        let cancelled = engine
+            .validate_oql("select id", api_key, &token)
+            .expect_err("pre-cancelled OQL validation");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .execute_oql("select id", 10, None, api_key, &token, &None)
+            .expect_err("pre-cancelled OQL execution");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .search_works(None, None, 10, 1, api_key, &token, &None)
+            .expect_err("pre-cancelled OpenAlex search");
+        assert!(matches!(
+            cancelled,
+            CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+
+        // A zero-record request is a successful offline operation and must not
+        // contact the network. Larger requests than the engine limit fail
+        // structurally instead of being silently truncated.
+        let outcome = engine
+            .search_works(
+                None,
+                None,
+                10,
+                0,
+                api_key,
+                &CancellationToken::new(),
+                &None,
+            )
+            .expect("zero-record search");
+        assert!(outcome.records.is_empty());
+        assert_eq!(outcome.pages_fetched, 0);
+
+        let mut limits = ResourceLimits::default();
+        limits.max_records = 1;
+        let limited = BibSnaEngine::with_limits(limits);
+        let error = limited
+            .search_works(
+                None,
+                None,
+                10,
+                2,
+                None,
+                &CancellationToken::new(),
+                &None,
+            )
+            .expect_err("record limit");
+        assert!(matches!(
+            error,
+            CoreError::Model(bibsna_model::ModelError::LimitExceeded(_))
         ));
     }
 

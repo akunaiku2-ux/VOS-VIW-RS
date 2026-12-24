@@ -10,6 +10,7 @@ pub mod error;
 pub mod export;
 pub mod viewport;
 
+pub use bibsna_ingest::OpenAlexFetchOutcome;
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
@@ -27,4 +28,4 @@ pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.3.0";
+pub const CONTRACT_VERSION: &str = "1.4.0";
