@@ -1,0 +1,19 @@
+# AGENT-RESEARCH standalone virtual workspace (RES-HC-03, ADR-0200).
+# Deliberately NO [workspace.package] / [workspace.dependencies]: every crate
+# declares its own explicit versions so `windows/` can depend on
+# `res-core` by path without inheritance or Cargo.lock conflicts.
+[workspace]
+resolver = "3"
+members = [
+    "crates/res-model",
+    "crates/res-db",
+    "crates/res-svg",
+    "crates/res-discovery",
+    "crates/res-slr",
+    "crates/res-meta",
+    "crates/res-viz-adv",
+    "crates/res-corpus",
+    "crates/res-core",
+    "crates/res-ffi",
+    "crates/res-uniffi-bindgen",
+]

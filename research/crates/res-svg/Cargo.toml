@@ -1,0 +1,11 @@
+[package]
+name = "res-svg"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Deterministic publication SVG builder for AGENT-RESEARCH"
+publish = false
+
+[dependencies]
+thiserror = "2"

@@ -1,0 +1,11 @@
+[package]
+name = "res-discovery"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH analytic module family (res-discovery)"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
