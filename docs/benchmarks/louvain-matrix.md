@@ -61,6 +61,25 @@ Rasio mean lintas-run berkisar `1.306233–1.417997`, sehingga variasi runner
 masih material. Dua run dan tiga sampel per run tidak cukup untuk interval
 kepercayaan atau baseline regresi yang stabil.
 
+## Pasangan run tambahan pada head `b23cb4b`
+
+Run A `51631880946` dan Run B `51632524346` sama-sama pada head `b23cb4b`.
+Setiap dataset memiliki satu warm-up dan tiga sampel terukur; correctness dan
+determinism lulus. Nilai berikut adalah mean dari annotation, bukan durasi job.
+
+| Dataset | Mean A (s) | Mean B (s) | Cross-run ratio |
+|---|---:|---:|---:|
+| `ring` | 0.125212717 | 0.085625740 | 1.462326 |
+| `random_sparse` | 0.157252572 | 0.112822700 | 1.393803 |
+| `hub` | 1.471692511 | 1.022995896 | 1.438610 |
+| `components` | 0.254082842 | 0.167143546 | 1.520147 |
+| `directed_weighted` | 0.091005917 | 0.062281092 | 1.461213 |
+| `attributes_long_labels` | 0.345858520 | 0.232452170 | 1.487870 |
+
+Rasio mean lintas-run pada pasangan ini adalah `1.393803–1.520147`. Pasangan
+ini tetap observasional dan terpisah dari pasangan `c51dcba` di atas; keduanya
+tidak digabungkan menjadi baseline tunggal.
+
 ## Regression policy untuk matrix
 
 - Angka absolut matrix tetap informasional sesuai ADR-0015; tidak ada gate
@@ -71,12 +90,15 @@ kepercayaan atau baseline regresi yang stabil.
   sama dan beberapa runner, simpan parameter/seed serta sampel mentah, lalu
   tetapkan threshold relatif setelah review variasi dan correctness.
 - Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
-  satu run aktual (`51627690723`, commit `d7d5bb5`); visible-edge query dan
-  LOD tetap `not-started`. Peak memory, CPU utilization, allocation count,
-  latency cancellation untuk operasi selain Louvain, throughput yang
-  dipublikasikan, fixture nyata berskala, import skala besar, dan export
-  300–600 DPI tetap `not-started`.
-  Detail viewport ada di `docs/benchmarks/viewport-matrix.md`.
+  satu run aktual (`51627690723`, commit `d7d5bb5`). Visible-edge/LOD matrix
+  telah diverifikasi pada dispatch `51631880946` dan `51632524346` (head
+  `b23cb4b`) dengan 36 samples/12 cases; batas annotation dicatat di
+  `docs/benchmarks/viewport-query-evidence.md`. Peak memory, CPU utilization,
+  allocation count, latency cancellation untuk operasi selain Louvain,
+  throughput yang dipublikasikan, fixture nyata berskala, dan import skala besar
+  tetap `not-started`. API PNG DPI sudah diimplementasikan dan diuji unit, tetapi
+  benchmark export 300–600 DPI, method FFI DPI, dan konsumsi UI tetap terbuka.
+  Detail viewport node-filter ada di `docs/benchmarks/viewport-matrix.md`.
 - Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Satu runner tidak menjadi baseline

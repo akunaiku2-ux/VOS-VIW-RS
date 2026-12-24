@@ -30,8 +30,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 - Benchmark opt-in `scale_viewport_matrix` untuk filter node pada fixture
   50.000 node/200.000 edge dengan lima variasi bounds. Run aktual
   `51627690723` (commit `d7d5bb5`) lulus 15 sampel, correctness, dan
-  determinism; visible-edge query/LOD tetap belum diukur. Bukti:
-  `docs/benchmarks/viewport-matrix.md`.
+  determinism. Matrix visible-edge/LOD `scale_viewport_query_matrix` telah
+  diverifikasi pada dispatch `51631880946` dan `51632524346` (head `b23cb4b`)
+  dengan 36 samples/12 cases; batas annotation dan perbandingan terdokumentasi
+  di `docs/benchmarks/viewport-query-evidence.md`.
 - Matrix opt-in `scale_cancellation_latency` untuk cooperative cancellation
   Louvain pada ring 50k dengan delay 1/5/20 ms. Run aktual `51629036032`
   (commit `5503d67`) lulus 9 sampel/3 cases dan seluruh hasil berupa
@@ -44,11 +46,15 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 - Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
   kontinu tetap `not-started`. Gate regresi relatif awal untuk ring 50k telah
   diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional.
-  Viewport node-filter 50k/200k telah diverifikasi pada satu run (`51627690723`),
-  tetapi visible-edge query/LOD dan cakupan penuh master §26—skala besar/fixture
-  nyata, memory/CPU/allocation, cancellation untuk operasi selain Louvain,
-  import skala besar, dan export DPI—tetap `not-started`. Matrix cancellation
-  Louvain telah diverifikasi pada satu run (`51629036032`), bukan SLO lintas runner.
+  Viewport node-filter 50k/200k dan visible-edge/LOD telah diverifikasi pada run
+  aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
+  skala besar/fixture nyata, memory/CPU/allocation, cancellation untuk operasi
+  selain Louvain, dan import skala besar—tetap `not-started`. API PNG DPI sudah
+  tersedia, tetapi benchmark DPI, method FFI DPI, dan konsumsi UI tetap terbuka.
+  Matrix cancellation Louvain telah diverifikasi pada satu run (`51629036032`),
+  bukan SLO lintas runner. Audit lisensi/atribusi fixture Karate dan kandidat
+  real-graph tidak menyetujui atau mengganti dataset; lihat
+  `docs/core-audit/license-and-attribution.md`.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 

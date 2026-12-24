@@ -69,6 +69,9 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
   correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
   penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
-  `51627690723` (commit `d7d5bb5`), tetapi visible-edge query/LOD tetap
-  `not-started`. Metrik parser skala besar, memory/CPU/allocation, fixture nyata
-  berskala, dan cakupan §26 lainnya tetap `not-started`.
+  `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
+  `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
+  Metrik parser skala besar, memory/CPU/allocation, fixture nyata berskala, dan
+  cakupan §26 lainnya tetap `not-started`. Audit lisensi/atribusi fixture dan
+  dataset real-graph tidak menyetujui atau mengganti dataset; lihat
+  `docs/core-audit/license-and-attribution.md`.

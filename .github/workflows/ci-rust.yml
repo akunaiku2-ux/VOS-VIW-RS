@@ -410,7 +410,7 @@ jobs:
           grep 'scale_viewport_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
-      - name: Record viewport query matrix
+      - name: Record viewport query matrix (part 1)
         if: success()
         run: |
           {
@@ -419,7 +419,14 @@ jobs:
             grep 'scale_viewport_query_matrix' "${RUNNER_TEMP}/benchmark-viewport-query.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | while IFS= read -r line; do
+          # GitHub retains at most 10 notice annotations per step.
+          grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | sed -n '1,6p' | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record viewport query matrix (part 2)
+        if: success()
+        run: |
+          grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | sed -n '7,12p' | while IFS= read -r line; do
             echo "::notice::${line}"
           done
       - name: Check benchmark matrix completeness

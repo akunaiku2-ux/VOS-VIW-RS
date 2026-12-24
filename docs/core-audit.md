@@ -50,8 +50,8 @@ CI hijau yang dapat ditautkan.
 | M1 model/db/ingestion | ya, termasuk `bibsna-db` (schema v1, migrasi `user_version`, FTS5+trigger, `integrity_check`, audit dedup) | ya — parser fixtures, dedup, migrasi+FTS5+integrity test DB | ya — run CI hijau (tautan run terbaru di Status Board/PR) |
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
-| M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor sudah diimplementasikan di PR #3 (head branch saat verifikasi); konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI) |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter 50k/200k + matrix cancellation Louvain | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, satu run viewport, dan satu run matrix cancellation aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`), cakupan penuh master §26 **not-started** |
+| M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor, `viewport_query_json`, dan core PNG DPI API sudah diimplementasikan di PR #3; konsumsi kontrak oleh AGENT-UI belum terjadi dan tidak ada issue `handoff:ui-to-core` | test token/cancellation/viewport/DPI + CI FFI hijau pada PR #3 | implementasi core-side tested; verifikasi UI not-started (menunggu AGENT-UI; issue #4 tetap terbuka) |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, dan satu run matrix cancellation aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`), cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
@@ -75,9 +75,20 @@ CI hijau yang dapat ditautkan.
   detail di `docs/benchmarks/louvain-matrix.md`.
 - Viewport node-filter `scale_viewport_matrix` telah diverifikasi pada satu run
   aktual `51627690723` (commit `d7d5bb5`) untuk fixture 50k node/200k edge dan
-  lima bounds; 15 sampel, correctness, dan determinism lulus. Angka wall-clock
-  informasional untuk satu runner. Visible-edge query, LOD, dan konsumsi buffer
-  oleh UI tetap `not-started`; detail di `docs/benchmarks/viewport-matrix.md`.
+  lima bounds; 15 sampel, correctness, dan determinism lulus. Visible-edge/LOD
+  `scale_viewport_query_matrix` telah diverifikasi pada dispatch
+  `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases;
+  konsumsi buffer oleh UI tetap `not-started`. Detail di
+  `docs/benchmarks/viewport-matrix.md` dan
+  `docs/benchmarks/viewport-query-evidence.md`.
+- API PNG DPI (`render_png_with_dpi` dan `BibSnaEngine::render_map_with_dpi`)
+  telah diimplementasikan dan diuji unit; contract version bersama adalah
+  `1.1.0` pada branch ini. Tidak ada method FFI DPI baru. Benchmark DPI dan
+  konsumsi API oleh UI tetap `not-started`; detail di ADR-0018.
+- Lisensi/atribusi fixture Karate dan kandidat real-graph telah diaudit tanpa
+  menyetujui atau mengganti dataset. Tidak ada kandidat yang telah melewati
+  full clearance review; detail dan sumber ada di
+  `docs/core-audit/license-and-attribution.md`.
 - Matrix cancellation Louvain `scale_cancellation_latency` telah diverifikasi pada satu
   run aktual `51629036032` (commit `5503d67`) untuk ring 50k dengan delay 1/5/20 ms;
   completeness 9 sampel/3 cases dan hasil `AlgoError::Cancelled` lulus. Angka latency

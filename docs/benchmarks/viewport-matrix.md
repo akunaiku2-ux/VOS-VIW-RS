@@ -11,8 +11,11 @@ Test `scale_viewport_matrix` di `bibsna-core` mengukur
 `BibSnaEngine::viewport_nodes` pada fixture deterministik dengan **50.000 node**
 dan **200.000 edge directed**. Posisi membentuk grid 250×200 dengan koordinat
 integer. Edge count dicatat sebagai konteks fixture; benchmark ini **tidak**
-menjumlahkan traversal atau query edge. API saat ini juga tidak memiliki
-parameter LOD, sehingga visible-edge buffer dan LOD tetap `not-started`.
+menjumlahkan traversal atau query edge. Test ini hanya memanggil
+`viewport_nodes` dan tidak memiliki parameter LOD. API flat
+`viewport_query` dengan visible-edge buffer dan LOD didokumentasikan terpisah
+di ADR-0019 serta bukti matrix-nya di
+`docs/benchmarks/viewport-query-evidence.md`.
 
 Fixture dibangun sekali. Waktu konstruksi fixture dicatat terpisah dan tidak
 termasuk dalam sampel query. Setiap kasus memiliki satu warm-up dan tiga sampel
@@ -50,13 +53,17 @@ perangkat.
 
 ## Yang masih belum diukur
 
-- Query visible edge, edge endpoint buffer, LOD/zoom, incremental update, dan
-  konsumsi buffer oleh AGENT-UI.
+- Incremental update dan konsumsi buffer oleh AGENT-UI. Query visible edge,
+  edge endpoint buffer, dan LOD/zoom telah diukur pada matrix terpisah
+  `scale_viewport_query_matrix`; hasil dan batas annotation-nya ada di
+  `docs/benchmarks/viewport-query-evidence.md`.
 - Peak memory, CPU utilization, allocation count, cancellation latency untuk
   viewport, dan variasi statistik lintas beberapa run/runner. Cancellation
   latency Louvain pada ring 50k dicatat terpisah di
   `docs/benchmarks/cancellation-latency.md`.
-- Fixture nyata berskala, import puluhan ribu record, dan export 300–600 DPI.
+- Fixture nyata berskala, import puluhan ribu record, dan benchmark export
+  300–600 DPI. API PNG DPI sudah tersedia, tetapi benchmark DPI dan konsumsi
+  UI tetap terbuka.
 
 Log mentah diunggah sebagai artifact `benchmark-viewport-matrix-log`; ringkasan
 juga tersedia sebagai annotation CI agar dapat diaudit melalui API.

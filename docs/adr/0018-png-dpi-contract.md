@@ -8,8 +8,9 @@
 Master §17 dan §26 mensyaratkan export resolusi tinggi hingga 300–600 DPI,
 sedangkan API PNG yang ada hanya menerima dimensi pixel dan tidak menulis
 metadata resolusi. Mengubah field publik `PngOptions` akan memecahkan struct
-literal milik konsumen. Kontrak bersama saat ini adalah 1.0.0; perubahan ini
-memerlukan ADR, version bump, dan handoff sebelum API baru digunakan.
+literal milik konsumen. Kontrak bersama sebelum perubahan ini adalah 1.0.0;
+pada branch ini dinaikkan menjadi 1.1.0 melalui ADR dan handoff sebelum API
+baru dikonsumsi UI.
 
 ## Decision
 
@@ -37,6 +38,9 @@ harus dicatat sebagai bukti aktual, bukan inferred dari signature API.
 ## Validation
 
 Unit test memeriksa signature PNG, dimensi 300 DPI, nilai `pHYs`, determinisme
-legacy, dan penolakan DPI nol/NaN/infinite. Kompilasi, clippy, test workspace,
-dan FFI/Android check diverifikasi melalui GitHub Actions; hasil run aktual
-dicatat pada PR/Status Board setelah run selesai.
+legacy, dan penolakan DPI nol/NaN/infinite. Implementasi DPI pada commit
+`ac9a15b` diverifikasi melalui `ci-rust` run `51630802938` dan
+`ci-ffi-check` run `51630802975`; run lanjutan pada `7f52a48` juga hijau pada
+`51630917342`/`51630917369`. Tidak ada method FFI DPI baru. Benchmark DPI dan
+konsumsi API oleh UI tetap `not-started`; angka performa DPI tidak diklaim dari
+signature API.

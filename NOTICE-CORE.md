@@ -43,7 +43,10 @@ dengan target lisensi **Apache-2.0**. Lihat `LICENSE`.
 - **Karate Club fixture**: Zachary, W. W. (1977). *An information flow model
   for conflict and fission in small groups.* Journal of Anthropological
   Research, 33(4), 452–473. Nilai tepi mengikuti dataset klasik yang sama
-  (pernyataan tepi bersifat faktual).
+  (pernyataan tepi bersifat faktual). Atribusi ini bukan clearance lisensi
+  data; status review lisensi/atribusi dicatat di
+  `docs/core-audit/license-and-attribution.md`. Audit tersebut tidak
+  menyetujui atau mengganti fixture/dataset.
 
 ## Dependensi crate (contoh)
 

@@ -53,19 +53,23 @@ memeriksa nodes/edges, dan gagal jika wall-clock melebihi limit. Run gate
 sesuai ADR-0015; threshold ini bukan SLO universal dan perlu ditinjau setelah
 lebih banyak runner/dataset.
 
-## Cakupan yang belum diukur
+## Cakupan dan batas klaim
 
-- Variasi dataset lebih lanjut dan fixture nyata berskala: **not-started**.
-  Viewport node-filter pada fixture 50k node/200k edge telah diverifikasi pada
-  run `51627690723` (commit `d7d5bb5`); visible-edge query dan LOD tetap
-  **not-started**. Detail ada di `docs/benchmarks/viewport-matrix.md`.
+- Fixture nyata berskala: **not-started**. Viewport node-filter pada fixture
+  50k node/200k edge telah diverifikasi pada run `51627690723` (commit
+  `d7d5bb5`). Matrix visible-edge/LOD `scale_viewport_query_matrix` juga telah
+  diverifikasi pada dispatch `51631880946` dan `51632524346` (head `b23cb4b`)
+  dengan 36 samples/12 cases; detail dan batas annotation ada di
+  `docs/benchmarks/viewport-query-evidence.md`.
 - Peak memory, CPU utilization, allocation count, dan variance statistik yang
   lebih luas: **not-started**.
 - Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain
   tetap **not-started**.
-- Import puluhan ribu record dan export 300–600 DPI: **not-started**.
+- Import puluhan ribu record dan benchmark export 300–600 DPI: **not-started**.
+  API PNG DPI sudah diimplementasikan dan diuji unit (ADR-0018), tetapi tidak
+  ada method FFI DPI baru dan konsumsi UI serta benchmark DPI tetap terbuka.
 
 Bukti mentah disimpan sebagai artifact `benchmark-50k-log` pada setiap run;
 jika artifact tidak dapat di-download, annotation CI memuat baris metrik yang

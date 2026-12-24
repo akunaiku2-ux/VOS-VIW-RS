@@ -37,3 +37,11 @@ Unit test memeriksa mapping stabil, filtering edge, LOD, atribut missing, input
 invalid, determinisme, dan envelope FFI. Matrix opt-in pada fixture 50k/200k
 memeriksa visible nodes/edges, determinisme, correctness, throughput, serta
 min/max/mean/range melalui GitHub Actions.
+
+Dispatch `51631880946` dan `51632524346` pada head `b23cb4b` sama-sama lulus
+gate raw log **36 samples, 12 cases**, dengan correctness dan determinism
+lulus. Dua run lama hanya menyimpan 10 dari 12 summary sebagai annotation
+karena batas GitHub Actions; perbandingan dan batas buktinya ada di
+`docs/benchmarks/viewport-query-evidence.md`. Workflow kini membagi 12 summary
+menjadi dua langkah agar setiap langkah di bawah batas 10 notice. Konsumsi
+buffer oleh UI tetap belum diverifikasi.
