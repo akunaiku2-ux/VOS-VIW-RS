@@ -86,10 +86,10 @@ Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions se
 | T2-03 | diimplementasikan | TF-IDF sublinear L2, Multinomial NB (Laplace α=1), regresi logistik balanced SGD, seed eksplisit, cancellation, progress, kurva recall dan stopping rule. |
 | T2-04 | diimplementasikan | Cohen's kappa (kasus P_e=1 tanpa NaN), Landis & Koch, confusion matrix, konflik Hard/Soft, gerbang blind reveal, antrean blind per reviewer. |
 | T2-05 | diimplementasikan | Tahap full-text: hanya untuk paper `include` di title/abstract, `not_retrieved` dan alasan khusus tahap. |
-| T2-06 | sebagian | Penghitungan PRISMA dengan persamaan RES-HC-09 dan render SVG 1200×980. PDF (`svg2pdf`) dan PNG (`resvg`) belum: belum masuk lockfile. |
+| T2-06 | diimplementasikan | PRISMA 2020: invarian RES-HC-09 (ditegakkan saat `compute` dan diulang saat ekspor), mode `draft_incomplete`, layout SVG 1200×980, PDF vektor (`svg2pdf` 0.13), PNG (`resvg` 0.51, 72–600 DPI, metadata `pHYs`, latar putih, batas 64 M piksel). Ekspor menerima `CancellationToken` dan progres 0..=1. Font dimuat dari sistem; bila tidak ada font, teks tidak tampil. |
 | T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
 | T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
-| T2-09 | diimplementasikan (sebagian) | Template RoB 2 (5 domain) dan ROBINS-I (7 domain), aturan overall sederhana, traffic-light SVG (+/-/×), ringkasan bar SVG. CASP dan JBI belum. Aturan overall perlu ditinjau reviewer terhadap algoritma resmi. |
+| T2-09 | diimplementasikan | Template RoB 2 (5 domain), ROBINS-I (7 domain), CASP (10 item) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10). Traffic-light SVG dan ringkasan bar SVG. Aturan overall sederhana hanya untuk RoB; untuk CASP/JBI, overall ditetapkan reviewer. Label item CASP/JBI bersifat posisi (`Q1..Qn`) sampai reviewer memasukkan teks resmi. |
 | T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. |
 
 Deviasi tercatat:
@@ -99,4 +99,4 @@ Deviasi tercatat:
 
 Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan mengunci `Cargo.lock` (`dc1617f`). Commit ini memicu ulang CI pada HEAD.
 
-Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2 masih belum lengkap: ekspor PDF/PNG untuk T2-06 belum ada.
+Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2: T2-01..T2-10 terimplementasi. Tersisa untuk verifikasi reviewer: aturan overall RoB dan teks resmi CASP/JBI.

@@ -87,6 +87,43 @@ pub fn robins_i_domains() -> Vec<String> {
     .collect()
 }
 
+/// CASP checklist template: ten questions (generic labels).
+///
+/// Question wording must be copied from the official CASP checklist by the
+/// reviewer. Labels here are positional so no wording is invented.
+pub fn casp_domains() -> Vec<String> {
+    (1..=10).map(|i| format!("CASP Q{i}")).collect()
+}
+
+/// JBI critical-appraisal design families.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JbiDesign {
+    /// Cross-sectional studies (8 items).
+    CrossSectional,
+    /// Cohort studies (11 items).
+    Cohort,
+    /// Qualitative studies (10 items).
+    Qualitative,
+}
+
+impl JbiDesign {
+    /// Number of appraisal items for this design.
+    pub fn item_count(self) -> usize {
+        match self {
+            Self::CrossSectional => 8,
+            Self::Cohort => 11,
+            Self::Qualitative => 10,
+        }
+    }
+}
+
+/// JBI checklist template for one design. Item wording comes from the JBI tool.
+pub fn jbi_domains(design: JbiDesign) -> Vec<String> {
+    (1..=design.item_count())
+        .map(|i| format!("JBI Q{i}"))
+        .collect()
+}
+
 /// One study's appraisal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudyAppraisal {
@@ -229,6 +266,15 @@ fn truncate(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn casp_and_jbi_templates_have_documented_sizes() {
+        assert_eq!(casp_domains().len(), 10);
+        assert_eq!(casp_domains().first().map(String::as_str), Some("CASP Q1"));
+        assert_eq!(jbi_domains(JbiDesign::CrossSectional).len(), 8);
+        assert_eq!(jbi_domains(JbiDesign::Cohort).len(), 11);
+        assert_eq!(jbi_domains(JbiDesign::Qualitative).len(), 10);
+    }
 
     #[test]
     fn overall_rule_is_worst_domain() {
