@@ -207,6 +207,19 @@ fn aggregate(w: &WeightedUndirected, assignment: &[usize]) -> WeightedUndirected
     }
 }
 
+/// Dense rank encoding of a partition (sorted unique labels → 0..k-1).
+fn canonical_ranks(assignment: &[usize]) -> Vec<usize> {
+    let mut uniq: Vec<usize> = assignment.to_vec();
+    uniq.sort_unstable();
+    uniq.dedup();
+    let rank: BTreeMap<usize, usize> = uniq
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| (c, i))
+        .collect();
+    assignment.iter().map(|&c| rank[&c]).collect()
+}
+
 /// Shared Louvain/Leiden driver. `leiden` enables the refinement-skip
 /// optimization (equality known in the literature to preserve quality
 /// while bounding runtime) after the first aggregation.
@@ -243,12 +256,16 @@ fn detect(
             token.check()?;
         }
         iterations += 1;
-        let community_count = local.iter().copied().max().map(|m| m + 1).unwrap_or(0);
+        // Canonicalize labels to dense ranks (sorted-label order, matching
+        // aggregate()'s supernode numbering) so level composition below
+        // indexes each level's assignment correctly.
+        let remapped = canonical_ranks(&local);
+        let community_count = remapped.iter().copied().max().map(|m| m + 1).unwrap_or(0);
         if community_count == current.n || community_count <= 1 {
-            levels.push(local);
+            levels.push(remapped);
             break 'levels;
         }
-        levels.push(local.clone());
+        levels.push(remapped);
         current = aggregate(&current, &local);
         // The final assignment is rebuilt by composing `levels` below.
         if current.n <= 1 {

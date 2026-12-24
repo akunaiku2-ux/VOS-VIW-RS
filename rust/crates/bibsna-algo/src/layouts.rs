@@ -828,7 +828,7 @@ pub fn fruchterman_reingold(
         for i in 0..n {
             let dl = (disp[i].0 * disp[i].0 + disp[i].1 * disp[i].1).sqrt();
             energy += dl;
-            let scale = if dl > 0.0 { (dl / temp).min(1.0) } else { 0.0 };
+            let scale = if dl > 1e-12 { (temp / dl).min(1.0) } else { 0.0 };
             let mvx = disp[i].0 * scale;
             let mvy = disp[i].1 * scale;
             max_move = max_move.max(mvx.abs()).max(mvy.abs());

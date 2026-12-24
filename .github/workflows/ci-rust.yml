@@ -157,6 +157,9 @@ jobs:
           grep -E "FAILED|panicked at" "${RUNNER_TEMP}/test-output.txt" | head -n 20 | while IFS= read -r line; do
             echo "::error::${line}"
           done
+          grep -A 1 "panicked at" "${RUNNER_TEMP}/test-output.txt" | grep -v "^--$" | sed -n '2~2p' | head -n 20 | while IFS= read -r line; do
+            echo "::error::panic: ${line}"
+          done
           echo "::error::cargo test exited ${{ steps.cargotest.outputs.exit }}"
           exit 1
 
