@@ -13,6 +13,7 @@
 //! Fetching and JSON parsing are deliberately not part of this module.
 
 use res_model::{CancellationToken, ModelError, ModelResult};
+use serde_json::Value;
 
 /// OpenAlex works endpoint (fixed host, RES-HC-07 / SSRF guard).
 pub const OPENALEX_WORKS: &str = "https://api.openalex.org/works";
@@ -139,6 +140,87 @@ pub fn retraction_warning(retracted_dois: &[String]) -> Option<String> {
     ))
 }
 
+/// Largest accepted response body (anti-DoS); larger bodies are rejected before parsing.
+pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+
+/// Enrichment fields for one work, taken from an OpenAlex response.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkEnrichment {
+    /// Normalised DOI.
+    pub doi: String,
+    /// `open_access.oa_status`, when present.
+    pub oa_status: Option<String>,
+    /// `open_access.oa_url`, when present.
+    pub oa_url: Option<String>,
+    /// `is_retracted`; `false` when the field is absent.
+    pub is_retracted: bool,
+    /// Distinct funder display names, sorted.
+    pub funders: Vec<String>,
+}
+
+/// Parse an OpenAlex `works` response. Works without a valid DOI are skipped.
+pub fn parse_openalex_works(json: &str) -> ModelResult<Vec<WorkEnrichment>> {
+    if json.len() > MAX_RESPONSE_BYTES {
+        return Err(ModelError::InvalidInput("response exceeds size limit".into()));
+    }
+    let root: Value = serde_json::from_str(json)
+        .map_err(|e| ModelError::InvalidInput(format!("response is not valid JSON: {e}")))?;
+    let results = root
+        .get("results")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ModelError::InvalidInput("response has no results array".into()))?;
+    let mut out = Vec::new();
+    for item in results {
+        let Some(doi) = item.get("doi").and_then(Value::as_str).and_then(normalise_doi) else {
+            continue;
+        };
+        let oa = item.get("open_access");
+        let text_field = |v: Option<&Value>, key: &str| {
+            v.and_then(|x| x.get(key))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        };
+        let mut funders: Vec<String> = item
+            .get("grants")
+            .and_then(Value::as_array)
+            .map(|grants| {
+                grants
+                    .iter()
+                    .filter_map(|g| g.get("funder_display_name").and_then(Value::as_str))
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        funders.sort();
+        funders.dedup();
+        out.push(WorkEnrichment {
+            doi,
+            oa_status: text_field(oa, "oa_status"),
+            oa_url: text_field(oa, "oa_url"),
+            is_retracted: item
+                .get("is_retracted")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            funders,
+        });
+    }
+    Ok(out)
+}
+
+/// DOIs of retracted works, for [`retraction_warning`].
+pub fn retracted_dois(works: &[WorkEnrichment]) -> Vec<String> {
+    works
+        .iter()
+        .filter(|w| w.is_retracted)
+        .map(|w| w.doi.clone())
+        .collect()
+}
+
+/// Funders of one work as a JSON array of strings (`funders_json` column).
+pub fn funders_json(work: &WorkEnrichment) -> String {
+    serde_json::to_string(&work.funders).unwrap_or_else(|_| "[]".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,5 +296,41 @@ mod tests {
         .unwrap_or_default();
         assert!(w.starts_with("WARNING: 2 retracted"));
         assert!(w.ends_with("10.1000/a, 10.1000/b"));
+    }
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::*;
+
+    const SAMPLE: &str = r#"{"results":[
+      {"doi":"https://doi.org/10.1000/ABC","is_retracted":true,
+       "open_access":{"oa_status":"gold","oa_url":"https://example.org/a.pdf"},
+       "grants":[{"funder_display_name":"Fund B"},{"funder_display_name":"Fund A"},{"funder_display_name":"Fund A"}]},
+      {"doi":null,"is_retracted":false},
+      {"doi":"https://doi.org/10.2000/xyz"}
+    ]}"#;
+
+    #[test]
+    fn parses_status_retraction_and_funders() -> ModelResult<()> {
+        let works = parse_openalex_works(SAMPLE)?;
+        assert_eq!(works.len(), 2, "work without DOI is skipped");
+        assert_eq!(works[0].doi, "10.1000/abc");
+        assert_eq!(works[0].oa_status.as_deref(), Some("gold"));
+        assert!(works[0].is_retracted);
+        assert_eq!(works[0].funders, ["Fund A", "Fund B"]);
+        assert!(!works[1].is_retracted);
+        assert_eq!(works[1].oa_status, None);
+        assert_eq!(retracted_dois(&works), ["10.1000/abc"]);
+        assert_eq!(funders_json(&works[0]), r#"["Fund A","Fund B"]"#);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_malformed_and_oversized_input() {
+        assert!(parse_openalex_works("not json").is_err());
+        assert!(parse_openalex_works(r#"{"meta":{}}"#).is_err());
+        let big = "x".repeat(MAX_RESPONSE_BYTES + 1);
+        assert!(parse_openalex_works(&big).is_err());
     }
 }
