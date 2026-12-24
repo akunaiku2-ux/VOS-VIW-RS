@@ -458,12 +458,12 @@ mod tests {
 
     #[test]
     fn corpus_rejects_duplicates_and_empty_vocab() {
-        let dup = vec![
+        let dup = [
             ("x".to_string(), None, "alpha beta".to_string()),
             ("x".to_string(), None, "gamma delta".to_string()),
         ];
         assert!(build_corpus(&dup).is_err());
-        let empty = vec![("y".to_string(), None, "a the".to_string())];
+        let empty = [("y".to_string(), None, "a the".to_string())];
         assert!(build_corpus(&empty).is_err());
     }
 
@@ -543,8 +543,8 @@ mod tests {
 
     #[test]
     fn yearly_proportions_average_documents() {
-        let years = vec![Some(2020), Some(2020), Some(2021), None];
-        let theta = vec![
+        let years = [Some(2020), Some(2020), Some(2021), None];
+        let theta = [
             vec![1.0, 0.0],
             vec![0.0, 1.0],
             vec![1.0, 0.0],

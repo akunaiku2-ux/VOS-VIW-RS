@@ -84,7 +84,7 @@ pub fn last_name_and_initial(name: &str) -> Option<(String, char)> {
         (last.trim().to_string(), first.trim().to_string())
     } else {
         let tokens: Vec<&str> = name.split_whitespace().collect();
-        let last = (*tokens.last()?).to_string();
+        let last = tokens.last()?.to_string();
         let first = tokens.first().map(|t| t.to_string()).unwrap_or_default();
         (last, first)
     };
