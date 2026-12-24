@@ -68,6 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set +e
           OUT="$(mktemp -d)"
           cargo clippy --workspace --all-targets -- -D warnings > "$OUT/clippy.txt" 2>&1; echo "clippy exit=$?" >> "$OUT/clippy.txt"
           cargo test --workspace --locked --no-fail-fast > "$OUT/test.txt" 2>&1; echo "test exit=$?" >> "$OUT/test.txt"
