@@ -174,6 +174,28 @@ pub struct SelfCheckReport {
     pub checks: Vec<CheckResult>,
 }
 
+/// Input sizes for [`BibSnaEngine::estimate_memory`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryEstimateInput {
+    pub node_count: usize,
+    pub edge_count: usize,
+    pub record_count: usize,
+    pub avg_attributes_per_node: usize,
+}
+
+/// Rough heap estimate for the given workload sizes. This is a planning
+/// estimate (fixed per-unit allowances), not a measurement; arithmetic is
+/// checked and saturates at `u64::MAX` with `saturated = true` instead of
+/// wrapping (ADR-0015).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryEstimate {
+    pub nodes_bytes: u64,
+    pub edges_bytes: u64,
+    pub records_bytes: u64,
+    pub total_bytes: u64,
+    pub saturated: bool,
+}
+
 /// The Biblionexa engine facade.
 ///
 /// All heavy operations accept a [`CancellationToken`] and an optional
@@ -221,6 +243,60 @@ impl BibSnaEngine {
     /// Bundled SQLite runtime version.
     pub fn sqlite_version(&self) -> String {
         bibsna_db::sqlite_runtime_version()
+    }
+
+    /// Estimate heap usage for a workload of the given sizes, using
+    /// checked arithmetic (saturates instead of wrapping; see
+    /// [`MemoryEstimate`]). Per-unit allowances: 192 B/node + 48 B per
+    /// attribute, 112 B/edge, 3072 B/record.
+    pub fn estimate_memory(&self, input: &MemoryEstimateInput) -> MemoryEstimate {
+        const NODE_BASE_BYTES: u64 = 192;
+        const ATTRIBUTE_BYTES: u64 = 48;
+        const EDGE_BYTES: u64 = 112;
+        const RECORD_BYTES: u64 = 3072;
+        let mut saturated = false;
+        let mut mul_usize = |count: usize, unit: u64| -> u64 {
+            match u64::try_from(count)
+                .ok()
+                .and_then(|value| value.checked_mul(unit))
+            {
+                Some(value) => value,
+                None => {
+                    saturated = true;
+                    u64::MAX
+                }
+            }
+        };
+        let attrs = u64::try_from(input.avg_attributes_per_node).unwrap_or(u64::MAX);
+        let per_node = match attrs
+            .checked_mul(ATTRIBUTE_BYTES)
+            .and_then(|extra| extra.checked_add(NODE_BASE_BYTES))
+        {
+            Some(value) => value,
+            None => {
+                saturated = true;
+                u64::MAX
+            }
+        };
+        let nodes_bytes = mul_usize(input.node_count, per_node);
+        let edges_bytes = mul_usize(input.edge_count, EDGE_BYTES);
+        let records_bytes = mul_usize(input.record_count, RECORD_BYTES);
+        let total_bytes = [nodes_bytes, edges_bytes, records_bytes]
+            .iter()
+            .fold(0u64, |acc, value| match acc.checked_add(*value) {
+                Some(sum) => sum,
+                None => {
+                    saturated = true;
+                    u64::MAX
+                }
+            });
+        MemoryEstimate {
+            nodes_bytes,
+            edges_bytes,
+            records_bytes,
+            total_bytes,
+            saturated,
+        }
     }
 
     /// Import papers from `content` in the given format. For
@@ -553,9 +629,10 @@ impl BibSnaEngine {
         }
     }
 
-    /// Deterministic self-check (master §18): SQLite gate, metric
-    /// invariants, community detection, layout finiteness, RNG
-    /// determinism. Never panics; failures are reported per check.
+    /// Deterministic self-check (master §18): SQLite gate, FTS5
+    /// availability + integrity, metric invariants, community detection,
+    /// layout finiteness, RNG determinism. Never panics; failures are
+    /// reported per check.
     pub fn self_check(&self) -> SelfCheckReport {
         let token = CancellationToken::new();
         let mut checks: Vec<CheckResult> = Vec::new();
@@ -694,6 +771,40 @@ impl BibSnaEngine {
             },
         });
 
+        // 6) Bundled SQLite offers FTS5 and a fresh database passes
+        // integrity_check (contract §11).
+        let fts5_ok = (|| -> std::result::Result<(), String> {
+            let db =
+                bibsna_db::BibSnaDb::open_in_memory().map_err(|e| e.to_string())?;
+            if !db.fts5_available() {
+                return Err("FTS5 module not available in bundled SQLite".to_string());
+            }
+            if db.schema_version().map_err(|e| e.to_string())? != bibsna_db::SCHEMA_VERSION {
+                return Err("unexpected schema version after migration".to_string());
+            }
+            let findings = db.integrity_check().map_err(|e| e.to_string())?;
+            if findings.is_empty() {
+                Ok(())
+            } else {
+                Err(format!("integrity findings: {findings:?}"))
+            }
+        })();
+        checks.push(match fts5_ok {
+            Ok(()) => CheckResult {
+                name: "sqlite_fts5".to_string(),
+                passed: true,
+                detail: format!(
+                    "FTS5 available, schema v{} migrated, integrity_check clean",
+                    bibsna_db::SCHEMA_VERSION
+                ),
+            },
+            Err(detail) => CheckResult {
+                name: "sqlite_fts5".to_string(),
+                passed: false,
+                detail,
+            },
+        });
+
         let passed = checks.iter().all(|c| c.passed);
         SelfCheckReport {
             passed,
@@ -745,7 +856,35 @@ mod tests {
         let engine = BibSnaEngine::new();
         let report = engine.self_check();
         assert!(report.passed, "{report:?}");
-        assert_eq!(report.checks.len(), 5);
+        assert_eq!(report.checks.len(), 6);
+    }
+
+    #[test]
+    fn estimate_memory_checked_and_saturating() {
+        let engine = BibSnaEngine::new();
+        let estimate = engine.estimate_memory(&MemoryEstimateInput {
+            node_count: 10,
+            edge_count: 20,
+            record_count: 5,
+            avg_attributes_per_node: 2,
+        });
+        assert_eq!(estimate.nodes_bytes, 10 * (192 + 2 * 48));
+        assert_eq!(estimate.edges_bytes, 20 * 112);
+        assert_eq!(estimate.records_bytes, 5 * 3072);
+        assert_eq!(
+            estimate.total_bytes,
+            estimate.nodes_bytes + estimate.edges_bytes + estimate.records_bytes
+        );
+        assert!(!estimate.saturated);
+
+        let huge = engine.estimate_memory(&MemoryEstimateInput {
+            node_count: usize::MAX,
+            edge_count: usize::MAX,
+            record_count: usize::MAX,
+            avg_attributes_per_node: usize::MAX,
+        });
+        assert!(huge.saturated);
+        assert_eq!(huge.total_bytes, u64::MAX);
     }
 
     #[test]

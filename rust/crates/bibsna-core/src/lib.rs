@@ -11,8 +11,9 @@ pub mod error;
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
-    GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind, MapFormat, NetworkKind,
-    PaperImportFormat, SelfCheckReport, ViewportBounds, MIN_SQLITE,
+    GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind, MapFormat, MemoryEstimate,
+    MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport, ViewportBounds,
+    MIN_SQLITE,
 };
 pub use error::{CoreError, Result};
 

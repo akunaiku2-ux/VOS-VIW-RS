@@ -46,13 +46,13 @@ CI hijau yang dapat ditautkan.
 
 | Milestone | implemented | tested | verified (CI) |
 |---|---|---|---|
-| M0 foundation + kontrak v0.1.0 | ya | CI scaffold | menunggu run CI PR ini |
-| M1 model/db/ingestion | ya | unit+integration crates | menunggu run CI PR ini |
-| M2 NLP/netgen/algo | ya | fixture klasik (Karate, bintang, K5, path) | menunggu run CI PR ini |
-| M3 stats/render/core/ffi | ya | round-trip & signature tests | menunggu run CI PR ini (android/windows) |
-| M4 handoff UI | tidak ada issue handoff:ui-to-core terbuka pada repo (repo baru) | — | — |
-| M5 hardening | deny.toml + audit di CI, security tests | ya | menunggu run CI |
-| M6 release | laporan ini; tag `core-ready-v1.0.0` dari head PR | — | tag hanya dibuat setelah CI hijau pada commit yang sama |
+| M0 foundation + kontrak v0.1.0 | ya | CI scaffold | ya — `ci-rust` + `ci-ffi-check` hijau; tag `core-contract-v0.1.0` |
+| M1 model/db/ingestion | ya, termasuk `bibsna-db` (schema v1, migrasi `user_version`, FTS5+trigger, `integrity_check`, audit dedup) | ya — parser fixtures, dedup, migrasi+FTS5+integrity test DB | ya — run CI hijau (tautan run terbaru di Status Board/PR) |
+| M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
+| M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
+| M4 handoff UI | tidak ada issue `handoff:ui-to-core` di repo (diperiksa sebelum tag); konsumsi kontrak oleh AGENT-UI belum terjadi | — | not-started (menunggu AGENT-UI) |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test | ya | ya untuk gate CI tersebut; fuzzing & performance-regression **not-started** (lihat keterbatasan) |
+| M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
 
@@ -60,8 +60,16 @@ CI hijau yang dapat ditautkan.
 - UniFFI async & `read_file_fd`: deferred ke kontrak berikutnya; permukaan v1 sinkron.
 - GEXF dynamic attributes, GraphML nested graph, EndNote XML subset: diagnostics eksplisit.
 - PDF memakai font standar; tidak ada embedding.
-- Benchmark skala 50k node: tersedia sebagai test `#[ignore]` + estimator memori;
-  tidak diklaim telah dijalankan tanpa bukti run CI khusus.
+- Benchmark skala 50k node: metodologi di ADR-0015; tersedia test `#[ignore]`
+  (`scale_ring_50k_louvain`) dan estimator memori checked-arithmetic
+  (`bibsna_core::estimate_memory`). **Tidak ada angka benchmark 50k yang
+  diterbitkan** — target master §26 tetap target engineering sampai ada run
+  aktual yang tercatat.
+- Fuzzing parser dan performance-regression gate: not-started (bukan bagian
+  dari klaim rilis ini); permukaan parser tetap dibatasi `ResourceLimits`
+  dan diagnostics terstruktur, tanpa panic pada jalur runtime.
+- Konsumsi kontrak oleh AGENT-UI (M4): belum terverifikasi — tidak ada issue
+  `handoff:ui-to-core` yang terbuka pada saat tag diterbitkan.
 
 ## Catatan identitas bot
 

@@ -31,7 +31,8 @@ Fitur yang **belum** tersedia dan tidak diklaim tersedia didokumentasikan
 sebagai keterbatasan di `docs/algorithms.md` dan `docs/formats.md`
 (contoh: companion API Crossref/Europe PMC/Semantic Scholar, dynamic
 attributes GEXF penuh, async UniFFI — permukaan FFI v1 sinkron dengan token
-cancellation).
+cancellation; fuzzing dan angka benchmark skala 50k belum diterbitkan —
+metodologi di `docs/adr/0015-benchmark-methodology.md`).
 
 ## Arsitektur
 
@@ -47,7 +48,7 @@ menulis versi dependensi secara eksplisit — tanpa `workspace = true`):
 | `bibsna-algo` | VOS mapping, ForceAtlas2 (+Barnes-Hut), Fruchterman-Reingold, layout radial/circular, Louvain/Leiden, seluruh metrik SNA (Brandes, PageRank, k-core, structural holes, dst.) |
 | `bibsna-stats` | Indikator bibliometrik, h/g/m-index, Bradford, Lotka, thematic map, time slicing, Kleinberg burst, anonymizer label |
 | `bibsna-render` | Label placement, KDE heatmap, palette, exporter SVG/PDF/PNG & format jaringan, proteksi formula CSV |
-| `bibsna-db` | SQLite (rusqlite bundled) — schema, migrasi, FTS5, audit dedup, snapshots jaringan |
+| `bibsna-db` | SQLite (rusqlite bundled) — schema v1 + migrasi `user_version`, FTS5 + trigger, integrity check, audit dedup, settings |
 | `bibsna-core` | Facade `BibSnaEngine`, sistem job/cancellation/progress, Rayon pool, viewport query, `self_check()` |
 | `bibsna-ffi` | Ekspor UniFFI untuk Android (cdylib), batas panic, terjemahan error |
 | `bibsna-uniffi-bindgen` | Binary lokal pembangkit binding Kotlin |

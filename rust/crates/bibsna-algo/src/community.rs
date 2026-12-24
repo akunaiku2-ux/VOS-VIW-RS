@@ -425,6 +425,39 @@ mod tests {
         assert_eq!(c1.assignment, vec![0]);
     }
 
+    /// Scale smoke benchmark (ADR-0015): ignored by default because it
+    /// builds a 50k-node ring. Run explicitly with
+    /// `cargo test -p bibsna-algo -- --ignored scale_` and record the
+    /// printed elapsed time; numbers are only claimed from actual runs.
+    #[test]
+    #[ignore = "scale benchmark: run explicitly with --ignored"]
+    fn scale_ring_50k_louvain() {
+        let n = 50_000usize;
+        let mut b = GraphBuilder::new(false);
+        for i in 0..n {
+            let id = i.to_string();
+            b.add_node(id.clone(), id);
+        }
+        for i in 0..n {
+            let u = i.to_string();
+            let v = ((i + 1) % n).to_string();
+            b.add_edge(GraphEdge::new(u, v, 1.0)).expect("ring edge");
+        }
+        let g = b.build();
+        assert_eq!(g.node_count(), n);
+        let started = std::time::Instant::now();
+        let c = louvain(&g, 1.0, 42, &CancellationToken::new()).expect("louvain");
+        eprintln!(
+            "scale_ring_50k_louvain: {} nodes, {} communities, Q={:.4}, elapsed={:?}",
+            g.node_count(),
+            c.count,
+            c.modularity,
+            started.elapsed()
+        );
+        assert!(c.count >= 2);
+        assert!(c.modularity.is_finite());
+    }
+
     #[test]
     fn karate_club_louvain_quality() {
         // Zachary's karate club (Zachary 1977): 34 nodes, 78 weighted
