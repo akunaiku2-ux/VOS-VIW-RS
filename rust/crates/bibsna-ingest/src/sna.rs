@@ -666,9 +666,10 @@ pub fn parse_gexf(content: &str, limits: &ResourceLimits) -> Result<(Graph, Vec<
                     else {
                         continue;
                     };
-                    let (title, ty) = attr_defs.get(key_id).cloned().unwrap_or_else(|| {
-                        (key_id.to_string(), "string".to_string())
-                    });
+                    let (title, ty) = attr_defs
+                        .get(key_id)
+                        .cloned()
+                        .unwrap_or_else(|| (key_id.to_string(), "string".to_string()));
                     let parsed = match ty.as_str() {
                         "double" | "float" => value
                             .parse::<f64>()
