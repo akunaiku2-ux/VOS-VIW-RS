@@ -1,0 +1,120 @@
+# AGENT-UI — Rilis (master §7.3). Tag `v*.*.*` → app-windows-x64-portable.zip
+# + app-arm64-v8a.apk + SHA256SUMS.txt. Build di-reuse dari CI via workflow_call.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build & verifikasi saja (tidak menerbitkan rilis)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Preflight (versi == tag, keystore wajib untuk tag)
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version matches tag and signing secret exists
+        env:
+          IS_TAG: ${{ github.event_name == 'push' }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          win=$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml | head -n1)
+          and=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app-android/app/build.gradle.kts | head -n1)
+          echo "windows=$win android=$and ref=$REF_NAME tag_build=$IS_TAG"
+          if [ "$IS_TAG" = "true" ]; then
+            want="${REF_NAME#v}"
+            [ "$win" = "$want" ] || { echo "::error title=version::windows/Cargo.toml=$win != tag $want"; exit 1; }
+            [ "$and" = "$want" ] || { echo "::error title=version::app-android versionName=$and != tag $want"; exit 1; }
+            if [ -z "$KS_B64" ]; then
+              echo "::error title=signing::Secret ANDROID_KEYSTORE_B64 belum diisi. Rilis APK bertanda tangan dibatalkan."
+              exit 1
+            fi
+          fi
+          echo "preflight OK"
+
+  windows:
+    name: Windows portable build
+    needs: preflight
+    uses: ./.github/workflows/ci-windows.yml
+
+  android:
+    name: Android arm64-v8a build
+    needs: preflight
+    uses: ./.github/workflows/ci-android-arm64.yml
+    secrets: inherit
+
+  publish:
+    name: Publish GitHub Release
+    needs: [windows, android]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-windows-x64-portable
+          path: release-in
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-android-arm64-release
+          path: release-in
+
+      - name: Assemble release files and checksums
+        run: |
+          set -euo pipefail
+          mv release-in/app-windows-x64-portable.zip ./app-windows-x64-portable.zip
+          apk=$(find release-in -name '*.apk' | head -n1)
+          test -n "$apk"
+          mv "$apk" ./app-arm64-v8a.apk
+          sha256sum app-windows-x64-portable.zip app-arm64-v8a.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          {
+            echo "# Biblionexa ${GITHUB_REF_NAME}"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\` · Run: ${GITHUB_RUN_ID}"
+            echo
+            echo "## Berkas"
+            echo "- \`app-windows-x64-portable.zip\` — Windows x64, portable (folder \`portable.mode\`), tanpa instalasi."
+            echo "- \`app-arm64-v8a.apk\` — Android arm64-v8a (pendamping)."
+            echo "- \`SHA256SUMS.txt\` — verifikasi hash."
+            echo
+            echo "## Verifikasi hash"
+            echo '```'
+            echo "sha256sum -c SHA256SUMS.txt        # Linux/macOS"
+            echo 'certutil -hashfile app-windows-x64-portable.zip SHA256   # Windows'
+            echo '```'
+            echo
+            echo "## Peringatan"
+            echo "- **SmartScreen:** EXE Windows belum tentu bertanda tangan digital. Windows dapat menampilkan \"Windows protected your PC\". Verifikasi hash sebelum menjalankan."
+            echo "- **Uji fisik (Lampiran F):** dijalankan oleh pengguna di PC Windows dan HP Android; belum tercakup oleh rilis CI ini."
+            echo "- **Batasan:** lihat \`docs/ui-inventory.md\` untuk status tiap layar (selesai / sebagian / belum)."
+          } > RELEASE-NOTES.md
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE-NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            app-windows-x64-portable.zip
+            app-arm64-v8a.apk
+            SHA256SUMS.txt

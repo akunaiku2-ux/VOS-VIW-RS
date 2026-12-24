@@ -1,7 +1,7 @@
 # AGENTS-CORE.md — Instruksi AGENT-CORE
 
 Agent ID: `AGENT-CORE`. Commit prefix `[CORE]`. PR title prefix `[AGENT-CORE]`.
-Label GitHub: `agent:core`. Companion: `AGENT-UI`.
+Label GitHub: `agent:core`. Companions: `AGENT-UI`, `AGENT-RESEARCH`.
 
 ## Peran & kepemilikan
 
@@ -22,6 +22,18 @@ File milik eksklusif AGENT-CORE:
 Dilarang menyentuh wilayah AGENT-UI (`windows/**`, `app-android/**`,
 `AGENTS-UI.md`, ADR 0100-0199, workflow UI/release). Kebutuhan lintas wilayah
 dibuat sebagai issue `handoff:core-to-ui`.
+
+Dilarang menyentuh wilayah AGENT-RESEARCH (`research/**`,
+`docs/contracts/research-*.md`, `docs/adr/0200-0299*.md`,
+`AGENTS-RESEARCH.md`, `NOTICE-RESEARCH.md`,
+`.github/workflows/ci-research.yml`, `.github/workflows/ci-research-ffi.yml`;
+branch `research/*`, prefix commit `[RESEARCH]`, label `agent:research`).
+AGENT-RESEARCH mengonsumsi export core secara netral — JSON analisis,
+VOSviewer JSON, dan paper-list — sesuai `core-api-spec.md` §9.1, tanpa
+dependensi ke crate core. Pantau issue `handoff:research-to-core`; bila
+AGENT-RESEARCH meminta field metadata tambahan, evaluasi dan jawab lewat
+`handoff:core-to-research` (non-breaking bila memungkinkan; breaking
+wajib ADR seri core + issue `contract-change`).
 
 ## Hard constraints
 

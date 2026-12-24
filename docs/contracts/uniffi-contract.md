@@ -36,12 +36,12 @@ Objects (`#[derive(uniffi::Object)]`):
 - `FfiCancellationToken` — `cancel()`, `is_cancelled()`; dapat dipanggil
   berulang dan aman setelah selesai.
 
-## Fungsi yang diekspor (FfiEngine)
+## Fungsi target awal (bukan daftar implementasi aktual)
 
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak (1.0.0) |
+| `contract_version() -> String` | versi kontrak bersama (1.2.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -67,6 +67,53 @@ membaca fd dan meneruskan byte/text) — core tidak menutup fd yang bukan
 miliknya dan tidak melakukan seek. `read_file_fd` berbasis fd langsung
 ditunda ke kontrak berikutnya karena kepemilikan/lifetime fd harus diuji
 di perangkat (lihat keterbatasan jujur di README).
+
+## Implementasi aktual & ekstensi aditif (2026-12-24)
+
+Contract version bersama dinaikkan ke **1.1.0** pada branch ini untuk ekstensi
+rendering core aditif (ADR-0018). Tidak ada method FFI DPI baru pada increment
+ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`. Export JSON
+netral pada ADR-0020 kemudian menaikkan kontrak secara aditif ke **1.2.0**.
+Method `papers_json` dan `network_snapshot_json` baru; seluruh method legacy dan
+envelope-nya tetap dipertahankan.
+
+Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
+tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
+`bibsna-ffi` saat ini adalah:
+
+| API | Catatan |
+|---|---|
+| `FfiEngine::new(rayon_threads: u32)` | constructor aktual, satu argumen |
+| `core_version`, `contract_version`, `rayon_threads`, `sqlite_version` | metadata versi/thread/SQLite |
+| `self_check_json() -> Result<String, FfiError>` | JSON `SelfCheckReport` |
+| `analyze_graph_json(...)` | envelope analisis legacy; signature tidak berubah |
+| `analyze_graph_json_cancellable(..., token: Arc<FfiCancellationToken>)` | analisis dengan cancellation kooperatif |
+| `import_graph_json(...)` | impor graph JSON + warnings |
+| `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
+| `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
+| `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
+| `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
+| `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
+
+Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
+Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output
+lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Kedua method
+baru memakai panic boundary yang sama dengan method FFI lainnya.
+
+`FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
+`is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
+idempotent. Method legacy tetap memakai token segar yang tidak dapat
+dibatalkan oleh pemanggil; varian `*_cancellable` meneruskan token yang sama
+ke seluruh boundary kerja core. Envelope JSON legacy dan varian cancellable
+sama, sehingga konsumen yang belum menggunakan token tidak mengalami breaking
+change.
+
+Records `FfiSelfCheck`, `FfiViewport`, dan `FfiImportReport` pada bagian target
+belum diekspor sebagai record UniFFI v1; hasil aktual melewati JSON string.
+Varian error aktual adalah `Cancelled`, `InvalidInput(String)`, `Internal(String)`,
+dan `Panic`. Async UniFFI dan `read_file_fd` tetap deferred. Perbedaan antara
+target dan implementasi ini didokumentasikan supaya tidak menimbulkan klaim
+konsumsi UI yang salah; konsumsi aktual oleh AGENT-UI tetap milestone M4.
 
 ## Target & verifikasi
 

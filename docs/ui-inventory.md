@@ -1,0 +1,58 @@
+# UI Inventory — Biblionexa (AGENT-UI)
+
+Inventaris layar Biblionexa. Kolom: ID layar | Platform | Nama | Aksi
+utama | Data yang dibutuhkan | Status kontrak | Kondisi
+kosong/memuat/error | Milestone.
+
+## Status Koordinasi (dari Status Board Issue #2, 2026-12-24)
+
+| Item | Nilai | Sumber |
+|---|---|---|
+| Nama brand | **Biblionexa** | ADR-0001 |
+| `applicationId` Android | `io.biblionexa.android` | ADR-0001 |
+| Desktop application ID | `io.biblionexa.desktop` | ADR-0001 |
+| Versi Rust persis | **1.100.1** (disalin ke `windows/rust-toolchain.toml`) | `rust/rust-toolchain.toml` |
+| Tag kontrak | `core-contract-v0.1.0` (terbit) | Status Board |
+| Tag engine siap | `core-ready-v1.0.0` (terbit, kontrak 1.0.0) | Status Board |
+| FFI Android | `bibsna-ffi` UniFFI 0.32.2 (`FfiEngine`, JSON) | `docs/contracts/uniffi-contract.md` |
+
+M4 (live integration) **boleh dimulai** karena `core-ready-v1.0.0`
+sudah terbit. Tidak ada `preview-mock` pada build rilis (UI-HC-10).
+
+## Layar Windows (`windows/`)
+
+| ID | Platform | Nama | Aksi utama | Data yang dibutuhkan | Status kontrak | Kosong / Memuat / Error | Milestone |
+|---|---|---|---|---|---|---|---|
+| W-01 | Windows | Projects | Buka/duplikat/hapus proyek, drop multi-file, OQL quick start | Daftar proyek (`data/projects/*.json`), engine version | Tersedia (`BibSnaEngine::version/contract_version`) | Kosong: ajakan import / Memuat: — / Error: file hilang → "tidak ditemukan" + cari ulang | M2 |
+| W-02 | Windows | Import & Dedup Wizard | File → Pemetaan → Pratinjau → Dedup → Ringkasan; gabung/pisah/tunda + undo | `import_papers`, `deduplicate_papers`, `ImportReport`, `DedupAuditEntry` | Tersedia penuh | Kosong: drop zone / Memuat: progress + Cancel / Error: baris gagal dilaporkan per nomor baris | M2 |
+| W-03 | Windows | OpenAlex OQL Query Builder | Edit OQL, Validate (gratis), Fetch, pratinjau biaya, corpus toggle | `OpenAlexClient::{validate_oql, execute_oql, search_works}` via `bibsna-ingest` (bridge) | Tersedia di `bibsna-ingest`; **tidak** di facade `BibSnaEngine` → handoff `ui-to-core` diminta untuk eksposur facade | Kosong: editor kosong / Memuat: progress per halaman + Cancel / Error: 429/403/5xx ditangani per master §5.7 | M2 |
+| W-04 | Windows | Map Builder & Thesaurus | Mode, unit analisis, counting, NLP EN/ID, thesaurus editor, ambang, bipartit | `build_network`, `term_network`, `relevant_terms`, `NetworkBuildConfig` | Tersedia penuh | Kosong: "bangun peta dulu" / Memuat: job / Error: <10 node diperingatkan | M2 |
+| W-05 | Windows | Canvas (Network/Overlay/Density) | Pan/zoom, hover, pilih, ego 1–3 hop, shortest path, search highlight | `analyze_graph` (`AnalysisBundle`), `viewport_nodes`, `IndexedGraph::{dijkstra,bfs_distances}` via bridge | Tersedia (path/ego via `bibsna-algo` di bridge; facade belum mengekspos → handoff diminta) | Kosong: "belum ada peta" / Memuat: job layout / Error: tidak terhubung → pesan jelas | M2 |
+| W-06 | Windows | Inspector | Layout (VOS/FA2/FR, seed), Leiden, appearance, anonymize, detail node/edge | `AnalyzeOptions`, `AnalysisBundle` (metrics/communities/layout/centralities) | Tersedia penuh | Kosong: kontrol global / Memuat: — / Error: metrik "—" + tombol hitung | M2 |
+| W-07 | Windows | Stats (Bibliometrix & CiteSpace) | KPI, annual growth, top tables, h/g/m, Bradford, Lotka, Callon, Burst, time-slice | `corpus_statistics` (facade) + `bibsna-stats::{callon_themes, detect_bursts, trend_topics}` via bridge | Tersedia (Callon/Burst di luar facade → handoff diminta) | Kosong: "impor data dulu" / Memuat: job / Error: korpus kecil → fit `None` ditampilkan jujur | M2 |
+| W-08 | Windows | Data Table | Sort/filter/search FTS5, klik → fokus canvas | `PaperRecord[]`, `Graph` nodes/edges | Tersedia (FTS5 engine-side; UI menampilkan hasil) | Kosong: tabel kosong / Memuat: — / Error: — | M2 — **implemented** (filter & urut per kolom, tabel virtual, `egui_extras`; FTS5 belum: filter di sisi UI) |
+| W-09 | Windows | Export Dialog | SVG/PDF/PNG 150–600 DPI, VOS JSON/.map/.net/GEXF/GraphML/GML/Pajek/CSV, anonymize | `export_graph`, `render_map` (facade) + `bibsna-render::{SvgOptions,PdfOptions,PngOptions}` via bridge untuk DPI kustom | Tersedia (opsi DPI kustom di luar facade → handoff diminta) | Kosong: — / Memuat: progress / Error: disk penuh → file lama utuh | M2 |
+| W-10 | Windows | Settings | Tema, bahasa EN/ID, thread pool, API key, portable badge, About & Licenses | `EngineConfig`-setara (thread), `self_check` | Tersedia (`self_check`, `estimate_memory`) | Kosong: — / Memuat: — / Error: self-check gagal → daftar check | M2 |
+
+## Layar Android (`app-android/`)
+
+| ID | Platform | Nama | Aksi utama | Data yang dibutuhkan | Status kontrak | Kosong / Memuat / Error | Milestone |
+|---|---|---|---|---|---|---|---|
+| A-01 | Android | Projects | Buka proyek offline, import via SAF (`.json/.map/.net/.ris/.bib/.csv/.gexf`) | `import_graph_json`, `import_papers_summary_json` (FFI) | Tersedia | Kosong: ajakan buka file / Memuat: — / Error: format tak dikenal → pilih manual | M3 |
+| A-02 | Android | OpenAlex | OQL + Validate + Fetch, bangun peta ringkas (cap ≤1000 node) | FFI belum mengekspos OpenAlex → **handoff `ui-to-core`**; M3 memakai `search` via FFI yang tersedia atau menampilkan status jujur | **Belum tersedia di FFI** (handoff terbuka) | Kosong: editor / Memuat: progress / Error: offline → dinonaktifkan + penjelasan | M3 |
+| A-03 | Android | Explore + Viewer Fullscreen | Pinch/pan/rotate, tap node → Bottom Sheet, ego/path, mode Network/Overlay/Density | `analyze_graph_json`, `viewport_nodes_json` (FFI) | Tersedia | Kosong: "buka proyek" / Memuat: job / Error: graf kosong | M3 |
+| A-04 | Android | Stats | KPI, annual growth, top, Callon, cluster list, burst | `corpus_statistics_json` (FFI) | Tersedia (Callon/Burst belum di FFI → handoff) | Kosong: ringkasan kosong / Memuat: — / Error: — | M3 |
+| A-05 | Android | Settings | Tema, EN/ID, thread, API key, anonymize, share/export, About (16 KB Ready) | `self_check_json`, `export_graph_text` (FFI) | Tersedia | Kosong: — / Memuat: — / Error: — | M3 |
+
+## Handoff terbuka (AGENT-UI → AGENT-CORE)
+
+1. `handoff:ui-to-core` — Eksposur facade: OpenAlex fetch/validate,
+   shortest path + ego, Callon/Burst/trends, opsi render DPI kustom.
+   UI memakai crate engine langsung via `bridge.rs` sebagai jembatan
+   sementara; tidak ada algoritma yang ditulis ulang di UI.
+2. `handoff:ui-to-core` — FFI Android: OpenAlex + Callon/Burst +
+   `read_file_fd` (kepemilikan FD SAF) pada kontrak berikutnya.
+
+Status jujur: layar W-01…W-10 dan A-01…A-05 **implemented** pada
+branch ini; **tested/verified** hanya sejauh CI hijau (Run ID di PR);
+uji fisik (Lampiran F master) **belum** dikerjakan (user).

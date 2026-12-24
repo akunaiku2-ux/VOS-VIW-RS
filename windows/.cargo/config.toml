@@ -1,0 +1,4 @@
+# AGENT-UI: tautkan CRT MSVC secara statis agar EXE portable tidak butuh
+# VCRUNTIME/MSVCP terpisah (master §7.6). Diverifikasi di CI (dumpbin /dependents).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

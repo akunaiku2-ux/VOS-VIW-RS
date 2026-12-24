@@ -1086,4 +1086,70 @@ mod tests {
             Some(&AttrValue::Bool(true))
         );
     }
+
+    /// Deterministic robustness sweep (M5 hardening, fuzz-lite): every
+    /// truncation and seeded mutations of valid GML/Pajek/GEXF/GraphML
+    /// samples must return Ok/Err, never panic.
+    #[test]
+    fn importers_survive_truncations_and_mutations() {
+        use bibsna_model::Rng;
+        let limits = lim();
+        let gml = "graph [\n directed 0\n node [ id 1 label \"A\" ]\n node [ id 2 label \"B\" ]\n edge [ source 1 target 2 weight 2.5 ]\n]\n";
+        let pajek = "*Vertices 2\n1 \"A\"\n2 \"B\"\n*Edges\n1 2 1.5\n";
+        let gexf = r#"<?xml version="1.0"?>
+        <gexf xmlns="http://gexf.net/1.2draft"><graph defaultedgetype="directed">
+          <nodes><node id="a" label="Alice"/><node id="b" label="Bob"/></nodes>
+          <edges><edge id="0" source="a" target="b" weight="2"/></edges>
+        </graph></gexf>"#;
+        let graphml = r#"<graphml>
+          <key id="d0" for="node" attr.name="label" attr.type="string"/>
+          <key id="d1" for="edge" attr.name="weight" attr.type="double"/>
+          <graph edgedefault="undirected">
+            <node id="a"><data key="d0">Alice</data></node>
+            <node id="b"><data key="d0">Bob</data></node>
+            <edge source="a" target="b"><data key="d1">4.5</data></edge>
+          </graph></graphml>"#;
+        type ParserFn = fn(&str, &ResourceLimits) -> Result<(Graph, Vec<String>)>;
+        let samples: [(&str, ParserFn); 4] = [
+            (gml, parse_gml),
+            (pajek, parse_pajek_net),
+            (gexf, parse_gexf),
+            (graphml, parse_graphml),
+        ];
+        for (sample, parser) in samples {
+            let chars: Vec<char> = sample.chars().collect();
+            for end in 0..=chars.len() {
+                let prefix: String = chars[..end].iter().collect();
+                let _ = parser(&prefix, &limits);
+            }
+        }
+        let alphabet: Vec<char> = "abc019 \n\t<>\"'=/#[]".chars().collect();
+        let mut rng = Rng::new(0x5eed);
+        for (sample, parser) in samples {
+            for _ in 0..128 {
+                let mut mutated: Vec<char> = sample.chars().collect();
+                let edits = 1 + rng.next_usize(4);
+                for _ in 0..edits {
+                    if mutated.is_empty() {
+                        break;
+                    }
+                    let idx = rng.next_usize(mutated.len());
+                    match rng.next_u64() % 3 {
+                        0 => {
+                            mutated[idx] = alphabet[rng.next_usize(alphabet.len())];
+                        }
+                        1 => {
+                            mutated.remove(idx);
+                        }
+                        _ => {
+                            let ch = alphabet[rng.next_usize(alphabet.len())];
+                            mutated.insert(idx, ch);
+                        }
+                    }
+                }
+                let text: String = mutated.iter().collect();
+                let _ = parser(&text, &limits);
+            }
+        }
+    }
 }

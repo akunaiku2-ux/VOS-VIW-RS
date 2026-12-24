@@ -7,6 +7,8 @@
 
 pub mod engine;
 pub mod error;
+pub mod export;
+pub mod viewport;
 
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
@@ -16,9 +18,13 @@ pub use engine::{
     MIN_SQLITE,
 };
 pub use error::{CoreError, Result};
+pub use export::{
+    network_snapshot_json, paper_to_neutral_json, papers_json, NetworkSnapshot, SnapshotParameters,
+};
+pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.0.0";
+pub const CONTRACT_VERSION: &str = "1.2.0";

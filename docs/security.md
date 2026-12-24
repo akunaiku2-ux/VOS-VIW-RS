@@ -28,7 +28,7 @@
 | Secret leakage | API key hanya di header `Authorization: Bearer`; tidak di URL/cache/log/project export; pesan error menyensor; cache query menyimpan query kanonik tanpa key | grep CI secret scan; unit test cache key |
 | Decompression / alokasi tak terbatas | Batas eksplisit setiap parser (file/record/field/node/edge/pagination/dimensi export), `checked_mul` pada estimasi memori facade | limits tests |
 | Anonymization leakage | `Anonymizer` mengganti semua label; exporter menerima graph yang sudah dianonimkan; test memindaian seluruh output (label, description, atribut, url) untuk label asli | stats/render tests |
-| Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke: parser diberi input cacat acak deterministik tanpa panic | ingest tests |
+| Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke deterministik plus harness cargo-fuzz/libFuzzer coverage-guided pada workspace fuzz independen | ingest tests; `rust/fuzz` melalui job dispatch opt-in |
 | Supply chain | `cargo-deny` menolak GPL/AGPL & crate terlarang (forceatlas2/openssl-sys/iced/gpui/egui/slint); `cargo-audit` di CI; versi eksplisit + `--locked` | CI gates |
 
 ## RUSTSEC-2026-0459 (terverifikasi 2026-12-24)
@@ -60,4 +60,18 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
 - Rasterizer/PDF mandiri memakai font standar — tipografi terbatas.
 - Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
   dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
-- Fuzzing hanya smoke deterministik di CI; fuzzing berkelanjutan di luar cakupan v1.
+- Harness coverage-guided di `rust/fuzz` telah lulus build dan smoke 45 detik
+  untuk ketiga target pada run `51621041221` (`1c311cf`), dengan lockfile
+  fuzz tidak berubah; job hanya berjalan pada dispatch opt-in. Fuzzing
+  berkelanjutan tetap di luar cakupan v1.
+- Benchmark ring 50k dan matrix enam dataset pada ADR-0015 mengukur wall-clock
+  Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
+  relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
+  correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
+  penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
+  `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
+  `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
+  Metrik parser skala besar, memory/CPU/allocation, fixture nyata berskala, dan
+  cakupan §26 lainnya tetap `not-started`. Audit lisensi/atribusi fixture dan
+  dataset real-graph tidak menyetujui atau mengganti dataset; lihat
+  `docs/core-audit/license-and-attribution.md`.

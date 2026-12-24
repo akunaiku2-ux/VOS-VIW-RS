@@ -35,6 +35,8 @@ allow = [
   "Unlicense",
   # webpki-roots (Mozilla root store data) is CDLA-Permissive-2.0.
   "CDLA-Permissive-2.0",
+  # libfuzzer-sys uses the permissive NCSA license in addition to MIT/Apache-2.0.
+  "NCSA",
 ]
 # Anything not listed above is denied by default (GPL/LGPL/AGPL, SSPL,
 # unlicensed crates, ...). No exceptions are granted.

@@ -18,7 +18,10 @@ pub use export::{export_graph, GraphExportFormat};
 pub use kde::{auto_bandwidth, density_grid, kde_density};
 pub use labels::{place_labels, LabelAnchor, LabelRequest, PlacedLabel};
 pub use pdf::{render_pdf, PdfOptions};
-pub use png::{render_png, PngOptions};
+pub use png::{render_png, render_png_with_dpi, PngOptions};
+
+/// Default logical resolution used by [`render_png_with_dpi`].
+pub const DEFAULT_PNG_DPI: f64 = 96.0;
 pub use svg::{render_svg, SvgOptions};
 
 /// Crate version (matches workspace release version).

@@ -2,7 +2,7 @@
 //! network construction, graph analysis, viewport queries, export,
 //! rendering, corpus statistics, and `self_check()`.
 
-use crate::error::Result;
+use crate::error::{CoreError, Result};
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
     vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
@@ -20,8 +20,8 @@ use bibsna_netgen::{
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
-    export_graph, render_pdf, render_png, render_svg, GraphExportFormat, PdfOptions, PngOptions,
-    SvgOptions,
+    export_graph, render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat,
+    PdfOptions, PngOptions, SvgOptions,
 };
 use bibsna_stats::{BradfordResult, LotkaResult, PublicationIndices};
 use serde::{Deserialize, Serialize};
@@ -139,7 +139,7 @@ pub struct AnalysisBundle {
 }
 
 /// Axis-aligned viewport in layout coordinates (inclusive bounds).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ViewportBounds {
     pub min_x: f64,
     pub max_x: f64,
@@ -569,9 +569,62 @@ impl BibSnaEngine {
             .collect()
     }
 
+    /// Build a deterministic flat viewport buffer with stable source mappings.
+    pub fn viewport_query(
+        graph: &Graph,
+        positions: &[(f64, f64)],
+        options: &crate::viewport::ViewportQueryOptions,
+    ) -> Result<crate::viewport::ViewportBuffer> {
+        crate::viewport::query(graph, positions, options)
+    }
+
     /// Export a graph in the requested format.
     pub fn export_graph(&self, graph: &Graph, format: GraphExportFormat) -> Result<String> {
         Ok(export_graph(graph, format)?)
+    }
+
+    /// Export a neutral `papers.json` array.
+    pub fn export_papers_json(&self, papers: &[PaperRecord]) -> Result<String> {
+        crate::export::papers_json(papers)
+    }
+
+    /// Build a neutral snapshot from an analysis result and its options.
+    ///
+    /// `network_parameters` is optional because an existing graph need not
+    /// have been built by `bibsna-netgen`.
+    pub fn network_snapshot(
+        &self,
+        graph: &Graph,
+        bundle: &AnalysisBundle,
+        options: &AnalyzeOptions,
+        network_parameters: Option<&NetworkBuildConfig>,
+    ) -> Result<crate::export::NetworkSnapshot> {
+        let layout = match options.layout {
+            LayoutKind::Vos => "vos",
+            LayoutKind::ForceAtlas2 => "force_atlas2",
+            LayoutKind::FruchtermanReingold => "fruchterman_reingold",
+        };
+        let parameters = crate::export::SnapshotParameters {
+            seed: options.seed,
+            layout: layout.to_string(),
+            resolution: options.resolution,
+            betweenness_exact: options.betweenness_exact,
+            network: network_parameters.cloned(),
+        };
+        crate::export::NetworkSnapshot::from_parts(
+            graph.clone(),
+            &bundle.layout.positions,
+            &bundle.communities.assignment,
+            parameters,
+        )
+    }
+
+    /// Validate and export a neutral `network_snapshot.json` document.
+    pub fn export_network_snapshot_json(
+        &self,
+        snapshot: &crate::export::NetworkSnapshot,
+    ) -> Result<String> {
+        crate::export::network_snapshot_json(snapshot)
     }
 
     /// Render a network map (SVG/PDF/PNG bytes).
@@ -599,6 +652,32 @@ impl BibSnaEngine {
             }
         };
         Ok(bytes)
+    }
+
+    /// Render a map at an explicit DPI. DPI scaling is currently supported
+    /// for PNG; SVG and PDF retain their vector semantics.
+    pub fn render_map_with_dpi(
+        &self,
+        graph: &Graph,
+        positions: &[(f64, f64)],
+        clusters: Option<&[u32]>,
+        weights: Option<&[f64]>,
+        format: MapFormat,
+        dpi: f64,
+    ) -> Result<Vec<u8>> {
+        match format {
+            MapFormat::Png => Ok(render_png_with_dpi(
+                graph,
+                positions,
+                clusters,
+                weights,
+                &PngOptions::default(),
+                dpi,
+            )?),
+            _ => Err(CoreError::InvalidInput(
+                "explicit DPI is supported only for PNG".to_string(),
+            )),
+        }
     }
 
     /// Corpus statistics: h/g/m indices plus best-effort Bradford and
@@ -918,12 +997,81 @@ mod tests {
             .expect("network");
         let ids: Vec<&str> = built.graph.nodes.iter().map(|n| n.id.as_str()).collect();
         assert!(ids.contains(&"Ada"), "{ids:?}");
+        let options = AnalyzeOptions::default();
         let bundle = engine
-            .analyze_graph(&built.graph, &AnalyzeOptions::default(), &token, &None)
+            .analyze_graph(&built.graph, &options, &token, &None)
             .expect("analyze");
         assert_eq!(bundle.layout.positions.len(), built.graph.nodes.len());
         assert_eq!(bundle.pagerank.len(), built.graph.nodes.len());
         assert!((bundle.pagerank.iter().sum::<f64>() - 1.0).abs() < 1e-6);
+        let snapshot = engine
+            .network_snapshot(&built.graph, &bundle, &options, Some(&config))
+            .expect("network snapshot");
+        let snapshot_json = engine
+            .export_network_snapshot_json(&snapshot)
+            .expect("snapshot json");
+        let decoded =
+            crate::export::NetworkSnapshot::from_json(&snapshot_json).expect("snapshot round trip");
+        assert_eq!(decoded.graph.nodes.len(), built.graph.nodes.len());
+        assert_eq!(decoded.node_id_to_cluster_id.len(), built.graph.nodes.len());
+    }
+
+    #[test]
+    fn paper_json_schema_is_stable() {
+        // Pin the paper-list JSON schema (core-api-spec §9.1): every
+        // field is always present; unknown values are null / [] / {}
+        // rather than omitted keys. Analysis/statistics envelopes are
+        // pinned at the FFI layer (their wire format is built there).
+        let bare = PaperRecord::new("bare");
+        let bare_json = serde_json::to_value(&bare).expect("paper json");
+        assert_eq!(bare_json["id"], "bare");
+        assert!(bare_json["doi"].is_null());
+        assert!(bare_json["raw_metadata"].is_null());
+        assert!(!bare_json
+            .as_object()
+            .expect("paper object")
+            .contains_key("raw_references"));
+        assert_eq!(bare_json["authors"], serde_json::json!([]));
+        assert_eq!(bare_json["extra_identifiers"], serde_json::json!({}));
+        for key in [
+            "title",
+            "abstract_text",
+            "publication_year",
+            "publication_date",
+            "document_type",
+            "authors",
+            "affiliations",
+            "corresponding_author",
+            "source",
+            "publisher",
+            "volume",
+            "issue",
+            "pages",
+            "doi",
+            "issn",
+            "isbn",
+            "pmid",
+            "pmcid",
+            "openalex_id",
+            "scopus_eid",
+            "wos_id",
+            "dimensions_id",
+            "lens_id",
+            "extra_identifiers",
+            "author_keywords",
+            "index_keywords",
+            "references",
+            "cited_by_count",
+            "language",
+            "countries",
+            "funding",
+            "url",
+            "source_database",
+            "import_timestamp",
+            "raw_metadata",
+        ] {
+            assert!(bare_json.get(key).is_some(), "missing paper field {key}");
+        }
     }
 
     #[test]

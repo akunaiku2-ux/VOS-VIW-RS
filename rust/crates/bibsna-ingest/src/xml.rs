@@ -458,4 +458,46 @@ mod tests {
         assert!(root.deep_text().contains("a < b"));
         assert!(root.deep_text().contains("AB"));
     }
+
+    /// Deterministic robustness sweep (M5 hardening, fuzz-lite): every
+    /// truncation and seeded mutations of a representative document
+    /// must return Ok/Err, never panic (the XML parser feeds PubMed,
+    /// EndNote, GEXF and GraphML on untrusted files).
+    #[test]
+    fn parser_survives_truncations_and_mutations() {
+        use bibsna_model::Rng;
+        let limits = limits();
+        let sample = r#"<root a="1&amp;2"><child id="x">Fish &amp; Chips</child><empty/><![CDATA[raw <text>]]></root>"#;
+        let chars: Vec<char> = sample.chars().collect();
+        for end in 0..=chars.len() {
+            let prefix: String = chars[..end].iter().collect();
+            let _ = parse_xml_document(&prefix, &limits);
+        }
+        let alphabet: Vec<char> = "<>/=&\"'abz019 ;#[]!".chars().collect();
+        let mut rng = Rng::new(0x5eed);
+        for _ in 0..256 {
+            let mut mutated = chars.clone();
+            let edits = 1 + rng.next_usize(4);
+            for _ in 0..edits {
+                if mutated.is_empty() {
+                    break;
+                }
+                let idx = rng.next_usize(mutated.len());
+                match rng.next_u64() % 3 {
+                    0 => {
+                        mutated[idx] = alphabet[rng.next_usize(alphabet.len())];
+                    }
+                    1 => {
+                        mutated.remove(idx);
+                    }
+                    _ => {
+                        let ch = alphabet[rng.next_usize(alphabet.len())];
+                        mutated.insert(idx, ch);
+                    }
+                }
+            }
+            let text: String = mutated.iter().collect();
+            let _ = parse_xml_document(&text, &limits);
+        }
+    }
 }

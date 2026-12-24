@@ -1,0 +1,18 @@
+{
+  "benchmark": "scale_ring_50k_louvain",
+  "source_commit": "30912e25f32d2935c208900cfd06722307a98d3f",
+  "source_runs": [51622451747, 51622827476],
+  "runner": "ubuntu-latest",
+  "rust_toolchain": "1.100.1",
+  "seed": 42,
+  "resolution": 1.0,
+  "nodes": 50000,
+  "edges": 50000,
+  "communities": 22910,
+  "modularity": 0.541754984,
+  "iterations": 2,
+  "elapsed_secs": 8.898350809,
+  "observed_elapsed_secs": [8.898350809, 6.961186382],
+  "regression_threshold_ratio": 2.0,
+  "notes": "Baseline is the first measured run. The gate is relative to this runner baseline, not an absolute performance SLO."
+}

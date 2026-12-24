@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gexf xmlns="http://www.gexf.net/1.2draft" version="1.2">
+  <graph mode="static" defaultedgeweight="1">
+    <nodes><node id="a" label="a"/><node id="b" label="b"/></nodes>
+    <edges><edge source="a" target="b" weight="1"/></edges>
+  </graph>
+</gexf>

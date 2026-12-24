@@ -1,0 +1,58 @@
+# Cancellation latency matrix — master §26 increment
+
+Status: **verified for one actual CI run**. Angka berikut dibaca dari annotation
+CI job `159583477742` pada run [`51629036032`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51629036032),
+bukan dari estimasi atau durasi job. Job CI inti `159583477366` pada run yang
+sama juga sukses pada commit `5503d67713865023128ccc3bde3f67b61ae3d273`.
+
+## Cakupan dan definisi metrik
+
+Test `scale_cancellation_latency` di `bibsna-algo` memakai ring undirected
+50.000 node/50.000 edge, seed `42`, dan resolution `1.0`. Graph dibangun sekali;
+waktu konstruksi dicatat terpisah. Setiap delay (`1 ms`, `5 ms`, `20 ms`) memiliki
+satu warm-up dan tiga sampel terukur.
+
+Thread canceller mengambil timestamp segera sebelum `CancellationToken::cancel()`.
+`total_secs` mengukur panggilan `louvain` sampai kembali; `cancel_latency_secs`
+mengukur timestamp request cancellation sampai job kembali dengan
+`AlgoError::Cancelled`. Graph construction dan join thread tidak termasuk dalam
+kedua metrik tersebut. Correctness berarti error terstruktur dan token memang
+berada dalam state cancelled; timing tidak diklaim deterministik.
+
+## Reproduksi
+
+```text
+cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale_cancellation_latency --nocapture
+```
+
+Dispatch CI menggunakan input `cancellation=true`; job benchmark Louvain dan
+viewport lama dilewati pada dispatch ini.
+
+## Hasil aktual
+
+Semua nilai dalam detik. `Total min–max` dan `Cancel min–max` mencakup tiga
+sampel terukur; mean dan range dihitung dari sampel yang sama.
+
+| Case | Total min–max | Total mean | Cancel min–max | Cancel mean | Cancel range |
+|---|---|---:|---|---:|---:|
+| `delay_1ms` | 0.107916175–0.111114845 | 0.109366922 | 0.106763464–0.109971973 | 0.108229809 | 0.003208509 |
+| `delay_5ms` | 0.113265421–0.113584927 | 0.113379639 | 0.108046741–0.108463851 | 0.108217733 | 0.000417110 |
+| `delay_20ms` | 0.108882282–0.110306527 | 0.109571503 | 0.088746906–0.090176745 | 0.089388493 | 0.001429839 |
+
+`build_elapsed_secs` pada ketiga ringkasan adalah `0.064456982` s. Completeness
+gate CI lulus dengan **9 samples, 3 cases**. Latency yang teramati dipengaruhi
+batas pemeriksaan token kooperatif dan scheduling runner; satu run tidak cukup
+untuk SLO, interval kepercayaan, atau baseline regresi.
+
+## Yang masih belum diukur
+
+- Cancellation latency untuk import, layout, betweenness, KDE, dan export besar.
+- Peak memory, CPU utilization, allocation count, dan variasi statistik lintas
+  beberapa run/runner.
+- Fixture nyata berskala, import skala besar, dan benchmark export 300–600 DPI.
+  API PNG DPI sudah diimplementasikan dan diuji unit (ADR-0018), tetapi benchmark
+  export DPI dan konsumsi API oleh UI tetap belum diverifikasi; tidak ada method
+  FFI DPI baru.
+
+Log mentah diunggah sebagai artifact `benchmark-cancellation-latency-log`;
+ringkasan juga tersedia sebagai annotation CI agar dapat diaudit melalui API.

@@ -1,0 +1,5 @@
+//! Lapisan state: adapter engine (`bridge`) dan i18n EN/ID.
+
+pub mod bridge;
+pub mod i18n;
+pub mod table;
