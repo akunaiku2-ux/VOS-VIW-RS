@@ -2,10 +2,10 @@
 //! network construction, graph analysis, viewport queries, export,
 //! rendering, corpus statistics, and `self_check()`.
 
-use crate::error::{CoreError, Result};
+use crate::error::Result;
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
-    pagerank, vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params,
+    vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params,
     GraphMetricParams, Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
@@ -15,8 +15,8 @@ use bibsna_model::{
 };
 use bibsna_netgen::{
     bibliographic_coupling, citation_network, coauthorship_network, cocitation_network,
-    cooccurrence_network, BuiltNetwork, CoauthorshipEntity, CocitationAspect, CountingMethod,
-    KeywordField, NetworkBuildConfig, WeightNormalization,
+    cooccurrence_network, BuiltNetwork, CoauthorshipEntity, CocitationAspect, KeywordField,
+    NetworkBuildConfig,
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
