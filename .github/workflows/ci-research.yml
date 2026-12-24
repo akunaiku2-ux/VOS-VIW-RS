@@ -57,6 +57,15 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: TEMP clippy diagnostics (remove before tag)
+        if: always()
+        working-directory: research
+        run: |
+          set +e
+          cargo clippy --workspace --all-targets -- -D warnings > "$RUNNER_TEMP/c.txt" 2>&1
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/c.txt" | grep -E "^error|-->" | head -30 | cut -c1-200 | tr '\n' '|' > "$RUNNER_TEMP/e.txt"
+          echo "::warning::CLIPPY_ERRS $(cat "$RUNNER_TEMP/e.txt")"
+
       - name: Run clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
