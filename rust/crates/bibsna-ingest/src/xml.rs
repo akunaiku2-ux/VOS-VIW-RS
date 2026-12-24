@@ -392,14 +392,14 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
     root.ok_or_else(|| parser.err("empty XML document"))
 }
 
-fn push_text(stack: &mut Vec<XmlNode>, root: &Option<XmlNode>, text: &str) {
+fn push_text(stack: &mut [XmlNode], root: &Option<XmlNode>, text: &str) {
     let _ = root;
     if let Some(top) = stack.last_mut() {
         top.text.push_str(text);
     }
 }
 
-fn attach(stack: &mut Vec<XmlNode>, root: &mut Option<XmlNode>, node: XmlNode) {
+fn attach(stack: &mut [XmlNode], root: &mut Option<XmlNode>, node: XmlNode) {
     if let Some(parent) = stack.last_mut() {
         parent.children.push(node);
     } else {

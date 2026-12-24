@@ -298,7 +298,7 @@ fn tokenize_gml(content: &str) -> Result<Vec<GmlToken>> {
                 tokens.push(GmlToken::Str(s));
             }
             '#' => {
-                while let Some(ch) = chars.next() {
+                for ch in chars.by_ref() {
                     if ch == '\n' {
                         break;
                     }
@@ -505,10 +505,10 @@ pub fn parse_pajek_net(content: &str, limits: &ResourceLimits) -> Result<(Graph,
                 let rest = parts.next().unwrap_or("").trim();
                 let mut label = id.to_string();
                 let mut xs: Vec<f64> = Vec::new();
-                if rest.starts_with('"') {
-                    if let Some(end) = rest[1..].find('"') {
-                        label = rest[1..1 + end].to_string();
-                        for tok in rest[1 + end + 1..].split_whitespace() {
+                if let Some(inner) = rest.strip_prefix('"') {
+                    if let Some(end) = inner.find('"') {
+                        label = inner[..end].to_string();
+                        for tok in inner[end + 1..].split_whitespace() {
                             if let Ok(n) = tok.parse::<f64>() {
                                 xs.push(n);
                             }
