@@ -210,7 +210,10 @@ fn render_png_impl(
         ));
     }
     let (width, height) = match dpi {
-        Some(dpi) => (scaled_dimension(options.width, dpi)?, scaled_dimension(options.height, dpi)?),
+        Some(dpi) => (
+            scaled_dimension(options.width, dpi)?,
+            scaled_dimension(options.height, dpi)?,
+        ),
         None => (options.width, options.height),
     };
     let pixel_count = (width as usize)
@@ -398,8 +401,14 @@ mod tests {
             .position(|window| window == b"pHYs")
             .expect("pHYs chunk");
         let data = &bytes[phys + 4..phys + 13];
-        assert_eq!(u32::from_be_bytes(data[0..4].try_into().expect("x ppm")), 11_811);
-        assert_eq!(u32::from_be_bytes(data[4..8].try_into().expect("y ppm")), 11_811);
+        assert_eq!(
+            u32::from_be_bytes(data[0..4].try_into().expect("x ppm")),
+            11_811
+        );
+        assert_eq!(
+            u32::from_be_bytes(data[4..8].try_into().expect("y ppm")),
+            11_811
+        );
         assert_eq!(data[8], 1);
 
         let legacy = render_png(&g, &pos, None, None, &opts).expect("legacy");
