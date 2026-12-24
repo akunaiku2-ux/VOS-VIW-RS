@@ -22,7 +22,10 @@ fn validate_outcome(outcome: &ImportOutcome) {
     assert_eq!(outcome.report.records_valid, RECORD_COUNT);
     assert_eq!(outcome.report.records_rejected, 0);
     assert_eq!(
-        outcome.papers.first().and_then(|paper| paper.doi.as_deref()),
+        outcome
+            .papers
+            .first()
+            .and_then(|paper| paper.doi.as_deref()),
         Some("10.1000/benchmark-0")
     );
     let expected_last = format!("10.1000/benchmark-{}", RECORD_COUNT - 1);
