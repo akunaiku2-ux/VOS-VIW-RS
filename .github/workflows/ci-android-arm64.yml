@@ -151,35 +151,48 @@ jobs:
 
       - name: Verify APK native libraries are arm64-v8a and 16 KB aligned
         run: |
+          set -u
           apk=$(find app-android/app/build/outputs/apk/release -name '*.apk' | head -n1)
           echo "APK: $apk"
+          test -n "$apk"
           rm -rf apkcheck && mkdir apkcheck
           unzip -q "$apk" 'lib/*' -d apkcheck || true
           if [ -d apkcheck/lib ]; then
             other=$(find apkcheck/lib -mindepth 1 -maxdepth 1 ! -name arm64-v8a || true)
             if [ -n "$other" ]; then echo "Non arm64 ABI packaged:"; echo "$other"; exit 1; fi
           fi
-          # 16 KB gate untuk SEMUA .so di APK (termasuk libjnidispatch dari JNA).
           readelf_bin="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          bad=0
-          for so in apkcheck/lib/arm64-v8a/*.so; do
-            "$readelf_bin" -lW "$so" > "$so.load.txt"
-            python3 - "$so" "$so.load.txt" <<'PY' || bad=1
+          test -x "$readelf_bin" || { echo "::error title=16KB-gate::llvm-readelf not found at $readelf_bin"; exit 1; }
+          mkdir -p elfcheck
+          found=0; bad=0
+          for so in $(find apkcheck/lib/arm64-v8a -name '*.so' 2>/dev/null); do
+            found=$((found + 1))
+            name=$(basename "$so")
+            "$readelf_bin" -lW "$so" > "elfcheck/$name.load.txt"
+            result=$(python3 - "$name" "elfcheck/$name.load.txt" <<'PY'
           import sys
-          so, path = sys.argv[1], sys.argv[2]
+          name, path = sys.argv[1], sys.argv[2]
           aligns = []
           for line in open(path):
               parts = line.split()
               if parts and parts[0] == "LOAD":
                   aligns.append(int(parts[-1], 0))
           if not aligns:
-              print(f"NO LOAD segments: {so}"); sys.exit(1)
-          low = [hex(a) for a in aligns if a < 0x4000]
-          if low:
-              print(f"UNALIGNED {so}: {low}"); sys.exit(1)
-          print(f"16 KB OK: {so} {[hex(a) for a in aligns]}")
+              print(f"FAIL {name}: no LOAD segments")
+          elif any(a < 0x4000 for a in aligns):
+              print(f"FAIL {name}: LOAD alignments {[hex(a) for a in aligns]}")
+          else:
+              print(f"OK {name}: LOAD alignments {[hex(a) for a in aligns]}")
           PY
+          )
+            echo "$result"
+            case "$result" in
+              FAIL*) echo "::error title=16KB-gate::$result"; bad=$((bad + 1)) ;;
+              *) echo "::notice title=16KB-gate::$result" ;;
+            esac
           done
+          echo "checked=$found failed=$bad"
+          if [ "$found" -eq 0 ]; then echo "::error title=16KB-gate::no arm64 .so found in APK"; exit 1; fi
           test "$bad" -eq 0
 
       - uses: actions/upload-artifact@v4
