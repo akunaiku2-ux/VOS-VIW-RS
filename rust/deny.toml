@@ -1,14 +1,22 @@
 # cargo-deny policy (CORE-HC-03): permissive only, copyleft denied.
+# Written for the cargo-deny >= 0.19 schema (current releases install via
+# taiki-e/install-action): in that schema the old [licenses] fields
+# `unlicensed`, `copyleft`, `default` and the table-form `deny` list were
+# removed (every license not in `allow` is denied by default), and the
+# [advisories] `vulnerability` field was removed (all vulnerabilities fail
+# by default) while `unmaintained`/`unsound` became scope selectors
+# ("all" / "workspace" / "transitive" / "none").
+
 [advisories]
+# Yanked crate versions in the lockfile fail the check.
 yanked = "deny"
-vulnerability = "deny"
-unmaintained = "warn"
-unsound = "warn"
+# Unmaintained/unsound advisories fail only for direct workspace
+# dependencies ("workspace" scope); transitive ones surface as warnings.
+unmaintained = "workspace"
+unsound = "workspace"
 
 [licenses]
-unlicensed = "deny"
-copyleft = "deny"
-default = "deny"
+unused-allowed-license = "allow"
 confidence-threshold = 0.8
 allow = [
   "MIT",
@@ -26,14 +34,8 @@ allow = [
   "BSL-1.0",
   "Unlicense",
 ]
-deny = [
-  { name = "AGPL-3.0", copyleft = "deny" },
-  { name = "AGPL-1.0", copyleft = "deny" },
-  { name = "GPL-2.0", copyleft = "deny" },
-  { name = "GPL-3.0", copyleft = "deny" },
-  { name = "LGPL-2.1", copyleft = "deny" },
-  { name = "LGPL-3.0", copyleft = "deny" },
-]
+# Anything not listed above is denied by default (GPL/LGPL/AGPL, SSPL,
+# unlicensed crates, ...). No exceptions are granted.
 
 [bans]
 multiple-versions = "warn"
@@ -43,4 +45,5 @@ highlight = "all"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+unused-allowed-source = "allow"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
