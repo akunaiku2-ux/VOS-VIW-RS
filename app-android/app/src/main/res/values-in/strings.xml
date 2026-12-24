@@ -33,4 +33,23 @@
     <string name="import_encoding_error">Berkas bukan UTF-8 yang valid. Impor dihentikan tanpa perubahan.</string>
     <string name="import_failed">Impor gagal: %1$s</string>
     <string name="import_summary">Makalah: %1$d · baris dibaca: %2$d · valid: %3$d · ditolak: %4$d · dengan peringatan: %5$d</string>
+    <string name="stats_title">Statistik</string>
+    <string name="stats_empty">Impor makalah dulu di tab Import.</string>
+    <string name="stats_loading">Memuat statistik…</string>
+    <string name="stats_failed">Statistik tidak tersedia: %1$s</string>
+    <string name="stats_documents">Dokumen</string>
+    <string name="stats_authors">Penulis</string>
+    <string name="stats_sources">Sumber</string>
+    <string name="stats_years">Tahun</string>
+    <string name="stats_citations">Total sitasi</string>
+    <string name="stats_cpd">Sitasi per dokumen</string>
+    <string name="stats_years_active">Tahun aktif</string>
+    <string name="stats_bradford">Zona Bradford</string>
+    <string name="stats_core">Sumber inti (zona 1): %1$d</string>
+    <string name="stats_multiplier">Pengganda Bradford: %1$s</string>
+    <string name="stats_zone_row">Zona %1$d: %2$d sumber · %3$d artikel · kumulatif %4$d</string>
+    <string name="stats_lotka">Lotka</string>
+    <string name="stats_lotka_exponent">Eksponen Lotka n: %1$s</string>
+    <string name="stats_not_enough">Data belum cukup untuk analisis ini.</string>
+    <string name="stats_need_zones">Pengganda membutuhkan minimal 2 zona.</string>
 </resources>

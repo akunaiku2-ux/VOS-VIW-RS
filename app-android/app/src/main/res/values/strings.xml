@@ -33,4 +33,23 @@
     <string name="import_encoding_error">The file is not valid UTF-8. Import stopped without changes.</string>
     <string name="import_failed">Import failed: %1$s</string>
     <string name="import_summary">Papers: %1$d · rows read: %2$d · valid: %3$d · rejected: %4$d · with warnings: %5$d</string>
+    <string name="stats_title">Stats</string>
+    <string name="stats_empty">Import papers first on the Import tab.</string>
+    <string name="stats_loading">Loading statistics…</string>
+    <string name="stats_failed">Statistics unavailable: %1$s</string>
+    <string name="stats_documents">Documents</string>
+    <string name="stats_authors">Authors</string>
+    <string name="stats_sources">Sources</string>
+    <string name="stats_years">Years</string>
+    <string name="stats_citations">Total citations</string>
+    <string name="stats_cpd">Citations per document</string>
+    <string name="stats_years_active">Years active</string>
+    <string name="stats_bradford">Bradford zones</string>
+    <string name="stats_core">Core sources (zone 1): %1$d</string>
+    <string name="stats_multiplier">Bradford multiplier: %1$s</string>
+    <string name="stats_zone_row">Zone %1$d: %2$d sources · %3$d articles · cumulative %4$d</string>
+    <string name="stats_lotka">Lotka</string>
+    <string name="stats_lotka_exponent">Lotka exponent n: %1$s</string>
+    <string name="stats_not_enough">Not enough data for this analysis.</string>
+    <string name="stats_need_zones">Multiplier needs at least 2 zones.</string>
 </resources>

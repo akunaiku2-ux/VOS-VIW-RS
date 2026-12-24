@@ -121,7 +121,7 @@ private fun parseSummary(json: String): ImportSummary {
  * Penyimpanan proyek dan pemetaan kolom belum ada di layar ini.
  */
 @Composable
-internal fun ImportScreen() {
+internal fun ImportScreen(onImported: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var fileName by remember { mutableStateOf<String?>(null) }
@@ -219,7 +219,10 @@ internal fun ImportScreen() {
                         }
                         activeToken = null
                         phase = result.fold(
-                            onSuccess = { ImportPhase.Done(parseSummary(it)) },
+                            onSuccess = { json ->
+                                onImported(JSONObject(json).getJSONArray("papers").toString())
+                                ImportPhase.Done(parseSummary(json))
+                            },
                             onFailure = { e ->
                                 if (e is FfiException.Cancelled) {
                                     ImportPhase.Cancelled

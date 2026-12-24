@@ -41,6 +41,9 @@ private val TABS = listOf(
 /** Indeks tab Import di [TABS]. */
 private const val IMPORT_TAB = 1
 
+/** Indeks tab Stats di [TABS]. */
+private const val STATS_TAB = 3
+
 /** Indeks tab Settings di [TABS]. */
 private const val SETTINGS_TAB = 4
 
@@ -66,6 +69,8 @@ private fun BiblionexaTheme(content: @Composable () -> Unit) {
 @Composable
 private fun AppShell() {
     var selected by remember { mutableIntStateOf(0) }
+    /** Makalah hasil impor (JSON array); dibagikan ke layar Stats. */
+    var papersJson by remember { mutableStateOf<String?>(null) }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -88,7 +93,8 @@ private fun AppShell() {
             contentAlignment = Alignment.Center,
         ) {
             when (selected) {
-                IMPORT_TAB -> ImportScreen()
+                IMPORT_TAB -> ImportScreen(onImported = { papersJson = it })
+                STATS_TAB -> StatsScreen(papersJson)
                 SETTINGS_TAB -> SettingsScreen()
                 else -> EngineStatus()
             }
