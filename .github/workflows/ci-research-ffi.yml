@@ -23,10 +23,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
-      - uses: android-actions/setup-android@v3
+      # Deviation (see docs/research-audit.md §3): android-actions/setup-android@v3
+      # failed in this runner; nttld/setup-ndk@v1 (same pattern as ci-ffi-check)
+      # installs NDK r27c, which is exactly ndk;27.2.12479018.
+      - name: Install Android NDK r27c (27.2.12479018)
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: true
       - run: |
-          sdkmanager "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${{ steps.setup-ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master
         with: { toolchain: "1.100.1", targets: aarch64-linux-android }
       - uses: Swatinem/rust-cache@v2
