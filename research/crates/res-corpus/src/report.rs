@@ -35,13 +35,19 @@ impl Report {
     /// Validate invariants: non-empty title and headings, at least one section.
     pub fn validate(&self) -> ModelResult<()> {
         if self.title.trim().is_empty() {
-            return Err(ModelError::InvalidInput("report title must not be empty".into()));
+            return Err(ModelError::InvalidInput(
+                "report title must not be empty".into(),
+            ));
         }
         if self.sections.is_empty() {
-            return Err(ModelError::InvalidInput("report needs at least one section".into()));
+            return Err(ModelError::InvalidInput(
+                "report needs at least one section".into(),
+            ));
         }
         if self.sections.iter().any(|s| s.heading.trim().is_empty()) {
-            return Err(ModelError::InvalidInput("section heading must not be empty".into()));
+            return Err(ModelError::InvalidInput(
+                "section heading must not be empty".into(),
+            ));
         }
         Ok(())
     }
@@ -107,7 +113,10 @@ svg{max-width:100%;height:auto}</style>\n</head>\n<body>\n",
         out.push_str(&format!("<p>Generated (UTC): {}</p>\n", html_escape(ts)));
     }
     for section in &report.sections {
-        out.push_str(&format!("<section>\n<h2>{}</h2>\n", html_escape(&section.heading)));
+        out.push_str(&format!(
+            "<section>\n<h2>{}</h2>\n",
+            html_escape(&section.heading)
+        ));
         if !section.rows.is_empty() {
             out.push_str("<table>\n<tr><th>Item</th><th>Value</th></tr>\n");
             for (k, v) in &section.rows {
