@@ -42,7 +42,7 @@ sudah terbit. Tidak ada `preview-mock` pada build rilis (UI-HC-10).
 | A-02 | Android | OpenAlex | OQL + Validate + Fetch, bangun peta ringkas (cap ≤1000 node) | FFI belum mengekspos OpenAlex → **handoff `ui-to-core`**; M3 memakai `search` via FFI yang tersedia atau menampilkan status jujur | **Belum tersedia di FFI** (handoff terbuka) | Kosong: editor / Memuat: progress / Error: offline → dinonaktifkan + penjelasan | M3 |
 | A-03 | Android | Explore + Viewer Fullscreen | Pinch/pan/rotate, tap node → Bottom Sheet, ego/path, mode Network/Overlay/Density | `analyze_graph_json`, `viewport_nodes_json` (FFI) | Tersedia | Kosong: "buka proyek" / Memuat: job / Error: graf kosong | M3 |
 | A-04 | Android | Stats | KPI, annual growth, top, Callon, cluster list, burst | `corpus_statistics_json` (FFI) | Tersedia (Callon/Burst belum di FFI → handoff) | Kosong: ringkasan kosong / Memuat: — / Error: — | M3 |
-| A-05 | Android | Settings | Tema, EN/ID, thread, API key, anonymize, share/export, About (16 KB Ready) | `self_check_json`, `export_graph_text` (FFI) | Tersedia | Kosong: — / Memuat: — / Error: — | M3 |
+| A-05 | Android | Settings | Tema, EN/ID, thread, API key, anonymize, share/export, About (16 KB Ready) | `self_check_json`, `export_graph_text` (FFI) | Tersedia | Kosong: — / Memuat: — / Error: — | M3 — sebagian: versi engine, hasil self-check, Tentang tampil; tema/bahasa/thread/API key/anonymize/export belum |
 
 ## Handoff terbuka (AGENT-UI → AGENT-CORE)
 

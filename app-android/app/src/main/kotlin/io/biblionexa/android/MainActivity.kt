@@ -38,6 +38,9 @@ private val TABS = listOf(
     R.string.nav_settings,
 )
 
+/** Indeks tab Settings di [TABS]. */
+private const val SETTINGS_TAB = 4
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +84,11 @@ private fun AppShell() {
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            EngineStatus()
+            if (selected == SETTINGS_TAB) {
+                SettingsScreen()
+            } else {
+                EngineStatus()
+            }
         }
     }
 }

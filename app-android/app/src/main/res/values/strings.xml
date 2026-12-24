@@ -11,4 +11,14 @@
     <string name="engine_selfcheck_ok">Self-check: passed</string>
     <string name="engine_selfcheck_failed">Self-check failed: %1$s</string>
     <string name="engine_failed">Engine unavailable: %1$s</string>
+    <string name="settings_loading">Loading settings…</string>
+    <string name="settings_failed">Settings unavailable: %1$s</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_engine_heading">Engine</string>
+    <string name="settings_selfcheck_heading">Self-check</string>
+    <string name="settings_selfcheck_some_failed">Self-check: one or more checks failed</string>
+    <string name="settings_check_pass">passed</string>
+    <string name="settings_check_fail">failed</string>
+    <string name="settings_about_heading">About</string>
+    <string name="settings_about_text">Biblionexa — offline bibliometric analysis. Licensed under Apache-2.0.</string>
 </resources>

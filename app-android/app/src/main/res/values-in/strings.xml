@@ -11,4 +11,14 @@
     <string name="engine_selfcheck_ok">Self-check: lulus</string>
     <string name="engine_selfcheck_failed">Self-check gagal: %1$s</string>
     <string name="engine_failed">Engine tidak tersedia: %1$s</string>
+    <string name="settings_loading">Memuat pengaturan…</string>
+    <string name="settings_failed">Pengaturan tidak tersedia: %1$s</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_engine_heading">Mesin</string>
+    <string name="settings_selfcheck_heading">Pemeriksaan mandiri</string>
+    <string name="settings_selfcheck_some_failed">Pemeriksaan mandiri: ada pemeriksaan yang gagal</string>
+    <string name="settings_check_pass">lulus</string>
+    <string name="settings_check_fail">gagal</string>
+    <string name="settings_about_heading">Tentang</string>
+    <string name="settings_about_text">Biblionexa — analisis bibliometrik offline. Berlisensi Apache-2.0.</string>
 </resources>
