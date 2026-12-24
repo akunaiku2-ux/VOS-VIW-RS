@@ -125,7 +125,7 @@ jobs:
       - name: Surface errors as annotations (readable via API)
         if: always()
         run: |
-          for f in windows/*.log; do
+          for f in *.log; do
             [ -f "$f" ] || continue
             echo "== $f"
             grep -E "^(error|warning: unused|thread '|fatal|Diff in)|error\[|panicked|^\+|^-" "$f" | head -80 | while IFS= read -r line; do
