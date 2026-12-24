@@ -13,9 +13,9 @@ pub mod viewport;
 pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
-    GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind, MapFormat, MemoryEstimate,
-    MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport, ViewportBounds,
-    MIN_SQLITE,
+    EgoEdge, EgoNetwork, EgoNode, GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind,
+    MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport,
+    ShortestPath, ViewportBounds, MIN_SQLITE,
 };
 pub use error::{CoreError, Result};
 pub use export::{

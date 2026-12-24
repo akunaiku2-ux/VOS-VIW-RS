@@ -6,7 +6,7 @@ use crate::error::{CoreError, Result};
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
     vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
-    Layout, LayoutParams, VosParams,
+    IndexedGraph, Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{DedupAuditEntry, DedupConfig, ImportReport};
 use bibsna_model::{
@@ -102,6 +102,62 @@ pub struct DedupOutcome {
 pub struct GraphImportOutcome {
     pub graph: Graph,
     pub warnings: Vec<String>,
+}
+
+/// Node and edge membership in an ego network, using graph insertion order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoNetwork {
+    /// Hop distance from the seed; the seed has hop zero.
+    pub nodes: Vec<EgoNode>,
+    pub edges: Vec<EgoEdge>,
+    pub directed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoNode {
+    pub index: usize,
+    pub id: String,
+    pub label: String,
+    pub hops: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EgoEdge {
+    pub source: usize,
+    pub target: usize,
+}
+
+/// A shortest path between two node IDs. A disconnected destination is a
+/// successful query with `reachable=false`, not an algorithmic failure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShortestPath {
+    pub source: String,
+    pub target: String,
+    pub reachable: bool,
+    pub weighted: bool,
+    pub distance: Option<f64>,
+    pub hops: Option<usize>,
+    /// Node indices in traversal order, including both endpoints.
+    pub path: Vec<usize>,
+    pub node_ids: Vec<String>,
+}
+
+fn reconstruct_shortest_path(
+    source: usize,
+    target: usize,
+    predecessors: &[Option<usize>],
+) -> Option<Vec<usize>> {
+    let mut path = vec![target];
+    let mut current = target;
+    while current != source {
+        current = predecessors.get(current).copied().flatten()?;
+        path.push(current);
+        if path.len() > predecessors.len() + 1 {
+            return None;
+        }
+    }
+    path.reverse();
+    Some(path)
 }
 
 /// Options for [`BibSnaEngine::analyze_graph`].
@@ -552,6 +608,146 @@ impl BibSnaEngine {
         })
     }
 
+    /// Breadth-first ego network within `max_hops` edges of `seed_id`.
+    ///
+    /// Directed graphs follow outgoing edges; undirected graphs follow both
+    /// directions. The result always includes the seed and is an induced
+    /// subgraph: original edges are retained when both endpoints are selected.
+    /// Progress reports visited nodes; cancellation is checked between nodes.
+    pub fn ego_network(
+        graph: &Graph,
+        seed_id: &str,
+        max_hops: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<EgoNetwork> {
+        let idx = IndexedGraph::build(graph)?;
+        let source = IndexedGraph::index_of(graph, seed_id).ok_or_else(|| {
+            CoreError::InvalidInput(format!("unknown seed node: {seed_id}"))
+        })?;
+        let adjacency = if idx.directed {
+            &idx.out_adj
+        } else {
+            &idx.und_adj
+        };
+        let distances = IndexedGraph::bfs_tree_cancellable(
+            adjacency,
+            source,
+            Some(max_hops),
+            token,
+            progress,
+        )?
+        .0;
+        let mut selected = vec![false; idx.n];
+        for (index, distance) in distances.iter().enumerate() {
+            if let Some(hops) = distance {
+                if *hops <= max_hops {
+                    selected[index] = true;
+                }
+            }
+        }
+        token.check()?;
+        let nodes = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| selected[*index])
+            .map(|(index, node)| EgoNode {
+                index,
+                id: node.id.clone(),
+                label: node.label.clone(),
+                hops: distances[index].unwrap_or(0),
+            })
+            .collect();
+        let mut edges = Vec::new();
+        for &(source, target, _) in &idx.edges {
+            if selected[source] && selected[target] {
+                edges.push(EgoEdge { source, target });
+            }
+        }
+        Ok(EgoNetwork {
+            nodes,
+            edges,
+            directed: idx.directed,
+        })
+    }
+
+    /// Shortest path using unweighted hops (`weighted=false`) or edge costs
+    /// (`weighted=true`). Directed graphs follow outgoing edges; undirected
+    /// graphs follow both directions. Weighted traversal rejects negative edges.
+    pub fn shortest_path(
+        graph: &Graph,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<ShortestPath> {
+        let idx = IndexedGraph::build(graph)?;
+        let source = IndexedGraph::index_of(graph, source_id).ok_or_else(|| {
+            CoreError::InvalidInput(format!("unknown source node: {source_id}"))
+        })?;
+        let target = IndexedGraph::index_of(graph, target_id).ok_or_else(|| {
+            CoreError::InvalidInput(format!("unknown target node: {target_id}"))
+        })?;
+        let adjacency = if idx.directed {
+            &idx.out_adj
+        } else {
+            &idx.und_adj
+        };
+        let (distance, hops, path) = if weighted {
+            if idx.edges.iter().any(|&(_, _, weight)| weight < 0.0) {
+                return Err(CoreError::InvalidInput(
+                    "weighted shortest path requires non-negative weights".to_string(),
+                ));
+            }
+            let (distances, predecessors) =
+                IndexedGraph::dijkstra_cancellable(adjacency, source, token, progress)?;
+            let distance = distances[target];
+            let path = if distance.is_some() {
+                reconstruct_shortest_path(source, target, &predecessors).ok_or_else(|| {
+                    CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(
+                        "invalid shortest-path predecessor chain".to_string(),
+                    ))
+                })?
+            } else {
+                Vec::new()
+            };
+            let hops = distance.map(|_| path.len().saturating_sub(1));
+            (distance, hops, path)
+        } else {
+            let (distances, predecessors) =
+                IndexedGraph::bfs_tree_cancellable(adjacency, source, None, token, progress)?;
+            let hops = distances[target];
+            let path = if hops.is_some() {
+                reconstruct_shortest_path(source, target, &predecessors).ok_or_else(|| {
+                    CoreError::Algo(bibsna_algo::AlgoError::InvalidGraph(
+                        "invalid shortest-path predecessor chain".to_string(),
+                    ))
+                })?
+            } else {
+                Vec::new()
+            };
+            (hops.map(|value| value as f64), hops, path)
+        };
+        token.check()?;
+        let reachable = distance.is_some();
+        let node_ids = path
+            .iter()
+            .map(|&index| graph.nodes[index].id.clone())
+            .collect();
+        Ok(ShortestPath {
+            source: graph.nodes[source].id.clone(),
+            target: graph.nodes[target].id.clone(),
+            reachable,
+            weighted,
+            distance,
+            hops,
+            path,
+            node_ids,
+        })
+    }
+
     /// Indices (in graph order) of nodes inside `bounds`.
     pub fn viewport_nodes(positions: &[(f64, f64)], bounds: &ViewportBounds) -> Vec<usize> {
         positions
@@ -925,6 +1121,24 @@ mod tests {
         p
     }
 
+    fn path_test_graph() -> Graph {
+        let mut builder = GraphBuilder::new(false);
+        for id in ["a", "b", "c", "d", "isolated"] {
+            builder.add_node(id, id);
+        }
+        for (source, target, weight) in [
+            ("a", "b", 5.0),
+            ("a", "c", 1.0),
+            ("c", "b", 1.0),
+            ("c", "d", 1.0),
+        ] {
+            builder
+                .add_edge(GraphEdge::new(source, target, weight))
+                .expect("valid test edge");
+        }
+        builder.build()
+    }
+
     #[test]
     fn self_check_passes() {
         let engine = BibSnaEngine::new();
@@ -1072,6 +1286,77 @@ mod tests {
         ] {
             assert!(bare_json.get(key).is_some(), "missing paper field {key}");
         }
+    }
+
+    #[test]
+    fn ego_network_and_shortest_path_are_deterministic() {
+        let engine = BibSnaEngine::new();
+        let graph = path_test_graph();
+        let token = CancellationToken::new();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bibsna_model::ProgressEvent>::new()));
+        let sink = std::sync::Arc::clone(&events);
+        let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
+            if let Ok(mut events) = sink.lock() {
+                events.push(event);
+            }
+        }));
+        let ego = engine
+            .ego_network(&graph, "a", 1, &token, &progress)
+            .expect("ego network");
+        assert_eq!(
+            ego.nodes.iter().map(|node| node.id.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b", "c"]
+        );
+        assert_eq!(ego.edges.len(), 3, "induced edges include c-b");
+        assert!(!events.lock().expect("progress lock").is_empty());
+
+        let unweighted = engine
+            .shortest_path(&graph, "a", "d", false, &token, &None)
+            .expect("unweighted path");
+        assert!(unweighted.reachable);
+        assert_eq!(unweighted.node_ids, vec!["a", "c", "d"]);
+        assert_eq!(unweighted.hops, Some(2));
+        assert_eq!(unweighted.distance, Some(2.0));
+
+        let weighted = engine
+            .shortest_path(&graph, "a", "b", true, &token, &None)
+            .expect("weighted path");
+        assert_eq!(weighted.node_ids, vec!["a", "c", "b"]);
+        assert_eq!(weighted.distance, Some(2.0));
+        assert_eq!(weighted.hops, Some(2));
+
+        let disconnected = engine
+            .shortest_path(&graph, "a", "isolated", false, &token, &None)
+            .expect("disconnected query is not an error");
+        assert!(!disconnected.reachable);
+        assert!(disconnected.path.is_empty());
+        assert_eq!(disconnected.distance, None);
+
+        let mut directed_builder = GraphBuilder::new(true);
+        for id in ["a", "b"] {
+            directed_builder.add_node(id, id);
+        }
+        directed_builder
+            .add_edge(GraphEdge::new("a", "b", 1.0))
+            .expect("directed edge");
+        let directed = directed_builder.build();
+        let reverse = engine
+            .shortest_path(&directed, "b", "a", false, &token, &None)
+            .expect("directed disconnected query");
+        assert!(!reverse.reachable);
+        let directed_ego = engine
+            .ego_network(&directed, "b", 3, &token, &None)
+            .expect("directed ego");
+        assert_eq!(directed_ego.nodes.len(), 1);
+
+        token.cancel();
+        let cancelled = engine
+            .ego_network(&graph, "a", 1, &token, &None)
+            .expect_err("pre-cancelled traversal");
+        assert!(matches!(
+            cancelled,
+            CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
+        ));
     }
 
     #[test]

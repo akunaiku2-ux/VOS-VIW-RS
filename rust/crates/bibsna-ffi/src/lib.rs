@@ -235,6 +235,37 @@ fn analyze_graph_json_impl(
     to_json(&doc)
 }
 
+fn ego_network_json_impl(
+    graph_json: &str,
+    seed_id: &str,
+    max_hops: u32,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .ego_network(&graph, seed_id, max_hops as usize, token, &None)
+        .map_err(map_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
+fn shortest_path_json_impl(
+    graph_json: &str,
+    source_id: &str,
+    target_id: &str,
+    weighted: bool,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let result = BibSnaEngine::new()
+        .shortest_path(&graph, source_id, target_id, weighted, token, &None)
+        .map_err(map_core_error)?;
+    check_cancellation(token)?;
+    to_json(&result)
+}
+
 fn import_papers_summary_json_impl(
     content: &str,
     format: &str,
@@ -339,6 +370,74 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
+    }
+
+    /// Return an induced ego network within `max_hops` of `seed_id` as JSON.
+    /// Directed graphs follow outgoing edges; undirected graphs follow both
+    /// directions. Use `ego_network_json_cancellable` for cooperative cancellation.
+    pub fn ego_network_json(
+        &self,
+        graph_json: &str,
+        seed_id: &str,
+        max_hops: u32,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new())
+        })
+    }
+
+    /// Cancellable variant of `ego_network_json` with the same JSON envelope.
+    /// Core callers can additionally supply a `ProgressCallback`; this
+    /// synchronous UniFFI boundary intentionally has no retained UI listener.
+    pub fn ego_network_json_cancellable(
+        &self,
+        graph_json: &str,
+        seed_id: &str,
+        max_hops: u32,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &token.token))
+    }
+
+    /// Return a shortest path as JSON. `weighted=false` uses BFS hops and
+    /// `weighted=true` uses non-negative edge costs with Dijkstra. A
+    /// disconnected target returns `reachable=false` and an empty path.
+    pub fn shortest_path_json(
+        &self,
+        graph_json: &str,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            shortest_path_json_impl(
+                graph_json,
+                source_id,
+                target_id,
+                weighted,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `shortest_path_json` with the same JSON envelope.
+    pub fn shortest_path_json_cancellable(
+        &self,
+        graph_json: &str,
+        source_id: &str,
+        target_id: &str,
+        weighted: bool,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            shortest_path_json_impl(
+                graph_json,
+                source_id,
+                target_id,
+                weighted,
+                &token.token,
+            )
+        })
     }
 
     /// Import a graph from text content; returns the graph as JSON.
@@ -651,6 +750,44 @@ mod tests {
         // Rust struct serialization inside the core crates).
         assert!(density.get("name").is_none());
         assert!(density.get("note").is_some());
+    }
+
+    #[test]
+    fn ego_and_path_json_envelopes_support_cancellation() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let ego_text = engine
+            .ego_network_json(&graph, "a", 0)
+            .expect("ego JSON");
+        let ego: serde_json::Value = serde_json::from_str(&ego_text).expect("ego document");
+        assert_eq!(ego["nodes"].as_array().map(Vec::len), Some(1));
+        assert_eq!(ego["edges"].as_array().map(Vec::len), Some(0));
+        assert_eq!(ego["directed"], false);
+
+        let path_text = engine
+            .shortest_path_json(&graph, "a", "c", false)
+            .expect("path JSON");
+        let path: serde_json::Value = serde_json::from_str(&path_text).expect("path document");
+        assert_eq!(path["reachable"], true);
+        assert_eq!(path["node_ids"], serde_json::json!(["a", "c"]));
+        assert_eq!(path["hops"], 1);
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine
+            .ego_network_json_cancellable(&graph, "a", 1, std::sync::Arc::clone(&token))
+            .expect_err("pre-cancelled FFI traversal");
+        assert!(matches!(cancelled, FfiError::Cancelled));
+        let cancelled = engine
+            .shortest_path_json_cancellable(
+                &graph,
+                "a",
+                "c",
+                false,
+                std::sync::Arc::clone(&token),
+            )
+            .expect_err("pre-cancelled FFI path");
+        assert!(matches!(cancelled, FfiError::Cancelled));
     }
 
     #[test]

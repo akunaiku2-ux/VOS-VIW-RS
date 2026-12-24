@@ -12,7 +12,7 @@
 //! need a simple graph build their own projection from these lists.
 
 use crate::error::{AlgoError, Result};
-use bibsna_model::Graph;
+use bibsna_model::{emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent};
 use std::collections::{BTreeSet, HashMap};
 
 /// Integer-indexed view of a graph, aligned with node insertion order.
@@ -187,31 +187,119 @@ impl IndexedGraph {
         components
     }
 
-    /// Breadth-first distances (unweighted hops) from `source` over `adj`.
-    pub fn bfs_distances(adj: &[Vec<(usize, f64)>], source: usize) -> Vec<Option<usize>> {
+    fn bfs_distances_impl(
+        adj: &[Vec<(usize, f64)>],
+        source: usize,
+        max_depth: Option<usize>,
+        mut on_visit: impl FnMut(usize, usize) -> Result<()>,
+    ) -> Result<(Vec<Option<usize>>, Vec<Option<usize>>)> {
+        if source >= adj.len() {
+            return Err(AlgoError::InvalidParameter(
+                "source index out of bounds".to_string(),
+            ));
+        }
         let n = adj.len();
         let mut dist: Vec<Option<usize>> = vec![None; n];
+        let mut pred: Vec<Option<usize>> = vec![None; n];
         let mut queue: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
         dist[source] = Some(0);
         queue.push_back(source);
+        let mut processed = 0usize;
         while let Some(v) = queue.pop_front() {
+            on_visit(v, processed)?;
+            processed += 1;
             let d = dist[v].unwrap_or(0);
+            if max_depth.map(|limit| d >= limit).unwrap_or(false) {
+                continue;
+            }
             for &(to, _) in &adj[v] {
-                if dist[to].is_none() {
-                    dist[to] = Some(d + 1);
-                    queue.push_back(to);
+                match dist[to] {
+                    None => {
+                        dist[to] = Some(d + 1);
+                        pred[to] = Some(v);
+                        queue.push_back(to);
+                    }
+                    Some(existing) if existing == d + 1 => {
+                        if pred[to].map(|predecessor| v < predecessor).unwrap_or(false) {
+                            pred[to] = Some(v);
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
-        dist
+        Ok((dist, pred))
     }
 
-    /// Dijkstra distances + predecessors (deterministic tie-break: smaller
-    /// predecessor index wins). Edge weights are distances (costs).
-    pub fn dijkstra(
+    /// Breadth-first distances (unweighted hops) from `source` over `adj`.
+    ///
+    /// This legacy signature is preserved. New callers that need cooperative
+    /// cancellation or progress should use [`Self::bfs_distances_cancellable`].
+    pub fn bfs_distances(adj: &[Vec<(usize, f64)>], source: usize) -> Vec<Option<usize>> {
+        assert!(source < adj.len(), "source index out of bounds");
+        match bfs_distances_impl(adj, source, None, |_, _| Ok(())) {
+            Ok((dist, _)) => dist,
+            Err(_) => unreachable!("legacy BFS callback is infallible"),
+        }
+    }
+
+    /// Cancellable BFS with progress at each visited node.
+    pub fn bfs_distances_cancellable(
         adj: &[Vec<(usize, f64)>],
         source: usize,
-    ) -> (Vec<Option<f64>>, Vec<Option<usize>>) {
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<Option<usize>>> {
+        Ok(Self::bfs_tree_cancellable(adj, source, None, token, progress)?.0)
+    }
+
+    /// Cancellable BFS distances and predecessors for deterministic path
+    /// reconstruction. The source has distance zero and no predecessor.
+    /// `max_depth` optionally stops expansion beyond that many hops.
+    pub fn bfs_tree_cancellable(
+        adj: &[Vec<(usize, f64)>],
+        source: usize,
+        max_depth: Option<usize>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<(Vec<Option<usize>>, Vec<Option<usize>>)> {
+        let n = adj.len();
+        let mut visited = 0usize;
+        let result = bfs_distances_impl(adj, source, max_depth, |_, processed| {
+            token.check()?;
+            let completed = processed + 1;
+            visited = completed;
+            let fraction = if n == 0 {
+                1.0
+            } else {
+                completed as f64 / n as f64
+            };
+            emit_progress(
+                progress,
+                ProgressEvent::new("path", "bfs", fraction, "traversing graph")
+                    .with_counts(completed as u64, n as u64),
+            );
+            Ok(())
+        })?;
+        token.check()?;
+        emit_progress(
+            progress,
+            ProgressEvent::new("path", "bfs", 1.0, "traversal complete")
+                .with_counts(visited as u64, n as u64),
+        );
+        Ok(result)
+    }
+
+    fn dijkstra_impl(
+        adj: &[Vec<(usize, f64)>],
+        source: usize,
+        mut on_visit: impl FnMut(usize, usize) -> Result<()>,
+    ) -> Result<(Vec<Option<f64>>, Vec<Option<usize>>)> {
+        if source >= adj.len() {
+            return Err(AlgoError::InvalidParameter(
+                "source index out of bounds".to_string(),
+            ));
+        }
         let n = adj.len();
         let mut dist: Vec<Option<f64>> = vec![None; n];
         let mut pred: Vec<Option<usize>> = vec![None; n];
@@ -224,7 +312,10 @@ impl IndexedGraph {
             // weights are finite & >= 0 in validated uses; quantize for heap keys
             (d * 1_000_000_000.0) as u64
         };
+        let mut processed = 0usize;
         while let Some(std::cmp::Reverse((_, v))) = heap.pop() {
+            on_visit(v, processed)?;
+            processed += 1;
             let dv = dist[v].unwrap_or(f64::INFINITY);
             for &(to, w) in &adj[v] {
                 if to == v {
@@ -246,7 +337,64 @@ impl IndexedGraph {
                 }
             }
         }
-        (dist, pred)
+        Ok((dist, pred))
+    }
+
+    /// Dijkstra distances + predecessors (deterministic tie-break: smaller
+    /// predecessor index wins). Edge weights are distances (costs).
+    ///
+    /// This legacy signature is preserved. New callers that need cooperative
+    /// cancellation or progress should use [`Self::dijkstra_cancellable`].
+    pub fn dijkstra(
+        adj: &[Vec<(usize, f64)>],
+        source: usize,
+    ) -> (Vec<Option<f64>>, Vec<Option<usize>>) {
+        assert!(source < adj.len(), "source index out of bounds");
+        match dijkstra_impl(adj, source, |_, _| Ok(())) {
+            Ok(result) => result,
+            Err(_) => unreachable!("legacy Dijkstra callback is infallible"),
+        }
+    }
+
+    /// Cancellable Dijkstra with progress for each settled heap node.
+    pub fn dijkstra_cancellable(
+        adj: &[Vec<(usize, f64)>],
+        source: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<(Vec<Option<f64>>, Vec<Option<usize>>)> {
+        let n = adj.len();
+        let mut reported = vec![false; n];
+        let result = dijkstra_impl(adj, source, |v, _| {
+            token.check()?;
+            if let Some(seen) = reported.get_mut(v) {
+                if !*seen {
+                    *seen = true;
+                    let completed = reported.iter().filter(|&&value| value).count();
+                    let fraction = if n == 0 {
+                        1.0
+                    } else {
+                        completed as f64 / n as f64
+                    };
+                    emit_progress(
+                        progress,
+                        ProgressEvent::new("path", "dijkstra", fraction, "traversing graph")
+                            .with_counts(completed as u64, n as u64),
+                    );
+                }
+            }
+            Ok(())
+        })?;
+        token.check()?;
+        emit_progress(
+            progress,
+            ProgressEvent::new("path", "dijkstra", 1.0, "traversal complete")
+                .with_counts(
+                    reported.iter().filter(|&&value| value).count() as u64,
+                    n as u64,
+                ),
+        );
+        Ok(result)
     }
 
     /// Node id → index lookup helper.
@@ -291,6 +439,25 @@ mod tests {
         b.add_edge(GraphEdge::new("c", "a", 1.0)).expect("e");
         let idx = IndexedGraph::build(&b.build()).expect("idx");
         assert_eq!(idx.strongly_connected_components().len(), 1);
+    }
+
+    #[test]
+    fn bfs_predecessor_tie_break_is_independent_of_edge_order() {
+        let adjacency = vec![
+            vec![(2, 1.0), (1, 1.0)],
+            vec![(3, 1.0)],
+            vec![(3, 1.0)],
+            vec![],
+        ];
+        let (_, predecessors) = IndexedGraph::bfs_tree_cancellable(
+            &adjacency,
+            0,
+            None,
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("BFS tree");
+        assert_eq!(predecessors[3], Some(1));
     }
 
     #[test]
