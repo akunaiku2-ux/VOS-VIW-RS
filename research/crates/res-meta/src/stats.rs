@@ -8,7 +8,9 @@ fn finite_all(xs: &[f64], name: &str) -> MetaResult<()> {
     if xs.iter().all(|x| x.is_finite()) {
         Ok(())
     } else {
-        Err(MetaError::InvalidInput(format!("{name} contains non-finite values")))
+        Err(MetaError::InvalidInput(format!(
+            "{name} contains non-finite values"
+        )))
     }
 }
 
@@ -101,7 +103,9 @@ pub struct Correlation {
 
 fn pearson_raw(x: &[f64], y: &[f64]) -> MetaResult<Correlation> {
     if x.len() != y.len() || x.len() < 3 {
-        return Err(MetaError::InvalidInput("correlation needs equal lengths and n >= 3".into()));
+        return Err(MetaError::InvalidInput(
+            "correlation needs equal lengths and n >= 3".into(),
+        ));
     }
     finite_all(x, "x")?;
     finite_all(y, "y")?;
@@ -112,7 +116,9 @@ fn pearson_raw(x: &[f64], y: &[f64]) -> MetaResult<Correlation> {
     let syy: f64 = y.iter().map(|v| (v - my).powi(2)).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
     if !(sxx > 0.0 && syy > 0.0) {
-        return Err(MetaError::InvalidInput("correlation undefined for constant input".into()));
+        return Err(MetaError::InvalidInput(
+            "correlation undefined for constant input".into(),
+        ));
     }
     let r = (sxy / (sxx * syy).sqrt()).clamp(-1.0, 1.0);
     let df = n - 2.0;
@@ -189,10 +195,14 @@ pub fn chi_square_independence(table: &[Vec<f64>]) -> MetaResult<ChiSquare> {
     let rows = table.len();
     let cols = table.first().map(Vec::len).unwrap_or(0);
     if rows < 2 || cols < 2 || table.iter().any(|r| r.len() != cols) {
-        return Err(MetaError::InvalidInput("table needs at least 2×2 and equal row lengths".into()));
+        return Err(MetaError::InvalidInput(
+            "table needs at least 2×2 and equal row lengths".into(),
+        ));
     }
     if table.iter().flatten().any(|v| !v.is_finite() || *v < 0.0) {
-        return Err(MetaError::InvalidInput("counts must be finite and non-negative".into()));
+        return Err(MetaError::InvalidInput(
+            "counts must be finite and non-negative".into(),
+        ));
     }
     let row_sums: Vec<f64> = table.iter().map(|r| r.iter().sum::<f64>()).collect();
     let col_sums: Vec<f64> = (0..cols)
@@ -200,7 +210,9 @@ pub fn chi_square_independence(table: &[Vec<f64>]) -> MetaResult<ChiSquare> {
         .collect();
     let total: f64 = row_sums.iter().sum();
     if !(total > 0.0) || row_sums.iter().chain(&col_sums).any(|s| *s <= 0.0) {
-        return Err(MetaError::InvalidInput("every row and column needs a positive total".into()));
+        return Err(MetaError::InvalidInput(
+            "every row and column needs a positive total".into(),
+        ));
     }
     let mut chi2 = 0.0;
     let mut min_expected = f64::INFINITY;
@@ -257,7 +269,9 @@ pub struct Regression {
 /// Ordinary least squares with slope inference (needs `n >= 3` and varying `x`).
 pub fn linear_regression(x: &[f64], y: &[f64]) -> MetaResult<Regression> {
     if x.len() != y.len() || x.len() < 3 {
-        return Err(MetaError::InvalidInput("regression needs equal lengths and n >= 3".into()));
+        return Err(MetaError::InvalidInput(
+            "regression needs equal lengths and n >= 3".into(),
+        ));
     }
     finite_all(x, "x")?;
     finite_all(y, "y")?;
@@ -269,7 +283,9 @@ pub fn linear_regression(x: &[f64], y: &[f64]) -> MetaResult<Regression> {
     let syy: f64 = y.iter().map(|v| (v - my).powi(2)).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
     if !(sxx > 0.0 && syy > 0.0) {
-        return Err(MetaError::InvalidInput("regression undefined for constant input".into()));
+        return Err(MetaError::InvalidInput(
+            "regression undefined for constant input".into(),
+        ));
     }
     let slope = sxy / sxx;
     let intercept = my - slope * mx;
@@ -313,7 +329,10 @@ mod tests {
 
     #[test]
     fn ties_receive_average_rank() -> MetaResult<()> {
-        assert_eq!(average_ranks(&[1.0, 2.0, 2.0, 3.0])?, vec![1.0, 2.5, 2.5, 4.0]);
+        assert_eq!(
+            average_ranks(&[1.0, 2.0, 2.0, 3.0])?,
+            vec![1.0, 2.5, 2.5, 4.0]
+        );
         Ok(())
     }
 

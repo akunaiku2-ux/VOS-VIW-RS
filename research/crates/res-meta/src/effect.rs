@@ -155,9 +155,7 @@ pub fn compute_effect(kind: EffectKind, data: &StudyData) -> MetaResult<Effect> 
         }
         (EffectKind::FisherZ, StudyData::Correlation { r, n }) => {
             if *n <= 3 {
-                return Err(MetaError::InvalidInput(
-                    "correlation needs n > 3".into(),
-                ));
+                return Err(MetaError::InvalidInput("correlation needs n > 3".into()));
             }
             if !(r.is_finite() && r.abs() < 1.0) {
                 return Err(MetaError::InvalidInput(
@@ -252,7 +250,12 @@ mod tests {
     fn zero_cell_uses_haldane_correction() -> MetaResult<()> {
         let e = compute_effect(
             EffectKind::LogOdds,
-            &StudyData::Binary { a: 10, b: 0, c: 5, d: 5 },
+            &StudyData::Binary {
+                a: 10,
+                b: 0,
+                c: 5,
+                d: 5,
+            },
         )?;
         let expected = (10.5f64 * 5.5).ln() - (0.5f64 * 5.5).ln();
         assert!((e.y - expected).abs() < 1e-12);
@@ -261,12 +264,30 @@ mod tests {
 
     #[test]
     fn fisher_z_rejects_invalid_domain() {
-        assert!(compute_effect(EffectKind::FisherZ, &StudyData::Correlation { r: 1.0, n: 20 }).is_err());
-        assert!(compute_effect(EffectKind::FisherZ, &StudyData::Correlation { r: 0.5, n: 3 }).is_err());
+        assert!(
+            compute_effect(
+                EffectKind::FisherZ,
+                &StudyData::Correlation { r: 1.0, n: 20 }
+            )
+            .is_err()
+        );
+        assert!(
+            compute_effect(
+                EffectKind::FisherZ,
+                &StudyData::Correlation { r: 0.5, n: 3 }
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn mismatched_kind_is_rejected() {
-        assert!(compute_effect(EffectKind::LogRisk, &StudyData::Correlation { r: 0.2, n: 30 }).is_err());
+        assert!(
+            compute_effect(
+                EffectKind::LogRisk,
+                &StudyData::Correlation { r: 0.2, n: 30 }
+            )
+            .is_err()
+        );
     }
 }

@@ -27,7 +27,9 @@ pub struct ForestRow {
 /// Build forest rows with random-effects weights `1 / (v_i + τ²)`.
 pub fn forest_rows(labels: &[String], effects: &[Effect], tau2: f64) -> MetaResult<Vec<ForestRow>> {
     if labels.len() != effects.len() {
-        return Err(MetaError::InvalidInput("labels and effects differ in length".into()));
+        return Err(MetaError::InvalidInput(
+            "labels and effects differ in length".into(),
+        ));
     }
     let weights: Vec<f64> = effects.iter().map(|e| 1.0 / (e.v + tau2)).collect();
     let total: f64 = weights.iter().sum();
@@ -121,7 +123,9 @@ pub struct Egger {
 pub fn egger(effects: &[Effect]) -> MetaResult<Egger> {
     let k = effects.len();
     if k < 3 {
-        return Err(MetaError::InvalidInput("Egger needs at least 3 studies".into()));
+        return Err(MetaError::InvalidInput(
+            "Egger needs at least 3 studies".into(),
+        ));
     }
     let x: Vec<f64> = effects.iter().map(|e| 1.0 / e.v.sqrt()).collect();
     let y: Vec<f64> = effects.iter().map(|e| e.y / e.v.sqrt()).collect();
@@ -151,9 +155,15 @@ fn ols(x: &[f64], y: &[f64]) -> MetaResult<(f64, f64, f64, f64, f64)> {
     let ybar = y.iter().sum::<f64>() / n;
     let sxx: f64 = x.iter().map(|xi| (xi - xbar).powi(2)).sum();
     if !(sxx > 0.0) {
-        return Err(MetaError::InvalidInput("regression predictor has no variation".into()));
+        return Err(MetaError::InvalidInput(
+            "regression predictor has no variation".into(),
+        ));
     }
-    let sxy: f64 = x.iter().zip(y).map(|(xi, yi)| (xi - xbar) * (yi - ybar)).sum();
+    let sxy: f64 = x
+        .iter()
+        .zip(y)
+        .map(|(xi, yi)| (xi - xbar) * (yi - ybar))
+        .sum();
     let slope = sxy / sxx;
     let intercept = ybar - slope * xbar;
     let rss: f64 = x
@@ -181,7 +191,9 @@ pub struct Begg {
 pub fn begg(effects: &[Effect]) -> MetaResult<Begg> {
     let k = effects.len();
     if k < 3 {
-        return Err(MetaError::InvalidInput("Begg needs at least 3 studies".into()));
+        return Err(MetaError::InvalidInput(
+            "Begg needs at least 3 studies".into(),
+        ));
     }
     let sum_w: f64 = effects.iter().map(|e| 1.0 / e.v).sum();
     let mu = effects.iter().map(|e| e.y / e.v).sum::<f64>() / sum_w;
@@ -232,7 +244,9 @@ pub struct SubgroupResult {
 /// Subgroup analysis with DerSimonian-Laird pooling within each group.
 pub fn subgroup(groups: &[(String, Vec<Effect>)]) -> MetaResult<SubgroupResult> {
     if groups.len() < 2 {
-        return Err(MetaError::InvalidInput("subgroup needs at least 2 groups".into()));
+        return Err(MetaError::InvalidInput(
+            "subgroup needs at least 2 groups".into(),
+        ));
     }
     let pooled: Vec<(String, RandomEffects)> = groups
         .iter()
@@ -284,10 +298,14 @@ pub struct LeaveOneOut {
 /// Leave-one-out sensitivity with DerSimonian-Laird pooling. Requires `k >= 3`.
 pub fn leave_one_out(labels: &[String], effects: &[Effect]) -> MetaResult<Vec<LeaveOneOut>> {
     if labels.len() != effects.len() {
-        return Err(MetaError::InvalidInput("labels and effects differ in length".into()));
+        return Err(MetaError::InvalidInput(
+            "labels and effects differ in length".into(),
+        ));
     }
     if effects.len() < 3 {
-        return Err(MetaError::InvalidInput("leave-one-out needs at least 3 studies".into()));
+        return Err(MetaError::InvalidInput(
+            "leave-one-out needs at least 3 studies".into(),
+        ));
     }
     (0..effects.len())
         .map(|omit| -> MetaResult<LeaveOneOut> {

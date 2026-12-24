@@ -86,10 +86,7 @@ pub fn fixed(effects: &[Effect]) -> MetaResult<Pooled> {
 pub fn heterogeneity(effects: &[Effect]) -> MetaResult<Heterogeneity> {
     validate(effects)?;
     let centre = fixed(effects)?.estimate;
-    let q: f64 = effects
-        .iter()
-        .map(|e| (e.y - centre).powi(2) / e.v)
-        .sum();
+    let q: f64 = effects.iter().map(|e| (e.y - centre).powi(2) / e.v).sum();
     let df = effects.len() as f64 - 1.0;
     let i2 = if q > 0.0 && df > 0.0 {
         ((q - df) / q).max(0.0) * 100.0
@@ -172,7 +169,9 @@ pub fn reml(effects: &[Effect]) -> MetaResult<f64> {
     }
     let tau2 = (a + b) / 2.0;
     if !tau2.is_finite() {
-        return Err(MetaError::Numeric("REML did not produce a finite τ²".into()));
+        return Err(MetaError::Numeric(
+            "REML did not produce a finite τ²".into(),
+        ));
     }
     Ok(if tau2 < 1e-10 { 0.0 } else { tau2 })
 }
@@ -245,7 +244,9 @@ pub fn mantel_haenszel_or(tables: &[(u64, u64, u64, u64)]) -> MetaResult<Pooled>
     let estimate = (sr / ss).ln();
     let var = spr / (2.0 * sr * sr) + sps_qr / (2.0 * sr * ss) + sqs / (2.0 * ss * ss);
     if !(var.is_finite() && var > 0.0) {
-        return Err(MetaError::Numeric("Mantel-Haenszel variance invalid".into()));
+        return Err(MetaError::Numeric(
+            "Mantel-Haenszel variance invalid".into(),
+        ));
     }
     pooled_from(estimate, var.sqrt())
 }
