@@ -43,11 +43,7 @@ pub fn correspondence(counts: &[Vec<f64>]) -> VizResult<Ca> {
     if counts.iter().any(|row| row.len() != nc) {
         return Err(VizError::InvalidInput("ragged matrix".into()));
     }
-    if counts
-        .iter()
-        .flatten()
-        .any(|x| !x.is_finite() || *x < 0.0)
-    {
+    if counts.iter().flatten().any(|x| !x.is_finite() || *x < 0.0) {
         return Err(VizError::InvalidInput(
             "counts must be finite and non-negative".into(),
         ));
@@ -57,8 +53,7 @@ pub fn correspondence(counts: &[Vec<f64>]) -> VizResult<Ca> {
     let col_sums: Vec<f64> = (0..nc)
         .map(|j| counts.iter().map(|row| row[j]).sum::<f64>())
         .collect();
-    if total <= 0.0 || row_sums.iter().any(|x| *x <= 0.0) || col_sums.iter().any(|x| *x <= 0.0)
-    {
+    if total <= 0.0 || row_sums.iter().any(|x| *x <= 0.0) || col_sums.iter().any(|x| *x <= 0.0) {
         return Err(VizError::InvalidInput(
             "rows and columns must each contain a positive count".into(),
         ));
@@ -244,12 +239,7 @@ pub fn dendrogram_svg(concept: &Concept, title: &str) -> VizResult<String> {
     for leaf in 0..n {
         let colour = palette(concept.clusters[leaf]);
         doc.circle(pos_x[leaf], BASE + 4.0, 4.0, colour)?;
-        doc.text_rotated(
-            pos_x[leaf],
-            BASE + 22.0,
-            90.0,
-            &concept.row_labels[leaf],
-        )?;
+        doc.text_rotated(pos_x[leaf], BASE + 22.0, 90.0, &concept.row_labels[leaf])?;
     }
     Ok(doc.finish())
 }
@@ -279,11 +269,7 @@ pub fn map_svg(concept: &Concept, title: &str) -> VizResult<String> {
     doc.text(20.0, 40.0, title)?;
     doc.line(X0, sy(0.0), X1, sy(0.0), "#cccccc")?;
     doc.line(sx(0.0), Y0, sx(0.0), Y1, "#cccccc")?;
-    doc.text(
-        X0,
-        Y1 + 30.0,
-        &format!("Dim 1 ({:.1}%)", ca.inertia_pct[0]),
-    )?;
+    doc.text(X0, Y1 + 30.0, &format!("Dim 1 ({:.1}%)", ca.inertia_pct[0]))?;
     doc.text(
         X0 - 70.0,
         Y0 - 10.0,
@@ -307,7 +293,11 @@ fn bounds(values: impl Iterator<Item = f64>) -> (f64, f64) {
         lo = lo.min(v);
         hi = hi.max(v);
     }
-    let pad = if hi - lo > 1e-12 { (hi - lo) * 0.08 } else { 1.0 };
+    let pad = if hi - lo > 1e-12 {
+        (hi - lo) * 0.08
+    } else {
+        1.0
+    };
     (lo - pad, hi + pad)
 }
 

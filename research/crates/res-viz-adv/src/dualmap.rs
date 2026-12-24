@@ -100,7 +100,11 @@ pub fn build(
             }
         })
         .collect();
-    flows.sort_by(|a, b| b.z.total_cmp(&a.z).then(a.from.cmp(&b.from)).then(a.to.cmp(&b.to)));
+    flows.sort_by(|a, b| {
+        b.z.total_cmp(&a.z)
+            .then(a.from.cmp(&b.from))
+            .then(a.to.cmp(&b.to))
+    });
     let mut sources: Vec<(String, u64)> = row.into_iter().collect();
     sources.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut targets: Vec<(String, u64)> = col.into_iter().collect();
@@ -191,7 +195,11 @@ pub fn to_svg(map: &DualMap, title: &str) -> VizResult<String> {
         let y = tgt_y[name.as_str()];
         let h = *total as f64 * scale;
         doc.rect(RIGHT_X, y, NODE_W, h.max(1.0), "#555555")?;
-        doc.text(RIGHT_X + NODE_W + 6.0, y + 12.0, &format!("{name} ({total})"))?;
+        doc.text(
+            RIGHT_X + NODE_W + 6.0,
+            y + 12.0,
+            &format!("{name} ({total})"),
+        )?;
     }
     Ok(doc.finish())
 }

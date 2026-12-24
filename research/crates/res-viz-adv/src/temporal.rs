@@ -233,7 +233,11 @@ pub fn analyse(snapshots: &[Snapshot]) -> VizResult<Analysis> {
             label: snap.label,
             nodes: adj.len(),
             edges: m as usize,
-            density: if n < 2.0 { 0.0 } else { 2.0 * m / (n * (n - 1.0)) },
+            density: if n < 2.0 {
+                0.0
+            } else {
+                2.0 * m / (n * (n - 1.0))
+            },
             avg_degree: if n == 0.0 { 0.0 } else { 2.0 * m / n },
             modularity: modularity(&adj, &part),
             communities: part.values().copied().collect::<BTreeSet<usize>>().len(),
@@ -347,7 +351,11 @@ mod tests {
 
     #[test]
     fn triangle_metrics() -> VizResult<()> {
-        let s = snap(2000, &["a", "b", "c"], &[("a", "b"), ("b", "c"), ("c", "a")]);
+        let s = snap(
+            2000,
+            &["a", "b", "c"],
+            &[("a", "b"), ("b", "c"), ("c", "a")],
+        );
         let an = analyse(&[s])?;
         let m = &an.metrics[0];
         assert_eq!(m.edges, 3);
@@ -367,11 +375,7 @@ mod tests {
 
     #[test]
     fn detects_bridge_between_previous_communities() -> VizResult<()> {
-        let first = snap(
-            2000,
-            &["a", "b", "c", "d"],
-            &[("a", "b"), ("c", "d")],
-        );
+        let first = snap(2000, &["a", "b", "c", "d"], &[("a", "b"), ("c", "d")]);
         let second = snap(
             2001,
             &["a", "b", "c", "d"],
@@ -380,7 +384,10 @@ mod tests {
         let an = analyse(&[first, second])?;
         assert_eq!(an.variations.len(), 1);
         assert_eq!(an.variations[0].label, 2001);
-        assert_eq!((an.variations[0].a.as_str(), an.variations[0].b.as_str()), ("b", "c"));
+        assert_eq!(
+            (an.variations[0].a.as_str(), an.variations[0].b.as_str()),
+            ("b", "c")
+        );
         Ok(())
     }
 

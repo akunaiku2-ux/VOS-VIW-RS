@@ -98,7 +98,11 @@ pub fn ward(points: &[Vec<f64>]) -> Vec<Merge> {
             for j in (i + 1)..active.len() {
                 let (_, ci, ni) = &active[i];
                 let (_, cj, nj) = &active[j];
-                let d2: f64 = ci.iter().zip(cj.iter()).map(|(x, y)| (x - y) * (x - y)).sum();
+                let d2: f64 = ci
+                    .iter()
+                    .zip(cj.iter())
+                    .map(|(x, y)| (x - y) * (x - y))
+                    .sum();
                 let (nif, njf) = (*ni as f64, *nj as f64);
                 let cost = nif * njf / (nif + njf) * d2;
                 if cost < best.0 {

@@ -224,13 +224,7 @@ impl SvgDoc {
     }
 
     /// Text label with an explicit font size (user units, must be > 0).
-    pub fn text_sized(
-        &mut self,
-        x: f64,
-        y: f64,
-        size: f64,
-        content: &str,
-    ) -> Result<(), SvgError> {
+    pub fn text_sized(&mut self, x: f64, y: f64, size: f64, content: &str) -> Result<(), SvgError> {
         check_finite(&[x, y, size])?;
         if size <= 0.0 {
             return Err(SvgError::InvalidSize);
