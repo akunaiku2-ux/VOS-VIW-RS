@@ -27,7 +27,7 @@ statusnya dinyatakan jujur di bawah.
 | `rfd` | **0.18.0** | GitHub API `PolyMeilex/rfd` releases | 2026-12-24 |
 | `cargo-ndk` | **4.1.2** | GitHub API `bbqsrc/cargo-ndk` releases | 2026-12-24 |
 | Kotlin | **2.5.0** (rilis stabil; 2.5.20-Beta1 adalah prarilis) | GitHub API `JetBrains/kotlin` releases | 2026-12-24 |
-| Gradle | **8.10.2** (dipakai CI via `gradle/actions/setup-gradle`; wrapper jar tidak dikomit karena tidak dapat diunduh dari sandbox) | GitHub API `gradle/gradle` (9.9.4 = terbaru; 8.10.2 dipilih sebagai pasangan AGP 8.7 yang koheren) | 2026-12-24 |
+| Gradle | **8.10.2** (dipakai CI via `gradle/actions/setup-gradle`; wrapper jar tidak dikomit karena tidak dapat diunduh dari sandbox). Gradle 9.9.4 SENGAJA TIDAK dipakai: CI run `51611373858` gagal dengan `Failed to apply plugin 'com.android.internal.application'` bersama AGP 8.7.3 | GitHub API `gradle/gradle` (tag `v8.10.2` dan 9.9.4 terverifikasi); 8.10.2 = pasangan AGP 8.7 yang koheren | 2026-12-24 |
 | Android Gradle Plugin | **8.7.3** | Belum terverifikasi dari sandbox (Maven tak tercapai); resolusi diverifikasi CI `ci-android-arm64.yml` | 2026-12-24 |
 | `compileSdk` / `targetSdk` / `minSdk` | **35 / 35 / 26** | Belum terverifikasi dari sandbox; dipasang CI via `sdkmanager` | 2026-12-24 |
 | NDK | **27.2.12479018** (sesuai master §7.2) | Belum terverifikasi dari sandbox; dipasang CI via `sdkmanager` | 2026-12-24 |

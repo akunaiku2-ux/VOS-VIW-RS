@@ -64,6 +64,10 @@ jobs:
         working-directory: windows
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Pada pull_request, checkout default adalah merge commit sintetis;
+          # auto-format harus berjalan di tip branch agar push bot fast-forward.
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
       - name: Install pinned toolchain
         run: |
