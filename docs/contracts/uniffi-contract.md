@@ -41,7 +41,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.1.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.2.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -72,7 +72,10 @@ di perangkat (lihat keterbatasan jujur di README).
 
 Contract version bersama dinaikkan ke **1.1.0** pada branch ini untuk ekstensi
 rendering core aditif (ADR-0018). Tidak ada method FFI DPI baru pada increment
-ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`.
+ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`. Export JSON
+netral pada ADR-0020 kemudian menaikkan kontrak secara aditif ke **1.2.0**.
+Method `papers_json` dan `network_snapshot_json` baru; seluruh method legacy dan
+envelope-nya tetap dipertahankan.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -89,6 +92,13 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
 | `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
+| `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
+| `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
+
+Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
+Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output
+lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Kedua method
+baru memakai panic boundary yang sama dengan method FFI lainnya.
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan

@@ -7,6 +7,11 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Export JSON netral aditif `papers.json` (termasuk `issn` dan alias
+  `raw_references`) serta file-ready `network_snapshot.json` dengan graph,
+  posisi/layout, peta `node_id_to_cluster_id`, parameter, dan seed. Validasi
+  panjang array/metadata dan error FFI disertakan; kontrak naik aditif ke
+  `1.2.0` melalui ADR-0020. Envelope paper-list legacy tetap tidak berubah.
 - API aditif flat viewport query dengan visible edges, LOD deterministik,
   seleksi atribut, mapping stabil, dan FFI `viewport_query_json`; lihat ADR-0019.
 - Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan
@@ -52,8 +57,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   selain Louvain, dan import skala besarâ€”tetap `not-started`. API PNG DPI sudah
   tersedia, tetapi benchmark DPI, method FFI DPI, dan konsumsi UI tetap terbuka.
   Matrix cancellation Louvain telah diverifikasi pada satu run (`51629036032`),
-  bukan SLO lintas runner. Audit lisensi/atribusi fixture Karate dan kandidat
-  real-graph tidak menyetujui atau mengganti dataset; lihat
+  bukan SLO lintas runner. Adapter `papers.json` ke DTO research dan konsumsi
+  X-01/X-02/X-06/X-07/X-10 tetap diverifikasi pada sisi research; raw reference
+  core belum otomatis menjadi ID paper lokal. Audit lisensi/atribusi fixture
+  Karate dan kandidat real-graph tidak menyetujui atau mengganti dataset; lihat
   `docs/core-audit/license-and-attribution.md`.
 
 ## [1.0.0] â€” `core-ready-v1.0.0` â€” 2026-12-24

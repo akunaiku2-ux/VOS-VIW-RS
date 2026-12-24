@@ -583,6 +583,50 @@ impl BibSnaEngine {
         Ok(export_graph(graph, format)?)
     }
 
+    /// Export a neutral `papers.json` array.
+    pub fn export_papers_json(&self, papers: &[PaperRecord]) -> Result<String> {
+        crate::export::papers_json(papers)
+    }
+
+    /// Build a neutral snapshot from an analysis result and its options.
+    ///
+    /// `network_parameters` is optional because an existing graph need not
+    /// have been built by `bibsna-netgen`.
+    pub fn network_snapshot(
+        &self,
+        graph: &Graph,
+        bundle: &AnalysisBundle,
+        options: &AnalyzeOptions,
+        network_parameters: Option<&NetworkBuildConfig>,
+    ) -> Result<crate::export::NetworkSnapshot> {
+        let layout = match options.layout {
+            LayoutKind::Vos => "vos",
+            LayoutKind::ForceAtlas2 => "force_atlas2",
+            LayoutKind::FruchtermanReingold => "fruchterman_reingold",
+        };
+        let parameters = crate::export::SnapshotParameters {
+            seed: options.seed,
+            layout: layout.to_string(),
+            resolution: options.resolution,
+            betweenness_exact: options.betweenness_exact,
+            network: network_parameters.cloned(),
+        };
+        crate::export::NetworkSnapshot::from_parts(
+            graph.clone(),
+            &bundle.layout.positions,
+            &bundle.communities.assignment,
+            parameters,
+        )
+    }
+
+    /// Validate and export a neutral `network_snapshot.json` document.
+    pub fn export_network_snapshot_json(
+        &self,
+        snapshot: &crate::export::NetworkSnapshot,
+    ) -> Result<String> {
+        crate::export::network_snapshot_json(snapshot)
+    }
+
     /// Render a network map (SVG/PDF/PNG bytes).
     ///
     /// `positions` must align with `graph.nodes`; `clusters` and
@@ -953,12 +997,26 @@ mod tests {
             .expect("network");
         let ids: Vec<&str> = built.graph.nodes.iter().map(|n| n.id.as_str()).collect();
         assert!(ids.contains(&"Ada"), "{ids:?}");
+        let options = AnalyzeOptions::default();
         let bundle = engine
-            .analyze_graph(&built.graph, &AnalyzeOptions::default(), &token, &None)
+            .analyze_graph(&built.graph, &options, &token, &None)
             .expect("analyze");
         assert_eq!(bundle.layout.positions.len(), built.graph.nodes.len());
         assert_eq!(bundle.pagerank.len(), built.graph.nodes.len());
         assert!((bundle.pagerank.iter().sum::<f64>() - 1.0).abs() < 1e-6);
+        let snapshot = engine
+            .network_snapshot(&built.graph, &bundle, &options, Some(&config))
+            .expect("network snapshot");
+        let snapshot_json = engine
+            .export_network_snapshot_json(&snapshot)
+            .expect("snapshot json");
+        let decoded = crate::export::NetworkSnapshot::from_json(&snapshot_json)
+            .expect("snapshot round trip");
+        assert_eq!(decoded.graph.nodes.len(), built.graph.nodes.len());
+        assert_eq!(
+            decoded.node_id_to_cluster_id.len(),
+            built.graph.nodes.len()
+        );
     }
 
     #[test]
@@ -972,6 +1030,10 @@ mod tests {
         assert_eq!(bare_json["id"], "bare");
         assert!(bare_json["doi"].is_null());
         assert!(bare_json["raw_metadata"].is_null());
+        assert!(!bare_json
+            .as_object()
+            .expect("paper object")
+            .contains_key("raw_references"));
         assert_eq!(bare_json["authors"], serde_json::json!([]));
         assert_eq!(bare_json["extra_identifiers"], serde_json::json!({}));
         for key in [

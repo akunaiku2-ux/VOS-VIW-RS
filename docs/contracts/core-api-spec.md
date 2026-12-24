@@ -1,9 +1,10 @@
-# Core API Specification — `core-contract-v0.1.0` (baseline) → `core-ready-v1.1.0` (branch)
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.2.0
 
-Versi kontrak pada branch ini: **1.1.0**. Tag `core-ready-v1.0.0` tetap menjadi
-baseline rilis sebelumnya; ekstensi DPI pada branch ini didokumentasikan di
-ADR-0018 dan belum merupakan tag rilis baru. Baseline awal `core-contract-v0.1.0`
-tidak diubah semantiknya secara breaking; perubahan dicatat di `CHANGELOG.md`.
+Versi kontrak pada branch ini: **1.2.0**. Tag `core-ready-v1.0.0` tetap menjadi
+baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019), dan
+export JSON netral (ADR-0020) bersifat aditif dan belum merupakan tag rilis baru.
+Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
+perubahan dicatat di `CHANGELOG.md`.
 
 ## 1. Prinsip
 
@@ -183,14 +184,16 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
 Konsumen netral (termasuk workspace `research/` milik AGENT-RESEARCH)
 membaca export core **tanpa dependensi ke crate Rust core**. Semua dokumen
 di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
-serde); urutan array objek mengikuti urutan node/record sumber; map selalu
-berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.1.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
-jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON netral
-tetap kompatibel dengan baseline `core-ready-v1.0.0` dan tidak diubah oleh
-ekstensi DPI; test pengunci skema (`paper_json_schema_is_stable` di `bibsna-core`,
-`analysis_json_schema_is_stable` dan `corpus_statistics_json_schema_is_stable`
-di `bibsna-ffi`) mengunci nama/bentuk kunci utamanya.
+serde), kecuali alias netral yang secara eksplisit didokumentasikan
+(`raw_references`); urutan array objek mengikuti urutan node/record sumber;
+map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
+(`"1.2.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
+tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
+netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
+(`paper_json_schema_is_stable` di `bibsna-core`, `analysis_json_schema_is_stable`
+dan `corpus_statistics_json_schema_is_stable` di `bibsna-ffi`), beserta test
+export aditif pada ADR-0020, mengunci nama/bentuk kunci utamanya.
 
 **Paper-list** — envelope FFI `import_papers_summary_json`:
 `{"paper_count": int, "papers": [paper, ...], "report": {...}}`.
@@ -210,6 +213,117 @@ field tak dikenal bernilai `null`, vektor `[]`, map `{}`:
 `records_with_warnings`, `unknown_fields`, `failed_rows`, `encoding`,
 `delimiter` (string|null), `duration_ms`, `file_size_bytes`, `errors`
 [string], `warnings` [string].
+
+**`papers.json` — file netral aditif (ADR-0020)** —
+`BibSnaEngine::export_papers_json` dan `FfiEngine::papers_json` menerima
+`PaperRecord[]` dan mengembalikan array JSON UTF-8 yang siap ditulis sebagai
+`papers.json`. Ini **bukan** envelope paper-list: tidak ada `paper_count` atau
+`report`. Urutan record sama dengan input. Setiap objek memuat semua field
+`PaperRecord` pada daftar di atas, termasuk `issn`, ditambah
+`raw_references`. `raw_references` adalah array string yang identik dengan
+`references`; keduanya menyimpan string mentah dari sumber, bukan ID paper
+lokal yang sudah diresolusi. Envelope legacy `import_papers_summary_json` dan
+varian cancellable-nya tetap memakai serialisasi `PaperRecord` asli dan tidak
+menambahkan `raw_references`.
+
+Pemetaan ke DTO netral research adalah tanggung jawab adapter, bukan perubahan
+schema core:
+
+| `papers.json` core | DTO research | Catatan |
+|---|---|---|
+| `id`, `doi`, `authors`, `source` | field dengan nama sama | Nilai `null` tetap `null` bila tidak diketahui. |
+| `publication_year` | `year` | Adapter membaca field core, bukan mengubah field core. |
+| `abstract_text` | `abstract` | Adapter membaca field core; core tidak menambahkan alias `abstract`. |
+| `title` | `title` | `ResearchPaper.title` wajib non-null; record dengan title `null` harus ditolak atau ditangani eksplisit, bukan diganti string kosong. |
+| `references` / `raw_references` | `ResearchPaper.references` | String mentah tidak dapat langsung dianggap ID lokal. Adapter harus menyelesaikan/memetakan referensi; tanpa resolusi, field research tetap kosong dan kehilangan data harus dilaporkan. |
+
+Tidak ada perubahan pada `research/**`; konsumsi aktual oleh AGENT-RESEARCH
+belum diklaim sampai adapter dan test integrasi diverifikasi pada sisi research.
+
+**`network_snapshot.json` — file netral aditif (ADR-0020)** —
+`BibSnaEngine::network_snapshot` membuat snapshot dari graph, `AnalysisBundle`,
+`AnalyzeOptions`, dan konfigurasi jaringan opsional.
+`BibSnaEngine::export_network_snapshot_json` serta
+`FfiEngine::network_snapshot_json(graph_json, positions_json, clusters_json,
+parameters_json)` memvalidasi dan mengembalikan dokumen lengkap. Input FFI
+`positions_json` adalah `[[x, y], ...]` dan `clusters_json` adalah `[cluster,
+...]`; keduanya dalam urutan `graph.nodes`. `parameters_json` menggunakan skema
+`SnapshotParameters` di bawah. Output adalah satu dokumen JSON, bukan envelope
+analisis legacy.
+
+Contoh lengkap berikut valid dan dapat dibaca dengan
+`NetworkSnapshot::from_json`:
+
+```json
+{
+  "graph": {
+    "nodes": [
+      {"id": "a", "label": "A"},
+      {"id": "b", "label": "B"}
+    ],
+    "edges": [
+      {"source": "a", "target": "b", "weight": 1.0}
+    ],
+    "directed": false
+  },
+  "layout": {
+    "algorithm": "vos",
+    "seed": 42,
+    "nodes": [
+      {"id": "a", "x": 0.0, "y": 1.0},
+      {"id": "b", "x": 2.0, "y": 3.0}
+    ],
+    "clusters": [
+      {"id": "a", "cluster": 0},
+      {"id": "b", "cluster": 0}
+    ]
+  },
+  "node_id_to_cluster_id": {"a": 0, "b": 0},
+  "parameters": {
+    "seed": 42,
+    "layout": "vos",
+    "resolution": 1.0,
+    "betweenness_exact": true,
+    "network": null
+  },
+  "seed": 42
+}
+```
+
+Kunci dan aturan dokumen:
+
+- `graph` adalah serialisasi `Graph` (bukan VOSviewer JSON). `layout` adalah
+  serialisasi `LayoutSnapshot`; `layout.nodes` berisi `{id,x,y}` dan
+  `layout.clusters` berisi `{id,cluster}`. Keduanya wajib memiliki panjang yang
+  sama dengan `graph.nodes` dan urutan ID yang sama persis dengan graph.
+- `node_id_to_cluster_id` adalah map `BTreeMap` dengan kunci node ID terurut
+  menaik. Isi map harus sama dengan `layout.clusters` dan mencakup setiap node
+  tepat satu kali. Nama kunci yang dibekukan adalah
+  `node_id_to_cluster_id` (bukan `node_id_to_cluster`).
+- `seed` di level dokumen, `layout.seed`, dan `parameters.seed` harus sama.
+  `parameters.layout` hanya `vos`, `force_atlas2`, atau
+  `fruchterman_reingold` dan harus sama dengan `layout.algorithm`.
+  `parameters.resolution` harus finite dan lebih besar dari nol;
+  `betweenness_exact` adalah boolean.
+- `parameters.network` adalah `null` bila graph tidak dibangun melalui
+  `bibsna-netgen`; bila ada, berisi `NetworkBuildConfig` dengan field
+  `counting`, `normalization`, `min_occurrences`, `min_documents`,
+  `min_citations`, `top_k_nodes`, `largest_component_only`,
+  `remove_isolated_nodes`, dan `seed`. Enum memakai spelling serde yang sudah
+  ada (`Full`, `Fractional`, `None`, `AssociationStrength`,
+  `Fractionalization`). `network.seed` untuk konstruksi graph boleh berbeda dari
+  seed analisis; keduanya tidak disamakan secara diam-diam.
+- Posisi harus finite. Graph, ID node, endpoint edge, weight, duplikasi,
+  konsistensi map, dan semua panjang array divalidasi sebelum export. Dokumen
+  tidak membawa field versi; pin pada (`network_snapshot.json`,
+  `contract_version() == "1.2.0"`).
+
+Pada FFI, JSON malformed atau panjang array yang tidak cocok mengembalikan
+`FfiError::InvalidInput` dengan konteks field/panjang. Metadata snapshot yang
+tidak konsisten juga `InvalidInput`; kegagalan serialisasi internal memakai
+`Internal`, dan panic pada boundary memakai `Panic`. Error bukan dokumen JSON.
+`NetworkSnapshot::from_json` pada Rust memvalidasi kembali semantik dokumen
+setelah deserialisasi.
 
 **Analysis bundle** — `analyze_graph_json`:
 `{"metrics": {...}, "communities": {...}, "layout": {...},

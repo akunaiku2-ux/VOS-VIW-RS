@@ -82,9 +82,14 @@ CI hijau yang dapat ditautkan.
   `docs/benchmarks/viewport-matrix.md` dan
   `docs/benchmarks/viewport-query-evidence.md`.
 - API PNG DPI (`render_png_with_dpi` dan `BibSnaEngine::render_map_with_dpi`)
-  telah diimplementasikan dan diuji unit; contract version bersama adalah
-  `1.1.0` pada branch ini. Tidak ada method FFI DPI baru. Benchmark DPI dan
-  konsumsi API oleh UI tetap `not-started`; detail di ADR-0018.
+  telah diimplementasikan dan diuji unit pada increment kontrak `1.1.0`.
+  Tidak ada method FFI DPI baru. Benchmark DPI dan konsumsi API oleh UI tetap
+  `not-started`; detail di ADR-0018.
+- Export JSON netral aditif `papers.json` dan `network_snapshot.json` telah
+  diimplementasikan dengan dokumentasi ADR-0020 serta test unit/FFI untuk
+  preservasi envelope legacy, mapping, parameter/seed, dan validasi error.
+  Kontrak branch saat ini `1.2.0`; verifikasi GitHub Actions dan konsumsi
+  adapter oleh AGENT-RESEARCH belum diklaim sampai run/integrasi aktual selesai.
 - Lisensi/atribusi fixture Karate dan kandidat real-graph telah diaudit tanpa
   menyetujui atau mengganti dataset. Tidak ada kandidat yang telah melewati
   full clearance review; detail dan sumber ada di

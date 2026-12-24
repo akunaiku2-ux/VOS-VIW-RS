@@ -7,8 +7,8 @@
 //! an explicit [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, PaperImportFormat,
-    ViewportBounds, ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, NetworkSnapshot,
+    PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_render::GraphExportFormat;
@@ -367,6 +367,44 @@ impl FfiEngine {
         })
     }
 
+    /// Convert a JSON array of `PaperRecord` into neutral `papers.json`.
+    pub fn papers_json(&self, papers_json: &str) -> Result<String, FfiError> {
+        guard(|| {
+            let papers: Vec<PaperRecord> = serde_json::from_str(papers_json)
+                .map_err(|e| FfiError::InvalidInput(format!("papers JSON: {e}")))?;
+            BibSnaEngine::new()
+                .export_papers_json(&papers)
+                .map_err(map_core_error)
+        })
+    }
+
+    /// Build and validate a neutral `network_snapshot.json` document.
+    ///
+    /// Positions and cluster assignments must be aligned with graph node
+    /// order. `parameters_json` uses the `SnapshotParameters` schema.
+    pub fn network_snapshot_json(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        clusters_json: &str,
+        parameters_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            let graph = parse_graph(graph_json)?;
+            let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
+                .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
+            let clusters: Vec<u32> = serde_json::from_str(clusters_json)
+                .map_err(|e| FfiError::InvalidInput(format!("clusters JSON: {e}")))?;
+            let parameters: SnapshotParameters = serde_json::from_str(parameters_json)
+                .map_err(|e| FfiError::InvalidInput(format!("parameters JSON: {e}")))?;
+            let snapshot = NetworkSnapshot::from_parts(graph, &positions, &clusters, parameters)
+                .map_err(map_core_error)?;
+            BibSnaEngine::new()
+                .export_network_snapshot_json(&snapshot)
+                .map_err(map_core_error)
+        })
+    }
+
     /// Indices (in graph order) of positions inside the viewport.
     pub fn viewport_nodes_json(
         &self,
@@ -588,6 +626,119 @@ mod tests {
         assert_eq!(doc["edge_indices"].as_array().map(Vec::len), Some(3));
         assert_eq!(doc["edge_endpoints"].as_array().map(Vec::len), Some(6));
         assert_eq!(doc["lod"], 0);
+    }
+
+    #[test]
+    fn neutral_paper_export_does_not_change_legacy_paper_list_envelope() {
+        let engine = FfiEngine::new(1);
+        let mut paper = PaperRecord::new("p1");
+        paper.issn = Some("1234-5678".to_string());
+        paper.references = vec!["Raw reference".to_string()];
+        let input = serde_json::to_string(&vec![paper]).expect("papers json");
+        let neutral = engine.papers_json(&input).expect("neutral papers");
+        let neutral: serde_json::Value =
+            serde_json::from_str(&neutral).expect("neutral papers json");
+        assert_eq!(neutral[0]["raw_references"], neutral[0]["references"]);
+        assert_eq!(neutral[0]["issn"], "1234-5678");
+
+        let ris = "TY  - JOUR\nTI  - Deep Nets\nSN  - 1234-5678\nER  - ";
+        let legacy = engine
+            .import_papers_summary_json(ris, "ris", "")
+            .expect("legacy import");
+        let legacy: serde_json::Value =
+            serde_json::from_str(&legacy).expect("legacy import json");
+        let legacy_object = legacy.as_object().expect("legacy envelope object");
+        assert_eq!(legacy_object.len(), 3);
+        assert!(legacy.get("paper_count").is_some());
+        assert!(legacy.get("papers").is_some());
+        assert!(legacy.get("report").is_some());
+        let papers = legacy["papers"].as_array().expect("legacy papers");
+        assert!(!papers.is_empty());
+        let expected_value =
+            serde_json::to_value(PaperRecord::new("key")).expect("expected paper json");
+        let expected_object = expected_value.as_object().expect("expected paper object");
+        let actual_object = papers[0].as_object().expect("legacy paper object");
+        assert_eq!(actual_object.len(), expected_object.len());
+        for key in expected_object.keys() {
+            assert!(actual_object.contains_key(key), "missing legacy key {key}");
+        }
+        assert!(!actual_object.contains_key("raw_references"));
+
+        let error = engine.papers_json("not JSON").expect_err("invalid papers");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+    }
+
+    #[test]
+    fn network_snapshot_json_validates_lengths_and_returns_file_ready_document() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (0.0, 1.0),
+        ])
+        .expect("positions json");
+        let clusters = serde_json::to_string(&vec![0, 1, 1]).expect("clusters json");
+        let parameters = serde_json::to_string(&SnapshotParameters {
+            seed: 42,
+            layout: "vos".to_string(),
+            resolution: 1.0,
+            betweenness_exact: true,
+            network: None,
+        })
+        .expect("parameters json");
+
+        let short_positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0)])
+            .expect("short positions json");
+        let error = engine
+            .network_snapshot_json(&graph, &short_positions, &clusters, &parameters)
+            .expect_err("short positions must fail");
+        match error {
+            FfiError::InvalidInput(message) => {
+                assert!(message.contains("positions length 2"), "{message}");
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let short_clusters = serde_json::to_string(&vec![0, 1]).expect("short clusters json");
+        let error = engine
+            .network_snapshot_json(&graph, &positions, &short_clusters, &parameters)
+            .expect_err("short clusters must fail");
+        match error {
+            FfiError::InvalidInput(message) => {
+                assert!(message.contains("cluster assignments length 2"), "{message}");
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let text = engine
+            .network_snapshot_json(&graph, &positions, &clusters, &parameters)
+            .expect("snapshot json");
+        let document: serde_json::Value =
+            serde_json::from_str(&text).expect("snapshot document json");
+        assert_eq!(document["seed"], 42);
+        assert_eq!(document["graph"]["nodes"].as_array().map(Vec::len), Some(3));
+        assert_eq!(
+            document["layout"]["nodes"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert_eq!(
+            document["layout"]["clusters"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert_eq!(
+            document["node_id_to_cluster_id"]
+                .as_object()
+                .map(|map| map.len()),
+            Some(3)
+        );
+        NetworkSnapshot::from_json(&text).expect("validated snapshot round trip");
+
+        let invalid_parameters = parameters.replace("\"layout\":\"vos\"", "\"layout\":\"bad\"");
+        let error = engine
+            .network_snapshot_json(&graph, &positions, &clusters, &invalid_parameters)
+            .expect_err("unknown layout must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
     }
 
     #[test]
