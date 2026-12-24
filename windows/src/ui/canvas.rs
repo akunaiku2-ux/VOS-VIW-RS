@@ -162,7 +162,11 @@ pub fn draw(
     let size = ui.available_size();
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, egui::CornerRadius::ZERO, palette::to_color32(pal.canvas_bg));
+    painter.rect_filled(
+        rect,
+        egui::CornerRadius::ZERO,
+        palette::to_color32(pal.canvas_bg),
+    );
 
     if response.dragged() {
         view.pan += response.drag_delta();
