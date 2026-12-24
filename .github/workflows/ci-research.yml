@@ -65,20 +65,20 @@ jobs:
 
       - name: TEMP diagnostics capture (remove before tag)
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          OUT="$(mktemp -d)"
-          cargo clippy --workspace --all-targets -- -D warnings > "$OUT/clippy.txt" 2>&1; echo "clippy exit=$?" >> "$OUT/clippy.txt"
-          cargo test --workspace --locked --no-fail-fast > "$OUT/test.txt" 2>&1; echo "test exit=$?" >> "$OUT/test.txt"
-          cargo --version >> "$OUT/clippy.txt" 2>&1 || true
-          for f in clippy.txt test.txt; do
-            B64=$(base64 -w0 "$OUT/$f")
-            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-diagnostics/$f" \
-              -f message="ci: TEMP diagnostics $f" -f content="$B64" -f branch="$GITHUB_REF_NAME" \
-              > /dev/null || echo "upload of $f failed"
-          done
+          mkdir -p "$GITHUB_WORKSPACE/ci-diagnostics"
+          cargo clippy --workspace --all-targets -- -D warnings > "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt" 2>&1
+          echo "clippy exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt"
+          cargo test --workspace --locked --no-fail-fast > "$GITHUB_WORKSPACE/ci-diagnostics/test.txt" 2>&1
+          echo "test exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/test.txt"
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-diagnostics
+          git commit -q -m "ci: TEMP diagnostics output (github-actions[bot])"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          echo "::warning::diagnostics push exit=$? ; lines clippy=$(wc -l < ci-diagnostics/clippy.txt) test=$(wc -l < ci-diagnostics/test.txt)"
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
