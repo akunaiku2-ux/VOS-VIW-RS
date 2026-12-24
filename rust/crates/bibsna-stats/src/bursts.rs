@@ -26,12 +26,7 @@ pub struct Burst {
 
 /// Detect bursts in yearly counts. `years` must be strictly increasing
 /// and aligned with `counts`.
-pub fn detect_bursts(
-    years: &[i32],
-    counts: &[u64],
-    scale: f64,
-    gamma: f64,
-) -> Result<Vec<Burst>> {
+pub fn detect_bursts(years: &[i32], counts: &[u64], scale: f64, gamma: f64) -> Result<Vec<Burst>> {
     if years.len() != counts.len() {
         return Err(StatsError::InvalidInput(
             "years and counts must have equal length".to_string(),
@@ -144,7 +139,10 @@ pub fn counts_by_year(
             }
         }
     }
-    years.iter().map(|y| by_year.get(y).copied().unwrap_or(0)).collect()
+    years
+        .iter()
+        .map(|y| by_year.get(y).copied().unwrap_or(0))
+        .collect()
 }
 
 #[cfg(test)]
@@ -197,7 +195,11 @@ mod tests {
             p.author_keywords = vec![kw.to_string()];
             p
         };
-        let papers = vec![mk("a", 2020, "ai"), mk("b", 2020, "ai"), mk("c", 2021, "bio")];
+        let papers = vec![
+            mk("a", 2020, "ai"),
+            mk("b", 2020, "ai"),
+            mk("c", 2021, "bio"),
+        ];
         let counts = counts_by_year(&papers, &[2020, 2021, 2022], |p| {
             p.author_keywords.iter().any(|k| k == "ai")
         });

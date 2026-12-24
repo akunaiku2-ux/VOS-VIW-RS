@@ -16,13 +16,11 @@ pub mod tokenize;
 
 pub use error::{NlpError, Result};
 pub use relevance::{
-    extract_terms, relevance_scores, select_relevant_terms, TermExtractionConfig,
-    TermFrequency, TermRelevance,
+    extract_terms, relevance_scores, select_relevant_terms, TermExtractionConfig, TermFrequency,
+    TermRelevance,
 };
 pub use stopwords::{english_stopwords, indonesian_stopwords, StopwordSet};
-pub use thesaurus::{
-    apply_thesaurus, parse_thesaurus, Thesaurus, ThesaurusEntry, ThesaurusIssue,
-};
+pub use thesaurus::{apply_thesaurus, parse_thesaurus, Thesaurus, ThesaurusEntry, ThesaurusIssue};
 pub use tokenize::{normalize_text, tokenize};
 
 /// Crate version (matches workspace release version).

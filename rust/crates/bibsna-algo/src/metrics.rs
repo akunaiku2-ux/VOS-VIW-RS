@@ -163,10 +163,7 @@ pub fn graph_metrics(
         MetricResult::undefined("largest_component_ratio", "empty graph")
     } else {
         let largest = wcc.first().map(|c| c.len()).unwrap_or(0);
-        MetricResult::defined(
-            "largest_component_ratio",
-            largest as f64 / n as f64,
-        )
+        MetricResult::defined("largest_component_ratio", largest as f64 / n as f64)
     };
 
     // Diameter / APL over reachable pairs inside components.
@@ -301,14 +298,14 @@ pub fn transitivity_metric(idx: &IndexedGraph) -> MetricResult {
     }
     let simple = idx.simple_undirected();
     let triangles = count_triangles(&simple);
-    let triples: usize = simple.iter().map(|nbrs| nbrs.len() * nbrs.len().saturating_sub(1) / 2).sum();
+    let triples: usize = simple
+        .iter()
+        .map(|nbrs| nbrs.len() * nbrs.len().saturating_sub(1) / 2)
+        .sum();
     if triples == 0 {
         return MetricResult::undefined("transitivity", "no connected triples");
     }
-    MetricResult::defined(
-        "transitivity",
-        3.0 * triangles as f64 / triples as f64,
-    )
+    MetricResult::defined("transitivity", 3.0 * triangles as f64 / triples as f64)
 }
 
 fn count_triangles(simple: &[Vec<usize>]) -> usize {
@@ -321,7 +318,10 @@ fn count_triangles(simple: &[Vec<usize>]) -> usize {
     for (i, &v) in order.iter().enumerate() {
         rank[v] = i;
     }
-    let sets: Vec<HashSet<usize>> = simple.iter().map(|nbrs| nbrs.iter().copied().collect()).collect();
+    let sets: Vec<HashSet<usize>> = simple
+        .iter()
+        .map(|nbrs| nbrs.iter().copied().collect())
+        .collect();
     for u in 0..n {
         for &v in &simple[u] {
             if rank[v] <= rank[u] {
@@ -344,7 +344,10 @@ fn reciprocity_metric(idx: &IndexedGraph) -> MetricResult {
     let out_sets = idx.simple_directed_out();
     let mut total = 0usize;
     let mut mutual = 0usize;
-    let set_of: Vec<HashSet<usize>> = out_sets.iter().map(|s| s.iter().copied().collect()).collect();
+    let set_of: Vec<HashSet<usize>> = out_sets
+        .iter()
+        .map(|s| s.iter().copied().collect())
+        .collect();
     for (u, nbrs) in out_sets.iter().enumerate() {
         for &v in nbrs {
             total += 1;
@@ -479,12 +482,7 @@ pub fn modularity(graph: &Graph, assignment: &[u32]) -> Result<f64> {
         }
         Ok(q)
     } else {
-        let two_m: f64 = idx
-            .und_adj
-            .iter()
-            .flatten()
-            .map(|&(_, w)| w)
-            .sum::<f64>();
+        let two_m: f64 = idx.und_adj.iter().flatten().map(|&(_, w)| w).sum::<f64>();
         if two_m <= 0.0 {
             return Ok(0.0);
         }
@@ -739,7 +737,11 @@ pub fn betweenness(
 /// Closeness centrality with Wasserman–Faust correction (outgoing distances).
 pub fn closeness(graph: &Graph) -> Result<Vec<f64>> {
     let idx = IndexedGraph::build(graph)?;
-    let adj = if idx.directed { &idx.out_adj } else { &idx.und_adj };
+    let adj = if idx.directed {
+        &idx.out_adj
+    } else {
+        &idx.und_adj
+    };
     let mut out = vec![0.0; idx.n];
     for v in 0..idx.n {
         let dist = IndexedGraph::bfs_distances(adj, v);
@@ -761,7 +763,11 @@ pub fn closeness(graph: &Graph) -> Result<Vec<f64>> {
 /// Harmonic centrality (outgoing distances; unreachable contribute 0).
 pub fn harmonic_centrality(graph: &Graph) -> Result<Vec<f64>> {
     let idx = IndexedGraph::build(graph)?;
-    let adj = if idx.directed { &idx.out_adj } else { &idx.und_adj };
+    let adj = if idx.directed {
+        &idx.out_adj
+    } else {
+        &idx.und_adj
+    };
     let mut out = vec![0.0; idx.n];
     for v in 0..idx.n {
         let dist = IndexedGraph::bfs_distances(adj, v);
@@ -823,7 +829,11 @@ pub fn pagerank(
             }
         })
         .collect();
-    let adj = if idx.directed { &idx.out_adj } else { &idx.und_adj };
+    let adj = if idx.directed {
+        &idx.out_adj
+    } else {
+        &idx.und_adj
+    };
     for _iter in 0..params.max_iterations {
         token.check()?;
         let dangling: f64 = (0..n)
@@ -877,7 +887,11 @@ pub fn eigenvector_centrality(
         return Ok(Vec::new());
     }
     // Iteration matrix: for directed use in_adj (authority), else und_adj.
-    let adj = if idx.directed { &idx.in_adj } else { &idx.und_adj };
+    let adj = if idx.directed {
+        &idx.in_adj
+    } else {
+        &idx.und_adj
+    };
     let mut x = vec![1.0; n];
     let norm0 = (n as f64).sqrt();
     for v in x.iter_mut() {
@@ -1113,7 +1127,12 @@ mod tests {
 
         // Star center = C(4,2) = 6
         let g2 = undirected(
-            &[("c", "a", 1.0), ("c", "b", 1.0), ("c", "d", 1.0), ("c", "e", 1.0)],
+            &[
+                ("c", "a", 1.0),
+                ("c", "b", 1.0),
+                ("c", "d", 1.0),
+                ("c", "e", 1.0),
+            ],
             &["c", "a", "b", "d", "e"],
         );
         let bet2 = betweenness(
@@ -1129,15 +1148,19 @@ mod tests {
     #[test]
     fn betweenness_approximate_sane() {
         let g = undirected(
-            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "d", 1.0), ("d", "e", 1.0)],
+            &[
+                ("a", "b", 1.0),
+                ("b", "c", 1.0),
+                ("c", "d", 1.0),
+                ("d", "e", 1.0),
+            ],
             &["a", "b", "c", "d", "e"],
         );
         let params = BetweennessParams {
             sample_sources: Some(2),
             ..BetweennessParams::default()
         };
-        let approx = betweenness(&g, &params, &CancellationToken::new(), &None)
-            .expect("approx");
+        let approx = betweenness(&g, &params, &CancellationToken::new(), &None).expect("approx");
         assert!(approx.iter().all(|v| *v >= 0.0));
         assert!(approx.iter().sum::<f64>() > 0.0);
     }
@@ -1160,8 +1183,7 @@ mod tests {
             &[("c", "a", 1.0), ("c", "b", 1.0), ("c", "d", 1.0)],
             &["c", "a", "b", "d"],
         );
-        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
         assert!((pr.iter().sum::<f64>() - 1.0).abs() < 1e-9);
         assert!(pr[0] > pr[1] && pr[0] > pr[2] && pr[0] > pr[3], "{pr:?}");
     }
@@ -1172,8 +1194,7 @@ mod tests {
             &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "d", 1.0)],
             &["a", "b", "c", "d"],
         );
-        let ev = eigenvector_centrality(&g, 1e-9, 200, &CancellationToken::new())
-            .expect("ev");
+        let ev = eigenvector_centrality(&g, 1e-9, 200, &CancellationToken::new()).expect("ev");
         assert!(ev[1] > ev[0] && ev[2] > ev[3], "{ev:?}");
         assert!((ev[1] - ev[2]).abs() < 1e-6);
     }
@@ -1201,7 +1222,12 @@ mod tests {
     #[test]
     fn clustering_and_transitivity_triangle() {
         let g = undirected(
-            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0), ("c", "d", 1.0)],
+            &[
+                ("a", "b", 1.0),
+                ("b", "c", 1.0),
+                ("c", "a", 1.0),
+                ("c", "d", 1.0),
+            ],
             &["a", "b", "c", "d"],
         );
         let cl = local_clustering(&g).expect("cl");
@@ -1247,7 +1273,7 @@ mod tests {
         assert!(q_bad < q, "{q_bad} vs {q}");
     }
 
-        #[test]
+    #[test]
     fn classic_fixtures_analytic() {
         // Complete graph K5: every degree 4, transitivity 1, diameter 1,
         // every betweenness 0.
@@ -1261,8 +1287,12 @@ mod tests {
         let k5 = undirected(&k5_edges, &nodes5);
         let deg = degree(&k5, DegreeKind::Total).expect("deg");
         assert_eq!(deg, vec![4, 4, 4, 4, 4]);
-        let gm = graph_metrics(&k5, &GraphMetricParams::default(), &CancellationToken::new())
-            .expect("gm");
+        let gm = graph_metrics(
+            &k5,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
         assert_eq!(gm.diameter.value, Some(1.0));
         assert!((gm.transitivity.value.unwrap() - 1.0).abs() < 1e-12);
         assert!((gm.density.value.unwrap() - 1.0).abs() < 1e-12);
@@ -1286,9 +1316,12 @@ mod tests {
             ],
             &nodes5,
         );
-        let gm5 =
-            graph_metrics(&c5, &GraphMetricParams::default(), &CancellationToken::new())
-                .expect("gm5");
+        let gm5 = graph_metrics(
+            &c5,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm5");
         assert_eq!(gm5.diameter.value, Some(2.0));
         assert!((gm5.average_path_length.value.unwrap() - 1.5).abs() < 1e-12);
         let bet5 = betweenness(

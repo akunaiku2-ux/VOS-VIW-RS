@@ -88,10 +88,7 @@ pub fn tokenize_delimited(content: &str, delimiter: u8) -> Vec<Vec<String>> {
 
 /// Count fields of the first non-empty line under each candidate delimiter.
 fn detect_delimiter(content: &str) -> u8 {
-    let first_line = content
-        .lines()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or("");
+    let first_line = content.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     let mut best = b',';
     let mut best_fields = 0usize;
     for &cand in &CANDIDATES {
@@ -168,8 +165,7 @@ mod tests {
 
     #[test]
     fn delimiter_detection_semicolon_tab() {
-        let t = parse_csv_table("a;b;c\n1;2;3", &ResourceLimits::default())
-            .expect("parse");
+        let t = parse_csv_table("a;b;c\n1;2;3", &ResourceLimits::default()).expect("parse");
         assert_eq!(t.delimiter, b';');
         assert_eq!(t.headers, vec!["a", "b", "c"]);
         let t = parse_csv_table("a\tb\n1\t2", &ResourceLimits::default()).expect("parse");
@@ -178,8 +174,8 @@ mod tests {
 
     #[test]
     fn bom_and_crlf() {
-        let t = parse_csv_table("\u{feff}a,b\r\n1,2\r\n", &ResourceLimits::default())
-            .expect("parse");
+        let t =
+            parse_csv_table("\u{feff}a,b\r\n1,2\r\n", &ResourceLimits::default()).expect("parse");
         assert_eq!(t.headers[0], "a");
         assert_eq!(t.rows.len(), 1);
     }

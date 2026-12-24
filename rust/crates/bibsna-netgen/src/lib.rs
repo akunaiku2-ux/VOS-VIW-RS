@@ -12,7 +12,7 @@ pub mod error;
 pub mod reference;
 
 pub use build::{
-    bipartite_projection, bibliographic_coupling, citation_network, coauthorship_network,
+    bibliographic_coupling, bipartite_projection, citation_network, coauthorship_network,
     cocitation_network, cooccurrence_network, normalize_edge_weights, term_cooccurrence_network,
     BipartiteEdge, BuiltNetwork, CoauthorshipEntity, CocitationAspect, CountingMethod,
     KeywordField, NetworkBuildConfig, ProjectionMode, WeightNormalization,

@@ -67,8 +67,12 @@ pub fn render_pdf(
     let margin = options.margin.min(pw / 4.0).min(ph / 4.0).max(0.0);
 
     // Data → page transform (PDF y grows upward; no flip needed).
-    let (mut min_x, mut max_x, mut min_y, mut max_y) =
-        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
     for &(x, y) in positions {
         if x.is_finite() && y.is_finite() {
             min_x = min_x.min(x);
@@ -117,7 +121,11 @@ pub fn render_pdf(
     }
     // Node discs (ascending weight, large on top).
     let mut order: Vec<usize> = (0..graph.nodes.len()).collect();
-    order.sort_by(|&a, &b| prep.weights[a].total_cmp(&prep.weights[b]).then_with(|| a.cmp(&b)));
+    order.sort_by(|&a, &b| {
+        prep.weights[a]
+            .total_cmp(&prep.weights[b])
+            .then_with(|| a.cmp(&b))
+    });
     for &i in &order {
         let cluster = clusters.map(|c| c[i]).unwrap_or(0);
         let (r8, g8, b8) = cluster_rgb(cluster);

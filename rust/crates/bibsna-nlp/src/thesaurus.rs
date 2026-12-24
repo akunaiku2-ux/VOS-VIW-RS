@@ -89,8 +89,9 @@ impl Thesaurus {
                     break;
                 }
                 if next_key == start {
-                    self.issues
-                        .push(ThesaurusIssue::CircularMapping { label: start.clone() });
+                    self.issues.push(ThesaurusIssue::CircularMapping {
+                        label: start.clone(),
+                    });
                     return Err(NlpError::CircularThesaurus(start));
                 }
                 if !seen.insert(current.clone()) {
@@ -170,9 +171,7 @@ pub fn parse_thesaurus(content: &str) -> Result<Thesaurus> {
         let replace_by = replace_by.trim().trim_matches('"').trim().to_string();
         // Header detection (only plausible on the first non-empty row and
         // when the second column literally says "replace by").
-        if label.eq_ignore_ascii_case("label")
-            && replace_by.eq_ignore_ascii_case("replace by")
-        {
+        if label.eq_ignore_ascii_case("label") && replace_by.eq_ignore_ascii_case("replace by") {
             continue;
         }
         raw_entries.push(ThesaurusEntry { label, replace_by });
@@ -185,10 +184,7 @@ pub fn parse_thesaurus(content: &str) -> Result<Thesaurus> {
 /// Apply a thesaurus to a term list, returning transformed terms with
 /// ignored terms removed. Input is not mutated (preview-friendly).
 pub fn apply_thesaurus(terms: &[String], thesaurus: &Thesaurus) -> Vec<String> {
-    terms
-        .iter()
-        .filter_map(|t| thesaurus.resolve(t))
-        .collect()
+    terms.iter().filter_map(|t| thesaurus.resolve(t)).collect()
 }
 
 #[cfg(test)]
@@ -203,7 +199,11 @@ mod tests {
         assert_eq!(th.resolve("obsolete"), None);
         assert_eq!(th.resolve("other").as_deref(), Some("other"));
         let out = apply_thesaurus(
-            &["neural net".to_string(), "obsolete".to_string(), "graph".to_string()],
+            &[
+                "neural net".to_string(),
+                "obsolete".to_string(),
+                "graph".to_string(),
+            ],
             &th,
         );
         assert_eq!(out, vec!["neural network".to_string(), "graph".to_string()]);

@@ -97,8 +97,14 @@ mod tests {
     #[test]
     fn recent_terms_rank_first() {
         let data: Vec<(String, Vec<i32>)> = vec![
-            ("old-topic".to_string(), vec![2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010]),
-            ("crispr".to_string(), vec![2022, 2023, 2023, 2024, 2024, 2024]),
+            (
+                "old-topic".to_string(),
+                vec![2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010],
+            ),
+            (
+                "crispr".to_string(),
+                vec![2022, 2023, 2023, 2024, 2024, 2024],
+            ),
             ("mid".to_string(), vec![2015, 2016, 2017]),
         ];
         let ranked = trend_topics(&data, 2024, 10, 1);

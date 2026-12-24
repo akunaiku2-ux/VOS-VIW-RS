@@ -177,14 +177,22 @@ pub fn render_png(
     }
     let prep = prepare(graph, positions, clusters, weights)?;
     let (w_px, h_px) = (options.width as f64, options.height as f64);
-    let mut canvas = Canvas::new(options.width as usize, options.height as usize, options.background);
+    let mut canvas = Canvas::new(
+        options.width as usize,
+        options.height as usize,
+        options.background,
+    );
     if positions.is_empty() {
         return Ok(encode_png(&canvas));
     }
     // Data → pixel transform (same convention as SVG).
     let pad = 24.0f64;
-    let (mut min_x, mut max_x, mut min_y, mut max_y) =
-        (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
     for &(x, y) in positions {
         if x.is_finite() && y.is_finite() {
             min_x = min_x.min(x);
@@ -221,7 +229,11 @@ pub fn render_png(
         );
     }
     let mut order: Vec<usize> = (0..graph.nodes.len()).collect();
-    order.sort_by(|&a, &b| prep.weights[a].total_cmp(&prep.weights[b]).then_with(|| a.cmp(&b)));
+    order.sort_by(|&a, &b| {
+        prep.weights[a]
+            .total_cmp(&prep.weights[b])
+            .then_with(|| a.cmp(&b))
+    });
     for &i in &order {
         let cluster = clusters.map(|c| c[i]).unwrap_or(0);
         let (r, g, b) = cluster_rgb(cluster);

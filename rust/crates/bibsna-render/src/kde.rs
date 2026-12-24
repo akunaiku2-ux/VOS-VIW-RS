@@ -33,12 +33,7 @@ fn resolve_weights(points: &[(f64, f64)], weights: &[f64]) -> Vec<f64> {
 
 /// Gaussian KDE value at `at`. Non-positive `bandwidth` selects the
 /// automatic bandwidth.
-pub fn kde_density(
-    points: &[(f64, f64)],
-    weights: &[f64],
-    at: (f64, f64),
-    bandwidth: f64,
-) -> f64 {
+pub fn kde_density(points: &[(f64, f64)], weights: &[f64], at: (f64, f64), bandwidth: f64) -> f64 {
     if points.is_empty() {
         return 0.0;
     }

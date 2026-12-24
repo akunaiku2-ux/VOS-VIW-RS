@@ -114,7 +114,10 @@ fn decode_entities(input: &str) -> String {
             "quot" => out.push('"'),
             "apos" => out.push('\''),
             _ => {
-                if let Some(num) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X")) {
+                if let Some(num) = entity
+                    .strip_prefix("#x")
+                    .or_else(|| entity.strip_prefix("#X"))
+                {
                     if let Ok(cp) = u32::from_str_radix(num, 16) {
                         match char::from_u32(cp) {
                             Some(c) => out.push(c),
@@ -160,7 +163,12 @@ struct Parser<'a> {
 
 impl<'a> Parser<'a> {
     fn line_at(&self, pos: usize) -> usize {
-        self.source[..self.source.char_indices().nth(pos).map(|(i, _)| i).unwrap_or(self.source.len())]
+        self.source[..self
+            .source
+            .char_indices()
+            .nth(pos)
+            .map(|(i, _)| i)
+            .unwrap_or(self.source.len())]
             .matches('\n')
             .count()
             + 1
@@ -221,7 +229,9 @@ impl<'a> Parser<'a> {
     }
 
     fn read_quoted(&mut self) -> Result<String> {
-        let quote = self.bump().ok_or_else(|| self.err("unexpected end of input"))?;
+        let quote = self
+            .bump()
+            .ok_or_else(|| self.err("unexpected end of input"))?;
         if quote != '"' && quote != '\'' {
             return Err(self.err(format!("expected quote, got '{quote}'")));
         }

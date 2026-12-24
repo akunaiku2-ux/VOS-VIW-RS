@@ -8,9 +8,7 @@
 use crate::csv_parse::{normalize_header, parse_csv_table};
 use crate::error::{IngestError, Result};
 use crate::xml::parse_xml_document;
-use bibsna_model::{
-    AttrValue, Graph, GraphBuilder, GraphEdge, GraphNode, ResourceLimits,
-};
+use bibsna_model::{AttrValue, Graph, GraphBuilder, GraphEdge, GraphNode, ResourceLimits};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -68,7 +66,10 @@ pub fn parse_edge_list_csv(
     let directed_i = pick(&m.directed, &["directed", "direction"]);
     let timestamp_i = pick(&m.timestamp, &["timestamp", "time", "year", "date"]);
     let sign_i = pick(&m.sign, &["sign", "polarity"]);
-    let relation_i = pick(&m.relation_type, &["relation_type", "relation", "type", "label"]);
+    let relation_i = pick(
+        &m.relation_type,
+        &["relation_type", "relation", "type", "label"],
+    );
 
     let mut warnings = Vec::new();
     let mut builder = GraphBuilder::new(false);
@@ -77,17 +78,12 @@ pub fn parse_edge_list_csv(
     let mut nodes_created = 0usize;
     for (idx, row) in table.rows.iter().enumerate() {
         let cell = |i: Option<usize>| -> &str {
-            i.and_then(|i| row.get(i))
-                .map(|s| s.trim())
-                .unwrap_or("")
+            i.and_then(|i| row.get(i)).map(|s| s.trim()).unwrap_or("")
         };
         let source = cell(Some(src_i)).to_string();
         let target = cell(Some(tgt_i)).to_string();
         if source.is_empty() || target.is_empty() {
-            warnings.push(format!(
-                "edge row {}: empty source/target skipped",
-                idx + 2
-            ));
+            warnings.push(format!("edge row {}: empty source/target skipped", idx + 2));
             continue;
         }
         let weight_text = cell(weight_i);
@@ -168,7 +164,10 @@ pub fn parse_node_list_csv(
     let mut warnings = Vec::new();
     let mut entries = Vec::new();
     for (idx, row) in table.rows.iter().enumerate() {
-        let id = row.get(id_i).map(|s| s.trim().to_string()).unwrap_or_default();
+        let id = row
+            .get(id_i)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
         if id.is_empty() {
             warnings.push(format!("node row {}: empty id skipped", idx + 2));
             continue;
@@ -183,7 +182,10 @@ pub fn parse_node_list_csv(
             if col == id_i || Some(col) == label_i {
                 continue;
             }
-            let raw = row.get(col).map(|s| s.trim().to_string()).unwrap_or_default();
+            let raw = row
+                .get(col)
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default();
             if raw.is_empty() {
                 continue;
             }
@@ -230,7 +232,9 @@ pub fn graph_from_nodes_and_edges(
     for edge in &edges {
         for endpoint in [&edge.source, &edge.target] {
             if known.insert(endpoint.clone()) {
-                graph.nodes.push(GraphNode::new(endpoint.clone(), endpoint.clone()));
+                graph
+                    .nodes
+                    .push(GraphNode::new(endpoint.clone(), endpoint.clone()));
             }
         }
     }
@@ -484,11 +488,7 @@ pub fn parse_pajek_net(content: &str, limits: &ResourceLimits) -> Result<(Graph,
             continue;
         }
         if let Some(rest) = line.strip_prefix('*') {
-            let name = rest
-                .split_whitespace()
-                .next()
-                .unwrap_or("")
-                .to_lowercase();
+            let name = rest.split_whitespace().next().unwrap_or("").to_lowercase();
             section = match name.as_str() {
                 "vertices" => Section::Vertices,
                 "arcs" => Section::Arcs,
@@ -586,12 +586,7 @@ pub(crate) struct NodeCollector {
 }
 
 impl NodeCollector {
-    pub(crate) fn push(
-        &mut self,
-        id: String,
-        label: String,
-        attrs: BTreeMap<String, AttrValue>,
-    ) {
+    pub(crate) fn push(&mut self, id: String, label: String, attrs: BTreeMap<String, AttrValue>) {
         self.items.push((id, label, attrs));
     }
 
@@ -756,7 +751,10 @@ pub fn parse_graphml(content: &str, limits: &ResourceLimits) -> Result<(Graph, V
         .map(|v| v.eq_ignore_ascii_case("directed"))
         .unwrap_or(false);
     let mut builder = GraphBuilder::new(directed);
-    let typed_value = |key_id: &str, raw: &str, keys: &BTreeMap<String, (String, String, String)>| -> (String, AttrValue) {
+    let typed_value = |key_id: &str,
+                       raw: &str,
+                       keys: &BTreeMap<String, (String, String, String)>|
+     -> (String, AttrValue) {
         let (name, ty, _) = keys
             .get(key_id)
             .cloned()
@@ -848,10 +846,13 @@ fn json_id_string(value: &Value) -> String {
 }
 
 /// Parse VOSviewer JSON (`network.items` / `network.links`).
-pub fn parse_vosviewer_json(content: &str, limits: &ResourceLimits) -> Result<(Graph, Vec<String>)> {
+pub fn parse_vosviewer_json(
+    content: &str,
+    limits: &ResourceLimits,
+) -> Result<(Graph, Vec<String>)> {
     limits.ensure_file_size(content.len() as u64)?;
-    let parsed: Value = serde_json::from_str(content)
-        .map_err(|e| IngestError::Json(e.to_string()))?;
+    let parsed: Value =
+        serde_json::from_str(content).map_err(|e| IngestError::Json(e.to_string()))?;
     let network = parsed
         .get("network")
         .cloned()
@@ -909,10 +910,7 @@ pub fn parse_vosviewer_json(content: &str, limits: &ResourceLimits) -> Result<(G
             };
             let source = json_id_string(sv);
             let target = json_id_string(tv);
-            let weight = link
-                .get("weight")
-                .and_then(|v| v.as_f64())
-                .unwrap_or(1.0);
+            let weight = link.get("weight").and_then(|v| v.as_f64()).unwrap_or(1.0);
             builder.add_edge_auto(GraphEdge::new(source, target, weight))?;
         }
     }
@@ -935,7 +933,10 @@ pub fn parse_vosviewer_map(content: &str, limits: &ResourceLimits) -> Result<(Gr
     let Some(header_line) = lines.next() else {
         return Err(IngestError::parse("VOSviewer .map: missing header row"));
     };
-    let headers: Vec<String> = header_line.split('\t').map(|s| s.trim().to_string()).collect();
+    let headers: Vec<String> = header_line
+        .split('\t')
+        .map(|s| s.trim().to_string())
+        .collect();
     let find_col = |names: &[&str]| -> Option<usize> {
         let normalized: Vec<String> = headers.iter().map(|h| normalize_header(h)).collect();
         names.iter().find_map(|n| {
@@ -943,7 +944,8 @@ pub fn parse_vosviewer_map(content: &str, limits: &ResourceLimits) -> Result<(Gr
             normalized.iter().position(|h| *h == wn)
         })
     };
-    let id_i = find_col(&["id"]).ok_or_else(|| IngestError::parse("VOSviewer .map: id column missing"))?;
+    let id_i =
+        find_col(&["id"]).ok_or_else(|| IngestError::parse("VOSviewer .map: id column missing"))?;
     let label_i = find_col(&["label"]);
     let mut builder = GraphBuilder::new(false);
     let mut warnings = Vec::new();
@@ -1028,10 +1030,7 @@ mod tests {
         assert_eq!(graph.nodes.len(), 3);
         assert_eq!(graph.edges.len(), 2);
         assert!(graph.directed);
-        assert_eq!(
-            graph.nodes[0].number_attr("x"),
-            Some(0.0)
-        );
+        assert_eq!(graph.nodes[0].number_attr("x"), Some(0.0));
     }
 
     #[test]
@@ -1078,7 +1077,13 @@ mod tests {
         let csv = "id,label,size,active\nn1,Alpha,3.5,true\nn2,Beta,2,false";
         let (entries, _) = parse_node_list_csv(csv, &lim()).expect("nodes");
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].attributes.get("size"), Some(&AttrValue::Number(3.5)));
-        assert_eq!(entries[0].attributes.get("active"), Some(&AttrValue::Bool(true)));
+        assert_eq!(
+            entries[0].attributes.get("size"),
+            Some(&AttrValue::Number(3.5))
+        );
+        assert_eq!(
+            entries[0].attributes.get("active"),
+            Some(&AttrValue::Bool(true))
+        );
     }
 }

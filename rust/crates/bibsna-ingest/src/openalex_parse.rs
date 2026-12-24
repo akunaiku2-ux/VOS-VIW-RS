@@ -3,9 +3,9 @@
 
 use crate::biblio::stable_paper_id;
 use crate::error::{IngestError, Result};
+use bibsna_model::text::normalize_doi;
 use bibsna_model::text::normalize_openalex_id;
 use bibsna_model::{PaperRecord, ResourceLimits};
-use bibsna_model::text::normalize_doi;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -18,10 +18,7 @@ fn get_str<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 /// Positions are sorted ascending; duplicate positions keep the
 /// alphabetically first token deterministically. Malformed entries are
 /// skipped. Output length is checked against `limits.max_field_chars`.
-pub fn reconstruct_abstract(
-    index: &Value,
-    limits: &ResourceLimits,
-) -> Result<Option<String>> {
+pub fn reconstruct_abstract(index: &Value, limits: &ResourceLimits) -> Result<Option<String>> {
     let Some(map) = index.as_object() else {
         return Ok(None);
     };
@@ -248,8 +245,8 @@ mod tests {
                 "referenced_works": ["https://openalex.org/W1"]
             }]
         });
-        let (records, meta, skipped) = parse_openalex_page(&page, &ResourceLimits::default())
-            .expect("page parse");
+        let (records, meta, skipped) =
+            parse_openalex_page(&page, &ResourceLimits::default()).expect("page parse");
         assert_eq!(skipped, 0);
         assert!(meta.timed_out);
         assert_eq!(meta.next_cursor.as_deref(), Some("abc"));
@@ -260,7 +257,9 @@ mod tests {
         assert_eq!(r.source.as_deref(), Some("Journal X"));
         assert!(r.references.is_empty());
         assert_eq!(
-            r.extra_identifiers.get("referenced_works_count").map(|s| s.as_str()),
+            r.extra_identifiers
+                .get("referenced_works_count")
+                .map(|s| s.as_str()),
             Some("1")
         );
     }

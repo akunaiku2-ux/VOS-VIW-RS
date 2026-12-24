@@ -15,9 +15,7 @@
 
 use crate::error::{NetgenError, Result};
 use crate::reference::{parse_reference, reference_key};
-use bibsna_model::{
-    AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord,
-};
+use bibsna_model::{AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -237,12 +235,18 @@ pub fn normalize_edge_weights(
 /// Apply the documented filter order: largest-component-only and
 /// remove-isolated run after occurrence/top-k filtering, which already
 /// happened during construction.
-fn apply_graph_filters(graph: &mut Graph, config: &NetworkBuildConfig, diagnostics: &mut Vec<String>) {
+fn apply_graph_filters(
+    graph: &mut Graph,
+    config: &NetworkBuildConfig,
+    diagnostics: &mut Vec<String>,
+) {
     if config.largest_component_only && graph.nodes.len() > 1 {
         let keep = largest_component_nodes(graph);
         let before = graph.nodes.len();
         graph.nodes.retain(|n| keep.contains(&n.id));
-        graph.edges.retain(|e| keep.contains(&e.source) && keep.contains(&e.target));
+        graph
+            .edges
+            .retain(|e| keep.contains(&e.source) && keep.contains(&e.target));
         diagnostics.push(format!(
             "largest_component_only: kept {} of {before} nodes",
             graph.nodes.len()
@@ -266,8 +270,14 @@ fn apply_graph_filters(graph: &mut Graph, config: &NetworkBuildConfig, diagnosti
 fn largest_component_nodes(graph: &Graph) -> BTreeSet<String> {
     let mut adjacency: HashMap<String, Vec<String>> = HashMap::new();
     for e in &graph.edges {
-        adjacency.entry(e.source.clone()).or_default().push(e.target.clone());
-        adjacency.entry(e.target.clone()).or_default().push(e.source.clone());
+        adjacency
+            .entry(e.source.clone())
+            .or_default()
+            .push(e.target.clone());
+        adjacency
+            .entry(e.target.clone())
+            .or_default()
+            .push(e.source.clone());
     }
     let mut visited: BTreeSet<String> = BTreeSet::new();
     let mut best: Vec<String> = Vec::new();
@@ -377,7 +387,10 @@ pub fn bibliographic_coupling(
         .filter(|(_, p)| p.cited_by_count.unwrap_or(0) >= config.min_citations)
         .map(|(i, _)| i)
         .collect();
-    let ref_lists: Vec<Vec<String>> = eligible.iter().map(|&i| normalized_ref_keys(&papers[i])).collect();
+    let ref_lists: Vec<Vec<String>> = eligible
+        .iter()
+        .map(|&i| normalized_ref_keys(&papers[i]))
+        .collect();
 
     // Inverted index reference -> eligible positions.
     let mut postings: BTreeMap<String, Vec<usize>> = BTreeMap::new();
@@ -665,10 +678,7 @@ pub enum ProjectionMode {
 }
 
 /// Project a bipartite graph onto its left-mode entities.
-pub fn bipartite_projection(
-    edges: &[BipartiteEdge],
-    mode: ProjectionMode,
-) -> Result<Graph> {
+pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Result<Graph> {
     let mut by_left: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
     for e in edges {
         if !e.weight.is_finite() {
@@ -739,7 +749,9 @@ pub fn bipartite_projection(
                 }
             };
             if weight > 0.0 {
-                graph.edges.push(GraphEdge::new(a.clone(), b.clone(), weight));
+                graph
+                    .edges
+                    .push(GraphEdge::new(a.clone(), b.clone(), weight));
             }
         }
     }
@@ -804,16 +816,16 @@ mod tests {
             normalization: WeightNormalization::AssociationStrength,
             ..NetworkBuildConfig::default()
         };
-        let net = cooccurrence_network(
-            &[p1],
-            KeywordField::Author,
-            &cfg,
-            &CancellationToken::new(),
-        )
-        .expect("net");
+        let net =
+            cooccurrence_network(&[p1], KeywordField::Author, &cfg, &CancellationToken::new())
+                .expect("net");
         // Each C_i = 2 -> s = 1/(2*2) = 0.25
         assert_eq!(net.graph.edges.len(), 3);
-        assert!(net.graph.edges.iter().all(|e| (e.weight - 0.25).abs() < 1e-12));
+        assert!(net
+            .graph
+            .edges
+            .iter()
+            .all(|e| (e.weight - 0.25).abs() < 1e-12));
     }
 
     #[test]
@@ -856,8 +868,7 @@ mod tests {
         target.doi = Some("10.1000/t".to_string());
         target.title = Some("Target Work".into());
         let mut citing = paper("citing");
-        citing.references =
-            vec!["Someone 2021 doi: https://doi.org/10.1000/T".into()];
+        citing.references = vec!["Someone 2021 doi: https://doi.org/10.1000/T".into()];
         let net = citation_network(
             &[target, citing],
             &NetworkBuildConfig::default(),
@@ -873,10 +884,26 @@ mod tests {
     #[test]
     fn bipartite_projection_modes() {
         let edges = vec![
-            BipartiteEdge { left: "a".into(), right: "x".into(), weight: 1.0 },
-            BipartiteEdge { left: "a".into(), right: "y".into(), weight: 1.0 },
-            BipartiteEdge { left: "b".into(), right: "x".into(), weight: 1.0 },
-            BipartiteEdge { left: "b".into(), right: "z".into(), weight: 1.0 },
+            BipartiteEdge {
+                left: "a".into(),
+                right: "x".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "a".into(),
+                right: "y".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "b".into(),
+                right: "x".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "b".into(),
+                right: "z".into(),
+                weight: 1.0,
+            },
         ];
         let jac = bipartite_projection(&edges, ProjectionMode::Jaccard).expect("jac");
         assert_eq!(jac.edges.len(), 1);

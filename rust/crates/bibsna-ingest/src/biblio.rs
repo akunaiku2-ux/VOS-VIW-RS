@@ -57,7 +57,11 @@ pub fn stable_paper_id(record: &PaperRecord) -> String {
         .unwrap_or_default();
     stable_id(
         "paper",
-        &[&record.title_key(), &year, &record.first_author_surname_key()],
+        &[
+            &record.title_key(),
+            &year,
+            &record.first_author_surname_key(),
+        ],
     )
 }
 
@@ -150,8 +154,12 @@ fn canonical_for(normalized: &str) -> Option<Canon> {
         "title" | "articletitle" | "documenttitle" => Canon::Title,
         "authors" | "author" | "authorfullnames" | "authorsfullnames" | "authornames"
         | "creators" | "authorlist" => Canon::Authors,
-        "affiliations" | "affiliation" | "authoraffiliations" | "authorsaffiliations"
-        | "institutions" | "institution" => Canon::Affiliations,
+        "affiliations"
+        | "affiliation"
+        | "authoraffiliations"
+        | "authorsaffiliations"
+        | "institutions"
+        | "institution" => Canon::Affiliations,
         "year" | "publicationyear" | "py" | "pubyear" | "date" | "publicationdate"
         | "coverdate" | "issuedate" => Canon::Year,
         "doi" | "digitalobjectidentifier" => Canon::Doi,
@@ -162,8 +170,8 @@ fn canonical_for(normalized: &str) -> Option<Canon> {
         }
         "citedby" | "timescited" | "citationcount" | "citedbycount" | "tc" | "z9"
         | "timescitedwoscore" | "citedbywos" => Canon::CitedBy,
-        "source" | "sourcetitle" | "journal" | "journalname" | "publicationname"
-        | "sourcename" | "booktitle" | "secondarytitle" => Canon::Source,
+        "source" | "sourcetitle" | "journal" | "journalname" | "publicationname" | "sourcename"
+        | "booktitle" | "secondarytitle" => Canon::Source,
         "volume" | "v" | "vol" => Canon::Volume,
         "issue" | "number" | "issuenumber" => Canon::Issue,
         "pages" | "page" | "pagerange" => Canon::Pages,
@@ -334,9 +342,7 @@ pub fn parse_csv_bibliographic(
                 Canon::Url => rec.url = Some(value.to_string()),
                 Canon::References => rec.references = split_semicolon(value),
                 Canon::Funding => rec.funding = split_semicolon(value),
-                Canon::CorrespondingAuthor => {
-                    rec.corresponding_author = Some(value.to_string())
-                }
+                Canon::CorrespondingAuthor => rec.corresponding_author = Some(value.to_string()),
             }
         }
         if let Some(reason) = row_error {
@@ -355,7 +361,10 @@ pub fn parse_csv_bibliographic(
             && rec.openalex_id.is_none()
             && rec.authors.is_empty()
         {
-            report.reject(line, "row has no identifying content (title/doi/id/authors)");
+            report.reject(
+                line,
+                "row has no identifying content (title/doi/id/authors)",
+            );
             continue;
         }
         let warned = rec.title.is_none() || rec.publication_year.is_none();
@@ -425,7 +434,11 @@ pub fn parse_ris(
     let mut page_end = String::new();
     let mut unknown_tags = 0usize;
 
-    let flush = |rec: &mut PaperRecord, ps: &str, pe: &str, records: &mut Vec<PaperRecord>, report: &mut ImportReport| {
+    let flush = |rec: &mut PaperRecord,
+                 ps: &str,
+                 pe: &str,
+                 records: &mut Vec<PaperRecord>,
+                 report: &mut ImportReport| {
         if rec.pages.is_none() && (!ps.is_empty() || !pe.is_empty()) {
             rec.pages = Some(match (ps.is_empty(), pe.is_empty()) {
                 (false, false) => format!("{ps}-{pe}"),
@@ -455,7 +468,14 @@ pub fn parse_ris(
         let Some((tag, value)) = split_tag_line(line) else {
             // Continuation of the previous field.
             if let (Some(rec), Some(tag)) = (current.as_mut(), last_tag.clone()) {
-                apply_ris_value(rec, &tag, &format!(" {value_unused(line)}"), true, &mut page_start, &mut page_end);
+                apply_ris_value(
+                    rec,
+                    &tag,
+                    &format!(" {value_unused(line)}"),
+                    true,
+                    &mut page_start,
+                    &mut page_end,
+                );
             }
             continue;
         };
@@ -551,7 +571,8 @@ fn apply_ris_value(
             } else if cleaned.len() >= 10 {
                 rec.isbn = Some(v.to_string());
             } else {
-                rec.extra_identifiers.insert("SN".to_string(), v.to_string());
+                rec.extra_identifiers
+                    .insert("SN".to_string(), v.to_string());
             }
         }
         "SP" => *page_start = v.to_string(),
@@ -560,7 +581,8 @@ fn apply_ris_value(
         "CY" => rec.countries.push(v.to_string()),
         "PB" => rec.publisher = Some(v.to_string()),
         "ID" => {
-            rec.extra_identifiers.insert("ID".to_string(), v.to_string());
+            rec.extra_identifiers
+                .insert("ID".to_string(), v.to_string());
         }
         "TY" => rec.document_type = Some(v.to_string()),
         _ => return false,
@@ -728,7 +750,8 @@ pub fn parse_bibtex(
         report.rows_read += 1;
         match parse_bibtex_entry(&entry_type, &body) {
             Ok(mut rec) => {
-                if let Err(e) = limits.ensure_field_len(rec.title.as_deref().unwrap_or(""), "title") {
+                if let Err(e) = limits.ensure_field_len(rec.title.as_deref().unwrap_or(""), "title")
+                {
                     report.reject(entry_line, e.to_string());
                     continue;
                 }
@@ -799,7 +822,9 @@ fn parse_bibtex_entry(entry_type: &str, body: &str) -> std::result::Result<Paper
             break;
         }
         let name_start = i;
-        while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '-') {
+        while i < chars.len()
+            && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '-')
+        {
             i += 1;
         }
         if i == name_start {
@@ -864,7 +889,11 @@ fn parse_bibtex_entry(entry_type: &str, body: &str) -> std::result::Result<Paper
             while i < chars.len() && chars[i] != ',' {
                 i += 1;
             }
-            chars[start..i].iter().collect::<String>().trim().to_string()
+            chars[start..i]
+                .iter()
+                .collect::<String>()
+                .trim()
+                .to_string()
         };
         let cleaned = clean_bibtex_value(&value);
         match name.as_str() {
@@ -1007,9 +1036,8 @@ pub fn parse_medline_nbib(
                 "OT" => rec.author_keywords.push(value),
                 "LA" => rec.language = Some(value),
                 "GR" => rec.funding.push(value),
-                "LR" | "EDAT" | "PHST" | "DEP" | "SO" | "TT" | "JC" | "SB"
-                | "STAT" | "CRDT" | "DA" | "DCOM" | "DCLS" | "OID" | "PHID" | "KEN"
-                | "COIS" | "ED" | "PUBM" => {}
+                "LR" | "EDAT" | "PHST" | "DEP" | "SO" | "TT" | "JC" | "SB" | "STAT" | "CRDT"
+                | "DA" | "DCOM" | "DCLS" | "OID" | "PHID" | "KEN" | "COIS" | "ED" | "PUBM" => {}
                 _ => {
                     rec.extra_identifiers
                         .entry(tag)

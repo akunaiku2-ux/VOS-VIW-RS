@@ -206,7 +206,10 @@ pub fn vos_mapping(
         let trial_step = step;
         let mut accepted = vec![(0.0f64, 0.0f64); n];
         for i in 0..n {
-            accepted[i] = (before[i].0 - trial_step * grad[i].0, before[i].1 - trial_step * grad[i].1);
+            accepted[i] = (
+                before[i].0 - trial_step * grad[i].0,
+                before[i].1 - trial_step * grad[i].1,
+            );
         }
         let trial_energy: f64 = {
             let mut e2 = 0.0f64;
@@ -487,7 +490,16 @@ fn apply_cell_repulsion(
         return;
     }
     for child in cell.children.iter().flatten() {
-        apply_cell_repulsion(child, node_idx, nodes, kr, prevent_overlap, node_radius, theta, out);
+        apply_cell_repulsion(
+            child,
+            node_idx,
+            nodes,
+            kr,
+            prevent_overlap,
+            node_radius,
+            theta,
+            out,
+        );
     }
 }
 
@@ -533,10 +545,7 @@ pub fn force_atlas2(
             }
         }
     }
-    let degree_w: Vec<f64> = adj
-        .iter()
-        .map(|row| row.values().sum::<f64>())
-        .collect();
+    let degree_w: Vec<f64> = adj.iter().map(|row| row.values().sum::<f64>()).collect();
     let node_radius: Vec<f64> = degree_w.iter().map(|d| 0.1 + 0.05 * d).collect();
 
     let init = LayoutParams {
@@ -578,16 +587,22 @@ pub fn force_atlas2(
         }
         // --- Repulsion (Barnes–Hut or exact) ---
         if params.theta > 0.0 {
-            let (min_x, max_x, min_y, max_y) = nodes
-                .iter()
-                .fold((f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY), |acc, nd| {
+            let (min_x, max_x, min_y, max_y) = nodes.iter().fold(
+                (
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                ),
+                |acc, nd| {
                     (
                         acc.0.min(nd.x),
                         acc.1.max(nd.x),
                         acc.2.min(nd.y),
                         acc.3.max(nd.y),
                     )
-                });
+                },
+            );
             let half = ((max_x - min_x).max(max_y - min_y) / 2.0).max(1.0);
             let (cx, cy) = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
             let mut root = Cell::new(cx, cy, half, 0);
@@ -655,8 +670,7 @@ pub fn force_atlas2(
         let mut swing = 0.0f64;
         let mut traction = 0.0f64;
         for nd in &nodes {
-            swing += nd.mass
-                * ((nd.dx - nd.old_dx).powi(2) + (nd.dy - nd.old_dy).powi(2)).sqrt();
+            swing += nd.mass * ((nd.dx - nd.old_dx).powi(2) + (nd.dy - nd.old_dy).powi(2)).sqrt();
             traction += nd.mass * (nd.dx * nd.dx + nd.dy * nd.dy).sqrt();
         }
         if params.auto_speed {
@@ -681,8 +695,16 @@ pub fn force_atlas2(
             } else {
                 0.0
             };
-            let mvx = if f_mag > 0.0 { nd.dx / f_mag * factor } else { 0.0 };
-            let mvy = if f_mag > 0.0 { nd.dy / f_mag * factor } else { 0.0 };
+            let mvx = if f_mag > 0.0 {
+                nd.dx / f_mag * factor
+            } else {
+                0.0
+            };
+            let mvy = if f_mag > 0.0 {
+                nd.dy / f_mag * factor
+            } else {
+                0.0
+            };
             max_move = max_move.max(mvx.abs()).max(mvy.abs());
             nd.x += mvx;
             nd.y += mvy;
@@ -890,7 +912,10 @@ mod tests {
         // mean pairwise distance normalized to ~1
         let md = mean_pairwise_distance(&lay.positions);
         assert!((md - 1.0).abs() < 0.05, "md={md}");
-        assert!(lay.positions.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
+        assert!(lay
+            .positions
+            .iter()
+            .all(|p| p.0.is_finite() && p.1.is_finite()));
     }
 
     #[test]
@@ -907,7 +932,10 @@ mod tests {
         )
         .expect("fa2");
         assert_eq!(lay.positions.len(), 5);
-        assert!(lay.positions.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
+        assert!(lay
+            .positions
+            .iter()
+            .all(|p| p.0.is_finite() && p.1.is_finite()));
         // No collapsed nodes: min pairwise distance > 0
         let mut min_d = f64::INFINITY;
         for i in 0..5 {
@@ -934,7 +962,10 @@ mod tests {
         )
         .expect("fr");
         assert_eq!(lay.positions.len(), 5);
-        assert!(lay.positions.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
+        assert!(lay
+            .positions
+            .iter()
+            .all(|p| p.0.is_finite() && p.1.is_finite()));
         let e = energy_of(&g, &lay.positions);
         assert!(e > 0.0);
     }
@@ -943,8 +974,8 @@ mod tests {
     fn empty_and_single() {
         let b = GraphBuilder::new(false);
         let g = b.build();
-        let lay = vos_mapping(&g, &VosParams::default(), &CancellationToken::new(), &None)
-            .expect("vos");
+        let lay =
+            vos_mapping(&g, &VosParams::default(), &CancellationToken::new(), &None).expect("vos");
         assert!(lay.positions.is_empty());
 
         let mut b1 = GraphBuilder::new(false);

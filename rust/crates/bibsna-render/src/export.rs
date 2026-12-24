@@ -82,7 +82,11 @@ fn incident_strength(graph: &Graph, node_id: &str) -> f64 {
 }
 
 fn export_gexf(graph: &Graph) -> String {
-    let edge_type = if graph.directed { "directed" } else { "undirected" };
+    let edge_type = if graph.directed {
+        "directed"
+    } else {
+        "undirected"
+    };
     let mut out = String::new();
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     out.push_str("<gexf xmlns=\"http://www.gexf.net/1.2draft\" version=\"1.2\">\n");
@@ -112,7 +116,11 @@ fn export_gexf(graph: &Graph) -> String {
 }
 
 fn export_graphml(graph: &Graph) -> String {
-    let edge_type = if graph.directed { "directed" } else { "undirected" };
+    let edge_type = if graph.directed {
+        "directed"
+    } else {
+        "undirected"
+    };
     let mut out = String::new();
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     out.push_str("<graphml xmlns=\"http://graphml.graphdrawing.org/xmlns\">\n");
@@ -142,7 +150,10 @@ fn export_gml(graph: &Graph) -> String {
     let index = graph.index_map();
     let mut out = String::new();
     out.push_str("graph [\n");
-    out.push_str(&format!("  directed {}\n", if graph.directed { 1 } else { 0 }));
+    out.push_str(&format!(
+        "  directed {}\n",
+        if graph.directed { 1 } else { 0 }
+    ));
     for (i, n) in graph.nodes.iter().enumerate() {
         out.push_str("  node [\n");
         out.push_str(&format!("    id {i}\n"));
@@ -181,7 +192,11 @@ fn export_pajek(graph: &Graph) -> String {
             _ => out.push_str(&format!("{} \"{}\"\n", i + 1, pajek_label(&n.label))),
         }
     }
-    out.push_str(if graph.directed { "*Arcs\n" } else { "*Edges\n" });
+    out.push_str(if graph.directed {
+        "*Arcs\n"
+    } else {
+        "*Edges\n"
+    });
     for e in &graph.edges {
         let (Some(&u), Some(&v)) = (index.get(&e.source), index.get(&e.target)) else {
             continue;
@@ -251,7 +266,8 @@ fn export_vos_json(graph: &Graph) -> Result<String> {
             "links": links,
         }
     });
-    serde_json::to_string_pretty(&doc).map_err(|e| crate::error::RenderError::ExportFailed(e.to_string()))
+    serde_json::to_string_pretty(&doc)
+        .map_err(|e| crate::error::RenderError::ExportFailed(e.to_string()))
 }
 
 /// Export a graph in the requested format.

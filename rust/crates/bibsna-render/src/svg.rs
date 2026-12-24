@@ -80,7 +80,9 @@ pub(crate) fn prepare(
                     "weights length must equal node count".to_string(),
                 ));
             }
-            w.iter().map(|v| if v.is_finite() { v.max(0.0) } else { 0.0 }).collect()
+            w.iter()
+                .map(|v| if v.is_finite() { v.max(0.0) } else { 0.0 })
+                .collect()
         }
         None => {
             // Undirected incident-edge count (self-loops count twice).
@@ -157,8 +159,12 @@ struct Transform {
 impl Transform {
     fn new(positions: &[(f64, f64)], width: f64, height: f64) -> Self {
         let pad = 24.0;
-        let (mut min_x, mut max_x, mut min_y, mut max_y) =
-            (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        let (mut min_x, mut max_x, mut min_y, mut max_y) = (
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        );
         for &(x, y) in positions {
             if x.is_finite() && y.is_finite() {
                 min_x = min_x.min(x);
@@ -215,11 +221,14 @@ fn heat_color(t: f64) -> (String, f64) {
     } else {
         (stops[1].1, stops[2].1, (t - 0.5) * 2.0)
     };
-    let mix = |u: u8, v: u8| -> u8 {
-        (u as f64 + (v as f64 - u as f64) * local_t).round() as u8
-    };
+    let mix = |u: u8, v: u8| -> u8 { (u as f64 + (v as f64 - u as f64) * local_t).round() as u8 };
     (
-        format!("#{:02x}{:02x}{:02x}", mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2)),
+        format!(
+            "#{:02x}{:02x}{:02x}",
+            mix(a.0, b.0),
+            mix(a.1, b.1),
+            mix(a.2, b.2)
+        ),
         0.10 + 0.45 * t,
     )
 }
@@ -259,8 +268,14 @@ pub fn render_svg(
     let tr = Transform::new(positions, w_px, h_px);
     let pixels: Vec<(f64, f64)> = positions.iter().map(|&(x, y)| tr.to_pixel(x, y)).collect();
     let (min_x, min_y) = (tr.min_x, tr.min_y);
-    let max_x = positions.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
-    let max_y = positions.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    let max_x = positions
+        .iter()
+        .map(|p| p.0)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let max_y = positions
+        .iter()
+        .map(|p| p.1)
+        .fold(f64::NEG_INFINITY, f64::max);
 
     if options.show_heatmap {
         let cols = options.heatmap_cols.max(1);
@@ -312,7 +327,13 @@ pub fn render_svg(
     let max_ew = graph
         .edges
         .iter()
-        .map(|e| if e.weight.is_finite() { e.weight.abs() } else { 0.0 })
+        .map(|e| {
+            if e.weight.is_finite() {
+                e.weight.abs()
+            } else {
+                0.0
+            }
+        })
         .fold(0.0f64, f64::max);
     for e in &graph.edges {
         let (Some(&u), Some(&v)) = (prep.index.get(&e.source), prep.index.get(&e.target)) else {
@@ -401,17 +422,14 @@ mod tests {
         b.add_node("c", "Gamma");
         b.add_edge(GraphEdge::new("a", "b", 2.0)).expect("e");
         b.add_edge(GraphEdge::new("b", "c", 1.0)).expect("e");
-        (
-            b.build(),
-            vec![(0.0, 0.0), (1.0, 0.5), (2.0, 0.0)],
-        )
+        (b.build(), vec![(0.0, 0.0), (1.0, 0.5), (2.0, 0.0)])
     }
 
     #[test]
     fn renders_nodes_edges_and_escapes() {
         let (g, pos) = sample();
-        let svg = render_svg(&g, &pos, Some(&[0, 0, 1]), None, &SvgOptions::default())
-            .expect("svg");
+        let svg =
+            render_svg(&g, &pos, Some(&[0, 0, 1]), None, &SvgOptions::default()).expect("svg");
         assert!(svg.starts_with("<svg"));
         assert_eq!(svg.matches("<circle").count(), 3);
         assert_eq!(svg.matches("<line").count(), 2);
@@ -445,6 +463,13 @@ mod tests {
 
         let (g2, _) = sample();
         assert!(render_svg(&g2, &[(0.0, 0.0)], None, None, &SvgOptions::default()).is_err());
-        assert!(render_svg(&g2, &[(0.0, 0.0); 3], Some(&[0]), None, &SvgOptions::default()).is_err());
+        assert!(render_svg(
+            &g2,
+            &[(0.0, 0.0); 3],
+            Some(&[0]),
+            None,
+            &SvgOptions::default()
+        )
+        .is_err());
     }
 }

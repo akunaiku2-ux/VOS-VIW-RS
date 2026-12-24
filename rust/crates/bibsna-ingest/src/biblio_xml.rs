@@ -119,7 +119,11 @@ pub fn parse_pubmed_xml(
         let start_page = first_text_ci(article, "startpage");
         let end_page = first_text_ci(article, "endpage");
         let medline_pgn = first_text_ci(article, "medlinepgn");
-        rec.pages = match (!start_page.is_empty(), !end_page.is_empty(), medline_pgn.is_empty()) {
+        rec.pages = match (
+            !start_page.is_empty(),
+            !end_page.is_empty(),
+            medline_pgn.is_empty(),
+        ) {
             (true, true, _) => Some(format!("{start_page}-{end_page}")),
             (true, false, _) => Some(start_page),
             (false, false, false) => Some(medline_pgn),
@@ -146,7 +150,10 @@ pub fn parse_pubmed_xml(
         rec.author_keywords = all_texts_ci(article, "keyword");
         rec.references = all_texts_ci(article, "citation");
         if rec.title.is_none() && rec.pmid.is_none() && rec.authors.is_empty() {
-            report.reject(report.rows_read, "PubMed article without title/PMID/authors");
+            report.reject(
+                report.rows_read,
+                "PubMed article without title/PMID/authors",
+            );
             continue;
         }
         if rec.title.is_none() || rec.publication_year.is_none() {
@@ -247,8 +254,7 @@ mod tests {
           </Article></MedlineCitation>
           <PubmedData><ArticleIdList><ArticleId IdType="pubmed">999</ArticleId></ArticleIdList></PubmedData>
         </PubmedArticle></PubmedArticleSet>"#;
-        let (records, _) =
-            parse_pubmed_xml(xml, &ResourceLimits::default()).expect("pubmed xml");
+        let (records, _) = parse_pubmed_xml(xml, &ResourceLimits::default()).expect("pubmed xml");
         assert_eq!(records.len(), 1);
         let r = &records[0];
         assert_eq!(r.title.as_deref(), Some("Deep Nets in Medicine"));

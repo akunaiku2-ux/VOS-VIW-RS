@@ -207,7 +207,11 @@ pub fn relevance_scores(
         for a in &present {
             for b in &present {
                 if a != b {
-                    *cooc.entry(a.to_string()).or_default().entry(b.to_string()).or_insert(0.0) += 1.0;
+                    *cooc
+                        .entry(a.to_string())
+                        .or_default()
+                        .entry(b.to_string())
+                        .or_insert(0.0) += 1.0;
                     *global.entry(b.to_string()).or_insert(0.0) += 1.0;
                 }
             }
@@ -259,10 +263,7 @@ pub fn relevance_scores(
 /// Keep the top `config.top_fraction` of scored terms (at least one when
 /// non-empty). Input order is preserved in its sorted output order:
 /// descending score, ties alphabetical.
-pub fn select_relevant_terms(
-    scores: &[TermRelevance],
-    top_fraction: f64,
-) -> Vec<TermRelevance> {
+pub fn select_relevant_terms(scores: &[TermRelevance], top_fraction: f64) -> Vec<TermRelevance> {
     let mut sorted: Vec<TermRelevance> = scores.to_vec();
     sorted.sort_by(|a, b| {
         b.score
@@ -302,7 +303,9 @@ mod tests {
         let neural = terms.iter().find(|t| t.term == "neural").expect("neural");
         assert_eq!(neural.document_frequency, 3);
         assert_eq!(neural.frequency, 3); // binary == df
-        assert!(terms.iter().any(|t| t.term == "neural networks" && t.order == 2));
+        assert!(terms
+            .iter()
+            .any(|t| t.term == "neural networks" && t.order == 2));
         assert!(!terms.iter().any(|t| t.term == "the"));
     }
 
@@ -310,8 +313,8 @@ mod tests {
     fn relevance_fallback_for_small_corpus() {
         let docs = vec!["alpha beta".to_string(), "alpha gamma".to_string()];
         let terms = extract_terms(&docs, &cfg(), &CancellationToken::new()).expect("extract");
-        let scores = relevance_scores(&docs, &terms, &cfg(), &CancellationToken::new())
-            .expect("scores");
+        let scores =
+            relevance_scores(&docs, &terms, &cfg(), &CancellationToken::new()).expect("scores");
         assert!(scores
             .iter()
             .all(|s| s.method == RelevanceMethod::TfIdfFallback));
@@ -332,8 +335,8 @@ mod tests {
         let terms = extract_terms(&docs, &cfg(), &CancellationToken::new()).expect("extract");
         let mut c = cfg();
         c.min_docs_for_kl = 10;
-        let scores = relevance_scores(&docs, &terms, &c, &CancellationToken::new())
-            .expect("scores");
+        let scores =
+            relevance_scores(&docs, &terms, &c, &CancellationToken::new()).expect("scores");
         assert!(scores
             .iter()
             .all(|s| s.method == RelevanceMethod::KlDivergence));

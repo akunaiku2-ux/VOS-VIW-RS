@@ -19,24 +19,23 @@ pub mod sna;
 pub mod xml;
 
 pub use biblio::{
-    extract_year, parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged,
-    parse_medline_nbib, parse_ris, split_semicolon, stable_paper_id,
+    extract_year, parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged, parse_medline_nbib,
+    parse_ris, split_semicolon, stable_paper_id,
 };
 pub use biblio_xml::{parse_endnote_xml, parse_pubmed_xml};
 pub use dedup::{dedup_audit_to_csv, deduplicate, DedupAuditEntry, DedupConfig};
 pub use error::{IngestError, Result};
 pub use openalex_client::{
-    percent_encode, validate_openalex_url, OpenAlexClient, OpenAlexConfig,
-    OpenAlexFetchOutcome,
+    percent_encode, validate_openalex_url, OpenAlexClient, OpenAlexConfig, OpenAlexFetchOutcome,
 };
 pub use openalex_parse::{
     parse_openalex_page, parse_openalex_work, reconstruct_abstract, OpenAlexPageMeta,
 };
 pub use report::{ColumnMappingSuggestion, FailedRow, ImportReport};
 pub use sna::{
-    graph_from_nodes_and_edges, parse_edge_list_csv, parse_gexf, parse_gml,
-    parse_graphml, parse_node_list_csv, parse_pajek_net, parse_vosviewer_json,
-    parse_vosviewer_map, EdgeColumnMapping, NodeListEntry,
+    graph_from_nodes_and_edges, parse_edge_list_csv, parse_gexf, parse_gml, parse_graphml,
+    parse_node_list_csv, parse_pajek_net, parse_vosviewer_json, parse_vosviewer_map,
+    EdgeColumnMapping, NodeListEntry,
 };
 pub use xml::{parse_xml_document, XmlNode};
 

@@ -172,11 +172,7 @@ fn aggregate(w: &WeightedUndirected, assignment: &[usize]) -> WeightedUndirected
         uniq.dedup();
         uniq
     };
-    let remap: BTreeMap<usize, usize> = labels
-        .iter()
-        .enumerate()
-        .map(|(i, &c)| (c, i))
-        .collect();
+    let remap: BTreeMap<usize, usize> = labels.iter().enumerate().map(|(i, &c)| (c, i)).collect();
     let m = labels.len();
     let mut adj: Vec<BTreeMap<usize, f64>> = vec![BTreeMap::new(); m];
     let mut self_weight = vec![0.0f64; m];
@@ -274,7 +270,12 @@ fn detect(
     };
     let assignment32 = relabel(&final_assignment);
     let q = modularity(graph, &assignment32)?;
-    let count = assignment32.iter().copied().max().map(|m| (m + 1) as usize).unwrap_or(0);
+    let count = assignment32
+        .iter()
+        .copied()
+        .max()
+        .map(|m| (m + 1) as usize)
+        .unwrap_or(0);
     Ok(Communities {
         assignment: assignment32,
         count,
@@ -330,7 +331,14 @@ mod tests {
         for id in ["a", "b", "c", "d", "e", "f"] {
             b.add_node(id, id);
         }
-        for &(u, v) in &[("a", "b"), ("b", "c"), ("c", "a"), ("d", "e"), ("e", "f"), ("f", "d")] {
+        for &(u, v) in &[
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "a"),
+            ("d", "e"),
+            ("e", "f"),
+            ("f", "d"),
+        ] {
             b.add_edge(GraphEdge::new(u, v, 1.0)).expect("e");
         }
         b.add_edge(GraphEdge::new("c", "d", 0.05)).expect("e");
@@ -372,7 +380,12 @@ mod tests {
         let g = b.build();
         let low = louvain(&g, 0.1, 42, &CancellationToken::new()).expect("low");
         let high = louvain(&g, 5.0, 42, &CancellationToken::new()).expect("high");
-        assert!(high.count > low.count, "low={} high={}", low.count, high.count);
+        assert!(
+            high.count > low.count,
+            "low={} high={}",
+            low.count,
+            high.count
+        );
     }
 
     #[test]

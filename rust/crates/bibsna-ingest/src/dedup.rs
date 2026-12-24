@@ -16,8 +16,7 @@ use crate::csv_parse::csv_escape_cell;
 use crate::error::{IngestError, Result};
 use bibsna_model::text::jaro_winkler;
 use bibsna_model::{
-    emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent,
-    ResourceLimits,
+    emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent, ResourceLimits,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -111,7 +110,12 @@ fn exact_identifier_match(a: &PaperRecord, b: &PaperRecord) -> Option<(String, &
 }
 
 /// Fuse `other` into `base`, logging conflicts and decisions.
-fn fuse(base: &mut PaperRecord, other: &PaperRecord, decisions: &mut Vec<String>, conflicts: &mut Vec<String>) {
+fn fuse(
+    base: &mut PaperRecord,
+    other: &PaperRecord,
+    decisions: &mut Vec<String>,
+    conflicts: &mut Vec<String>,
+) {
     // Identifiers: fill missing, log conflicts.
     for (slot_name, base_val, other_val) in [
         ("doi", &mut base.doi, &other.doi),
@@ -141,7 +145,9 @@ fn fuse(base: &mut PaperRecord, other: &PaperRecord, decisions: &mut Vec<String>
             decisions.push("filled publication_year from duplicate".to_string());
         }
         (Some(a), Some(b)) if a != b => {
-            conflicts.push(format!("publication_year conflict: kept {a}, duplicate had {b}"));
+            conflicts.push(format!(
+                "publication_year conflict: kept {a}, duplicate had {b}"
+            ));
         }
         _ => {}
     }
@@ -167,10 +173,22 @@ fn fuse(base: &mut PaperRecord, other: &PaperRecord, decisions: &mut Vec<String>
         ("issn", &mut base.issn, &other.issn),
         ("isbn", &mut base.isbn, &other.isbn),
         ("language", &mut base.language, &other.language),
-        ("document_type", &mut base.document_type, &other.document_type),
-        ("publication_date", &mut base.publication_date, &other.publication_date),
+        (
+            "document_type",
+            &mut base.document_type,
+            &other.document_type,
+        ),
+        (
+            "publication_date",
+            &mut base.publication_date,
+            &other.publication_date,
+        ),
         ("url", &mut base.url, &other.url),
-        ("corresponding_author", &mut base.corresponding_author, &other.corresponding_author),
+        (
+            "corresponding_author",
+            &mut base.corresponding_author,
+            &other.corresponding_author,
+        ),
     ] {
         if base_val.is_none() {
             if let Some(v) = other_val {
@@ -230,7 +248,9 @@ fn fuse(base: &mut PaperRecord, other: &PaperRecord, decisions: &mut Vec<String>
         _ => {}
     }
     for (k, v) in &other.extra_identifiers {
-        base.extra_identifiers.entry(k.clone()).or_insert_with(|| v.clone());
+        base.extra_identifiers
+            .entry(k.clone())
+            .or_insert_with(|| v.clone());
     }
 }
 
@@ -298,13 +318,19 @@ pub fn deduplicate(
         let tk = rec.title_key();
         if !tk.is_empty() {
             if let Some(year) = rec.publication_year {
-                buckets.entry(format!("ty:{tk}|{year}")).or_default().push(i);
+                buckets
+                    .entry(format!("ty:{tk}|{year}"))
+                    .or_default()
+                    .push(i);
             }
             // Fuzzy blocking: first surname+year and first-title-token+surname.
             let surname = rec.first_author_surname_key();
             if !surname.is_empty() {
                 if let Some(year) = rec.publication_year {
-                    buckets.entry(format!("sy:{surname}|{year}")).or_default().push(i);
+                    buckets
+                        .entry(format!("sy:{surname}|{year}"))
+                        .or_default()
+                        .push(i);
                 }
                 let first_token = tk.split_whitespace().next().unwrap_or("");
                 if !first_token.is_empty() {
@@ -413,12 +439,7 @@ pub fn deduplicate(
         // Base = most complete record (ties: earliest in original order).
         let base_idx = group
             .iter()
-            .max_by_key(|&&i| {
-                (
-                    records[i].completeness_score(),
-                    std::cmp::Reverse(i),
-                )
-            })
+            .max_by_key(|&&i| (records[i].completeness_score(), std::cmp::Reverse(i)))
             .copied()
             .unwrap_or(group[0]);
         let mut base = records[base_idx].clone();
@@ -432,7 +453,10 @@ pub fn deduplicate(
         }
         // Attach fusion notes to audit entries touching this group.
         for entry in audit.iter_mut() {
-            if group.iter().any(|&i| records[i].id == entry.record_a || records[i].id == entry.record_b) {
+            if group
+                .iter()
+                .any(|&i| records[i].id == entry.record_a || records[i].id == entry.record_b)
+            {
                 entry.field_conflicts = conflicts.clone();
                 entry.fusion_decisions = decisions.clone();
             }

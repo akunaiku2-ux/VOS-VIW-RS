@@ -15,12 +15,15 @@ use bibsna_model::{
 };
 use bibsna_netgen::{
     bibliographic_coupling, citation_network, coauthorship_network, cocitation_network,
-    cooccurrence_network, BuiltNetwork, CocitationAspect, CoauthorshipEntity, CountingMethod,
+    cooccurrence_network, BuiltNetwork, CoauthorshipEntity, CocitationAspect, CountingMethod,
     KeywordField, NetworkBuildConfig, WeightNormalization,
 };
-use bibsna_render::{export_graph, render_pdf, render_png, render_svg, GraphExportFormat, PdfOptions, PngOptions, SvgOptions};
-use bibsna_stats::{PublicationIndices, BradfordResult, LotkaResult};
 use bibsna_nlp::Thesaurus;
+use bibsna_render::{
+    export_graph, render_pdf, render_png, render_svg, GraphExportFormat, PdfOptions, PngOptions,
+    SvgOptions,
+};
+use bibsna_stats::{BradfordResult, LotkaResult, PublicationIndices};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -245,9 +248,7 @@ impl BibSnaEngine {
             PaperImportFormat::EndNoteTagged => {
                 bibsna_ingest::parse_endnote_tagged(content, &self.limits, token, progress)?
             }
-            PaperImportFormat::PubMedXml => {
-                bibsna_ingest::parse_pubmed_xml(content, &self.limits)?
-            }
+            PaperImportFormat::PubMedXml => bibsna_ingest::parse_pubmed_xml(content, &self.limits)?,
             PaperImportFormat::EndNoteXml => {
                 bibsna_ingest::parse_endnote_xml(content, &self.limits)?
             }
@@ -276,9 +277,7 @@ impl BibSnaEngine {
             GraphImportFormat::VosJson => {
                 bibsna_ingest::parse_vosviewer_json(content, &self.limits)?
             }
-            GraphImportFormat::VosMap => {
-                bibsna_ingest::parse_vosviewer_map(content, &self.limits)?
-            }
+            GraphImportFormat::VosMap => bibsna_ingest::parse_vosviewer_map(content, &self.limits)?,
             GraphImportFormat::EdgeListCsv => {
                 bibsna_ingest::parse_edge_list_csv(content, None, &self.limits)?
             }
@@ -332,9 +331,7 @@ impl BibSnaEngine {
                 cooccurrence_network(papers, field, config, token)?
             }
             NetworkKind::Citation => citation_network(papers, config, token)?,
-            NetworkKind::BibliographicCoupling => {
-                bibliographic_coupling(papers, config, token)?
-            }
+            NetworkKind::BibliographicCoupling => bibliographic_coupling(papers, config, token)?,
             NetworkKind::Cocitation(aspect) => cocitation_network(papers, aspect, config, token)?,
         };
         Ok(built)
@@ -359,7 +356,10 @@ impl BibSnaEngine {
             .collect();
         let terms = bibsna_nlp::extract_terms(&documents, config, token)?;
         let scores = bibsna_nlp::relevance_scores(&documents, &terms, config, token)?;
-        Ok(bibsna_nlp::select_relevant_terms(&scores, config.top_fraction))
+        Ok(bibsna_nlp::select_relevant_terms(
+            &scores,
+            config.top_fraction,
+        ))
     }
 
     /// Term co-occurrence network from titles+abstracts, with optional
@@ -452,11 +452,8 @@ impl BibSnaEngine {
         };
         token.check()?;
         let degree = degree(graph, DegreeKind::Total)?;
-        let pagerank = bibsna_algo::pagerank(
-            graph,
-            &bibsna_algo::PageRankParams::default(),
-            token,
-        )?;
+        let pagerank =
+            bibsna_algo::pagerank(graph, &bibsna_algo::PageRankParams::default(), token)?;
         let betweenness = betweenness(
             graph,
             &BetweennessParams {
@@ -534,20 +531,13 @@ impl BibSnaEngine {
 
     /// Corpus statistics: h/g/m indices plus best-effort Bradford and
     /// Lotka fits (`None` when the corpus cannot support a fit).
-    pub fn corpus_statistics(
-        &self,
-        papers: &[PaperRecord],
-        current_year: i32,
-    ) -> CorpusStatistics {
+    pub fn corpus_statistics(&self, papers: &[PaperRecord], current_year: i32) -> CorpusStatistics {
         let indices = bibsna_stats::publication_indices(papers, current_year);
         let authors: BTreeSet<&str> = papers
             .iter()
             .flat_map(|p| p.authors.iter().map(String::as_str))
             .collect();
-        let sources: BTreeSet<&str> = papers
-            .iter()
-            .filter_map(|p| p.source.as_deref())
-            .collect();
+        let sources: BTreeSet<&str> = papers.iter().filter_map(|p| p.source.as_deref()).collect();
         let years: Vec<i32> = papers.iter().filter_map(|p| p.publication_year).collect();
         let year_range = match (years.iter().min(), years.iter().max()) {
             (Some(&a), Some(&b)) => Some((a, b)),
@@ -601,7 +591,8 @@ impl BibSnaEngine {
                 b.add_node(id, id);
             }
             for &(u, v) in &[("a", "b"), ("b", "c"), ("c", "a")] {
-                b.add_edge(GraphEdge::new(u, v, 1.0)).map_err(|e| e.to_string())?;
+                b.add_edge(GraphEdge::new(u, v, 1.0))
+                    .map_err(|e| e.to_string())?;
             }
             let g = b.build();
             let m = graph_metrics(&g, &GraphMetricParams::default(), &token)
@@ -642,7 +633,8 @@ impl BibSnaEngine {
                 ("f", "d", 1.0),
                 ("c", "d", 0.05),
             ] {
-                b.add_edge(GraphEdge::new(u, v, w)).map_err(|e| e.to_string())?;
+                b.add_edge(GraphEdge::new(u, v, w))
+                    .map_err(|e| e.to_string())?;
             }
             let g = b.build();
             let c = louvain(&g, 1.0, 42, &token).map_err(|e| e.to_string())?;
@@ -672,11 +664,12 @@ impl BibSnaEngine {
                 b.add_node(id, id);
             }
             for &(u, v) in &[("a", "b"), ("b", "c"), ("c", "d")] {
-                b.add_edge(GraphEdge::new(u, v, 1.0)).map_err(|e| e.to_string())?;
+                b.add_edge(GraphEdge::new(u, v, 1.0))
+                    .map_err(|e| e.to_string())?;
             }
             let g = b.build();
-            let lay = vos_mapping(&g, &VosParams::default(), &token, &None)
-                .map_err(|e| e.to_string())?;
+            let lay =
+                vos_mapping(&g, &VosParams::default(), &token, &None).map_err(|e| e.to_string())?;
             if lay.positions.len() == 4
                 && lay
                     .positions
@@ -735,7 +728,6 @@ fn parse_version_tuple(s: &str) -> Option<(u32, u32, u32)> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -767,12 +759,7 @@ mod tests {
             .expect("import");
         assert_eq!(imported.papers.len(), 2, "{:?}", imported.report);
         let deduped = engine
-            .deduplicate_papers(
-                imported.papers,
-                &DedupConfig::default(),
-                &token,
-                &None,
-            )
+            .deduplicate_papers(imported.papers, &DedupConfig::default(), &token, &None)
             .expect("dedup");
         assert_eq!(deduped.papers.len(), 1);
         assert_eq!(deduped.audit.len(), 1);

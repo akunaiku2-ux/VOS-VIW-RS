@@ -72,12 +72,7 @@ pub fn anonymize_papers(
                 out.affiliations = p
                     .affiliations
                     .iter()
-                    .map(|a| {
-                        affiliation_map
-                            .get(a)
-                            .cloned()
-                            .unwrap_or_else(|| a.clone())
-                    })
+                    .map(|a| affiliation_map.get(a).cloned().unwrap_or_else(|| a.clone()))
                     .collect();
             }
             out
@@ -115,8 +110,14 @@ mod tests {
         let r = anonymize_papers(&papers, true);
         assert_eq!(r.author_map.len(), 3);
         // Sorted order: Ada, Ben, Zed
-        assert_eq!(r.author_map.get("Ada").map(String::as_str), Some("Author_001"));
-        assert_eq!(r.author_map.get("Zed").map(String::as_str), Some("Author_003"));
+        assert_eq!(
+            r.author_map.get("Ada").map(String::as_str),
+            Some("Author_001")
+        );
+        assert_eq!(
+            r.author_map.get("Zed").map(String::as_str),
+            Some("Author_003")
+        );
         // Same author -> same pseudonym across papers
         assert_eq!(r.papers[0].authors[1], r.papers[1].authors[0]);
         assert_ne!(r.papers[0].authors[0], r.papers[0].authors[1]);

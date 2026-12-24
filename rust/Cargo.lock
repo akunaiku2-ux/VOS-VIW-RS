@@ -101,6 +101,7 @@ dependencies = [
  "bibsna-model",
  "rayon",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 

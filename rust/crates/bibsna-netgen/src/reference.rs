@@ -245,7 +245,12 @@ pub fn match_cited_references(
             let mut best: Option<(usize, f64)> = None;
             if let Some(surname) = &parsed.first_author_surname {
                 if let Some(candidates) = by_surname.get(surname) {
-                    let ref_title_key = title_key(&parsed.title_prefix.clone().unwrap_or_else(|| parsed.raw.clone()));
+                    let ref_title_key = title_key(
+                        &parsed
+                            .title_prefix
+                            .clone()
+                            .unwrap_or_else(|| parsed.raw.clone()),
+                    );
                     for &ci in candidates {
                         let cand = &papers[ci];
                         let year_points = match (parsed.year, cand.publication_year) {
@@ -255,9 +260,7 @@ pub fn match_cited_references(
                             _ => 0.3,
                         };
                         let title_points = match &cand.title {
-                            Some(t) => {
-                                jaro_winkler(&ref_title_key, &title_key(t)).clamp(0.0, 1.0)
-                            }
+                            Some(t) => jaro_winkler(&ref_title_key, &title_key(t)).clamp(0.0, 1.0),
                             None => 0.0,
                         };
                         let source_points = match (&parsed.source, &cand.source) {
@@ -328,12 +331,15 @@ mod tests {
         paper.source = Some("Journal of Nets".to_string());
         let mut citing = PaperRecord::new("p2");
         citing.references = vec![
-            "Smith, J. (2020). Deep learning methods for networks. Journal of Nets."
-                .to_string(),
+            "Smith, J. (2020). Deep learning methods for networks. Journal of Nets.".to_string(),
         ];
         let matches = match_cited_references(&[paper, citing], 0.6, 1, &CancellationToken::new())
             .expect("match");
         assert_eq!(matches.len(), 1);
-        assert_eq!(matches[0].matched_paper_id.as_deref(), Some("p1"), "{matches:?}");
+        assert_eq!(
+            matches[0].matched_paper_id.as_deref(),
+            Some("p1"),
+            "{matches:?}"
+        );
     }
 }

@@ -112,10 +112,7 @@ pub fn bradford(papers: &[PaperRecord]) -> Result<BradfordResult> {
     } else {
         None
     };
-    let core_sources = zones
-        .first()
-        .map(|z| z.sources.clone())
-        .unwrap_or_default();
+    let core_sources = zones.first().map(|z| z.sources.clone()).unwrap_or_default();
     Ok(BradfordResult {
         ranked_sources: ranked,
         zones,
@@ -264,13 +261,13 @@ mod tests {
 
     #[test]
     fn bradford_unknown_source_grouped() {
-        let papers = vec![
-            paper("p1", Some("A"), 1, &[]),
-            paper("p2", None, 1, &[]),
-        ];
+        let papers = vec![paper("p1", Some("A"), 1, &[]), paper("p2", None, 1, &[])];
         let r = bradford(&papers).expect("bradford");
         assert_eq!(r.unknown_source_articles, 1);
-        assert!(r.ranked_sources.iter().any(|s| s.source == "(unknown source)"));
+        assert!(r
+            .ranked_sources
+            .iter()
+            .any(|s| s.source == "(unknown source)"));
     }
 
     #[test]

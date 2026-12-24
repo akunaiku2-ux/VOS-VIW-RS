@@ -66,7 +66,10 @@ pub fn callon_themes(graph: &Graph, assignment: &[u32]) -> Result<Vec<ThemeMetri
     let mut external: BTreeMap<u32, f64> = BTreeMap::new();
     let mut members: BTreeMap<u32, Vec<String>> = BTreeMap::new();
     for (i, node) in graph.nodes.iter().enumerate() {
-        members.entry(assignment[i]).or_default().push(node.label.clone());
+        members
+            .entry(assignment[i])
+            .or_default()
+            .push(node.label.clone());
     }
     for e in &graph.edges {
         if !e.weight.is_finite() {

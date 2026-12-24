@@ -20,8 +20,7 @@ use crate::error::{IngestError, Result};
 use crate::openalex_parse::{parse_openalex_page, OpenAlexPageMeta};
 use bibsna_model::text::normalize_openalex_id;
 use bibsna_model::{
-    emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent,
-    ResourceLimits,
+    emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent, ResourceLimits,
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -311,10 +310,7 @@ impl OpenAlexClient {
             }
             let page_len = page_records.len();
             for rec in page_records {
-                let dedup_key = rec
-                    .openalex_id
-                    .clone()
-                    .unwrap_or_else(|| rec.id.clone());
+                let dedup_key = rec.openalex_id.clone().unwrap_or_else(|| rec.id.clone());
                 if seen.insert(dedup_key) {
                     records.push(rec);
                     if records.len() >= max_records {
