@@ -1250,4 +1250,59 @@ mod tests {
         assert_eq!(records[0].pmid.as_deref(), Some("12345"));
         assert_eq!(records[0].doi.as_deref(), Some("10.1000/abc"));
     }
+
+    /// Deterministic robustness sweep (M5 hardening, fuzz-lite): every
+    /// character truncation and a seeded set of mutations of valid
+    /// samples must return Ok/Err from each bibliographic parser, never
+    /// panic. A cargo-fuzz/libFuzzer harness remains not-started.
+    #[test]
+    fn parsers_survive_truncations_and_mutations() {
+        use bibsna_model::Rng;
+        let limits = ResourceLimits::default();
+        let token = CancellationToken::new();
+        let ris = "TY  - JOUR\nTI  - Deep Nets\nAU  - Smith, Jane\nPY  - 2020\nDO  - 10.1000/XYZ\nER  - ";
+        let bib = "@article{smith2020, title={Deep Nets}, author={Smith, Jane}, year={2020}}";
+        let nbib = "PMID- 12345\nTI  - Deep Nets Study\nFAU - Smith, Jane\nDP  - 2021 May\nLID - 10.1000/abc [doi]\n\n";
+        let samples = [ris, bib, nbib];
+        let check = |text: &str| {
+            let _ = parse_ris(text, &limits, &token, &None);
+            let _ = parse_bibtex(text, &limits, &token, &None);
+            let _ = parse_medline_nbib(text, &limits, &token, &None);
+        };
+        for sample in samples {
+            let chars: Vec<char> = sample.chars().collect();
+            for end in 0..=chars.len() {
+                let prefix: String = chars[..end].iter().collect();
+                check(&prefix);
+            }
+        }
+        let alphabet: Vec<char> = "abcXYZ019 \n\t{}@,=-\"'[]#%<>".chars().collect();
+        let mut rng = Rng::new(0x5eed);
+        for sample in samples {
+            for _ in 0..128 {
+                let mut mutated: Vec<char> = sample.chars().collect();
+                let edits = 1 + rng.next_usize(4);
+                for _ in 0..edits {
+                    if mutated.is_empty() {
+                        break;
+                    }
+                    let idx = rng.next_usize(mutated.len());
+                    match rng.next_u64() % 3 {
+                        0 => {
+                            mutated[idx] = alphabet[rng.next_usize(alphabet.len())];
+                        }
+                        1 => {
+                            mutated.remove(idx);
+                        }
+                        _ => {
+                            let ch = alphabet[rng.next_usize(alphabet.len())];
+                            mutated.insert(idx, ch);
+                        }
+                    }
+                }
+                let text: String = mutated.iter().collect();
+                check(&text);
+            }
+        }
+    }
 }
