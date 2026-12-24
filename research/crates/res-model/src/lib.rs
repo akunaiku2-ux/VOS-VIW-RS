@@ -5,6 +5,8 @@
 //! * [`SeededRng`] is an explicit-seed generator (RES-HC-08): the same seed
 //!   always yields the same sequence on every platform.
 
+pub mod core_adapter;
+
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
