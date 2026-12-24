@@ -737,8 +737,10 @@ mod tests {
     #[test]
     fn record_limit_and_empty_id_rejected() {
         let mut db = BibSnaDb::open_in_memory().expect("open");
-        let mut limits = ResourceLimits::default();
-        limits.max_records = 1;
+        let limits = ResourceLimits {
+            max_records: 1,
+            ..ResourceLimits::default()
+        };
         let records = vec![sample_paper("p1", "One"), sample_paper("p2", "Two")];
         let err = db
             .insert_papers(&records, None, &limits, &CancellationToken::new())
