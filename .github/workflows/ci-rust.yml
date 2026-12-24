@@ -102,7 +102,29 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: cargo clippy (-D warnings)
-        run: cargo clippy --workspace --all-targets ${{ steps.lockmode2.outputs.flag }} -- -D warnings
+        id: cargoclippy
+        continue-on-error: true
+        run: |
+          set +e
+          cargo clippy --workspace --all-targets ${{ steps.lockmode2.outputs.flag }} -- -D warnings 2>&1 | tee "${RUNNER_TEMP}/clippy-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface clippy failures (step summary + annotations)
+        if: steps.cargoclippy.outputs.exit != '0'
+        run: |
+          {
+            echo "## clippy failures"
+            echo '```'
+            grep -A 3 "^error" "${RUNNER_TEMP}/clippy-output.txt" | head -n 300
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep "^error" "${RUNNER_TEMP}/clippy-output.txt" | head -n 40 | while IFS= read -r line; do
+            echo "::error::clippy: ${line}"
+          done
+          grep -E "^  --> " "${RUNNER_TEMP}/clippy-output.txt" | head -n 40 | while IFS= read -r line; do
+            echo "::error::clippy at:${line}"
+          done
+          exit 1
 
       - name: cargo test --workspace
         id: cargotest
