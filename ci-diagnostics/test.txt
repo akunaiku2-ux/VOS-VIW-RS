@@ -1,0 +1,238 @@
+[1m[92m   Compiling[0m res-model v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-model)
+[1m[92m   Compiling[0m res-db v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-db)
+[1m[92m   Compiling[0m res-svg v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-svg)
+[1m[92m   Compiling[0m aho-corasick v1.1.5
+[1m[92m   Compiling[0m regex-syntax v0.8.12
+[1m[92m   Compiling[0m res-core v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-core)
+[1m[92m   Compiling[0m res-meta v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-meta)
+[1m[92m   Compiling[0m res-viz-adv v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-viz-adv)
+[1m[92m   Compiling[0m res-ffi v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-ffi)
+[1m[92m   Compiling[0m res-corpus v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-corpus)
+[1m[92m   Compiling[0m res-discovery v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-discovery)
+[1m[92m   Compiling[0m res-uniffi-bindgen v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-uniffi-bindgen)
+[1m[92m   Compiling[0m regex-automata v0.4.19
+[1m[92m   Compiling[0m regex v1.13.2
+[1m[92m   Compiling[0m res-slr v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-slr)
+[1m[33mwarning[0m[1m: unused dependency `serde_json`[0m
+  [1m[94m--> [0mcrates/res-model/Cargo.toml:12:1
+   [1m[94m|[0m
+[1m[94m12[0m [1m[94m|[0m serde_json = "1.0"
+   [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `serde_json`
+[1m[96mhelp[0m: to still use for development builds, move to `dev-dependencies`
+[1m[33mwarning[0m: `res-model` (manifest) generated 1 warning
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 4.47s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-core/5c9db57c07fb37c8/out/res_core-5c9db57c07fb37c8)
+
+running 3 tests
+test tests::root_token_is_shared_with_clones ... ok
+test tests::facade_reports_versions ... ok
+test tests::self_check_passes_on_bundled_sqlite ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-corpus/9d15465d379a91a1/out/res_corpus-9d15465d379a91a1)
+
+running 1 test
+test tests::registry_is_non_empty_and_unique ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-db/7ab1c2a4821f1760/out/res_db-7ab1c2a4821f1760)
+
+running 10 tests
+test tests::bundled_sqlite_meets_requirement ... ok
+test tests::foreign_keys_are_enforced ... ok
+test tests::check_constraints_reject_invalid_enums ... ok
+test tests::migration_creates_all_tables ... ok
+test tests::parses_versions ... ok
+test tests::sha256_matches_known_vector ... ok
+test tests::version_ordering_gate ... ok
+test tests::migration_is_idempotent_and_recorded_once ... ok
+test tests::deleting_project_cascades_to_papers ... ok
+test tests::tampered_checksum_is_rejected ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-discovery/a2842e1509e3dd9e/out/res_discovery-a2842e1509e3dd9e)
+
+running 19 tests
+test tests::awcr_and_normalised_h_index ... ok
+test tests::bridge_is_geometric_mean ... ok
+test tests::citation_dag_drops_chronology_anomalies ... ok
+test tests::citation_dag_removes_self_loops_and_cycles ... ok
+test tests::doi_normalisation ... ok
+test tests::combined_similarity_matches_formula ... ok
+test tests::expand_neighbors_respects_hops ... ok
+test tests::impact_rejects_bad_input ... ok
+test tests::jitter_is_deterministic_and_bounded ... ok
+test tests::h_and_g_match_manual_computation ... ok
+test tests::new_watch_items_is_unique_and_sorted ... ok
+test tests::normalised_log_citations_bounds ... ok
+test tests::k_core_peels_pendant_nodes ... ok
+test tests::prior_works_counts_seed_references ... ok
+test tests::salton_matches_manual_value ... ok
+test tests::seed_similarity_rejects_bad_input ... ok
+test tests::rank_candidates_is_deterministic_and_bounded ... ok
+test tests::tfidf_cosine_identical_and_disjoint ... ok
+test tests::shortest_paths_finds_all_shortest_routes ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-ffi/0866546963770114/out/res_ffi-0866546963770114)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-meta/7b7ad0fcc44fa8b0/out/res_meta-7b7ad0fcc44fa8b0)
+
+running 1 test
+test tests::registry_is_non_empty_and_unique ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-model/742a9df1777fd309/out/res_model-742a9df1777fd309)
+
+running 6 tests
+test tests::cancellation_is_observed_by_checkpoint ... ok
+test tests::paper_validation_rejects_bad_year_and_empty_id ... ok
+test tests::paper_serializes_abstract_key ... ok
+test tests::progress_is_clamped ... ok
+test tests::rng_same_seed_same_sequence ... ok
+test tests::rng_unit_interval ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-slr/a5dd2c76c72bf11f/out/res_slr-a5dd2c76c72bf11f)
+
+running 42 tests
+test active::tests::cancellation_is_honoured ... ok
+test active::tests::recall_curve_and_stopping_rule ... ok
+test active::tests::falls_back_to_seeded_order_without_both_classes ... ok
+test boolean::tests::excessive_nesting_is_rejected ... ok
+test active::tests::ranks_similar_records_higher ... ok
+test boolean::tests::field_tags_and_years_translate ... ok
+test boolean::tests::proximity_is_approximated_with_a_warning ... ok
+test boolean::tests::nested_groups_and_not_are_preserved ... ok
+test boolean::tests::syntax_errors_carry_positions ... ok
+test active::tests::same_seed_gives_same_scores ... ok
+test boolean::tests::wildcard_warnings_appear_for_openalex ... ok
+test extraction::tests::booleans_are_canonical ... ok
+test boolean::tests::translates_the_spec_example_for_each_database ... ok
+test extraction::tests::csv_neutralises_formulas_and_quotes_cells ... ok
+test extraction::tests::dates_are_calendar_checked ... ok
+test extraction::tests::exports_have_matching_shape ... ok
+test extraction::tests::numbers_must_be_finite ... ok
+test extraction::tests::select_fields_respect_options ... ok
+test highlight::tests::literal_match_is_case_insensitive_and_word_bounded ... ok
+test highlight::tests::unicode_offsets_are_characters_not_bytes ... ok
+test highlight::tests::invalid_rules_are_rejected ... ok
+test kappa::tests::blind_queue_excludes_own_decisions_and_is_reproducible ... ok
+test kappa::tests::degenerate_single_category_is_one_not_nan ... ok
+test kappa::tests::conflicts_are_classified ... ok
+test kappa::tests::invalid_inputs_are_rejected ... ok
+test kappa::tests::known_example_gives_half ... ok
+test kappa::tests::perfect_agreement_is_one ... ok
+test kappa::tests::reveal_is_blocked_until_both_complete ... ok
+test prisma::tests::balanced_flow_matches_hand_computation ... ok
+test prisma::tests::impossible_counts_are_rejected ... ok
+test prisma::tests::pending_records_mark_draft_instead_of_faking_balance ... ok
+test screening::tests::exclusion_reasons_are_validated ... ok
+test prisma::tests::svg_renders_counts_and_is_well_formed ... ok
+test screening::tests::full_text_requires_title_abstract_include ... ok
+test highlight::tests::regex_match_reports_character_offsets ... ok
+test screening::tests::unscreened_and_stage_mismatch_are_rejected ... ok
+test text::tests::min_df_removes_singletons ... ok
+test text::tests::tokens_drop_stopwords_and_numbers_and_add_bigrams ... ok
+test text::tests::vectors_are_unit_length_and_sorted ... ok
+test screening::tests::failed_write_rolls_back_and_keeps_state ... ok
+test prisma::tests::count_decisions_reads_screening_table ... ok
+test screening::tests::persists_decision_and_audit_in_one_transaction ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-svg/fe014fe8e34d1b2b/out/res_svg-fe014fe8e34d1b2b)
+
+running 3 tests
+test tests::escapes_markup ... ok
+test tests::rejects_bad_size_colour_and_coordinates ... ok
+test tests::output_is_deterministic_and_escaped ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/res-uniffi-bindgen/eeb477c15dc47c0c/out/res_uniffi_bindgen-eeb477c15dc47c0c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/res-viz-adv/7a5302a5cdfa96ce/out/res_viz_adv-7a5302a5cdfa96ce)
+
+running 1 test
+test tests::registry_is_non_empty_and_unique ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_corpus
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_db
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_discovery
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_ffi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_meta
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_model
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_slr
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_svg
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m res_viz_adv
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

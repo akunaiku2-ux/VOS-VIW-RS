@@ -1,0 +1,57 @@
+[1m[92m    Checking[0m res-slr v1.0.0 (/home/runner/work/VOS-VIW-RS/VOS-VIW-RS/research/crates/res-slr)
+[1m[91merror[0m[1m: manual implementation of `.is_multiple_of()`[0m
+  [1m[94m--> [0mcrates/res-slr/src/extraction.rs:39:17
+   [1m[94m|[0m
+[1m[94m39[0m [1m[94m|[0m             if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+   [1m[94m|[0m                 [1m[91m^^^^^^^^^^^^^[0m [1m[91mhelp: replace with: `year.is_multiple_of(4)`[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_is_multiple_of
+   [1m[94m= [0m[1mnote[0m: `-D clippy::manual-is-multiple-of` implied by `-D warnings`
+   [1m[94m= [0m[1mhelp[0m: to override `-D warnings` add `#[allow(clippy::manual_is_multiple_of)]`
+
+[1m[91merror[0m[1m: manual implementation of `.is_multiple_of()`[0m
+  [1m[94m--> [0mcrates/res-slr/src/extraction.rs:39:34
+   [1m[94m|[0m
+[1m[94m39[0m [1m[94m|[0m             if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+   [1m[94m|[0m                                  [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mhelp: replace with: `!year.is_multiple_of(100)`[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_is_multiple_of
+
+[1m[91merror[0m[1m: manual implementation of `.is_multiple_of()`[0m
+  [1m[94m--> [0mcrates/res-slr/src/extraction.rs:39:54
+   [1m[94m|[0m
+[1m[94m39[0m [1m[94m|[0m             if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+   [1m[94m|[0m                                                      [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mhelp: replace with: `year.is_multiple_of(400)`[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#manual_is_multiple_of
+
+[1m[91merror[0m[1m: this `if` can be collapsed into the outer `match`[0m
+   [1m[94m--> [0mcrates/res-slr/src/screening.rs:175:17
+    [1m[94m|[0m
+[1m[94m175[0m [1m[94m|[0m [1m[91m/[0m                 if self.decision(&input.paper_id, &input.reviewer_id, Stage::TitleAbstract)
+[1m[94m176[0m [1m[94m|[0m [1m[91m|[0m                     != Some(Decision::Include)
+[1m[94m177[0m [1m[94m|[0m [1m[91m|[0m                 {
+[1m[94m178[0m [1m[94m|[0m [1m[91m|[0m                     return invalid(
+[1m[94m179[0m [1m[94m|[0m [1m[91m|[0m                         "full-text decision requires an 'include' title/abstract decision by the same reviewer",
+[1m[94m180[0m [1m[94m|[0m [1m[91m|[0m                     );
+[1m[94m181[0m [1m[94m|[0m [1m[91m|[0m                 }
+    [1m[94m|[0m [1m[91m|_________________^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#collapsible_match
+    [1m[94m= [0m[1mnote[0m: `-D clippy::collapsible-match` implied by `-D warnings`
+    [1m[94m= [0m[1mhelp[0m: to override `-D warnings` add `#[allow(clippy::collapsible_match)]`
+[1m[96mhelp[0m: collapse nested if block
+    [1m[94m|[0m
+[1m[94m174[0m [92m~ [0m            (Stage::FullText, _)
+[1m[94m175[0m [1m[94m|[0m                 if self.decision(&input.paper_id, &input.reviewer_id, Stage::TitleAbstract)
+[1m[94m176[0m [1m[94m|[0m                     != Some(Decision::Include)
+[1m[94m177[0m [92m~ [0m                [92m=> [0m{
+[1m[94m178[0m [1m[94m|[0m                     return invalid(
+[1m[94m179[0m [1m[94m|[0m                         "full-text decision requires an 'include' title/abstract decision by the same reviewer",
+[1m[94m180[0m [1m[94m|[0m                     );
+[1m[94m181[0m [92m~ [0m                }
+    [1m[94m|[0m
+
+[1m[91merror[0m: could not compile `res-slr` (lib) due to 4 previous errors
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m: could not compile `res-slr` (lib test) due to 4 previous errors
