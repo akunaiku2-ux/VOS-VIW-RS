@@ -341,20 +341,26 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-algo --locked -- --ignored scale_ring_50k_louvain --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-50k.log"
+      - name: Run Louvain dataset matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test scale_matrix -- --ignored scale_louvain_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-matrix.log"
       - name: Surface benchmark failures
         if: failure()
         run: |
-          if [ -f "${RUNNER_TEMP}/benchmark-50k.log" ]; then
-            {
-              echo '## 50k benchmark output (tail)'
-              echo '```'
-              tail -n 240 "${RUNNER_TEMP}/benchmark-50k.log"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "${RUNNER_TEMP}/benchmark-50k.log" | head -n 80 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done || true
-          fi
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log"; do
+            if [ -f "$log" ]; then
+              {
+                echo "## Benchmark output (${log##*/})"
+                echo '```'
+                tail -n 240 "$log"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "$log" | head -n 80 | while IFS= read -r line; do
+                echo "::error::${line}"
+              done || true
+            fi
+          done
       - name: Record benchmark result
         if: success()
         run: |
@@ -367,6 +373,28 @@ jobs:
           grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record Louvain dataset matrix
+        if: success()
+        run: |
+          {
+            echo '## Louvain dataset matrix'
+            echo '```'
+            grep 'scale_louvain_matrix' "${RUNNER_TEMP}/benchmark-matrix.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_louvain_matrix' "${RUNNER_TEMP}/benchmark-matrix.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check benchmark matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-matrix.log"
+          samples=$(grep -c 'scale_louvain_matrix: dataset=' "$log" || true)
+          summaries=$(grep -c 'scale_louvain_matrix_summary:.*deterministic=true' "$log" || true)
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::benchmark matrix completeness passed: ${samples} samples, ${summaries} datasets"
       - name: Check 50k performance regression
         if: success()
         working-directory: ${{ github.workspace }}
@@ -401,4 +429,11 @@ jobs:
         with:
           name: benchmark-50k-log
           path: ${{ runner.temp }}/benchmark-50k.log
+          if-no-files-found: ignore
+      - name: Upload Louvain matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-louvain-matrix-log
+          path: ${{ runner.temp }}/benchmark-matrix.log
           if-no-files-found: ignore
