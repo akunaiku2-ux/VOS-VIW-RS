@@ -230,9 +230,17 @@ mod tests {
           {"id": "e", "title": "Cites dup", "raw_references": ["x doi 10.3000/dup"]}
         ]"#;
         let got = import_papers_json(json)?;
-        let citing = got.papers.iter().find(|p| p.id == "b").map(|p| p.references.clone());
+        let citing = got
+            .papers
+            .iter()
+            .find(|p| p.id == "b")
+            .map(|p| p.references.clone());
         assert_eq!(citing, Some(vec!["a".to_string()]));
-        let ambiguous = got.papers.iter().find(|p| p.id == "e").map(|p| p.references.clone());
+        let ambiguous = got
+            .papers
+            .iter()
+            .find(|p| p.id == "e")
+            .map(|p| p.references.clone());
         assert_eq!(ambiguous, Some(Vec::new()));
         // b: two unresolved (missing DOI, plain text); e: one (ambiguous DOI).
         assert_eq!(got.unresolved_references, 3);
