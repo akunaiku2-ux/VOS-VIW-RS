@@ -309,13 +309,15 @@ impl BibSnaEngine {
     /// Build a short-lived OpenAlex client without retaining the UI-provided
     /// API key in the engine. Resource limits come from this engine.
     fn openalex_client(&self, api_key: Option<&str>) -> OpenAlexClient {
-        let mut config = OpenAlexConfig::default();
-        config.api_key = api_key
-            .filter(|key| !key.trim().is_empty())
-            .map(str::to_owned);
-        config.max_response_bytes =
-            usize::try_from(self.limits.max_http_response_bytes).unwrap_or(usize::MAX);
-        config.max_pages = self.limits.max_pagination_pages;
+        let config = OpenAlexConfig {
+            api_key: api_key
+                .filter(|key| !key.trim().is_empty())
+                .map(str::to_owned),
+            max_response_bytes: usize::try_from(self.limits.max_http_response_bytes)
+                .unwrap_or(usize::MAX),
+            max_pages: self.limits.max_pagination_pages,
+            ..OpenAlexConfig::default()
+        };
         OpenAlexClient::new(config)
     }
 
@@ -1652,8 +1654,10 @@ mod tests {
         assert!(outcome.records.is_empty());
         assert_eq!(outcome.pages_fetched, 0);
 
-        let mut limits = ResourceLimits::default();
-        limits.max_records = 1;
+        let limits = ResourceLimits {
+            max_records: 1,
+            ..ResourceLimits::default()
+        };
         let limited = BibSnaEngine::with_limits(limits);
         let error = limited
             .search_works(None, None, 10, 2, None, &CancellationToken::new(), &None)
