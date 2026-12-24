@@ -67,17 +67,18 @@ jobs:
       - name: TEMP publish clippy output to ci-diagnostics/ (readable copy)
         if: always()
         working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p ci-diagnostics
           cp /tmp/clippy.txt ci-diagnostics/clippy-latest.txt || echo "no clippy output" > ci-diagnostics/clippy-latest.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-diagnostics
-          if ! git diff --cached --quiet; then
-            git commit -m "[RESEARCH] ci: clippy diagnostics (github-actions[bot], temporary)"
-            git pull -q --rebase origin "$GITHUB_REF_NAME" || true
-            git push -q origin "HEAD:$GITHUB_REF_NAME" || echo "push failed"
-          fi
+          git checkout -q -B ci-diag-tmp
+          git add -f ci-diagnostics
+          git commit -q -m "[RESEARCH] ci: clippy diagnostics (github-actions[bot], temporary)"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          echo "published"
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
