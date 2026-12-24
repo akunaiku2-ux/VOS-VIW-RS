@@ -274,19 +274,18 @@ impl BibSnaEngine {
         let (nodes_bytes, nodes_saturated) = mul_usize(input.node_count, per_node);
         let (edges_bytes, edges_saturated) = mul_usize(input.edge_count, EDGE_BYTES);
         let (records_bytes, records_saturated) = mul_usize(input.record_count, RECORD_BYTES);
-        let mut saturated = attrs_saturated
-            || nodes_saturated
-            || edges_saturated
-            || records_saturated;
-        let total_bytes = [nodes_bytes, edges_bytes, records_bytes]
-            .iter()
-            .fold(0u64, |acc, value| match acc.checked_add(*value) {
-                Some(sum) => sum,
-                None => {
-                    saturated = true;
-                    u64::MAX
-                }
-            });
+        let mut saturated =
+            attrs_saturated || nodes_saturated || edges_saturated || records_saturated;
+        let total_bytes =
+            [nodes_bytes, edges_bytes, records_bytes]
+                .iter()
+                .fold(0u64, |acc, value| match acc.checked_add(*value) {
+                    Some(sum) => sum,
+                    None => {
+                        saturated = true;
+                        u64::MAX
+                    }
+                });
         MemoryEstimate {
             nodes_bytes,
             edges_bytes,
