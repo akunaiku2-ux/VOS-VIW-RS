@@ -76,11 +76,7 @@ fn scale_cancellation_latency() {
     let build_started = Instant::now();
     let graph = build_ring();
     let build_elapsed = build_started.elapsed().as_secs_f64();
-    let cases: [(&str, u64); 3] = [
-        ("delay_1ms", 1),
-        ("delay_5ms", 5),
-        ("delay_20ms", 20),
-    ];
+    let cases: [(&str, u64); 3] = [("delay_1ms", 1), ("delay_5ms", 5), ("delay_20ms", 20)];
 
     for &(name, delay_ms) in &cases {
         let delay = Duration::from_millis(delay_ms);
