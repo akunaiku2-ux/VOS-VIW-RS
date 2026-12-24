@@ -522,9 +522,7 @@ impl FfiEngine {
         graph_json: &str,
         assignment_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new())
-        })
+        guard(|| callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new()))
     }
 
     /// Cancellable variant of `callon_themes_json` with the same JSON envelope.
@@ -565,9 +563,7 @@ impl FfiEngine {
         gamma: f64,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token)
-        })
+        guard(|| detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token))
     }
 
     /// Rank trend topics from `[[term, [year, ...]], ...]` JSON input.
@@ -618,9 +614,7 @@ impl FfiEngine {
         resolution: f64,
         seed: u64,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new())
-        })
+        guard(|| leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new()))
     }
 
     /// Cancellable variant of `leiden_json` with the same JSON envelope.
@@ -990,26 +984,19 @@ mod tests {
         let bursts_text = engine
             .detect_bursts_json("[2000, 2001, 2002]", "[1, 8, 1]", 3.0, 1.0)
             .expect("burst JSON");
-        let bursts: serde_json::Value =
-            serde_json::from_str(&bursts_text).expect("burst document");
+        let bursts: serde_json::Value = serde_json::from_str(&bursts_text).expect("burst document");
         assert!(bursts.is_array());
 
         let trends_text = engine
             .trend_topics_json("[[\"ai\", [2023, 2024]], [\"old\", [2000]]]", 2024, 1, 1)
             .expect("trend JSON");
-        let trends: serde_json::Value =
-            serde_json::from_str(&trends_text).expect("trend document");
+        let trends: serde_json::Value = serde_json::from_str(&trends_text).expect("trend document");
         assert_eq!(trends[0]["term"], "ai");
 
-        let communities_text = engine
-            .leiden_json(&graph, 1.0, 42)
-            .expect("Leiden JSON");
+        let communities_text = engine.leiden_json(&graph, 1.0, 42).expect("Leiden JSON");
         let communities: serde_json::Value =
             serde_json::from_str(&communities_text).expect("Leiden document");
-        assert_eq!(
-            communities["assignment"].as_array().map(Vec::len),
-            Some(3)
-        );
+        assert_eq!(communities["assignment"].as_array().map(Vec::len), Some(3));
         assert!(communities.get("modularity").is_some());
         assert!(communities.get("iterations").is_some());
 

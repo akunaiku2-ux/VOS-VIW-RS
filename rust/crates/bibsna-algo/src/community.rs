@@ -13,9 +13,7 @@
 
 use crate::error::{AlgoError, Result};
 use crate::metrics::modularity;
-use bibsna_model::{
-    emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent, Rng,
-};
+use bibsna_model::{emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent, Rng};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
