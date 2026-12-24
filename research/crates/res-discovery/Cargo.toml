@@ -1,0 +1,12 @@
+[package]
+name = "res-discovery"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Tier 1 discovery & impact algorithms (T1-01..T1-08) for AGENT-RESEARCH"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
+thiserror = "2"

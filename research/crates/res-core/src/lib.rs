@@ -1,0 +1,184 @@
+//! `res-core` — in-process `ResearchEngine` facade for AGENT-RESEARCH.
+//!
+//! Consumed directly by `windows/` (AGENT-UI) through a path dependency.
+//! [`ResearchEngine::self_check`] runs fast, offline invariants: SQLite version
+//! gate, seeded RNG reproducibility, SVG smoke render and cancellation semantics.
+
+use res_db::SqliteConnection;
+use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, SeededRng};
+use serde::Serialize;
+use thiserror::Error;
+
+/// Engine-level errors (wrapping lower-layer errors without losing the cause).
+#[derive(Debug, Error)]
+pub enum CoreError {
+    /// Database layer failure.
+    #[error(transparent)]
+    Db(#[from] res_db::DbError),
+    /// Shared model failure (validation or cancellation).
+    #[error(transparent)]
+    Model(#[from] ModelError),
+    /// SVG construction failure.
+    #[error(transparent)]
+    Svg(#[from] res_svg::SvgError),
+}
+
+/// One named invariant evaluated by [`ResearchEngine::self_check`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SelfCheckItem {
+    /// Stable check identifier.
+    pub name: String,
+    /// Whether the invariant holds.
+    pub ok: bool,
+    /// Human-readable diagnostic (never contains secrets).
+    pub detail: String,
+}
+
+/// Aggregate report returned by [`ResearchEngine::self_check`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SelfCheckReport {
+    /// Individual checks in a fixed order.
+    pub items: Vec<SelfCheckItem>,
+}
+
+impl SelfCheckReport {
+    /// True only when every check passed.
+    pub fn all_ok(&self) -> bool {
+        self.items.iter().all(|item| item.ok)
+    }
+}
+
+/// Crate version reported by [`version`].
+pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Crate version string.
+pub fn version() -> &'static str {
+    CRATE_VERSION
+}
+
+/// Data-contract version (`docs/contracts/research-*.md`).
+pub fn contract_version() -> &'static str {
+    CONTRACT_VERSION
+}
+
+/// Facade handle owning the local SQLite connection and a root cancellation token.
+pub struct ResearchEngine {
+    conn: SqliteConnection,
+    cancel: CancellationToken,
+}
+
+impl ResearchEngine {
+    /// Open an engine backed by an in-memory database (persistent storage: M1).
+    pub fn new() -> Result<Self, CoreError> {
+        let conn = res_db::open_in_memory()?;
+        Ok(Self {
+            conn,
+            cancel: CancellationToken::new(),
+        })
+    }
+
+    /// Crate version.
+    pub fn version(&self) -> &'static str {
+        CRATE_VERSION
+    }
+
+    /// Contract version.
+    pub fn contract_version(&self) -> &'static str {
+        CONTRACT_VERSION
+    }
+
+    /// Runtime SQLite version string.
+    pub fn sqlite_version(&self) -> Result<String, CoreError> {
+        res_db::sqlite_version(&self.conn).map_err(CoreError::from)
+    }
+
+    /// Root cancellation token; clones share the same flag.
+    pub fn cancellation_token(&self) -> CancellationToken {
+        self.cancel.clone()
+    }
+
+    /// Run the offline self-check suite in a fixed order.
+    pub fn self_check(&self) -> SelfCheckReport {
+        let mut items = Vec::with_capacity(5);
+
+        items.push(match res_db::check_sqlite_version(&self.conn) {
+            Ok(v) => SelfCheckItem {
+                name: "sqlite_version_gate".into(),
+                ok: true,
+                detail: format!("SQLite {v} >= 3.54.1"),
+            },
+            Err(e) => SelfCheckItem {
+                name: "sqlite_version_gate".into(),
+                ok: false,
+                detail: e.to_string(),
+            },
+        });
+
+        let mut a = SeededRng::new(2026);
+        let mut b = SeededRng::new(2026);
+        let reproducible = (0..16).all(|_| a.next_u64() == b.next_u64());
+        items.push(SelfCheckItem {
+            name: "seeded_rng_reproducible".into(),
+            ok: reproducible,
+            detail: "seed 2026, 16 draws".into(),
+        });
+
+        let svg_ok = res_svg::SvgDoc::new(120.0, 40.0)
+            .and_then(|mut doc| {
+                doc.rect(0.0, 0.0, 120.0, 40.0, "#0072B2")?;
+                doc.text(4.0, 20.0, "smoke")?;
+                Ok(doc.finish())
+            })
+            .map(|svg| svg.starts_with("<svg ") && svg.trim_end().ends_with("</svg>"));
+        items.push(SelfCheckItem {
+            name: "svg_smoke_render".into(),
+            ok: matches!(svg_ok, Ok(true)),
+            detail: "deterministic SVG document".into(),
+        });
+
+        items.push(SelfCheckItem {
+            name: "contract_version".into(),
+            ok: CONTRACT_VERSION == "0.1.0",
+            detail: format!("contract {CONTRACT_VERSION}"),
+        });
+
+        let token = CancellationToken::new();
+        token.cancel();
+        items.push(SelfCheckItem {
+            name: "cancellation_checkpoint".into(),
+            ok: token.checkpoint() == Err(ModelError::Cancelled),
+            detail: "cancelled token reports Cancelled".into(),
+        });
+
+        SelfCheckReport { items }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn self_check_passes_on_bundled_sqlite() {
+        let engine = ResearchEngine::new().expect("engine");
+        let report = engine.self_check();
+        assert!(report.all_ok(), "{report:?}");
+        assert_eq!(report.items.len(), 5);
+    }
+
+    #[test]
+    fn facade_reports_versions() {
+        let engine = ResearchEngine::new().expect("engine");
+        assert_eq!(engine.version(), version());
+        assert_eq!(engine.contract_version(), "0.1.0");
+        assert!(engine.sqlite_version().expect("sqlite").starts_with("3."));
+    }
+
+    #[test]
+    fn root_token_is_shared_with_clones() {
+        let engine = ResearchEngine::new().expect("engine");
+        let token = engine.cancellation_token();
+        token.cancel();
+        assert!(engine.cancellation_token().is_cancelled());
+    }
+}

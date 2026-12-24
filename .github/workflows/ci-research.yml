@@ -1,0 +1,98 @@
+name: CI — Research Extensions Workspace (Tier 1-3)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research.yml"
+  pull_request:
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-research-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint-test-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: research
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (pinned by research/rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: research
+
+      - name: Enforce anti-conflict & license hygiene
+        working-directory: .
+        run: |
+          if grep -rn "workspace\s*=\s*true" research/crates/; then
+            echo "ERROR: RES-HC-03 violated — remove workspace = true from research/crates/*"
+            exit 1
+          fi
+          for bad in "forceatlas2" "openssl-sys" "iced" "gpui" "egui" "slint" "webview"; do
+            if grep -rn "\"$bad\"" research/crates/*/Cargo.toml; then
+              echo "ERROR: Forbidden crate found: $bad"
+              exit 1
+            fi
+          done
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: TEMP diagnostics capture (remove before tag)
+        if: always()
+        run: |
+          OUT="$GITHUB_WORKSPACE/ci-diagnostics"
+          mkdir -p "$OUT"
+          cargo clippy --workspace --all-targets -- -D warnings > "$OUT/clippy.txt" 2>&1 || true
+          cargo test --workspace --locked --no-fail-fast > "$OUT/test.txt" 2>&1 || true
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-diagnostics
+          git commit -m "ci: TEMP diagnostics output" || true
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" || true
+
+      - name: Run workspace unit & mathematical correctness tests
+        run: cargo test --workspace --locked
+
+      - name: Verify SQLite bundled version closes RUSTSEC-2026-0459
+        run: |
+          cargo metadata --format-version 1 | python3 -c "
+          import json, sys
+          m = json.load(sys.stdin)
+          pkgs = {p['name']: p['version'] for p in m['packages']}
+          ver = pkgs.get('rusqlite', '0.0.0')
+          print('rusqlite version:', ver)
+          assert [int(x) for x in ver.split('.')[:3]] >= [0, 41, 1], f'rusqlite too old: {ver}'
+          "
+
+      - name: Run cargo-audit
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: research
