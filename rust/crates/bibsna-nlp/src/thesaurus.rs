@@ -149,8 +149,10 @@ pub fn parse_thesaurus(content: &str) -> Result<Thesaurus> {
     let mut raw_entries: Vec<ThesaurusEntry> = Vec::new();
     let mut malformed = Vec::new();
     for (idx, line) in content.lines().enumerate() {
-        let line_trimmed = line.trim();
-        if line_trimmed.is_empty() {
+        // Do NOT fully trim: "label<TAB>" (empty replacement = ignore the
+        // term) must keep its trailing tab so the split still happens.
+        let line_trimmed = line.trim_end_matches(['\r', '\n']);
+        if line_trimmed.trim().is_empty() {
             continue;
         }
         let (label, replace_by) = if let Some((a, b)) = line_trimmed.split_once('\t') {
