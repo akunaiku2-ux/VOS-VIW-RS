@@ -389,9 +389,9 @@ impl Cell {
         (if x >= self.cx { 1 } else { 0 }) + (if y >= self.cy { 2 } else { 0 })
     }
     fn insert(&mut self, idx: usize, nodes: &[Fa2Node], max_depth: usize) {
-        if self.mass == 0.0 && self.leaf_nodes.is_empty() && self.depth <= max_depth {
-            self.leaf_nodes.push(idx);
-        } else if self.depth >= max_depth {
+        if (self.mass == 0.0 && self.leaf_nodes.is_empty() && self.depth <= max_depth)
+            || self.depth >= max_depth
+        {
             self.leaf_nodes.push(idx);
         } else {
             // Subdivide: redistribute existing leaf nodes.
@@ -539,8 +539,8 @@ pub fn force_atlas2(
     }
     let adj = weighted_edges(&idx);
     let mut edge_list: Vec<(usize, usize, f64)> = Vec::new();
-    for i in 0..n {
-        for (&j, &w) in &adj[i] {
+    for (i, neighbors) in adj.iter().enumerate() {
+        for (&j, &w) in neighbors {
             if i < j {
                 edge_list.push((i, j, w));
             }
@@ -776,8 +776,8 @@ pub fn fruchterman_reingold(
     }
     let adj = weighted_edges(&idx);
     let mut edge_list: Vec<(usize, usize, f64)> = Vec::new();
-    for i in 0..n {
-        for (&j, &w) in &adj[i] {
+    for (i, neighbors) in adj.iter().enumerate() {
+        for (&j, &w) in neighbors {
             if i < j {
                 edge_list.push((i, j, w));
             }

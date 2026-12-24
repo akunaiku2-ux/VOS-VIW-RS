@@ -97,7 +97,7 @@ fn best_move(
     // Candidate communities = own + neighbors' communities.
     let mut candidates: BTreeSet<usize> = BTreeSet::new();
     candidates.insert(assignment[node]);
-    for (&nbr, _) in &w.adj[node] {
+    for &nbr in w.adj[node].keys() {
         candidates.insert(assignment[nbr]);
     }
     let mut best = assignment[node];
