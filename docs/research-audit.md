@@ -74,3 +74,25 @@ Infrastruktur M1 yang diuji:
 
 Bukti CI untuk M1: lihat PR #6 dan komentar Status Board. Modul yang berstatus
 "belum" **tidak** dinyatakan selesai.
+
+## 5. Status M2 (Tier 2, `res-slr`)
+
+Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions selesai.
+
+| Modul | Status | Catatan |
+|---|---|---|
+| T2-01 | diimplementasikan | State machine keputusan + audit transaksional (`set_screening_decision`), validasi alasan eksklusi. |
+| T2-02 | diimplementasikan | Highlight literal (word-boundary, case-insensitive) dan regex `regex` (linear-time), offset karakter Unicode. |
+| T2-03 | diimplementasikan | TF-IDF sublinear L2, Multinomial NB (Laplace α=1), regresi logistik balanced SGD, seed eksplisit, cancellation, progress, kurva recall dan stopping rule. |
+| T2-04 | diimplementasikan | Cohen's kappa (kasus P_e=1 tanpa NaN), Landis & Koch, confusion matrix, konflik Hard/Soft, gerbang blind reveal, antrean blind per reviewer. |
+| T2-05 | diimplementasikan | Tahap full-text: hanya untuk paper `include` di title/abstract, `not_retrieved` dan alasan khusus tahap. |
+| T2-06 | sebagian | Penghitungan PRISMA dengan persamaan RES-HC-09 dan render SVG 1200×980. PDF (`svg2pdf`) dan PNG (`resvg`) belum: belum masuk lockfile. |
+| T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
+| T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
+| T2-09 | belum | Risk-of-bias plot dan ringkasan (RoB 2 / ROBINS-I / CASP / JBI). |
+| T2-10 | belum | Paket reproduksi ZIP. |
+
+Deviasi tercatat:
+- `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
+- Escape formula CSV menambahkan `'` di depan nilai negatif (trade-off yang disengaja, didokumentasikan di kode).
+- Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::Field`, bukan sebagai node terpisah.
