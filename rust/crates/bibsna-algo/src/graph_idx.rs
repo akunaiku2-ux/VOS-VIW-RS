@@ -388,11 +388,10 @@ impl IndexedGraph {
         token.check()?;
         emit_progress(
             progress,
-            ProgressEvent::new("path", "dijkstra", 1.0, "traversal complete")
-                .with_counts(
-                    reported.iter().filter(|&&value| value).count() as u64,
-                    n as u64,
-                ),
+            ProgressEvent::new("path", "dijkstra", 1.0, "traversal complete").with_counts(
+                reported.iter().filter(|&&value| value).count() as u64,
+                n as u64,
+            ),
         );
         Ok(result)
     }

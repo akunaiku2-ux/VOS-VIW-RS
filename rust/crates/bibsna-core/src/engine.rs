@@ -622,22 +622,16 @@ impl BibSnaEngine {
         progress: &Option<ProgressCallback>,
     ) -> Result<EgoNetwork> {
         let idx = IndexedGraph::build(graph)?;
-        let source = IndexedGraph::index_of(graph, seed_id).ok_or_else(|| {
-            CoreError::InvalidInput(format!("unknown seed node: {seed_id}"))
-        })?;
+        let source = IndexedGraph::index_of(graph, seed_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown seed node: {seed_id}")))?;
         let adjacency = if idx.directed {
             &idx.out_adj
         } else {
             &idx.und_adj
         };
-        let distances = IndexedGraph::bfs_tree_cancellable(
-            adjacency,
-            source,
-            Some(max_hops),
-            token,
-            progress,
-        )?
-        .0;
+        let distances =
+            IndexedGraph::bfs_tree_cancellable(adjacency, source, Some(max_hops), token, progress)?
+                .0;
         let mut selected = vec![false; idx.n];
         for (index, distance) in distances.iter().enumerate() {
             if let Some(hops) = distance {
@@ -684,12 +678,10 @@ impl BibSnaEngine {
         progress: &Option<ProgressCallback>,
     ) -> Result<ShortestPath> {
         let idx = IndexedGraph::build(graph)?;
-        let source = IndexedGraph::index_of(graph, source_id).ok_or_else(|| {
-            CoreError::InvalidInput(format!("unknown source node: {source_id}"))
-        })?;
-        let target = IndexedGraph::index_of(graph, target_id).ok_or_else(|| {
-            CoreError::InvalidInput(format!("unknown target node: {target_id}"))
-        })?;
+        let source = IndexedGraph::index_of(graph, source_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown source node: {source_id}")))?;
+        let target = IndexedGraph::index_of(graph, target_id)
+            .ok_or_else(|| CoreError::InvalidInput(format!("unknown target node: {target_id}")))?;
         let adjacency = if idx.directed {
             &idx.out_adj
         } else {
@@ -1293,7 +1285,9 @@ mod tests {
         let engine = BibSnaEngine::new();
         let graph = path_test_graph();
         let token = CancellationToken::new();
-        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bibsna_model::ProgressEvent>::new()));
+        let events = std::sync::Arc::new(std::sync::Mutex::new(
+            Vec::<bibsna_model::ProgressEvent>::new(),
+        ));
         let sink = std::sync::Arc::clone(&events);
         let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
             if let Ok(mut events) = sink.lock() {
@@ -1304,7 +1298,10 @@ mod tests {
             .ego_network(&graph, "a", 1, &token, &progress)
             .expect("ego network");
         assert_eq!(
-            ego.nodes.iter().map(|node| node.id.as_str()).collect::<Vec<_>>(),
+            ego.nodes
+                .iter()
+                .map(|node| node.id.as_str())
+                .collect::<Vec<_>>(),
             vec!["a", "b", "c"]
         );
         assert_eq!(ego.edges.len(), 3, "induced edges include c-b");

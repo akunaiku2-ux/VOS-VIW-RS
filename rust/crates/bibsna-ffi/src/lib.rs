@@ -381,9 +381,7 @@ impl FfiEngine {
         seed_id: &str,
         max_hops: u32,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new())
-        })
+        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new()))
     }
 
     /// Cancellable variant of `ego_network_json` with the same JSON envelope.
@@ -429,15 +427,7 @@ impl FfiEngine {
         weighted: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            shortest_path_json_impl(
-                graph_json,
-                source_id,
-                target_id,
-                weighted,
-                &token.token,
-            )
-        })
+        guard(|| shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token))
     }
 
     /// Import a graph from text content; returns the graph as JSON.
@@ -756,9 +746,7 @@ mod tests {
     fn ego_and_path_json_envelopes_support_cancellation() {
         let engine = FfiEngine::new(1);
         let graph = tiny_graph_json();
-        let ego_text = engine
-            .ego_network_json(&graph, "a", 0)
-            .expect("ego JSON");
+        let ego_text = engine.ego_network_json(&graph, "a", 0).expect("ego JSON");
         let ego: serde_json::Value = serde_json::from_str(&ego_text).expect("ego document");
         assert_eq!(ego["nodes"].as_array().map(Vec::len), Some(1));
         assert_eq!(ego["edges"].as_array().map(Vec::len), Some(0));
@@ -779,13 +767,7 @@ mod tests {
             .expect_err("pre-cancelled FFI traversal");
         assert!(matches!(cancelled, FfiError::Cancelled));
         let cancelled = engine
-            .shortest_path_json_cancellable(
-                &graph,
-                "a",
-                "c",
-                false,
-                std::sync::Arc::clone(&token),
-            )
+            .shortest_path_json_cancellable(&graph, "a", "c", false, std::sync::Arc::clone(&token))
             .expect_err("pre-cancelled FFI path");
         assert!(matches!(cancelled, FfiError::Cancelled));
     }
