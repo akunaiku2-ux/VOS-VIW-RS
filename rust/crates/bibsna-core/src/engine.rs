@@ -1647,15 +1647,7 @@ mod tests {
         // contact the network. Larger requests than the engine limit fail
         // structurally instead of being silently truncated.
         let outcome = engine
-            .search_works(
-                None,
-                None,
-                10,
-                0,
-                api_key,
-                &CancellationToken::new(),
-                &None,
-            )
+            .search_works(None, None, 10, 0, api_key, &CancellationToken::new(), &None)
             .expect("zero-record search");
         assert!(outcome.records.is_empty());
         assert_eq!(outcome.pages_fetched, 0);
@@ -1664,15 +1656,7 @@ mod tests {
         limits.max_records = 1;
         let limited = BibSnaEngine::with_limits(limits);
         let error = limited
-            .search_works(
-                None,
-                None,
-                10,
-                2,
-                None,
-                &CancellationToken::new(),
-                &None,
-            )
+            .search_works(None, None, 10, 2, None, &CancellationToken::new(), &None)
             .expect_err("record limit");
         assert!(matches!(
             error,

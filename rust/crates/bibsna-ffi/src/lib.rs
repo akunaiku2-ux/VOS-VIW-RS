@@ -714,9 +714,7 @@ impl FfiEngine {
         query: &str,
         api_key: Option<String>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new())
-        })
+        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new()))
     }
 
     /// Cancellable variant of `validate_oql_json` with the same JSON envelope.

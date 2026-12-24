@@ -541,15 +541,7 @@ mod tests {
         let token = CancellationToken::new();
         token.cancel();
         let error = OpenAlexClient::without_key()
-            .search_works(
-                None,
-                None,
-                10,
-                0,
-                &ResourceLimits::default(),
-                &token,
-                &None,
-            )
+            .search_works(None, None, 10, 0, &ResourceLimits::default(), &token, &None)
             .expect_err("cancelled empty search");
         assert!(matches!(error, IngestError::Cancelled));
     }
