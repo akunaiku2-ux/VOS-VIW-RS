@@ -1,8 +1,9 @@
-# Core API Specification — `core-contract-v0.1.0` (baseline) → `core-ready-v1.0.0`
+# Core API Specification — `core-contract-v0.1.0` (baseline) → `core-ready-v1.1.0` (branch)
 
-Versi kontrak: **1.0.0** (selaras tag `core-ready-v1.0.0`). Baseline awal
-`core-contract-v0.1.0` diterbitkan pada M0 dan tidak diubah semantiknya secara
-breaking setelahnya; perubahan dicatat di `CHANGELOG.md`.
+Versi kontrak pada branch ini: **1.1.0**. Tag `core-ready-v1.0.0` tetap menjadi
+baseline rilis sebelumnya; ekstensi DPI pada branch ini didokumentasikan di
+ADR-0018 dan belum merupakan tag rilis baru. Baseline awal `core-contract-v0.1.0`
+tidak diubah semantiknya secara breaking; perubahan dicatat di `CHANGELOG.md`.
 
 ## 1. Prinsip
 
@@ -168,6 +169,14 @@ tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
   `export_nodes_csv`, `export_edges_csv`, `export_dedup_audit_csv`
   (formula-injection escaping eksplisit untuk semua CSV).
   Setiap exporter mengembalikan warnings lossiness.
+- `render_png_with_dpi(..., options, dpi)` adalah API aditif untuk export PNG
+  beresolusi eksplisit. `options.width` dan `options.height` adalah logical
+  pixel pada 96 DPI; keluaran diskalakan dengan `dpi / 96` dan chunk PNG
+  `pHYs` mencatat resolusi dalam pixels-per-metre. `render_png` legacy tetap
+  mempertahankan signature, dimensi, dan tanpa chunk `pHYs`.
+- `BibSnaEngine::render_map_with_dpi(..., format, dpi)` menyediakan akses
+  aditif melalui facade; saat ini hanya `MapFormat::Png` yang menerima DPI.
+  SVG/PDF tetap vektor dan tidak disamarkan sebagai raster DPI.
 
 ### 9.1 Format JSON netral untuk konsumen eksternal (termasuk AGENT-RESEARCH)
 
@@ -176,9 +185,10 @@ membaca export core **tanpa dependensi ke crate Rust core**. Semua dokumen
 di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde); urutan array objek mengikuti urutan node/record sumber; map selalu
 berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.0.0"`) — dokumen JSON tidak membawa field versi sendiri, jadi pin
-konsumen adalah pasangan (format, contract_version). Skema ini dibekukan
-pada `core-ready-v1.0.0`; test pengunci skema (`paper_json_schema_is_stable` di `bibsna-core`,
+(`"1.1.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON netral
+tetap kompatibel dengan baseline `core-ready-v1.0.0` dan tidak diubah oleh
+ekstensi DPI; test pengunci skema (`paper_json_schema_is_stable` di `bibsna-core`,
 `analysis_json_schema_is_stable` dan `corpus_statistics_json_schema_is_stable`
 di `bibsna-ffi`) mengunci nama/bentuk kunci utamanya.
 

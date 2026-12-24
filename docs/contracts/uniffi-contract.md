@@ -41,7 +41,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak (1.0.0) |
+| `contract_version() -> String` | versi kontrak bersama (1.1.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -69,6 +69,10 @@ ditunda ke kontrak berikutnya karena kepemilikan/lifetime fd harus diuji
 di perangkat (lihat keterbatasan jujur di README).
 
 ## Implementasi aktual & ekstensi aditif (2026-12-24)
+
+Contract version bersama dinaikkan ke **1.1.0** pada branch ini untuk ekstensi
+rendering core aditif (ADR-0018). Tidak ada method FFI DPI baru pada increment
+ini; `contract_version()` tetap meneruskan nilai dari `bibsna-core`.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada

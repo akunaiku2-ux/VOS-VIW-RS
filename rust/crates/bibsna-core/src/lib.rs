@@ -21,4 +21,4 @@ pub use error::{CoreError, Result};
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.0.0";
+pub const CONTRACT_VERSION: &str = "1.1.0";

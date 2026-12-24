@@ -7,6 +7,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan
+  scaling dari 96 DPI, chunk `pHYs`, validasi dimensi, dan contract version
+  `1.1.0` pada branch ini; lihat ADR-0018. API legacy tetap dipertahankan.
 - Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
 - Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan

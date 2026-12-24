@@ -121,7 +121,33 @@ fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&crc32(&crc_data).to_be_bytes());
 }
 
-fn encode_png(canvas: &Canvas) -> Vec<u8> {
+fn dpi_to_ppm(dpi: f64) -> Result<u32> {
+    if !dpi.is_finite() || dpi <= 0.0 {
+        return Err(RenderError::InvalidInput(
+            "PNG DPI must be finite and > 0".to_string(),
+        ));
+    }
+    let ppm = (dpi / 0.0254).round();
+    if !ppm.is_finite() || ppm < 1.0 || ppm > u32::MAX as f64 {
+        return Err(RenderError::InvalidInput(
+            "PNG DPI is outside the supported pHYs range".to_string(),
+        ));
+    }
+    Ok(ppm as u32)
+}
+
+fn scaled_dimension(value: u32, dpi: f64) -> Result<u32> {
+    dpi_to_ppm(dpi)?;
+    let scaled = (value as f64 * dpi / crate::DEFAULT_PNG_DPI).round();
+    if !scaled.is_finite() || scaled < 1.0 || scaled > u32::MAX as f64 {
+        return Err(RenderError::InvalidInput(
+            "PNG DPI produces an invalid pixel dimension".to_string(),
+        ));
+    }
+    Ok(scaled as u32)
+}
+
+fn encode_png(canvas: &Canvas, dpi: Option<f64>) -> Result<Vec<u8>> {
     let mut out: Vec<u8> = vec![137, 80, 78, 71, 13, 10, 26, 10];
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&(canvas.w as u32).to_be_bytes());
@@ -132,6 +158,14 @@ fn encode_png(canvas: &Canvas) -> Vec<u8> {
     ihdr.push(0); // filter
     ihdr.push(0); // interlace
     chunk(&mut out, b"IHDR", &ihdr);
+    if let Some(dpi) = dpi {
+        let ppm = dpi_to_ppm(dpi)?;
+        let mut phys = Vec::with_capacity(9);
+        phys.extend_from_slice(&ppm.to_be_bytes());
+        phys.extend_from_slice(&ppm.to_be_bytes());
+        phys.push(1); // pixels per metre
+        chunk(&mut out, b"pHYs", &phys);
+    }
 
     let row_len = canvas.w * 3;
     let mut raw: Vec<u8> = Vec::with_capacity((row_len + 1) * canvas.h);
@@ -159,31 +193,39 @@ fn encode_png(canvas: &Canvas) -> Vec<u8> {
     zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
     chunk(&mut out, b"IDAT", &zlib);
     chunk(&mut out, b"IEND", &[]);
-    out
+    Ok(out)
 }
 
-/// Render a network map as PNG bytes.
-pub fn render_png(
+fn render_png_impl(
     graph: &Graph,
     positions: &[(f64, f64)],
     clusters: Option<&[u32]>,
     weights: Option<&[f64]>,
     options: &PngOptions,
+    dpi: Option<f64>,
 ) -> Result<Vec<u8>> {
     if options.width == 0 || options.height == 0 {
         return Err(RenderError::InvalidInput(
             "PNG width/height must be > 0".to_string(),
         ));
     }
+    let (width, height) = match dpi {
+        Some(dpi) => (scaled_dimension(options.width, dpi)?, scaled_dimension(options.height, dpi)?),
+        None => (options.width, options.height),
+    };
+    let pixel_count = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| RenderError::InvalidInput("PNG dimensions overflow".to_string()))?;
+    if pixel_count > 100_000_000 {
+        return Err(RenderError::InvalidInput(
+            "PNG dimensions exceed the safe pixel limit".to_string(),
+        ));
+    }
     let prep = prepare(graph, positions, clusters, weights)?;
-    let (w_px, h_px) = (options.width as f64, options.height as f64);
-    let mut canvas = Canvas::new(
-        options.width as usize,
-        options.height as usize,
-        options.background,
-    );
+    let (w_px, h_px) = (width as f64, height as f64);
+    let mut canvas = Canvas::new(width as usize, height as usize, options.background);
     if positions.is_empty() {
-        return Ok(encode_png(&canvas));
+        return encode_png(&canvas, dpi);
     }
     // Data → pixel transform (same convention as SVG).
     let pad = 24.0f64;
@@ -202,7 +244,7 @@ pub fn render_png(
         }
     }
     if !min_x.is_finite() {
-        return Ok(encode_png(&canvas));
+        return encode_png(&canvas, dpi);
     }
     let span_x = (max_x - min_x).max(1e-9);
     let span_y = (max_y - min_y).max(1e-9);
@@ -240,7 +282,36 @@ pub fn render_png(
         let radius = crate::svg::node_radius(prep.weights[i], prep.wmax);
         canvas.disc(pixels[i].0, pixels[i].1, radius, [r, g, b]);
     }
-    Ok(encode_png(&canvas))
+    encode_png(&canvas, dpi)
+}
+
+/// Render a network map as PNG bytes using the legacy pixel dimensions.
+pub fn render_png(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &PngOptions,
+) -> Result<Vec<u8>> {
+    render_png_impl(graph, positions, clusters, weights, options, None)
+}
+
+/// Render a PNG at an explicit DPI.
+///
+/// `options.width` and `options.height` are logical pixels at 96 DPI. The
+/// output dimensions are scaled by `dpi / 96`, and a PNG `pHYs` chunk records
+/// the requested resolution. The legacy [`render_png`] function does not add
+/// this chunk and remains byte-for-byte compatible.
+pub fn render_png_with_dpi(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &PngOptions,
+    dpi: f64,
+) -> Result<Vec<u8>> {
+    dpi_to_ppm(dpi)?;
+    render_png_impl(graph, positions, clusters, weights, options, Some(dpi))
 }
 
 #[cfg(test)]
@@ -300,5 +371,41 @@ mod tests {
         )
         .expect("png empty");
         assert_eq!(&bytes[0..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+    }
+
+    fn dimensions(bytes: &[u8]) -> (u32, u32) {
+        let pos = bytes
+            .windows(4)
+            .position(|window| window == b"IHDR")
+            .expect("IHDR chunk");
+        let width = u32::from_be_bytes(bytes[pos + 4..pos + 8].try_into().expect("width"));
+        let height = u32::from_be_bytes(bytes[pos + 8..pos + 12].try_into().expect("height"));
+        (width, height)
+    }
+
+    #[test]
+    fn png_dpi_scales_dimensions_and_writes_phys() {
+        let (g, pos) = sample();
+        let opts = PngOptions {
+            width: 96,
+            height: 48,
+            ..Default::default()
+        };
+        let bytes = render_png_with_dpi(&g, &pos, None, None, &opts, 300.0).expect("300 DPI");
+        assert_eq!(dimensions(&bytes), (300, 150));
+        let phys = bytes
+            .windows(4)
+            .position(|window| window == b"pHYs")
+            .expect("pHYs chunk");
+        let data = &bytes[phys + 4..phys + 13];
+        assert_eq!(u32::from_be_bytes(data[0..4].try_into().expect("x ppm")), 11_811);
+        assert_eq!(u32::from_be_bytes(data[4..8].try_into().expect("y ppm")), 11_811);
+        assert_eq!(data[8], 1);
+
+        let legacy = render_png(&g, &pos, None, None, &opts).expect("legacy");
+        assert!(!legacy.windows(4).any(|window| window == b"pHYs"));
+        assert!(render_png_with_dpi(&g, &pos, None, None, &opts, 0.0).is_err());
+        assert!(render_png_with_dpi(&g, &pos, None, None, &opts, f64::NAN).is_err());
+        assert!(render_png_with_dpi(&g, &pos, None, None, &opts, f64::INFINITY).is_err());
     }
 }

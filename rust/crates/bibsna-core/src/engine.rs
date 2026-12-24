@@ -2,7 +2,7 @@
 //! network construction, graph analysis, viewport queries, export,
 //! rendering, corpus statistics, and `self_check()`.
 
-use crate::error::Result;
+use crate::error::{CoreError, Result};
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics, louvain,
     vos_mapping, BetweennessParams, Communities, DegreeKind, ForceAtlas2Params, GraphMetricParams,
@@ -20,8 +20,8 @@ use bibsna_netgen::{
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
-    export_graph, render_pdf, render_png, render_svg, GraphExportFormat, PdfOptions, PngOptions,
-    SvgOptions,
+    export_graph, render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat,
+    PdfOptions, PngOptions, SvgOptions,
 };
 use bibsna_stats::{BradfordResult, LotkaResult, PublicationIndices};
 use serde::{Deserialize, Serialize};
@@ -599,6 +599,32 @@ impl BibSnaEngine {
             }
         };
         Ok(bytes)
+    }
+
+    /// Render a map at an explicit DPI. DPI scaling is currently supported
+    /// for PNG; SVG and PDF retain their vector semantics.
+    pub fn render_map_with_dpi(
+        &self,
+        graph: &Graph,
+        positions: &[(f64, f64)],
+        clusters: Option<&[u32]>,
+        weights: Option<&[f64]>,
+        format: MapFormat,
+        dpi: f64,
+    ) -> Result<Vec<u8>> {
+        match format {
+            MapFormat::Png => Ok(render_png_with_dpi(
+                graph,
+                positions,
+                clusters,
+                weights,
+                &PngOptions::default(),
+                dpi,
+            )?),
+            _ => Err(CoreError::InvalidInput(
+                "explicit DPI is supported only for PNG".to_string(),
+            )),
+        }
     }
 
     /// Corpus statistics: h/g/m indices plus best-effort Bradford and
