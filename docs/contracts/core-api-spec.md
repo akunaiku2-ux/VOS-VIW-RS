@@ -178,8 +178,9 @@ serde); urutan array objek mengikuti urutan node/record sumber; map selalu
 berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
 (`"1.0.0"`) — dokumen JSON tidak membawa field versi sendiri, jadi pin
 konsumen adalah pasangan (format, contract_version). Skema ini dibekukan
-pada `core-ready-v1.0.0`; test `json_interchange_schema_is_stable` di
-`bibsna-core` mengunci nama/bentuk kunci utamanya.
+pada `core-ready-v1.0.0`; test pengunci skema (`paper_json_schema_is_stable` di `bibsna-core`,
+`analysis_json_schema_is_stable` dan `corpus_statistics_json_schema_is_stable`
+di `bibsna-ffi`) mengunci nama/bentuk kunci utamanya.
 
 **Paper-list** — envelope FFI `import_papers_summary_json`:
 `{"paper_count": int, "papers": [paper, ...], "report": {...}}`.
@@ -210,14 +211,17 @@ field tak dikenal bernilai `null`, vektor `[]`, map `{}`:
   `path_metrics_approximate` (bool), dan objek `MetricResult` untuk
   `density`, `average_degree`, `average_strength`, `largest_wcc_ratio`,
   `diameter`, `average_path_length`, `transitivity`, `reciprocity`,
-  `degree_assortativity`. `MetricResult` =
-  `{"name": str, "value": float|null, "status": str, "note"?: str}` dengan
-  `status` persis salah satu dari `"Defined"`, `"Undefined"`,
-  `"Approximate"`, `"FailedToConverge"` (ejaan PascalCase adalah bagian
-  kontrak v1.0.0 yang dibekukan). `value` adalah `null` bila undefined —
-  jangan pernah membaca null sebagai 0.
+  `degree_assortativity`. Pada wire JSON FFI setiap metrik berbentuk
+  `{"value": float|null, "status": str, "note": str|null}` — tanpa kunci
+  `name`, dan `note` selalu hadir (`null` bila kosong) — dengan `status`
+  persis salah satu dari `"defined"`, `"undefined"`, `"approximate"`,
+  `"failedtoconverge"`. Ejaan lowercase ini adalah skema JSON v1.0.0 yang
+  dibekukan. `value` adalah `null` bila undefined — jangan pernah membaca
+  null sebagai 0. (Serialisasi langsung struct Rust `MetricResult` di
+  dalam crate memakai tambahan kunci `name` dan status PascalCase;
+  konsumen JSON membaca envelope FFI di subsection ini, bukan itu.)
 - `communities`: `{"assignment": [int sejajar node], "count": int,
-  "modularity": float, "iterations": int}`.
+  "modularity": float}` (envelope FFI tidak memuat `iterations`).
 - `layout`: `{"positions": [[x, y], ...], "iterations_run": int,
   "energy": float, "converged": bool}`.
 

@@ -927,10 +927,11 @@ mod tests {
     }
 
     #[test]
-    fn json_interchange_schema_is_stable() {
-        // Pin the neutral-consumer JSON schema (core-api-spec §9.1): key
-        // names and null/empty conventions are the contract for
-        // non-Rust consumers such as AGENT-RESEARCH.
+    fn paper_json_schema_is_stable() {
+        // Pin the paper-list JSON schema (core-api-spec §9.1): every
+        // field is always present; unknown values are null / [] / {}
+        // rather than omitted keys. Analysis/statistics envelopes are
+        // pinned at the FFI layer (their wire format is built there).
         let bare = PaperRecord::new("bare");
         let bare_json = serde_json::to_value(&bare).expect("paper json");
         assert_eq!(bare_json["id"], "bare");
@@ -977,69 +978,6 @@ mod tests {
         ] {
             assert!(bare_json.get(key).is_some(), "missing paper field {key}");
         }
-
-        let engine = BibSnaEngine::new();
-        let papers = vec![
-            paper("p1", "Alpha", &["Ada", "Ben"], 2020),
-            paper("p2", "Beta", &["Ada", "Cid"], 2021),
-        ];
-        let token = CancellationToken::new();
-        let built = engine
-            .build_network(
-                &papers,
-                NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
-                &NetworkBuildConfig::default(),
-                &token,
-            )
-            .expect("network");
-        let bundle = engine
-            .analyze_graph(&built.graph, &AnalyzeOptions::default(), &token, &None)
-            .expect("analyze");
-        let bundle_json = serde_json::to_value(&bundle).expect("bundle json");
-        for key in [
-            "metrics",
-            "communities",
-            "layout",
-            "degree",
-            "pagerank",
-            "betweenness",
-            "closeness",
-        ] {
-            assert!(bundle_json.get(key).is_some(), "missing bundle field {key}");
-        }
-        let status = bundle_json["metrics"]["density"]["status"]
-            .as_str()
-            .expect("density status");
-        assert!(
-            matches!(status, "Defined" | "Approximate"),
-            "unexpected density status {status}"
-        );
-        assert_eq!(
-            bundle_json["communities"]["assignment"]
-                .as_array()
-                .map(Vec::len),
-            Some(built.graph.nodes.len())
-        );
-        assert_eq!(
-            bundle_json["layout"]["positions"][0]
-                .as_array()
-                .map(Vec::len),
-            Some(2)
-        );
-
-        let stats = engine.corpus_statistics(&papers, 2024);
-        let stats_json = serde_json::to_value(&stats).expect("stats json");
-        for key in [
-            "indices",
-            "bradford",
-            "lotka",
-            "author_count",
-            "source_count",
-            "year_range",
-        ] {
-            assert!(stats_json.get(key).is_some(), "missing stats field {key}");
-        }
-        assert_eq!(stats_json["indices"]["publications"], 2);
     }
 
     #[test]

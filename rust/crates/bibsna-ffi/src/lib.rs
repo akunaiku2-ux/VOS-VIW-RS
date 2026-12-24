@@ -334,3 +334,105 @@ impl FfiEngine {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bibsna_model::{GraphBuilder, GraphEdge, PaperRecord};
+
+    fn tiny_graph_json() -> String {
+        let mut b = GraphBuilder::new(false);
+        for id in ["a", "b", "c"] {
+            b.add_node(id, id);
+        }
+        for &(u, v) in &[("a", "b"), ("b", "c"), ("c", "a")] {
+            b.add_edge(GraphEdge::new(u, v, 1.0)).expect("edge");
+        }
+        serde_json::to_string(&b.build()).expect("graph json")
+    }
+
+    #[test]
+    fn analysis_json_schema_is_stable() {
+        // Pin the wire envelope (core-api-spec §9.1): this manual FFI
+        // envelope is the canonical JSON for neutral consumers.
+        let engine = FfiEngine::new(1);
+        let text = engine
+            .analyze_graph_json(&tiny_graph_json(), 42, "vos", true)
+            .expect("analyze");
+        let doc: serde_json::Value = serde_json::from_str(&text).expect("json");
+        for key in [
+            "metrics",
+            "communities",
+            "layout",
+            "degree",
+            "pagerank",
+            "betweenness",
+            "closeness",
+        ] {
+            assert!(doc.get(key).is_some(), "missing bundle field {key}");
+        }
+        assert_eq!(
+            doc["communities"]["assignment"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert_eq!(
+            doc["layout"]["positions"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert_eq!(
+            doc["layout"]["positions"][0].as_array().map(Vec::len),
+            Some(2)
+        );
+        assert_eq!(doc["degree"].as_array().map(Vec::len), Some(3));
+        let density = &doc["metrics"]["density"];
+        let status = density["status"].as_str().expect("density status");
+        assert!(
+            matches!(
+                status,
+                "defined" | "undefined" | "approximate" | "failedtoconverge"
+            ),
+            "unexpected wire status {status}"
+        );
+        // The wire envelope deliberately has no `name` key (unlike the
+        // Rust struct serialization inside the core crates).
+        assert!(density.get("name").is_none());
+        assert!(density.get("note").is_some());
+    }
+
+    #[test]
+    fn corpus_statistics_json_schema_is_stable() {
+        let papers = vec![
+            PaperRecord {
+                id: "p1".to_string(),
+                publication_year: Some(2020),
+                cited_by_count: Some(3),
+                authors: vec!["Ada".to_string()],
+                ..PaperRecord::default()
+            },
+            PaperRecord {
+                id: "p2".to_string(),
+                publication_year: Some(2021),
+                cited_by_count: Some(1),
+                authors: vec!["Ada".to_string(), "Ben".to_string()],
+                ..PaperRecord::default()
+            },
+        ];
+        let papers_json = serde_json::to_string(&papers).expect("papers json");
+        let engine = FfiEngine::new(1);
+        let text = engine
+            .corpus_statistics_json(&papers_json, 2024)
+            .expect("stats");
+        let doc: serde_json::Value = serde_json::from_str(&text).expect("json");
+        for key in [
+            "indices",
+            "bradford",
+            "lotka",
+            "author_count",
+            "source_count",
+            "year_range",
+        ] {
+            assert!(doc.get(key).is_some(), "missing stats field {key}");
+        }
+        assert_eq!(doc["indices"]["publications"], 2);
+    }
+}
