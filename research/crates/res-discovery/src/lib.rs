@@ -666,7 +666,7 @@ pub fn impact_profile(papers: &[ImpactInput], now_year: i32) -> DiscoveryResult<
     let span_f = f64::from(span);
 
     let mut desc: Vec<u64> = papers.iter().map(|p| p.citations).collect();
-    desc.sort_unstable_by(|a, b| b.cmp(a));
+    desc.sort_unstable_by_key(|v| std::cmp::Reverse(*v));
     let h = h_index_sorted(&desc);
     let g = g_index_sorted(&desc);
     let top_h_sum: u64 = desc.iter().take(h).sum();
@@ -677,7 +677,7 @@ pub fn impact_profile(papers: &[ImpactInput], now_year: i32) -> DiscoveryResult<
         .iter()
         .map(|p| p.citations / (p.authors.len().max(1) as u64))
         .collect();
-    normalised.sort_unstable_by(|a, b| b.cmp(a));
+    normalised.sort_unstable_by_key(|v| std::cmp::Reverse(*v));
     let hi_norm = h_index_sorted(&normalised);
 
     let awcr: f64 = papers
@@ -828,7 +828,7 @@ mod tests {
     #[test]
     fn rank_candidates_is_deterministic_and_bounded() {
         let scores: Vec<(PaperId, f64)> = (0..30)
-            .map(|i| (format!("p{:02}", i), (i % 5) as f64))
+            .map(|i| (format!("p{i:02}"), (i % 5) as f64))
             .collect();
         assert!(rank_candidates(&scores, 9).is_err());
         let ranked = rank_candidates(&scores, 10).expect("rank");

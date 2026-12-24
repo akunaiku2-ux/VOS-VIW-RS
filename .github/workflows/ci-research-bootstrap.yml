@@ -40,9 +40,19 @@ jobs:
             echo "Cargo.lock re-resolved"
           fi
           cargo fmt --all
+          # Diagnostics (TEMPORARY): job logs are not retrievable from the
+          # sandbox, so the compiler output is committed under ci-diagnostics/.
+          mkdir -p "$GITHUB_WORKSPACE/ci-diagnostics"
+          cargo clippy --workspace --all-targets --message-format=short -- -D warnings \
+            > "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt" 2>&1 || echo "clippy exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt"
+          cargo test --workspace --no-fail-fast \
+            > "$GITHUB_WORKSPACE/ci-diagnostics/test.txt" 2>&1 || echo "test exit=$?" >> "$GITHUB_WORKSPACE/ci-diagnostics/test.txt"
+          tail -n 400 "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt" > "$GITHUB_WORKSPACE/ci-diagnostics/clippy-tail.txt"
+          tail -n 400 "$GITHUB_WORKSPACE/ci-diagnostics/test.txt" > "$GITHUB_WORKSPACE/ci-diagnostics/test-tail.txt"
+          rm -f "$GITHUB_WORKSPACE/ci-diagnostics/clippy.txt" "$GITHUB_WORKSPACE/ci-diagnostics/test.txt"
           cd "$GITHUB_WORKSPACE"
           if [ -n "$(git status --porcelain)" ]; then
-            git add -A research
+            git add -A research ci-diagnostics
             git commit -m "[RESEARCH] chore: bootstrap research/Cargo.lock and rustfmt (github-actions[bot])"
             git push origin "HEAD:${GITHUB_REF_NAME}"
             echo "bot commit pushed"
