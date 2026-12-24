@@ -11,16 +11,16 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
 - Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan
   SNA di `rust/fuzz`, dengan seed corpus dan job `workflow_dispatch` opt-in.
-  Implementasi telah ditambahkan; hasil `tested`/`verified` menunggu run CI
-  pada commit ini.
+  Build serta smoke 45 detik per target telah lulus pada run `51620048548`
+  untuk commit harness `abcd739`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
 ### Known limitations
 
-- Harness cargo-fuzz/libFuzzer coverage-guided telah diimplementasikan, tetapi
-  belum diklaim `tested`/`verified` sampai run CI-nya selesai. Fuzzing kontinu,
-  performance-regression gate, dan publikasi benchmark 50k tetap `not-started`.
+- Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
+  kontinu, performance-regression gate, dan publikasi benchmark 50k tetap
+  `not-started`.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 

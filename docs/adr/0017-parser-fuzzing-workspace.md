@@ -18,9 +18,9 @@ biblio, XML, dan SNA menerima input tidak tepercaya dan sudah memiliki
   dan sertakan seed corpus yang ditinjau. Jalankan dari root checkout dengan
   `--fuzz-dir rust/fuzz`.
 - Job fuzz hanya aktif pada `workflow_dispatch` branch dengan input `fuzz=true`;
-  push/PR stable tetap tidak memerlukan nightly. Job membatasi setiap target
-  selama 45 detik, membangun dengan AddressSanitizer, dan mengunggah crash
-  artifact bila gagal.
+  push/PR stable tetap tidak memerlukan nightly. Job memakai target GNU eksplisit
+  `x86_64-unknown-linux-gnu`, membatasi setiap target selama 45 detik, membangun
+  dengan AddressSanitizer, dan mengunggah crash artifact bila gagal.
 - Bootstrap `rust/fuzz/Cargo.lock` hanya melalui commit bot
   `github-actions[bot]`; lockfile kemudian diperiksa dan perubahan selama run
   dianggap gagal.
@@ -31,9 +31,10 @@ biblio, XML, dan SNA menerima input tidak tepercaya dan sudah memiliki
 ## Consequences
 
 Coverage-guided fuzzing dapat direproduksi tanpa mengubah build stable.
-Namun smoke CI bukan fuzzing kontinu, bukan bukti keamanan lengkap, dan belum
-merupakan performance-regression gate atau benchmark 50k. Status verifikasi
-harness dicatat terpisah sampai ada run CI aktual.
+Build dan smoke tiga target telah diverifikasi pada run `51620048548`
+(`abcd739`). Namun smoke CI bukan fuzzing kontinu, bukan bukti keamanan lengkap,
+dan belum merupakan performance-regression gate atau benchmark 50k; keduanya
+serta fuzzing kontinu tetap `not-started`.
 
 ## Alternatives considered
 

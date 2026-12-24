@@ -60,6 +60,6 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
 - Rasterizer/PDF mandiri memakai font standar — tipografi terbatas.
 - Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
   dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
-- Harness coverage-guided tersedia di `rust/fuzz`, tetapi hanya berjalan pada
-  dispatch opt-in dan hasilnya belum diklaim sampai run CI selesai. Fuzzing
-  berkelanjutan tetap di luar cakupan v1.
+- Harness coverage-guided di `rust/fuzz` telah lulus build dan smoke singkat
+  pada run `51620048548` (`abcd739`), tetapi hanya berjalan pada dispatch
+  opt-in. Fuzzing berkelanjutan tetap di luar cakupan v1.
