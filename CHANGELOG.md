@@ -3,6 +3,68 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` §12.
 
+## [Unreleased]
+
+### Added
+
+- Export JSON netral aditif `papers.json` (termasuk `issn` dan alias
+  `raw_references`) serta file-ready `network_snapshot.json` dengan graph,
+  posisi/layout, peta `node_id_to_cluster_id`, parameter, dan seed. Validasi
+  panjang array/metadata, ID node kosong/whitespace-only pada snapshot netral,
+  dan error FFI disertakan tanpa mengubah aturan `Graph` legacy; kontrak naik
+  aditif ke `1.2.0` melalui ADR-0020. Envelope paper-list legacy tetap tidak
+  berubah.
+- API aditif flat viewport query dengan visible edges, LOD deterministik,
+  seleksi atribut, mapping stabil, dan FFI `viewport_query_json`; lihat ADR-0019.
+- Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan
+  scaling dari 96 DPI, chunk `pHYs`, validasi dimensi, dan contract version
+  `1.1.0` pada branch ini; lihat ADR-0018. API legacy tetap dipertahankan.
+- Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
+  XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
+- Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan
+  SNA di `rust/fuzz`, dengan seed corpus dan job `workflow_dispatch` opt-in.
+  Build serta smoke 45 detik untuk ketiga target telah lulus pada run
+  `51621041221` (head `1c311cf`); lockfile fuzz tetap tidak berubah.
+- Benchmark opt-in `scale_ring_50k_louvain` dan job CI terkait. Baseline relatif
+  awal dan gate `2.0×` didokumentasikan di ADR-0015 serta
+  `docs/benchmarks/50k-louvain.md`; run aktual dan konfirmasi tambahan dicatat
+  di dokumen tersebut.
+- Matrix opt-in `scale_louvain_matrix` untuk enam variasi sintetis (ring,
+  random sparse, hub, komponen, directed weighted, attribute/long-label).
+  Dua run aktual pada commit `c51dcba` mencatat satu warm-up dan tiga sampel
+  per dataset, correctness/determinism lulus, serta rasio mean lintas-run
+  `1.306233–1.417997`; bukti observasional di `docs/benchmarks/louvain-matrix.md`.
+- Benchmark opt-in `scale_viewport_matrix` untuk filter node pada fixture
+  50.000 node/200.000 edge dengan lima variasi bounds. Run aktual
+  `51627690723` (commit `d7d5bb5`) lulus 15 sampel, correctness, dan
+  determinism. Matrix visible-edge/LOD `scale_viewport_query_matrix` telah
+  diverifikasi pada dispatch `51631880946` dan `51632524346` (head `b23cb4b`)
+  dengan 36 samples/12 cases; batas annotation dan perbandingan terdokumentasi
+  di `docs/benchmarks/viewport-query-evidence.md`.
+- Matrix opt-in `scale_cancellation_latency` untuk cooperative cancellation
+  Louvain pada ring 50k dengan delay 1/5/20 ms. Run aktual `51629036032`
+  (commit `5503d67`) lulus 9 sampel/3 cases dan seluruh hasil berupa
+  `AlgoError::Cancelled`; bukti satu runner di `docs/benchmarks/cancellation-latency.md`.
+- `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
+  impor paper. Signature dan envelope JSON method lama dipertahankan.
+
+### Known limitations
+
+- Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
+  kontinu tetap `not-started`. Gate regresi relatif awal untuk ring 50k telah
+  diverifikasi dan matrix enam dataset telah dicatat sebagai bukti observasional.
+  Viewport node-filter 50k/200k dan visible-edge/LOD telah diverifikasi pada run
+  aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
+  skala besar/fixture nyata, memory/CPU/allocation, cancellation untuk operasi
+  selain Louvain, dan import skala besar—tetap `not-started`. API PNG DPI sudah
+  tersedia, tetapi benchmark DPI, method FFI DPI, dan konsumsi UI tetap terbuka.
+  Matrix cancellation Louvain telah diverifikasi pada satu run (`51629036032`),
+  bukan SLO lintas runner. Adapter `papers.json` ke DTO research dan konsumsi
+  X-01/X-02/X-06/X-07/X-10 tetap diverifikasi pada sisi research; raw reference
+  core belum otomatis menjadi ID paper lokal. Audit lisensi/atribusi fixture
+  Karate dan kandidat real-graph tidak menyetujui atau mengganti dataset; lihat
+  `docs/core-audit/license-and-attribution.md`.
+
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 
 Bukti rilis: run `ci-rust` (fmt/clippy `-D warnings`/test/SQLite gate/
@@ -40,9 +102,10 @@ milestone: `docs/core-audit.md` dan Status Board (GitHub Issue #2).
 
 ### Known limitations (tidak diklaim selesai)
 
-- Fuzzing parser dan performance-regression gate: not-started.
-- Angka benchmark skala 10k–50k node belum diterbitkan (metodologi
-  ADR-0015; hanya klaim dari run aktual yang boleh dikutip).
+- Pada tag `1.0.0`, fuzzing parser dan performance-regression gate masih
+  `not-started`; status terkini dicatat pada bagian `[Unreleased]` di atas.
+- Pada tag `1.0.0`, angka benchmark skala 10k–50k node belum diterbitkan
+  (metodologi ADR-0015; hanya klaim dari run aktual yang boleh dikutip).
 - Konsumsi kontrak oleh AGENT-UI (M4) belum terverifikasi; tidak ada
   issue `handoff:ui-to-core` terbuka pada saat rilis.
 - Companion API (Crossref/Europe PMC/Semantic Scholar), GEXF dynamic

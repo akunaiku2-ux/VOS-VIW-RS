@@ -1,0 +1,40 @@
+[package]
+name = "bibsna-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+rust-version = "1.100.1"
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+bibsna-ingest = { path = "../crates/bibsna-ingest", version = "1.0.0" }
+bibsna-model = { path = "../crates/bibsna-model", version = "1.0.0" }
+
+[[bin]]
+name = "fuzz_biblio"
+path = "fuzz_targets/fuzz_biblio.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_xml"
+path = "fuzz_targets/fuzz_xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_sna"
+path = "fuzz_targets/fuzz_sna.rs"
+test = false
+doc = false
+bench = false
+
+# Keep the fuzz workspace independent from the stable production workspace.
+[workspace]
+members = ["."]

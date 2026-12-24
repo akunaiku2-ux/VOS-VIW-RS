@@ -6,6 +6,22 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      fuzz:
+        description: Run short parser fuzz targets with nightly Rust
+        required: false
+        default: false
+        type: boolean
+      benchmark:
+        description: Run the 50k-node Louvain scale benchmark with stable Rust
+        required: false
+        default: false
+        type: boolean
+      cancellation:
+        description: Run the cooperative cancellation latency matrix with stable Rust
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -219,3 +235,356 @@ jobs:
             exit 1
           fi
           echo "secret scan passed"
+
+  fuzz:
+    name: Parser fuzz smoke (opt-in)
+    # The inputs context preserves boolean dispatch inputs; github.event.inputs
+    # stringifies them and would make this condition evaluate incorrectly.
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.fuzz == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz@0.13.2
+      - name: Install audit tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit
+      - name: Install Rust nightly and C++ compiler
+        run: |
+          rustup toolchain install nightly --profile minimal --component rustfmt --target x86_64-unknown-linux-gnu
+          sudo apt-get update
+          sudo apt-get install -y g++
+      - name: Bootstrap fuzz Cargo.lock (bot auto-commit, non-PR only)
+        working-directory: rust/fuzz
+        run: |
+          set -e
+          if [ -f Cargo.lock ]; then
+            cargo +nightly metadata --locked --format-version 1 >/dev/null
+            echo "fuzz Cargo.lock is present and locked"
+            exit 0
+          fi
+          cargo +nightly generate-lockfile
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          git commit -m "[CORE] chore: bootstrap fuzz Cargo.lock (github-actions[bot])"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "fuzz Cargo.lock committed by bot"
+      - name: cargo deny and audit (independent fuzz workspace)
+        working-directory: rust/fuzz
+        run: |
+          cargo +nightly deny check
+          cargo +nightly audit
+      - name: Check fuzz formatting
+        working-directory: rust/fuzz
+        run: cargo +nightly fmt --all -- --check
+      - name: Check registered fuzz targets
+        run: cargo +nightly fuzz list --fuzz-dir rust/fuzz
+      - name: Build fuzz targets
+        run: |
+          set -o pipefail
+          cargo +nightly fuzz build --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu 2>&1 | tee "${RUNNER_TEMP}/fuzz-build.log"
+      - name: Surface fuzz build failures
+        if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/fuzz-build.log" ]; then
+            {
+              echo '## cargo fuzz build output (tail)'
+              echo '```'
+              tail -n 240 "${RUNNER_TEMP}/fuzz-build.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'error(\[[^]]+\])?:|error:|failed|panic' "${RUNNER_TEMP}/fuzz-build.log" | head -n 80 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done || true
+          fi
+      - name: Short parser fuzz smoke (45 seconds per target)
+        run: |
+          set -e
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_biblio -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_xml -- -max_total_time=45 -max_len=65536 -timeout=10
+          timeout 60 cargo +nightly fuzz run --fuzz-dir rust/fuzz --target x86_64-unknown-linux-gnu fuzz_sna -- -max_total_time=45 -max_len=65536 -timeout=10
+      - name: Verify fuzz lockfile remained unchanged
+        run: git diff --exit-code -- rust/fuzz/Cargo.lock
+      - name: Preserve any crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parser-fuzz-artifacts
+          path: rust/fuzz/artifacts
+          if-no-files-found: ignore
+
+  benchmark:
+    name: Scale benchmark 50k (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.benchmark == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-benchmark-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-benchmark-
+      - name: Run 50k Louvain benchmark
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked -- --ignored scale_ring_50k_louvain --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-50k.log"
+      - name: Run Louvain dataset matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test scale_matrix -- --ignored scale_louvain_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-matrix.log"
+      - name: Run viewport scale matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-core --locked --test viewport_matrix -- --ignored scale_viewport_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-viewport.log"
+      - name: Run viewport query matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-core --locked --test viewport_query_matrix -- --ignored scale_viewport_query_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-viewport-query.log"
+      - name: Surface benchmark failures
+        if: failure()
+        run: |
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log"; do
+            if [ -f "$log" ]; then
+              {
+                echo "## Benchmark output (${log##*/})"
+                echo '```'
+                tail -n 240 "$log"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "$log" | head -n 80 | while IFS= read -r line; do
+                echo "::error::${line}"
+              done || true
+            fi
+          done
+      - name: Record benchmark result
+        if: success()
+        run: |
+          {
+            echo '## 50k Louvain scale benchmark'
+            echo '```'
+            grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record Louvain dataset matrix
+        if: success()
+        run: |
+          {
+            echo '## Louvain dataset matrix'
+            echo '```'
+            grep 'scale_louvain_matrix' "${RUNNER_TEMP}/benchmark-matrix.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_louvain_matrix_summary:' "${RUNNER_TEMP}/benchmark-matrix.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record viewport scale matrix
+        if: success()
+        run: |
+          {
+            echo '## Viewport scale matrix (node filter only)'
+            echo '```'
+            grep 'scale_viewport_matrix' "${RUNNER_TEMP}/benchmark-viewport.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_viewport_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record viewport query matrix (part 1)
+        if: success()
+        run: |
+          {
+            echo '## Viewport query matrix (visible edges and LOD)'
+            echo '```'
+            grep 'scale_viewport_query_matrix' "${RUNNER_TEMP}/benchmark-viewport-query.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # GitHub retains at most 10 notice annotations per step.
+          grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | sed -n '1,6p' | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record viewport query matrix (part 2)
+        if: success()
+        run: |
+          grep 'scale_viewport_query_matrix_summary:' "${RUNNER_TEMP}/benchmark-viewport-query.log" | sed -n '7,12p' | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check benchmark matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-matrix.log"
+          samples=$(grep -c 'scale_louvain_matrix: dataset=' "$log" || true)
+          summaries=$(grep -c 'scale_louvain_matrix_summary:.*deterministic=true' "$log" || true)
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::benchmark matrix completeness passed: ${samples} samples, ${summaries} datasets"
+      - name: Check viewport matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-viewport.log"
+          samples=$(grep -c 'scale_viewport_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'scale_viewport_matrix_summary:.*deterministic=true' "$log" || true)
+          test "$samples" -eq 15
+          test "$summaries" -eq 5
+          echo "::notice::viewport matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check viewport query matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-viewport-query.log"
+          samples=$(grep -c 'scale_viewport_query_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'scale_viewport_query_matrix_summary:.*deterministic=true' "$log" || true)
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
+          echo "::notice::viewport query matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check 50k performance regression
+        if: success()
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-50k.log"
+          baseline="docs/benchmarks/50k-louvain-baseline.json"
+          current_line=$(grep 'scale_ring_50k_louvain:' "$log" | tail -n 1 || true)
+          if [ -z "$current_line" ]; then
+            echo "::error::missing 50k benchmark metric"
+            exit 1
+          fi
+          current=$(printf '%s\n' "$current_line" | sed -n 's/.*elapsed_secs=\([0-9][0-9.]*\).*/\1/p')
+          reference=$(jq -r '.elapsed_secs' "$baseline")
+          ratio=$(jq -r '.regression_threshold_ratio' "$baseline")
+          test -n "$current"
+          printf '%s\n' "$current_line" | grep -q 'nodes=50000 edges=50000'
+          jq -e '.benchmark == "scale_ring_50k_louvain" and .nodes == 50000 and .edges == 50000' "$baseline" >/dev/null
+          if awk -v current="$current" -v reference="$reference" -v ratio="$ratio" 'BEGIN {
+            limit = reference * ratio;
+            printf "current=%.9f baseline=%.9f limit=%.9f ratio=%.4f\n", current, reference, limit, current / reference;
+            exit (current > limit ? 1 : 0);
+          }'; then
+            echo "::notice::50k performance regression check passed"
+          else
+            echo "::error::50k performance regression: current=${current}s baseline=${reference}s max_ratio=${ratio}"
+            exit 1
+          fi
+      - name: Upload benchmark log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-50k-log
+          path: ${{ runner.temp }}/benchmark-50k.log
+          if-no-files-found: ignore
+      - name: Upload Louvain matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-louvain-matrix-log
+          path: ${{ runner.temp }}/benchmark-matrix.log
+          if-no-files-found: ignore
+      - name: Upload viewport matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-viewport-matrix-log
+          path: ${{ runner.temp }}/benchmark-viewport.log
+          if-no-files-found: ignore
+      - name: Upload viewport query matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-viewport-query-matrix-log
+          path: ${{ runner.temp }}/benchmark-viewport-query.log
+          if-no-files-found: ignore
+
+  cancellation-benchmark:
+    name: Cancellation latency benchmark (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.cancellation == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-cancellation-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-cancellation-
+      - name: Run cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-cancellation.log"
+      - name: Surface cancellation benchmark failures
+        if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/benchmark-cancellation.log" ]; then
+            {
+              echo '## Cancellation benchmark output'
+              echo '```'
+              tail -n 240 "${RUNNER_TEMP}/benchmark-cancellation.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "${RUNNER_TEMP}/benchmark-cancellation.log" | head -n 80 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done || true
+          fi
+      - name: Record cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Cancellation latency matrix'
+            echo '```'
+            grep 'scale_cancellation_latency' "${RUNNER_TEMP}/benchmark-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-cancellation.log"
+          samples=$(grep -c 'scale_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          test "$samples" -eq 9
+          test "$summaries" -eq 3
+          echo "::notice::cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Upload cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-cancellation.log
+          if-no-files-found: ignore
