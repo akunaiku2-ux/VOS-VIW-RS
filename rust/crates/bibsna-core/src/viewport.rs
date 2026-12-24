@@ -149,8 +149,8 @@ pub fn query(
     for (buffer_index_value, &source_index) in selected.iter().enumerate() {
         let buffer_index_value = u32::try_from(buffer_index_value)
             .map_err(|_| invalid("viewport buffer index exceeds u32"))?;
-        let source_index_u32 = u32::try_from(source_index)
-            .map_err(|_| invalid("source node index exceeds u32"))?;
+        let source_index_u32 =
+            u32::try_from(source_index).map_err(|_| invalid("source node index exceeds u32"))?;
         buffer_index[source_index] = buffer_index_value;
         node_indices.push(source_index_u32);
         node_ids.push(graph.nodes[source_index].id.clone());
@@ -202,10 +202,9 @@ pub fn query(
     let mut edge_indices = Vec::new();
     let mut edge_endpoints = Vec::new();
     for (edge_index, edge) in graph.edges.iter().enumerate() {
-        let (Some(&source), Some(&target)) = (
-            index_map.get(&edge.source),
-            index_map.get(&edge.target),
-        ) else {
+        let (Some(&source), Some(&target)) =
+            (index_map.get(&edge.source), index_map.get(&edge.target))
+        else {
             continue;
         };
         let source_buffer = buffer_index[source];
@@ -213,9 +212,8 @@ pub fn query(
         if source_buffer == u32::MAX || target_buffer == u32::MAX {
             continue;
         }
-        edge_indices.push(
-            u32::try_from(edge_index).map_err(|_| invalid("source edge index exceeds u32"))?,
-        );
+        edge_indices
+            .push(u32::try_from(edge_index).map_err(|_| invalid("source edge index exceeds u32"))?);
         edge_endpoints.push(source_buffer);
         edge_endpoints.push(target_buffer);
     }
@@ -246,21 +244,14 @@ mod tests {
         }
         for (source, target) in [(0, 1), (1, 2), (2, 3), (0, 3)] {
             builder
-                .add_edge(GraphEdge::new(
-                    source.to_string(),
-                    target.to_string(),
-                    1.0,
-                ))
+                .add_edge(GraphEdge::new(source.to_string(), target.to_string(), 1.0))
                 .expect("fixture edge");
         }
         let mut graph = builder.build();
         graph.nodes[0]
             .attributes
             .insert("kind".to_string(), AttrValue::Text("a".to_string()));
-        (
-            graph,
-            vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)],
-        )
+        (graph, vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)])
     }
 
     fn options(bounds: ViewportBounds, lod: u32) -> ViewportQueryOptions {
@@ -295,17 +286,28 @@ mod tests {
         assert_eq!(buffer.node_ids, vec!["0", "1", "2", "3"]);
         assert_eq!(buffer.positions.len(), 8);
         assert_eq!(buffer.edge_endpoints.len(), 8);
-        assert_eq!(buffer.attributes["kind"][0], Some(AttrValue::Text("a".into())));
+        assert_eq!(
+            buffer.attributes["kind"][0],
+            Some(AttrValue::Text("a".into()))
+        );
         assert_eq!(buffer.attributes["missing"][0], None);
-        assert_eq!(buffer, query(&graph, &positions, &options(
-            ViewportBounds {
-                min_x: 0.0,
-                max_x: 1.0,
-                min_y: 0.0,
-                max_y: 1.0,
-            },
-            0,
-        )).expect("deterministic viewport"));
+        assert_eq!(
+            buffer,
+            query(
+                &graph,
+                &positions,
+                &options(
+                    ViewportBounds {
+                        min_x: 0.0,
+                        max_x: 1.0,
+                        min_y: 0.0,
+                        max_y: 1.0,
+                    },
+                    0,
+                )
+            )
+            .expect("deterministic viewport")
+        );
     }
 
     #[test]
