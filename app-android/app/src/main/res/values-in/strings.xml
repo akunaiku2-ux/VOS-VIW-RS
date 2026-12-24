@@ -52,4 +52,20 @@
     <string name="stats_lotka_exponent">Eksponen Lotka n: %1$s</string>
     <string name="stats_not_enough">Data belum cukup untuk analisis ini.</string>
     <string name="stats_need_zones">Pengganda membutuhkan minimal 2 zona.</string>
+    <string name="import_tab_file">Berkas</string>
+    <string name="import_tab_openalex">OpenAlex</string>
+    <string name="openalex_title">Kueri OpenAlex</string>
+    <string name="openalex_query_label">Kueri OQL</string>
+    <string name="openalex_key_label">Kunci API (opsional)</string>
+    <string name="openalex_key_note">Hanya di memori sesi ini. Tidak pernah disimpan.</string>
+    <string name="openalex_validate">Validasi</string>
+    <string name="openalex_fetch">Ambil halaman pertama</string>
+    <string name="openalex_idle">Masukkan kueri OQL, lalu validasi atau ambil. Permintaan ke OpenAlex hanya dikirim saat Anda menekan tombol.</string>
+    <string name="openalex_busy">Menghubungi OpenAlex…</string>
+    <string name="openalex_valid">Kueri valid.</string>
+    <string name="openalex_failed">Permintaan OpenAlex gagal: %1$s</string>
+    <string name="openalex_results">Rekaman: %1$d · halaman: %2$d · total di server: %3$s</string>
+    <string name="openalex_partial">Hasil sebagian: server kehabisan waktu pada setidaknya satu halaman.</string>
+    <string name="openalex_no_title">(tanpa judul)</string>
+    <string name="openalex_empty">Tidak ada rekaman di halaman ini.</string>
 </resources>

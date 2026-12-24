@@ -44,3 +44,13 @@ ekspor, ia dapat dipakai pihak lain atas nama pengguna.
   penyimpanan permanen.
 - Permintaan ke core: method OpenAlex menerima `api_key: Option<&str>` per
   panggilan dan tidak menyimpannya di state engine.
+
+## Tambahan (Android, A-02)
+
+- Izin `android.permission.INTERNET` ditambahkan hanya untuk OpenAlex.
+  Permintaan jaringan terjadi saat pengguna menekan Validasi atau Ambil.
+  `usesCleartextTraffic` tetap `false`.
+- Kunci disimpan di state `MainActivity` (`remember`, bukan
+  `rememberSaveable`) agar tidak masuk ke saved-instance state.
+- Ambil hanya satu halaman (25 rekaman) per tekanan tombol. Tidak ada
+  pengambilan otomatis.

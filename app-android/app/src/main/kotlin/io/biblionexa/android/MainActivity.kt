@@ -71,6 +71,8 @@ private fun AppShell() {
     var selected by remember { mutableIntStateOf(0) }
     /** Makalah hasil impor (JSON array); dibagikan ke layar Stats. */
     var papersJson by remember { mutableStateOf<String?>(null) }
+    // Kunci OpenAlex hanya di memori sesi (ADR-0104): sengaja bukan rememberSaveable.
+    var openAlexKey by remember { mutableStateOf("") }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -93,7 +95,11 @@ private fun AppShell() {
             contentAlignment = Alignment.Center,
         ) {
             when (selected) {
-                IMPORT_TAB -> ImportScreen(onImported = { papersJson = it })
+                IMPORT_TAB -> ImportHub(
+                    onImported = { papersJson = it },
+                    apiKey = openAlexKey,
+                    onApiKeyChange = { openAlexKey = it },
+                )
                 STATS_TAB -> StatsScreen(papersJson)
                 SETTINGS_TAB -> SettingsScreen()
                 else -> EngineStatus()
