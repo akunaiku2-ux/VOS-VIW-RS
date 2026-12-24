@@ -471,7 +471,7 @@ pub fn parse_ris(
                 apply_ris_value(
                     rec,
                     &tag,
-                    &format!(" {value_unused(line)}"),
+                    &format!(" {}", line),
                     true,
                     &mut page_start,
                     &mut page_end,

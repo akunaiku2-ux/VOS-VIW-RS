@@ -9,7 +9,7 @@ pub fn h_index(citations: &[u64]) -> u64 {
     sorted.sort_unstable_by(|a, b| b.cmp(a));
     let mut h = 0u64;
     for (i, &c) in sorted.iter().enumerate() {
-        if c >= (i as u64) + 1 {
+        if c > i as u64 {
             h = (i as u64) + 1;
         } else {
             break;

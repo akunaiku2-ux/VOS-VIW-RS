@@ -127,7 +127,7 @@ fn fuse(
     ] {
         match (base_val.as_ref(), other_val.as_ref()) {
             (None, Some(v)) => {
-                **base_val = Some(v.clone());
+                *base_val = Some(v.clone());
                 decisions.push(format!("filled {slot_name} from duplicate"));
             }
             (Some(a), Some(b)) if a != b => {
@@ -192,7 +192,7 @@ fn fuse(
     ] {
         if base_val.is_none() {
             if let Some(v) = other_val {
-                **base_val = Some(v.clone());
+                *base_val = Some(v.clone());
                 decisions.push(format!("filled {slot_name} from duplicate"));
             }
         }
@@ -274,7 +274,7 @@ pub fn deduplicate(
     let mut audit: Vec<DedupAuditEntry> = Vec::new();
     let mut matched_pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
 
-    let mut union_pair = |uf: &mut UnionFind,
+    let union_pair = |uf: &mut UnionFind,
                           audit: &mut Vec<DedupAuditEntry>,
                           matched: &mut BTreeSet<(usize, usize)>,
                           a: usize,

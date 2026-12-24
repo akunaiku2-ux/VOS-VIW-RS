@@ -25,7 +25,7 @@ pub struct BradfordZone {
 }
 
 /// Bradford scattering result.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BradfordResult {
     pub ranked_sources: Vec<SourceProductivity>,
     pub zones: Vec<BradfordZone>,

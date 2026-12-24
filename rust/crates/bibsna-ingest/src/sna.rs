@@ -759,11 +759,11 @@ pub fn parse_graphml(content: &str, limits: &ResourceLimits) -> Result<(Graph, V
             .get(key_id)
             .cloned()
             .unwrap_or_else(|| (key_id.to_string(), "string".to_string()));
-        let value = match ty.as_str() {
-            "int" | "long" | "double" | "float" => raw
-                .parse::<f64>()
-                .map(AttrValue::Number)
-                .unwrap_or_else(|_| AttrValue::Text(raw.to_string())),
+        let value: AttrValue = match ty.as_str() {
+            "int" | "long" | "double" | "float" => match raw.parse::<f64>() {
+                Ok(n) => AttrValue::Number(n),
+                Err(_) => AttrValue::Text(raw.to_string()),
+            },
             "boolean" => AttrValue::Bool(raw.eq_ignore_ascii_case("true") || raw == "1"),
             _ => AttrValue::Text(raw.to_string()),
         };

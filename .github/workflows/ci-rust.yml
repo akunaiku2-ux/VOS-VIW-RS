@@ -119,15 +119,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           awk '
-            /^error(\[|:)/ { msg=$0; sub(/^error(\[[^]]*\])?: /, "", msg); next }
-            /^$/ { msg=""; next }
+            /^error(\[|:)/ {
+              if (pending) { printf "::error file=%s,line=%s::%s
+", file, line, msg; count++ }
+              msg=$0; sub(/^error(\[[^]]*\])?: /, "", msg); pending=0; next
+            }
+            /^$/ { msg=""; pending=0; next }
             /^ +-->/ {
-              if (msg == "") next;
               loc=$0; sub(/^ +-->/, "", loc); gsub(/^ +| +$/, "", loc);
               split(loc, a, ":");
-              if (a[1] !~ /\.rs$/) next;
-              printf "::error file=%s,line=%s::clippy: %s\n", a[1], a[2], msg;
-              count++; if (count >= 80) exit
+              if (a[1] ~ /\.rs$/) { file=a[1]; line=a[2]; pending=1 }
+              next
+            }
+            pending && /\^/ {
+              snip=$0; sub(/^ *\| */, "", snip);
+              printf "::error file=%s,line=%s::%s :: %s
+", file, line, msg, snip;
+              msg=""; pending=0; count++; if (count >= 80) exit
             }' "${RUNNER_TEMP}/clippy-output.txt"
           exit 1
 

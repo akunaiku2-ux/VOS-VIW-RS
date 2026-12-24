@@ -178,19 +178,43 @@ impl OpenAlexClient {
         let mut attempt: u32 = 0;
         loop {
             token.check()?;
-            let mut request = match method {
-                "POST" => self.agent.post(url),
-                _ => self.agent.get(url),
-            };
-            request = request.header("User-Agent", self.config.user_agent.as_str());
-            if let Some(key) = self.config.api_key.as_deref().filter(|k| !k.is_empty()) {
-                request = request.header("Authorization", format!("Bearer {key}"));
-            }
-            let send_result = match json_body {
-                Some(body) => request
-                    .header("Content-Type", "application/json")
-                    .send_json(body),
-                None => request.call(),
+            let user_agent = self.config.user_agent.as_str();
+            let api_key = self
+                .config
+                .api_key
+                .as_deref()
+                .filter(|k| !k.is_empty());
+            let send_result = match (method, json_body) {
+                ("POST", Some(body)) => {
+                    let mut req = self.agent.post(url).header("User-Agent", user_agent);
+                    if let Some(key) = api_key {
+                        req = req.header("Authorization", format!("Bearer {key}"));
+                    }
+                    req.header("Content-Type", "application/json")
+                        .send_json(body)
+                }
+                ("POST", None) => {
+                    let mut req = self.agent.post(url).header("User-Agent", user_agent);
+                    if let Some(key) = api_key {
+                        req = req.header("Authorization", format!("Bearer {key}"));
+                    }
+                    req.call()
+                }
+                (_, Some(body)) => {
+                    let mut req = self.agent.get(url).header("User-Agent", user_agent);
+                    if let Some(key) = api_key {
+                        req = req.header("Authorization", format!("Bearer {key}"));
+                    }
+                    req.header("Content-Type", "application/json")
+                        .send_json(body)
+                }
+                _ => {
+                    let mut req = self.agent.get(url).header("User-Agent", user_agent);
+                    if let Some(key) = api_key {
+                        req = req.header("Authorization", format!("Bearer {key}"));
+                    }
+                    req.call()
+                }
             };
             match send_result {
                 Ok(mut response) => {
