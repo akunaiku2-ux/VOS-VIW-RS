@@ -58,12 +58,17 @@ fn scale_import_matrix() {
     let engine = BibSnaEngine::new();
     let content = build_ris();
 
-    let (first, _) = import_once(&engine, &content);
-    let reference = fingerprint(&first);
-    for _ in 1..WARMUP_RUNS {
+    let mut reference = None;
+    for _ in 0..WARMUP_RUNS {
         let (outcome, _) = import_once(&engine, &content);
-        assert_eq!(fingerprint(&outcome), reference, "warm-up determinism");
+        let current = fingerprint(&outcome);
+        if let Some(expected) = &reference {
+            assert_eq!(&current, expected, "warm-up determinism");
+        } else {
+            reference = Some(current);
+        }
     }
+    let reference = reference.expect("at least one warm-up run is required");
 
     let mut samples = Vec::with_capacity(MEASURED_RUNS);
     for repeat in 0..MEASURED_RUNS {
