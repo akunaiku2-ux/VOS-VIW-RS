@@ -1,11 +1,15 @@
 //! Layered deduplication and record fusion (master §8.7–8.10).
 //!
 //! Stages, in order:
-//! 1. exact DOI, 2. exact PMID/PMCID/OpenAlex id, 3. exact normalized title
-//! + year, 4. fuzzy title (Jaro-Winkler ≥ configurable threshold, default
-//! 0.92) with a supporting author/year signal. Matching uses blocking
-//! (identifier keys, title+year key, surname+year bucket, first-title-token +
-//! surname bucket) so the pairwise space stays small.
+//! 1. exact DOI
+//! 2. exact PMID/PMCID/OpenAlex id
+//! 3. exact normalized title + year
+//! 4. fuzzy title (Jaro-Winkler ≥ configurable threshold, default 0.92)
+//!    with a supporting author/year signal.
+//!
+//! Matching uses blocking (identifier keys, title+year key, surname+year
+//! bucket, first-title-token + surname bucket) so the pairwise space stays
+//! small.
 //!
 //! Fusion keeps the more complete record as base, fills missing fields from
 //! duplicates in original order, unions keywords/references/affiliations,

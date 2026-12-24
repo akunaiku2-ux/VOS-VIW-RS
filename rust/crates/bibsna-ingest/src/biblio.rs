@@ -529,10 +529,6 @@ pub fn parse_ris(
     Ok((records, report))
 }
 
-fn value_unused(line: &str) -> &str {
-    line.trim()
-}
-
 fn apply_ris_value(
     rec: &mut PaperRecord,
     tag: &str,
@@ -676,7 +672,7 @@ pub fn parse_bibtex(
     let mut records = Vec::new();
 
     while scanner.pos < scanner.chars.len() {
-        if scanner.pos % 4096 == 0 {
+        if scanner.pos.is_multiple_of(4096) {
             token.check()?;
         }
         if scanner.peek() != Some('@') {

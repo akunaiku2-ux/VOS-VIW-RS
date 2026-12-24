@@ -283,6 +283,7 @@ impl OpenAlexClient {
     /// Pagination stops at `max_records`, at the configured page ceiling, or
     /// when the server offers no further cursor. Records are de-duplicated
     /// across pages by OpenAlex id.
+    #[allow(clippy::too_many_arguments)]
     pub fn search_works(
         &self,
         search: Option<&str>,

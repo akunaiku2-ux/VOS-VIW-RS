@@ -19,7 +19,7 @@ pub struct CsvTable {
     pub row_lines: Vec<usize>,
 }
 
-const CANDIDATES: [u8; 4] = [b',', b';', b'\t', b'|'];
+const CANDIDATES: [u8; 4] = *b",;\t|";
 
 /// Tokenize `content` with an explicit delimiter into records.
 pub fn tokenize_delimited(content: &str, delimiter: u8) -> Vec<Vec<String>> {

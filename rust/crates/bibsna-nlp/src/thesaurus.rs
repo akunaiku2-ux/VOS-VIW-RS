@@ -80,10 +80,7 @@ impl Thesaurus {
         for start in self.entries.keys().cloned().collect::<Vec<_>>() {
             let mut seen: BTreeSet<String> = BTreeSet::new();
             let mut current = start.clone();
-            loop {
-                let Some(entry) = self.entries.get(&current) else {
-                    break;
-                };
+            while let Some(entry) = self.entries.get(&current) {
                 let next_key = key_of(&entry.replace_by);
                 if next_key.is_empty() {
                     break;

@@ -157,7 +157,6 @@ struct Parser<'a> {
     chars: Vec<char>,
     pos: usize,
     source: &'a str,
-    limits: &'a ResourceLimits,
     element_count: usize,
 }
 
@@ -261,7 +260,6 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
         chars: content.chars().collect(),
         pos: 0,
         source: content,
-        limits,
         element_count: 0,
     };
     let mut stack: Vec<XmlNode> = Vec::new();

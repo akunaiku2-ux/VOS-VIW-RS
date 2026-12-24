@@ -17,7 +17,7 @@
 use bibsna_model::text::strip_accents;
 
 /// Tokenization switches.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct TokenizeOptions {
     /// Keep pure-number tokens (default false for bare numbers < 1000 that
     /// are not 4-digit years; see tokenize()).
@@ -27,14 +27,6 @@ pub struct TokenizeOptions {
     pub strip_accents: bool,
 }
 
-impl Default for TokenizeOptions {
-    fn default() -> Self {
-        Self {
-            keep_bare_numbers: false,
-            strip_accents: false,
-        }
-    }
-}
 
 /// Remove HTML tags and simple LaTeX markup; collapse whitespace.
 pub fn normalize_text(input: &str) -> String {
