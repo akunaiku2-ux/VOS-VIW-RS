@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/bibsna-model",
+    "crates/bibsna-ingest",
+    "crates/bibsna-nlp",
+    "crates/bibsna-netgen",
+    "crates/bibsna-algo",
+    "crates/bibsna-stats",
+    "crates/bibsna-render",
+    "crates/bibsna-db",
+    "crates/bibsna-core",
+    "crates/bibsna-ffi",
+    "crates/bibsna-uniffi-bindgen",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.100.1"

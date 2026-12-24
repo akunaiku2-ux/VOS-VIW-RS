@@ -1,0 +1,81 @@
+# UniFFI Contract — Android FFI (bibsna-ffi)
+
+Versi UniFFI yang dipatok: **0.32.2** (terverifikasi ada di crates.io,
+lisensi MPL-2.0). Scaffolding via `uniffi::setup_scaffolding!()` di
+`bibsna-ffi/src/lib.rs`; binary generator lokal
+`bibsna-uniffi-bindgen` memanggil `uniffi::uniffi_bindgen_main()`
+(dep `uniffi` feature `cli`). Crate type: `cdylib`, `staticlib`, `rlib`.
+
+## Prinsip permukaan
+
+- Hanya tipe/fungsi yang dibutuhkan Android. Tidak mengekspos struct internal
+  Rust yang belum stabil, generics, borrowed reference ber-lifetime rumit,
+  atau pohon objek graf raksasa (data besar melewati JSON string / file).
+- Semua panggilan dibungkus panic boundary: panic di Rust diterjemahkan
+  menjadi `FfiError::Panic` (pesan generik, tanpa payload sensitif), bukan
+  menjatuhkan proses aplikasi. Validasi input tetap memakai `Result` di core.
+- Error diterjemahkan ke enum `FfiError` yang aman untuk UI:
+  `Cancelled`, `InvalidInput(String)`, `LimitExceeded(String)`,
+  `Io(String)`, `Parse(String)`, `Network(String)`, `Database(String)`,
+  `Internal(String)`, `Panic`.
+- V1 sinkron. Pekerjaan berat tetap dapat dibatalkan melalui objek token;
+  operasi async UniFFI tidak diekspos pada v1 (keputusan ADR-0012; dapat
+  ditambah non-breaking pada kontrak berikutnya).
+
+## Tipe
+
+Records (`#[derive(uniffi::Record)]`): `FfiSelfCheck`, `FfiViewport`,
+`FfiImportReport` (ringkasan: valid/rejected/warnings). Enums:
+`FfiError` (`#[derive(uniffi::Error)]`).
+
+Objects (`#[derive(uniffi::Object)]`):
+
+- `FfiEngine` — facade atas `BibSnaEngine`.
+  Constructor: `FfiEngine::new(rayon_threads: u32, android_mode: bool)`.
+  Android membatasi thread ≤ 4 bila `android_mode`.
+- `FfiCancellationToken` — `cancel()`, `is_cancelled()`; dapat dipanggil
+  berulang dan aman setelah selesai.
+
+## Fungsi yang diekspor (FfiEngine)
+
+| Fungsi | Perilaku |
+|---|---|
+| `core_version() -> String` | versi crate core |
+| `contract_version() -> String` | versi kontrak (1.0.0) |
+| `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
+| `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
+| `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
+| `louvain_labels_json(graph_json: String, seed: u64) -> Result<String, FfiError>` | JSON assignment cluster |
+| `viewport_json(graph_json: String, layout_json: String, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> Result<String, FfiError>` | JSON buffer viewport |
+
+JSON di batas FFI adalah keputusan sadar v1: menghindari pohon objek raksasa
+dan perubahan breaking saat internal berubah; buffer numerik biner adalah
+pekerjaan kontrak berikutnya bila benchmark FFI membuktikan kebutuhan.
+
+## Lifecycle listener & event
+
+Event progress pada v1 disampaikan sebagai nilai balik sinkron
+(`FfiImportReport`/laporan) — tidak ada callback listener yang retain objek
+UI, sehingga tidak ada retain cycle dan tidak ada kebutuhan unregister.
+Bila event listener ditambahkan, wajib mengikuti pola weak listener +
+register/unregister eksplisit (master §20.4) dan menaikkan versi kontrak.
+
+## Import file Android
+
+API v1 menerima teks ter-load oleh lapisan Kotlin (SAF/ContentResolver
+membaca fd dan meneruskan byte/text) — core tidak menutup fd yang bukan
+miliknya dan tidak melakukan seek. `read_file_fd` berbasis fd langsung
+ditunda ke kontrak berikutnya karena kepemilikan/lifetime fd harus diuji
+di perangkat (lihat keterbatasan jujur di README).
+
+## Target & verifikasi
+
+- Target: `aarch64-linux-android` (`arm64-v8a`), API minimum CI ditentukan
+  di workflow.
+- Linker 16 KB: `-C link-arg=-Wl,-z,max-page-size=16384` dan
+  `common-page-size=16384`; CI menjalankan `llvm-readelf` dan menegaskan
+  setiap LOAD segment alignment ≥ `0x4000`. Klaim alignment hanya dari
+  bukti CI tersebut.
+- Binding Kotlin dihasilkan di CI dari library yang baru dibangun dengan
+  binary lokal `bibsna-uniffi-bindgen generate --library ... --language kotlin`
+  dan keberadaan simbol utama diperiksa.

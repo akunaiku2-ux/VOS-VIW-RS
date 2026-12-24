@@ -1,0 +1,56 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` §12.
+
+## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
+
+Bukti rilis: run `ci-rust` (fmt/clippy `-D warnings`/test/SQLite gate/
+cargo-deny/cargo-audit/stub+secret scan) dan `ci-ffi-check` (Android
+arm64-v8a + 16 KB ELF alignment + Kotlin bindgen; Windows
+x86_64-msvc check) hijau penuh pada commit yang ditag. Detail per
+milestone: `docs/core-audit.md` dan Status Board (GitHub Issue #2).
+
+### Added
+
+- Workspace Rust 11 crate: `bibsna-model`, `bibsna-db`, `bibsna-ingest`,
+  `bibsna-nlp`, `bibsna-netgen`, `bibsna-algo`, `bibsna-stats`,
+  `bibsna-render`, `bibsna-core`, `bibsna-ffi`, `bibsna-uniffi-bindgen`.
+- `bibsna-db`: `BibSnaDb` sesuai kontrak §10 — schema v1 dengan migrasi
+  `user_version`, pragma WAL/FK/busy_timeout/synchronous, FTS5 + trigger,
+  `integrity_check()` (melaporkan tanpa memperbaiki diam-diam), audit
+  dedup, impor sumber, app settings. Tidak ada penyimpanan secret.
+- `bibsna-core`: `estimate_memory` (checked arithmetic, saturasi dengan
+  flag) dan pemeriksaan FTS5+integrity sebagai check ke-6 `self_check()`.
+- Fixture Zachary Karate Club terverifikasi (34 node / 78 edge weighted,
+  transkripsi dari dataset NetworkX `karate_club_graph`) sebagai test
+  kualitas Louvain.
+
+### Fixed
+
+- Seri perbaikan menuju CI hijau: clippy `-D warnings` di seluruh
+  workspace, bug komposisi level Louvain/Leiden (label hasil kanonisasi),
+  displacement cap Fuchterman–Reingold, tag MEDLINE 2–4 karakter
+  (FAU/PMID/LID), trailing tab thesaurus (replace-by kosong = abaikan
+  istilah), konvensi batas median kuadran Callon (di median = tinggi,
+  terdokumentasi), dependensi `bibsna-ffi` yang belum dideklarasikan.
+- `deny.toml` dimigrasikan ke skema cargo-deny ≥ 0.19 (advisory berbasis
+  scope; lisensi allowlist-only); `CDLA-Permissive-2.0` ditambahkan
+  untuk data root store `webpki-roots`.
+
+### Known limitations (tidak diklaim selesai)
+
+- Fuzzing parser dan performance-regression gate: not-started.
+- Angka benchmark skala 10k–50k node belum diterbitkan (metodologi
+  ADR-0015; hanya klaim dari run aktual yang boleh dikutip).
+- Konsumsi kontrak oleh AGENT-UI (M4) belum terverifikasi; tidak ada
+  issue `handoff:ui-to-core` terbuka pada saat rilis.
+- Companion API (Crossref/Europe PMC/Semantic Scholar), GEXF dynamic
+  attributes penuh, dan UniFFI async: deferred, didiagnosis eksplisit.
+
+## [0.1.0] — `core-contract-v0.1.0` — 2026-12-24
+
+Baseline kontrak M0: `docs/contracts/{core-api-spec,uniffi-contract,
+events-and-errors}.md` v1.0.0, ADR 0001–0015, scaffold workspace +
+workflow CI. Perubahan breaking setelah baseline ini wajib issue
+`handoff:core-to-ui` + `contract-change` (kontrak §12).

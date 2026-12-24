@@ -1,0 +1,1253 @@
+//! Bibliographic text formats: multi-database CSV (alias registry), RIS,
+//! BibTeX/BibLaTeX, MEDLINE `.nbib`, and EndNote Tagged (master §8).
+
+use crate::csv_parse::{normalize_header, parse_csv_table};
+use crate::error::{IngestError, Result};
+use crate::report::{ColumnMappingSuggestion, ImportReport};
+use bibsna_model::text::{normalize_doi, normalize_openalex_id, normalize_pmcid, normalize_pmid};
+use bibsna_model::{
+    emit_progress, stable_id, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent,
+    ResourceLimits,
+};
+use std::time::Instant;
+
+/// Extract a plausible 4-digit publication year from a date-ish string.
+pub fn extract_year(value: &str) -> Option<i32> {
+    let chars: Vec<char> = value.chars().collect();
+    let mut i = 0;
+    while i + 4 <= chars.len() {
+        if chars[i..i + 4].iter().all(|c| c.is_ascii_digit()) {
+            let digits: String = chars[i..i + 4].iter().collect();
+            if let Ok(year) = digits.parse::<i32>() {
+                if (1000..=2999).contains(&year) {
+                    return Some(year);
+                }
+            }
+            i += 4;
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+/// Split a `;`-separated export field into trimmed non-empty parts.
+pub fn split_semicolon(value: &str) -> Vec<String> {
+    value
+        .split(';')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// Stable internal id for a freshly parsed record (master §7.1).
+pub fn stable_paper_id(record: &PaperRecord) -> String {
+    if let Some(id) = &record.openalex_id {
+        return stable_id("paper", &["openalex", id]);
+    }
+    if let Some(doi) = &record.doi {
+        return stable_id("paper", &["doi", doi]);
+    }
+    if let Some(pmid) = &record.pmid {
+        return stable_id("paper", &["pmid", pmid]);
+    }
+    let year = record
+        .publication_year
+        .map(|y| y.to_string())
+        .unwrap_or_default();
+    stable_id(
+        "paper",
+        &[
+            &record.title_key(),
+            &year,
+            &record.first_author_surname_key(),
+        ],
+    )
+}
+
+fn begin_report(content: &str, limits: &ResourceLimits) -> Result<ImportReport> {
+    limits.ensure_file_size(content.len() as u64)?;
+    Ok(ImportReport::new(content.len() as u64))
+}
+
+fn finish_report(report: &mut ImportReport, started: Instant) {
+    report.duration_ms = started.elapsed().as_millis() as u64;
+}
+
+// ---------------------------------------------------------------------------
+// CSV with alias registry (master §8.2-8.5)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Canon {
+    Title,
+    Authors,
+    Affiliations,
+    Year,
+    Doi,
+    Abstract,
+    AuthorKeywords,
+    IndexKeywords,
+    CitedBy,
+    Source,
+    Volume,
+    Issue,
+    Pages,
+    BeginPage,
+    EndPage,
+    Issn,
+    Isbn,
+    Pmid,
+    Pmcid,
+    OpenAlexId,
+    ScopusEid,
+    WosId,
+    Language,
+    Countries,
+    DocumentType,
+    Publisher,
+    Url,
+    References,
+    Funding,
+    CorrespondingAuthor,
+}
+
+impl Canon {
+    fn field_name(self) -> &'static str {
+        match self {
+            Canon::Title => "title",
+            Canon::Authors => "authors",
+            Canon::Affiliations => "affiliations",
+            Canon::Year => "publication_year",
+            Canon::Doi => "doi",
+            Canon::Abstract => "abstract",
+            Canon::AuthorKeywords => "author_keywords",
+            Canon::IndexKeywords => "index_keywords",
+            Canon::CitedBy => "cited_by_count",
+            Canon::Source => "source",
+            Canon::Volume => "volume",
+            Canon::Issue => "issue",
+            Canon::Pages => "pages",
+            Canon::BeginPage => "first_page",
+            Canon::EndPage => "last_page",
+            Canon::Issn => "issn",
+            Canon::Isbn => "isbn",
+            Canon::Pmid => "pmid",
+            Canon::Pmcid => "pmcid",
+            Canon::OpenAlexId => "openalex_id",
+            Canon::ScopusEid => "scopus_eid",
+            Canon::WosId => "wos_id",
+            Canon::Language => "language",
+            Canon::Countries => "countries",
+            Canon::DocumentType => "document_type",
+            Canon::Publisher => "publisher",
+            Canon::Url => "url",
+            Canon::References => "references",
+            Canon::Funding => "funding",
+            Canon::CorrespondingAuthor => "corresponding_author",
+        }
+    }
+}
+
+fn canonical_for(normalized: &str) -> Option<Canon> {
+    Some(match normalized {
+        "title" | "articletitle" | "documenttitle" => Canon::Title,
+        "authors" | "author" | "authorfullnames" | "authorsfullnames" | "authornames"
+        | "creators" | "authorlist" => Canon::Authors,
+        "affiliations"
+        | "affiliation"
+        | "authoraffiliations"
+        | "authorsaffiliations"
+        | "institutions"
+        | "institution" => Canon::Affiliations,
+        "year" | "publicationyear" | "py" | "pubyear" | "date" | "publicationdate"
+        | "coverdate" | "issuedate" => Canon::Year,
+        "doi" | "digitalobjectidentifier" => Canon::Doi,
+        "abstract" | "description" | "abstractnote" => Canon::Abstract,
+        "authorkeywords" | "de" => Canon::AuthorKeywords,
+        "indexkeywords" | "keywordsplus" | "indexterms" | "id" | "meshterms" => {
+            Canon::IndexKeywords
+        }
+        "citedby" | "timescited" | "citationcount" | "citedbycount" | "tc" | "z9"
+        | "timescitedwoscore" | "citedbywos" => Canon::CitedBy,
+        "source" | "sourcetitle" | "journal" | "journalname" | "publicationname" | "sourcename"
+        | "booktitle" | "secondarytitle" => Canon::Source,
+        "volume" | "v" | "vol" => Canon::Volume,
+        "issue" | "number" | "issuenumber" => Canon::Issue,
+        "pages" | "page" | "pagerange" => Canon::Pages,
+        "beginpage" | "bp" | "firstpage" => Canon::BeginPage,
+        "endpage" | "ep" | "lastpage" => Canon::EndPage,
+        "issn" | "sourceissn" => Canon::Issn,
+        "isbn" => Canon::Isbn,
+        "pmid" | "pubmedid" | "pubmedidnumber" => Canon::Pmid,
+        "pmcid" | "pmcidnumber" => Canon::Pmcid,
+        "openalexid" | "openalexworkid" | "openalex" => Canon::OpenAlexId,
+        "eid" | "scopusid" | "scopuseid" => Canon::ScopusEid,
+        "wosid" | "ut" | "accessionnumber" | "wosaccessionnumber" => Canon::WosId,
+        "language" | "lang" => Canon::Language,
+        "countries" | "country" => Canon::Countries,
+        "documenttype" | "type" | "itemtype" | "publicationtype" | "sourcetype" => {
+            Canon::DocumentType
+        }
+        "publisher" => Canon::Publisher,
+        "url" | "link" | "weblink" => Canon::Url,
+        "references" | "citedreferences" | "reference" | "cr" => Canon::References,
+        "funding" | "fundingtext" | "fundingsponsors" | "fundingsponsor" | "grants" => {
+            Canon::Funding
+        }
+        "correspondingauthor" | "reprintaddress" => Canon::CorrespondingAuthor,
+        _ => return None,
+    })
+}
+
+fn suggest_mapping(raw_column: &str) -> ColumnMappingSuggestion {
+    let lower = raw_column.to_lowercase();
+    let hints: [(&str, Canon, f64); 12] = [
+        ("title", Canon::Title, 0.9),
+        ("author", Canon::Authors, 0.9),
+        ("affiliation", Canon::Affiliations, 0.9),
+        ("institution", Canon::Affiliations, 0.8),
+        ("year", Canon::Year, 0.9),
+        ("doi", Canon::Doi, 0.9),
+        ("abstract", Canon::Abstract, 0.9),
+        ("keyword", Canon::AuthorKeywords, 0.8),
+        ("citation", Canon::CitedBy, 0.8),
+        ("cited", Canon::CitedBy, 0.7),
+        ("journal", Canon::Source, 0.8),
+        ("source", Canon::Source, 0.8),
+    ];
+    for (needle, canon, score) in hints {
+        if lower.contains(needle) {
+            return ColumnMappingSuggestion {
+                raw_column: raw_column.to_string(),
+                candidate_field: canon.field_name().to_string(),
+                score,
+            };
+        }
+    }
+    ColumnMappingSuggestion {
+        raw_column: raw_column.to_string(),
+        candidate_field: "unknown".to_string(),
+        score: 0.0,
+    }
+}
+
+/// Parse a multi-database bibliographic CSV/TSV export.
+pub fn parse_csv_bibliographic(
+    content: &str,
+    source_database: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let started = Instant::now();
+    let mut report = begin_report(content, limits)?;
+    let table = parse_csv_table(content, limits)?;
+    report.delimiter = Some((table.delimiter as char).to_string());
+
+    let mut mapping: Vec<Option<Canon>> = Vec::with_capacity(table.headers.len());
+    for raw in &table.headers {
+        let norm = normalize_header(raw);
+        match canonical_for(&norm) {
+            Some(c) => mapping.push(Some(c)),
+            None => {
+                mapping.push(None);
+                report.unknown_fields.push(suggest_mapping(raw));
+            }
+        }
+    }
+
+    let mut records = Vec::new();
+    let mut begin_page_tmp = String::new();
+    let mut end_page_tmp = String::new();
+    for (idx, row) in table.rows.iter().enumerate() {
+        token.check()?;
+        let line = table.row_lines.get(idx).copied().unwrap_or(idx + 2);
+        if row.iter().all(|c| c.trim().is_empty()) {
+            continue;
+        }
+        report.rows_read += 1;
+        emit_progress(
+            progress,
+            ProgressEvent::new(
+                "import-csv",
+                "import",
+                if table.rows.is_empty() {
+                    1.0
+                } else {
+                    idx as f64 / table.rows.len() as f64
+                },
+                "parsing rows",
+            )
+            .with_counts(idx as u64, table.rows.len() as u64),
+        );
+
+        let mut rec = PaperRecord {
+            source_database: source_database.to_string(),
+            ..PaperRecord::default()
+        };
+        begin_page_tmp.clear();
+        end_page_tmp.clear();
+        let mut row_error: Option<String> = None;
+        for (col, cell) in row.iter().enumerate() {
+            let value = cell.trim();
+            let canon = match mapping.get(col).copied().flatten() {
+                Some(c) => c,
+                None => continue,
+            };
+            if value.is_empty() {
+                continue;
+            }
+            if let Err(e) = limits.ensure_field_len(value, canon.field_name()) {
+                row_error = Some(e.to_string());
+                break;
+            }
+            match canon {
+                Canon::Title => rec.title = Some(value.to_string()),
+                Canon::Authors => rec.authors = split_semicolon(value),
+                Canon::Affiliations => rec.affiliations = split_semicolon(value),
+                Canon::Year => {
+                    rec.publication_date = Some(value.to_string());
+                    rec.publication_year = extract_year(value);
+                }
+                Canon::Doi => rec.doi = normalize_doi(value),
+                Canon::Abstract => rec.abstract_text = Some(value.to_string()),
+                Canon::AuthorKeywords => rec.author_keywords = split_semicolon(value),
+                Canon::IndexKeywords => rec.index_keywords = split_semicolon(value),
+                Canon::CitedBy => {
+                    let cleaned: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
+                    rec.cited_by_count = cleaned.parse::<i64>().ok();
+                }
+                Canon::Source => rec.source = Some(value.to_string()),
+                Canon::Volume => rec.volume = Some(value.to_string()),
+                Canon::Issue => rec.issue = Some(value.to_string()),
+                Canon::Pages => rec.pages = Some(value.to_string()),
+                Canon::BeginPage => begin_page_tmp = value.to_string(),
+                Canon::EndPage => end_page_tmp = value.to_string(),
+                Canon::Issn => rec.issn = Some(value.to_string()),
+                Canon::Isbn => rec.isbn = Some(value.to_string()),
+                Canon::Pmid => rec.pmid = normalize_pmid(value),
+                Canon::Pmcid => rec.pmcid = normalize_pmcid(value),
+                Canon::OpenAlexId => rec.openalex_id = normalize_openalex_id(value),
+                Canon::ScopusEid => {
+                    rec.scopus_eid = Some(value.to_string());
+                }
+                Canon::WosId => {
+                    rec.wos_id = Some(value.to_string());
+                }
+                Canon::Language => rec.language = Some(value.to_string()),
+                Canon::Countries => rec.countries = split_semicolon(value),
+                Canon::DocumentType => rec.document_type = Some(value.to_string()),
+                Canon::Publisher => rec.publisher = Some(value.to_string()),
+                Canon::Url => rec.url = Some(value.to_string()),
+                Canon::References => rec.references = split_semicolon(value),
+                Canon::Funding => rec.funding = split_semicolon(value),
+                Canon::CorrespondingAuthor => rec.corresponding_author = Some(value.to_string()),
+            }
+        }
+        if let Some(reason) = row_error {
+            report.reject(line, reason);
+            continue;
+        }
+        if rec.pages.is_none() && (!begin_page_tmp.is_empty() || !end_page_tmp.is_empty()) {
+            rec.pages = Some(match (begin_page_tmp.is_empty(), end_page_tmp.is_empty()) {
+                (false, false) => format!("{begin_page_tmp}-{end_page_tmp}"),
+                (false, true) => begin_page_tmp.clone(),
+                _ => end_page_tmp.clone(),
+            });
+        }
+        if rec.title.is_none()
+            && rec.doi.is_none()
+            && rec.openalex_id.is_none()
+            && rec.authors.is_empty()
+        {
+            report.reject(
+                line,
+                "row has no identifying content (title/doi/id/authors)",
+            );
+            continue;
+        }
+        let warned = rec.title.is_none() || rec.publication_year.is_none();
+        if warned {
+            report.records_with_warnings += 1;
+        }
+        rec.id = stable_paper_id(&rec);
+        records.push(rec);
+    }
+    report.records_valid = records.len();
+    if records.len() > limits.max_records {
+        return Err(IngestError::LimitExceeded(format!(
+            "record count {} exceeds limit {}",
+            records.len(),
+            limits.max_records
+        )));
+    }
+    finish_report(&mut report, started);
+    Ok((records, report))
+}
+
+// ---------------------------------------------------------------------------
+// Shared tagged-line handling (RIS / MEDLINE / EndNote Tagged)
+// ---------------------------------------------------------------------------
+
+/// Split a `TAG  - value` style line into (tag, value).
+fn split_tag_line(line: &str) -> Option<(String, String)> {
+    // The tag is the leading run of alphanumeric characters (2 chars for
+    // RIS; 2-4 for MEDLINE, e.g. FAU, LID, PMID), followed by optional
+    // spaces and a '-' separator.
+    let mut tag_end = 0usize;
+    for (i, c) in line.char_indices() {
+        if c.is_ascii_alphanumeric() {
+            tag_end = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    if tag_end < 2 {
+        return None;
+    }
+    let tag = &line[..tag_end];
+    let rest = line[tag_end..].trim_start();
+    let value = rest.strip_prefix('-').unwrap_or(rest).trim();
+    Some((tag.to_string(), value.to_string()))
+}
+
+fn set_single(slot: &mut Option<String>, value: &str, append: bool) {
+    if append {
+        match slot {
+            Some(existing) if !existing.is_empty() => {
+                existing.push_str(value);
+            }
+            _ => *slot = Some(value.trim().to_string()),
+        }
+    } else {
+        *slot = Some(value.to_string());
+    }
+}
+
+/// Parse RIS (master §8.1).
+pub fn parse_ris(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let started = Instant::now();
+    let mut report = begin_report(content, limits)?;
+    let mut records = Vec::new();
+    let mut current: Option<PaperRecord> = None;
+    let mut last_tag: Option<String> = None;
+    let mut page_start = String::new();
+    let mut page_end = String::new();
+    let mut unknown_tags = 0usize;
+
+    let flush = |rec: &mut PaperRecord,
+                 ps: &str,
+                 pe: &str,
+                 records: &mut Vec<PaperRecord>,
+                 report: &mut ImportReport| {
+        if rec.pages.is_none() && (!ps.is_empty() || !pe.is_empty()) {
+            rec.pages = Some(match (ps.is_empty(), pe.is_empty()) {
+                (false, false) => format!("{ps}-{pe}"),
+                (false, true) => ps.to_string(),
+                _ => pe.to_string(),
+            });
+        }
+        if rec.title.is_none() && rec.authors.is_empty() && rec.doi.is_none() {
+            report.reject(0, "RIS record without title/authors/doi discarded");
+            return;
+        }
+        if rec.title.is_none() || rec.publication_year.is_none() {
+            report.records_with_warnings += 1;
+        }
+        rec.id = stable_paper_id(rec);
+        records.push(rec.clone());
+    };
+
+    for (i, raw_line) in content.lines().enumerate() {
+        if i % 512 == 0 {
+            token.check()?;
+        }
+        let line = raw_line.trim_end();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((tag, value)) = split_tag_line(line) else {
+            // Continuation of the previous field.
+            if let (Some(rec), Some(tag)) = (current.as_mut(), last_tag.clone()) {
+                apply_ris_value(
+                    rec,
+                    &tag,
+                    &format!(" {}", line),
+                    true,
+                    &mut page_start,
+                    &mut page_end,
+                );
+            }
+            continue;
+        };
+        if tag == "TY" {
+            if let Some(mut rec) = current.take() {
+                flush(&mut rec, &page_start, &page_end, &mut records, &mut report);
+            }
+            page_start.clear();
+            page_end.clear();
+            let mut rec = PaperRecord {
+                source_database: "ris".to_string(),
+                ..PaperRecord::default()
+            };
+            rec.document_type = Some(value.clone());
+            current = Some(rec);
+            last_tag = Some(tag);
+            report.rows_read += 1;
+            continue;
+        }
+        if tag == "ER" {
+            if let Some(mut rec) = current.take() {
+                flush(&mut rec, &page_start, &page_end, &mut records, &mut report);
+                page_start.clear();
+                page_end.clear();
+            }
+            last_tag = None;
+            continue;
+        }
+        let Some(rec) = current.as_mut() else {
+            continue;
+        };
+        if !apply_ris_value(rec, &tag, &value, false, &mut page_start, &mut page_end) {
+            unknown_tags += 1;
+        }
+        last_tag = Some(tag);
+    }
+    if let Some(mut rec) = current.take() {
+        flush(&mut rec, &page_start, &page_end, &mut records, &mut report);
+    }
+    if unknown_tags > 0 {
+        report.warnings.push(format!(
+            "{unknown_tags} RIS field occurrence(s) had unrecognized tags and were ignored"
+        ));
+    }
+    report.records_valid = records.len();
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-ris", "import", 1.0, "done"),
+    );
+    finish_report(&mut report, started);
+    Ok((records, report))
+}
+
+fn apply_ris_value(
+    rec: &mut PaperRecord,
+    tag: &str,
+    value: &str,
+    append: bool,
+    page_start: &mut String,
+    page_end: &mut String,
+) -> bool {
+    let v = value.trim();
+    match tag {
+        "TI" | "T1" | "TT" => set_single(&mut rec.title, v, append),
+        "AB" | "N2" | "M1" => set_single(&mut rec.abstract_text, v, append),
+        "AU" | "A1" | "Y1" if tag != "Y1" => {
+            if !v.is_empty() {
+                rec.authors.push(v.to_string());
+            }
+        }
+        "PY" | "Y1" | "DA" => {
+            rec.publication_date = Some(v.to_string());
+            rec.publication_year = extract_year(v);
+        }
+        "JO" | "JO " | "JF" | "JA" | "T2" => set_single(&mut rec.source, v, append),
+        "DO" | "DI" => rec.doi = normalize_doi(v),
+        "KW" => {
+            if !v.is_empty() {
+                rec.author_keywords.push(v.to_string());
+            }
+        }
+        "UR" => rec.url = Some(v.to_string()),
+        "VL" => rec.volume = Some(v.to_string()),
+        "IS" | "SN" if tag == "IS" => rec.issue = Some(v.to_string()),
+        "SN" => {
+            let cleaned: String = v.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+            if cleaned.len() == 8 {
+                rec.issn = Some(v.to_string());
+            } else if cleaned.len() >= 10 {
+                rec.isbn = Some(v.to_string());
+            } else {
+                rec.extra_identifiers
+                    .insert("SN".to_string(), v.to_string());
+            }
+        }
+        "SP" => *page_start = v.to_string(),
+        "EP" => *page_end = v.to_string(),
+        "LA" => rec.language = Some(v.to_string()),
+        "CY" => rec.countries.push(v.to_string()),
+        "PB" => rec.publisher = Some(v.to_string()),
+        "ID" => {
+            rec.extra_identifiers
+                .insert("ID".to_string(), v.to_string());
+        }
+        "TY" => rec.document_type = Some(v.to_string()),
+        _ => return false,
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
+// BibTeX / BibLaTeX
+// ---------------------------------------------------------------------------
+
+fn clean_bibtex_value(raw: &str) -> String {
+    let without_braces: String = raw.chars().filter(|c| *c != '{' && *c != '}').collect();
+    crate::biblio::collapse_ws(&without_braces)
+}
+
+/// Collapse whitespace (small local helper to avoid a public dependency).
+pub fn collapse_ws(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut last_space = true;
+    for c in input.chars() {
+        if c.is_whitespace() {
+            if !last_space {
+                out.push(' ');
+                last_space = true;
+            }
+        } else {
+            out.push(c);
+            last_space = false;
+        }
+    }
+    out.trim().to_string()
+}
+
+struct BibScanner {
+    chars: Vec<char>,
+    pos: usize,
+    line: usize,
+}
+
+impl BibScanner {
+    fn peek(&self) -> Option<char> {
+        self.chars.get(self.pos).copied()
+    }
+
+    fn bump(&mut self) -> Option<char> {
+        let c = self.peek();
+        if let Some(ch) = c {
+            if ch == '\n' {
+                self.line += 1;
+            }
+            self.pos += 1;
+        }
+        c
+    }
+
+    fn skip_ws_and_comments(&mut self) {
+        loop {
+            match self.peek() {
+                Some(c) if c.is_whitespace() => {
+                    self.bump();
+                }
+                Some('%') => {
+                    while let Some(c) = self.peek() {
+                        if c == '\n' {
+                            break;
+                        }
+                        self.bump();
+                    }
+                }
+                _ => break,
+            }
+        }
+    }
+}
+
+/// Parse BibTeX/BibLaTeX. `@string` definitions are skipped, not evaluated.
+pub fn parse_bibtex(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let started = Instant::now();
+    let mut report = begin_report(content, limits)?;
+    let mut scanner = BibScanner {
+        chars: content.chars().collect(),
+        pos: 0,
+        line: 1,
+    };
+    let mut records = Vec::new();
+
+    while scanner.pos < scanner.chars.len() {
+        if scanner.pos.is_multiple_of(4096) {
+            token.check()?;
+        }
+        if scanner.peek() != Some('@') {
+            scanner.bump();
+            continue;
+        }
+        let entry_line = scanner.line;
+        scanner.bump(); // '@'
+        scanner.skip_ws_and_comments();
+        let mut entry_type = String::new();
+        while let Some(c) = scanner.peek() {
+            if c.is_ascii_alphabetic() {
+                entry_type.push(c.to_ascii_lowercase());
+                scanner.bump();
+            } else {
+                break;
+            }
+        }
+        scanner.skip_ws_and_comments();
+        let open = scanner.peek();
+        let close = match open {
+            Some('{') => '}',
+            Some('(') => ')',
+            _ => continue,
+        };
+        scanner.bump();
+        // Capture entry body with brace-depth awareness.
+        let mut body = String::new();
+        let mut depth = 1i32;
+        let mut in_quote = false;
+        let mut terminated = false;
+        while let Some(c) = scanner.bump() {
+            if in_quote {
+                body.push(c);
+                if c == '"' && depth == 1 {
+                    in_quote = false;
+                }
+                continue;
+            }
+            match c {
+                '"' if depth == 1 => {
+                    in_quote = true;
+                    body.push(c);
+                }
+                '{' => {
+                    depth += 1;
+                    body.push(c);
+                }
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        terminated = true;
+                        break;
+                    }
+                    body.push(c);
+                }
+                c if c == close && depth == 1 => {
+                    terminated = true;
+                    break;
+                }
+                _ => body.push(c),
+            }
+        }
+        if entry_type == "string" || entry_type == "preamble" || entry_type == "comment" {
+            continue;
+        }
+        if !terminated {
+            report.reject(entry_line, "unterminated BibTeX entry");
+            break;
+        }
+        report.rows_read += 1;
+        match parse_bibtex_entry(&entry_type, &body) {
+            Ok(mut rec) => {
+                if let Err(e) = limits.ensure_field_len(rec.title.as_deref().unwrap_or(""), "title")
+                {
+                    report.reject(entry_line, e.to_string());
+                    continue;
+                }
+                if rec.title.is_none() && rec.doi.is_none() && rec.authors.is_empty() {
+                    report.reject(entry_line, "BibTeX entry without title/doi/authors");
+                    continue;
+                }
+                if rec.title.is_none() || rec.publication_year.is_none() {
+                    report.records_with_warnings += 1;
+                }
+                if rec.document_type.is_none() {
+                    rec.document_type = Some(entry_type.clone());
+                }
+                rec.id = stable_paper_id(&rec);
+                records.push(rec);
+            }
+            Err(reason) => report.reject(entry_line, reason),
+        }
+    }
+
+    report.records_valid = records.len();
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-bibtex", "import", 1.0, "done"),
+    );
+    finish_report(&mut report, started);
+    Ok((records, report))
+}
+
+fn parse_bibtex_entry(entry_type: &str, body: &str) -> std::result::Result<PaperRecord, String> {
+    let _ = entry_type;
+    let mut rec = PaperRecord {
+        source_database: "bibtex".to_string(),
+        ..PaperRecord::default()
+    };
+    // Split the cite key from the field list at the first top-level comma.
+    let fields_part = {
+        let mut depth = 0i32;
+        let mut in_q = false;
+        let mut split_at: Option<usize> = None;
+        for (i, c) in body.char_indices() {
+            match c {
+                '"' if depth == 0 => in_q = !in_q,
+                '{' if !in_q => depth += 1,
+                '}' if !in_q => depth -= 1,
+                ',' if !in_q && depth == 0 => {
+                    split_at = Some(i);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        match split_at {
+            Some(idx) => &body[idx + 1..],
+            None => body,
+        }
+    };
+
+    let chars: Vec<char> = fields_part.chars().collect();
+    let mut i = 0usize;
+    let mut page_start = String::new();
+    let mut page_end = String::new();
+    while i < chars.len() {
+        while i < chars.len() && (chars[i].is_whitespace() || chars[i] == ',') {
+            i += 1;
+        }
+        if i >= chars.len() {
+            break;
+        }
+        let name_start = i;
+        while i < chars.len()
+            && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '-')
+        {
+            i += 1;
+        }
+        if i == name_start {
+            return Err("malformed BibTeX field".to_string());
+        }
+        let name: String = chars[name_start..i]
+            .iter()
+            .collect::<String>()
+            .to_lowercase();
+        while i < chars.len() && chars[i].is_whitespace() {
+            i += 1;
+        }
+        if i >= chars.len() || chars[i] != '=' {
+            return Err(format!("expected '=' after BibTeX field '{name}'"));
+        }
+        i += 1;
+        while i < chars.len() && chars[i].is_whitespace() {
+            i += 1;
+        }
+        let value: String = if i < chars.len() && chars[i] == '{' {
+            i += 1;
+            let start = i;
+            let mut depth = 1i32;
+            while i < chars.len() {
+                match chars[i] {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            let captured: String = chars[start..i.min(chars.len())].iter().collect();
+            if i < chars.len() {
+                i += 1; // closing brace
+            }
+            captured
+        } else if i < chars.len() && chars[i] == '"' {
+            i += 1;
+            let start = i;
+            let mut depth = 0i32;
+            while i < chars.len() {
+                match chars[i] {
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    '"' if depth <= 0 => break,
+                    _ => {}
+                }
+                i += 1;
+            }
+            let captured: String = chars[start..i.min(chars.len())].iter().collect();
+            if i < chars.len() {
+                i += 1;
+            }
+            captured
+        } else {
+            let start = i;
+            while i < chars.len() && chars[i] != ',' {
+                i += 1;
+            }
+            chars[start..i]
+                .iter()
+                .collect::<String>()
+                .trim()
+                .to_string()
+        };
+        let cleaned = clean_bibtex_value(&value);
+        match name.as_str() {
+            "title" => rec.title = Some(cleaned),
+            "author" | "editor" if rec.authors.is_empty() || name == "author" => {
+                rec.authors = cleaned
+                    .split(" and ")
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
+            "year" | "date" => {
+                rec.publication_date = Some(cleaned.clone());
+                rec.publication_year = extract_year(&cleaned);
+            }
+            "journal" | "booktitle" | "journaltitle" => rec.source = Some(cleaned),
+            "doi" => rec.doi = normalize_doi(&cleaned),
+            "volume" => rec.volume = Some(cleaned),
+            "number" | "issue" => rec.issue = Some(cleaned),
+            "pages" => {
+                if let Some((a, b)) = cleaned.split_once("--").or_else(|| cleaned.split_once('-')) {
+                    page_start = a.trim().to_string();
+                    page_end = b.trim().to_string();
+                } else {
+                    rec.pages = Some(cleaned);
+                }
+            }
+            "abstract" | "annotation" => rec.abstract_text = Some(cleaned),
+            "keywords" => {
+                rec.author_keywords = cleaned
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
+            "isbn" => rec.isbn = Some(cleaned),
+            "issn" => rec.issn = Some(cleaned),
+            "publisher" => rec.publisher = Some(cleaned),
+            "url" | "howpublished" => rec.url = Some(cleaned),
+            "language" => rec.language = Some(cleaned),
+            _ => {}
+        }
+    }
+    if rec.pages.is_none() {
+        if !page_start.is_empty() && !page_end.is_empty() {
+            rec.pages = Some(format!("{page_start}-{page_end}"));
+        } else if !page_start.is_empty() {
+            rec.pages = Some(page_start);
+        }
+    }
+    Ok(rec)
+}
+
+// ---------------------------------------------------------------------------
+// MEDLINE .nbib
+// ---------------------------------------------------------------------------
+
+/// Parse PubMed/MEDLINE `.nbib` text.
+pub fn parse_medline_nbib(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let started = Instant::now();
+    let mut report = begin_report(content, limits)?;
+    let mut records = Vec::new();
+
+    // Records are separated by blank lines.
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    let mut current_block: Vec<&str> = Vec::new();
+    for line in content.lines() {
+        if line.trim().is_empty() {
+            if !current_block.is_empty() {
+                blocks.push(std::mem::take(&mut current_block));
+            }
+        } else {
+            current_block.push(line);
+        }
+    }
+    if !current_block.is_empty() {
+        blocks.push(current_block);
+    }
+
+    for (bidx, block) in blocks.iter().enumerate() {
+        token.check()?;
+        emit_progress(
+            progress,
+            ProgressEvent::new(
+                "import-medline",
+                "import",
+                bidx as f64 / blocks.len().max(1) as f64,
+                "parsing records",
+            ),
+        );
+        report.rows_read += 1;
+        let mut rec = PaperRecord {
+            source_database: "pubmed".to_string(),
+            ..PaperRecord::default()
+        };
+        let mut au_authors: Vec<String> = Vec::new();
+        let mut fau_authors: Vec<String> = Vec::new();
+        for raw in block {
+            if let Some(rest) = raw.strip_prefix("PMCID-") {
+                rec.pmcid = normalize_pmcid(rest.trim());
+                continue;
+            }
+            let Some((tag, value)) = split_tag_line(raw) else {
+                continue;
+            };
+            match tag.as_str() {
+                "TI" => rec.title = Some(value),
+                "AB" => rec.abstract_text = Some(value),
+                "AU" => au_authors.push(value),
+                "FAU" => fau_authors.push(value),
+                "AD" => rec.affiliations.push(value),
+                "DP" => {
+                    rec.publication_date = Some(value.clone());
+                    rec.publication_year = extract_year(&value);
+                }
+                "JT" => rec.source = Some(value),
+                "TA" if rec.source.is_none() => rec.source = Some(value),
+                "VI" => rec.volume = Some(value),
+                "IP" => rec.issue = Some(value),
+                "PG" => rec.pages = Some(value),
+                "IS" => rec.issn = Some(value),
+                "PMID" => rec.pmid = normalize_pmid(&value),
+                "LID" | "AID" => {
+                    if rec.doi.is_none() {
+                        for token_v in value.split_whitespace() {
+                            let cleaned = token_v.trim_end_matches("[doi]");
+                            if cleaned.starts_with("10.") {
+                                rec.doi = normalize_doi(cleaned);
+                                break;
+                            }
+                        }
+                    }
+                }
+                "MH" => rec.index_keywords.push(value),
+                "OT" => rec.author_keywords.push(value),
+                "LA" => rec.language = Some(value),
+                "GR" => rec.funding.push(value),
+                "LR" | "EDAT" | "PHST" | "DEP" | "SO" | "TT" | "JC" | "SB" | "STAT" | "CRDT"
+                | "DA" | "DCOM" | "DCLS" | "OID" | "PHID" | "KEN" | "COIS" | "ED" | "PUBM" => {}
+                _ => {
+                    rec.extra_identifiers
+                        .entry(tag)
+                        .or_insert_with(|| value.clone());
+                }
+            }
+        }
+        rec.authors = if !fau_authors.is_empty() {
+            fau_authors
+        } else {
+            au_authors
+        };
+        if rec.title.is_none() && rec.pmid.is_none() && rec.authors.is_empty() {
+            report.reject(bidx + 1, "MEDLINE record without title/PMID/authors");
+            continue;
+        }
+        if let Err(e) = limits.ensure_field_len(rec.title.as_deref().unwrap_or(""), "title") {
+            report.reject(bidx + 1, e.to_string());
+            continue;
+        }
+        if rec.title.is_none() || rec.publication_year.is_none() {
+            report.records_with_warnings += 1;
+        }
+        rec.id = stable_paper_id(&rec);
+        records.push(rec);
+    }
+    let _ = &blocks;
+    report.records_valid = records.len();
+    finish_report(&mut report, started);
+    Ok((records, report))
+}
+
+// ---------------------------------------------------------------------------
+// EndNote Tagged (.enw)
+// ---------------------------------------------------------------------------
+
+/// Parse EndNote Tagged `.enw` text.
+pub fn parse_endnote_tagged(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    _progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let started = Instant::now();
+    let mut report = begin_report(content, limits)?;
+    let mut records = Vec::new();
+    let mut current: Option<PaperRecord> = None;
+
+    let flush = |current: &mut Option<PaperRecord>,
+                 records: &mut Vec<PaperRecord>,
+                 report: &mut ImportReport| {
+        if let Some(mut rec) = current.take() {
+            if rec.title.is_none() && rec.authors.is_empty() && rec.doi.is_none() {
+                report.reject(0, "EndNote record without title/authors/doi discarded");
+            } else {
+                if rec.title.is_none() || rec.publication_year.is_none() {
+                    report.records_with_warnings += 1;
+                }
+                rec.id = stable_paper_id(&rec);
+                records.push(rec);
+            }
+        }
+    };
+
+    for (i, line) in content.lines().enumerate() {
+        if i % 512 == 0 {
+            token.check()?;
+        }
+        let Some(rest) = line.strip_prefix('%') else {
+            continue;
+        };
+        let mut chars = rest.chars();
+        let Some(code) = chars.next() else { continue };
+        let value: String = chars.collect::<String>().trim_start().to_string();
+        if code == '0' {
+            flush(&mut current, &mut records, &mut report);
+            let mut rec = PaperRecord {
+                source_database: "endnote".to_string(),
+                ..PaperRecord::default()
+            };
+            rec.document_type = Some(value);
+            current = Some(rec);
+            report.rows_read += 1;
+            continue;
+        }
+        let Some(rec) = current.as_mut() else {
+            continue;
+        };
+        match code {
+            'A' => {
+                if !value.is_empty() {
+                    rec.authors.push(value);
+                }
+            }
+            'T' | '1' => rec.title = Some(value),
+            'D' | '8' => {
+                rec.publication_date = Some(value.clone());
+                rec.publication_year = extract_year(&value);
+            }
+            'J' | 'B' => {
+                if rec.source.is_none() {
+                    rec.source = Some(value);
+                }
+            }
+            'R' => rec.doi = normalize_doi(&value),
+            'X' => rec.abstract_text = Some(value),
+            'K' => rec.author_keywords.extend(split_semicolon(&value)),
+            'U' => rec.url = Some(value),
+            'V' => rec.volume = Some(value),
+            'N' => rec.issue = Some(value),
+            'P' => rec.pages = Some(value),
+            'G' | 'F' => rec.funding.push(value),
+            _ => {}
+        }
+    }
+    flush(&mut current, &mut records, &mut report);
+    report.records_valid = records.len();
+    finish_report(&mut report, started);
+    Ok((records, report))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bibsna_model::CancellationToken;
+
+    fn run<R>(r: R) -> R {
+        r
+    }
+
+    #[test]
+    fn extract_year_variants() {
+        assert_eq!(extract_year("2020"), Some(2020));
+        assert_eq!(extract_year("2020-05-01"), Some(2020));
+        assert_eq!(extract_year("May 1999"), Some(1999));
+        assert_eq!(extract_year("n.d."), None);
+    }
+
+    #[test]
+    fn scopus_csv_aliases_and_suggestion() {
+        let csv = "Title,Authors,Publication Year,DOI,Cited by,Author Keywords,Index Keywords,UnknownThing\n\
+                   \"Deep, Nets\",\"Smith, J.; Doe, A.\",2021,https://doi.org/10.1000/ABC123,17,\"graph; nets\",\"ml; ai\",zzz";
+        let (records, report) = parse_csv_bibliographic(
+            csv,
+            "scopus",
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("csv parse");
+        assert_eq!(records.len(), 1);
+        let r = &records[0];
+        assert_eq!(r.title.as_deref(), Some("Deep, Nets"));
+        assert_eq!(r.authors.len(), 2);
+        assert_eq!(r.doi.as_deref(), Some("10.1000/abc123"));
+        assert_eq!(r.cited_by_count, Some(17));
+        assert_eq!(r.author_keywords, vec!["graph", "nets"]);
+        assert_eq!(report.unknown_fields.len(), 1);
+        assert_eq!(report.records_valid, 1);
+    }
+
+    #[test]
+    fn ris_round_trip_fields() {
+        let ris = "TY  - JOUR\nTI  - Deep Nets\nAU  - Smith, Jane\nAU  - Doe, Alan\nPY  - 2020\nDO  - 10.1000/XYZ\nKW  - graphs\nER  - ";
+        let (records, _) = parse_ris(
+            ris,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("ris");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].authors.len(), 2);
+        assert_eq!(records[0].doi.as_deref(), Some("10.1000/xyz"));
+        assert_eq!(records[0].publication_year, Some(2020));
+        run(());
+    }
+
+    #[test]
+    fn bibtex_fields() {
+        let bib = "@article{smith2020, title={Deep {Nets}}, author={Smith, Jane and Doe, Alan}, year={2020}, doi={10.1000/ABC}, journal={J. Nets}, pages={1--10}}";
+        let (records, _) = parse_bibtex(
+            bib,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("bibtex");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].title.as_deref(), Some("Deep Nets"));
+        assert_eq!(records[0].authors.len(), 2);
+        assert_eq!(records[0].pages.as_deref(), Some("1-10"));
+    }
+
+    #[test]
+    fn medline_nbib_fields() {
+        let nbib = "PMID- 12345\nTI  - Deep Nets Study\nAB  - We study nets.\nFAU - Smith, Jane\nAU  - Smith J\nDP  - 2021 May\nJT  - Journal of Nets\nLID - 10.1000/abc [doi]\nMH  - Neural Networks\n\n";
+        let (records, _) = parse_medline_nbib(
+            nbib,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("medline");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].authors, vec!["Smith, Jane".to_string()]);
+        assert_eq!(records[0].pmid.as_deref(), Some("12345"));
+        assert_eq!(records[0].doi.as_deref(), Some("10.1000/abc"));
+    }
+}

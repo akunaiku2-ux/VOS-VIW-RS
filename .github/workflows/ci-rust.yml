@@ -1,0 +1,221 @@
+name: ci-rust
+
+# CORE-HC-01: seluruh build/test Rust hanya di sini (GitHub Actions).
+# CORE-HC-04: --locked setelah Cargo.lock ter-bootstrap (commit bot pertama).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-rust-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rust:
+    name: fmt/clippy/test/deny/audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Forbidden dependencies & workspace inheritance scan
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if grep -RInE '^[[:space:]]*(forceatlas2|openssl-sys|iced|gpui|egui|slint)[[:space:]]*=' rust/crates --include='Cargo.toml'; then
+            echo "::error::forbidden dependency found (CORE-HC-03)"
+            exit 1
+          fi
+          if grep -RInE 'workspace[[:space:]]*=[[:space:]]*true' rust/crates --include='Cargo.toml'; then
+            echo "::error::workspace = true inheritance found (CORE-HC-04 / ADR-0006)"
+            exit 1
+          fi
+          echo "forbidden-dependency scan passed"
+
+      - name: Determine locked mode
+        id: lockmode
+        run: |
+          if [ -f Cargo.lock ]; then
+            echo "flag=--locked" >> "$GITHUB_OUTPUT"
+          else
+            echo "flag=" >> "$GITHUB_OUTPUT"
+            echo "::warning::Cargo.lock missing; bootstrap step (non-PR) will create it below"
+          fi
+
+      # Bootstrap satu kali (master §21.3): buat Cargo.lock & rapikan format,
+      # commit sebagai github-actions[bot] (master §2.3). Hanya pada event
+      # push/dispatch ke branch (bukan pull_request merge commit).
+      - name: Bootstrap Cargo.lock & format fix (bot auto-commit, non-PR only)
+        if: github.event_name != 'pull_request'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Always re-resolve: creates the lockfile on first bootstrap and
+          # updates it minimally when manifests changed (e.g. a version pin).
+          cargo generate-lockfile
+          echo "Cargo.lock generated/updated (bootstrap)"
+          cargo fmt --all
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "[CORE] chore: bootstrap Cargo.lock and formatting (github-actions[bot])"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            echo "bot commit pushed"
+          else
+            echo "no bootstrap changes"
+          fi
+
+      - name: Refresh locked mode after bootstrap
+        id: lockmode2
+        run: |
+          if [ -f Cargo.lock ]; then
+            echo "flag=--locked" >> "$GITHUB_OUTPUT"
+          else
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy (-D warnings)
+        id: cargoclippy
+        continue-on-error: true
+        run: |
+          set +e
+          cargo clippy --workspace --all-targets ${{ steps.lockmode2.outputs.flag }} -- -D warnings 2>&1 | tee "${RUNNER_TEMP}/clippy-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface clippy failures (step summary + annotations)
+        if: steps.cargoclippy.outputs.exit != '0'
+        run: |
+          {
+            echo "## clippy failures"
+            echo '```'
+            grep -A 3 "^error" "${RUNNER_TEMP}/clippy-output.txt" | head -n 300
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          awk '
+            /^error(\[|:)/ {
+              if (pending) { printf "::error file=%s,line=%s::%s\n", file, line, msg; count++ }
+              msg=$0; sub(/^error(\[[^]]*\])?: /, "", msg); pending=0; next
+            }
+            /^$/ { msg=""; pending=0; next }
+            /^ +-->/ {
+              loc=$0; sub(/^ +-->/, "", loc); gsub(/^ +| +$/, "", loc);
+              split(loc, a, ":");
+              if (a[1] ~ /\.rs$/) { file=a[1]; line=a[2]; pending=1 }
+              next
+            }
+            pending && /\^/ {
+              snip=$0; sub(/^ *\| */, "", snip);
+              printf "::error file=%s,line=%s::%s :: %s\n", file, line, msg, snip;
+              msg=""; pending=0; count++; if (count >= 80) exit
+            }' "${RUNNER_TEMP}/clippy-output.txt"
+          exit 1
+
+      - name: cargo test --workspace
+        id: cargotest
+        continue-on-error: true
+        run: |
+          set +e
+          cargo test --workspace ${{ steps.lockmode2.outputs.flag }} 2>&1 | tee "${RUNNER_TEMP}/test-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface test failures (step summary + annotations)
+        if: steps.cargotest.outputs.exit != '0'
+        run: |
+          {
+            echo "## cargo test failures"
+            echo '```'
+            grep -E "^test .* FAILED|failures:$|^    [a-zA-Z0-9_:]+$|panicked at|test result:" "${RUNNER_TEMP}/test-output.txt" | head -n 120
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "FAILED|panicked at" "${RUNNER_TEMP}/test-output.txt" | head -n 20 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          grep -A 1 "panicked at" "${RUNNER_TEMP}/test-output.txt" | grep -v "^--$" | sed -n '2~2p' | head -n 20 | while IFS= read -r line; do
+            echo "::error::panic: ${line}"
+          done
+          echo "::error::cargo test exited ${{ steps.cargotest.outputs.exit }}"
+          exit 1
+
+      - name: SQLite runtime version gate (bundled >= 3.54.1, RUSTSEC-2026-0459)
+        run: cargo test -p bibsna-db ${{ steps.lockmode2.outputs.flag }} sqlite_runtime_version_meets_requirement -- --exact --nocapture
+
+      - name: Install cargo-deny and cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit
+
+      - name: cargo deny check (license & dependency policy)
+        id: cargodeny
+        continue-on-error: true
+        run: |
+          set +e
+          cargo deny check 2>&1 | tee "${RUNNER_TEMP}/deny-output.txt"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Surface cargo-deny failures (annotations)
+        if: steps.cargodeny.outputs.exit != '0'
+        run: |
+          {
+            echo "## cargo deny failures"
+            echo '```'
+            grep -A 8 -E "error(\[[^]]*\])?:" "${RUNNER_TEMP}/deny-output.txt" | head -n 160
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -A 6 -E "error(\[[^]]*\])?:" "${RUNNER_TEMP}/deny-output.txt" | head -n 80 | while IFS= read -r line; do
+            echo "::error::cargo-deny: ${line}"
+          done
+          exit 1
+
+      - name: cargo audit (RustSec advisories)
+        run: cargo audit
+
+      - name: Stub scan (CORE-HC-10)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if grep -RInE 'todo!\(\)|unimplemented!\(\)|NotImplementedYet' rust/crates --include='*.rs'; then
+            echo "::error::stub found"
+            exit 1
+          fi
+          echo "stub scan passed"
+
+      - name: Secret scan (simple patterns)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if grep -RInE '(api[_-]?key|apikey|secret|password)[[:space:]]*=[[:space:]]*"[^"]+"' rust/crates --include='*.rs'; then
+            echo "::error::possible hardcoded secret"
+            exit 1
+          fi
+          if grep -RInE 'BEGIN [A-Z ]*PRIVATE KEY' rust/crates --include='*.rs'; then
+            echo "::error::private key material found"
+            exit 1
+          fi
+          echo "secret scan passed"

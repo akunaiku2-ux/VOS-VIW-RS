@@ -1,0 +1,26 @@
+[package]
+name = "bibsna-ffi"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "UniFFI boundary for Android (Biblionexa core)"
+
+[lib]
+name = "bibsna_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+bibsna-model = { path = "../bibsna-model", version = "1.0.0" }
+bibsna-core = { path = "../bibsna-core", version = "1.0.0" }
+bibsna-ingest = { path = "../bibsna-ingest", version = "1.0.0" }
+bibsna-netgen = { path = "../bibsna-netgen", version = "1.0.0" }
+bibsna-algo = { path = "../bibsna-algo", version = "1.0.0" }
+bibsna-nlp = { path = "../bibsna-nlp", version = "1.0.0" }
+bibsna-stats = { path = "../bibsna-stats", version = "1.0.0" }
+bibsna-render = { path = "../bibsna-render", version = "1.0.0" }
+serde = "1.0"
+serde_json = "1.0"
+uniffi = { version = "0.32.2" }
+
+thiserror = "2"

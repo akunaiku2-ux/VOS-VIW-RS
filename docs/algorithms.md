@@ -1,0 +1,285 @@
+# Algorithms — Definisi, Rumus, Kompleksitas, Oracle
+
+Dokumen ini adalah sumber definisi yang dipakai implementasi. Setiap entri:
+referensi, rumus, variabel, asumsi, kompleksitas, parameter, determinisme,
+cancellation, test oracle, batasan. Semua algoritma stokastik menerima
+`seed: u64` eksplisit (SplitMix64→xoshiro256** di `bibsna-model::rng`;
+tidak memakai thread RNG global). Hasil identik dijamin pada build/runtime
+yang sama; floating-point lintas CPU/compiler dapat berbeda pada digit jauh
+— test determinisme membandingkan pada lingkungan yang sama dan/atau dengan
+toleransi terdokumentasi (ADR-0008).
+
+## 1. Jaro & Jaro-Winkler (`model::text`)
+
+- Referensi: Jaro (1989); Winkler (1990).
+- Jaro: \(sim = \frac{1}{3}(\frac{m}{|s_1|}+\frac{m}{|s_2|}+\frac{m-t}{m})\) bila m>0.
+- Jaro-Winkler: \(sim + \ell\cdot p\cdot(1-sim)\), \(\ell\le4\), p=0.1; hanya
+  boost bila sim > 0.7 (varian standar).
+- Kompleksitas O(|s1|·|s2|). Dipakai fuzzy matching referensi & dedup judul
+  (ambang default 0.92, konfigurabel — bukan hukum universal).
+- Oracle: MARTHA/MARHTA Jaro ≈ 0.9444, JW ≈ 0.9611.
+
+## 2. Association Strength (`netgen`)
+
+- Referensi: van Eck & Waltman (2009), J. Informetrics 3(4), 363–378.
+- \(s_{ij}=\dfrac{c_{ij}}{c_i c_j}\) dengan c_ij = bobot relasi i–j,
+  c_i = total bobot relasi yang melibatkan i (Σ_j c_ij). Varian umum dengan
+  faktor 2m adalah skala global — tidak mengubah layout/peringkat relatif
+  bila diterapkan seragam; implementasi memakai bentuk di atas dan
+  mendokumentasikannya. nol → 0 (bukan ∞).
+- Fractionalization: bobot edge dibagi penyebut jumlah entitas dokumen sumber
+  per definisi unit (per dokumen dengan k entitas, tiap pasangan menerima
+  1/(k−1) untuk co-occurrence penulis gaya VOSviewer-fractional; untuk
+  counting lain penyebut dinyatakan pada `BuiltNetwork.parameters`).
+
+## 3. Counting
+
+- Full: setiap pasangan tak-berurutan dalam satu dokumen dihitung 1× (undirected).
+- Fractional (co-authorship/co-occurrence): kontribusi per pasangan =
+  1/(k−1) untuk k entitas dokumen (k≥2); bobot node (occurrences) tetap
+  menghitung dokumen. Rasionale: dokumen multi-penulis besar tidak mendominasi.
+
+## 4. VOS Mapping (`algo::layout::vos`)
+
+- Referensi: van Eck & Waltman (2010) Scientometrics 84(2); energi mengikuti
+  konsep VOS: minimalkan \(E=\sum_{i<j} s_{ij}\,d_{ij}^2\) kendala jarak
+  rerata = 1. Implementasi clean-room: gradien analitik
+  \(\partial E/\partial x_i = 2\sum_j s_{ij}(x_i-x_j)\), langkah gradien
+  adaptif (step awal × pengurangan per iterasi, seperti parameter
+  `initial_step_size`/`step_size_reduction` referensi), renormalisasi skala
+  tiap iterasi agar rerata jarak berpasangan = 1, `random_starts` dengan
+  `seed`, pemilihan run energi terendah. Parameter: attraction=1,
+  repulsion=0 dipakai gaya VOS (kendala skala menggantikan repulsion);
+  `edge_weight_increment` menaikkan bobot edge lemah minimum gaya referensi
+  (diimplementasikan: s_ij += increment untuk edge yang ada, sebelum optimasi).
+- Kompleksitas O(iter·(E + V²)) karena rerata jarak; memori O(V+E).
+- Determinisme: inisialisasi dari RNG bersemai; urutan iterasi tetap.
+- Oracle: graf bintang/K5 — energi turun monoton-ish (≥99% iterasi),
+  koordinat berhingga, seed sama → posisi identik. Batasan: gradien penuh,
+  bukan SMACOF minorization; untuk graf raksasa gunakan ForceAtlas2.
+
+## 5. ForceAtlas2 (`algo::layout::force_atlas2`)
+
+- Referensi: Jacomy et al. (2014) PLoS ONE 9(6) — paper CC-BY; implementasi
+  clean-room, tanpa crate AGPL `forceatlas2`.
+- Gaya: repulsion antar node ∝ (size_i+1)(size_j+1)/d² (direct) atau
+  Barnes-Hut theta (approximation quadtree, O(V log V) tipikal tergantung
+  distribusi spasial — bukan jaminan untuk semua distribusi).
+  Attraction ∝ w·d (linear) atau w·log(1+d) (LinLog); gravity ke pusat ∝ d;
+  strong gravity ∝ d² di pusat. Prevent-overlap menambah radius node.
+  Edge-weight influence: exponent pada w. `dissuade_hubs`/
+  `outbound_attraction_distribution`: versi sederhana yang terdokumentasi
+  (hubs = node degree tinggi menerima repulsion tambahan proporsional) —
+  bila opsi non-default tidak diaktifkan, perilakunya identik FA2 dasar.
+- Speed adaptif disederhanakan: kecepatan global menurun mengikuti
+  swinging/traction yang dihitung per node (rasio gaya berubah) dengan
+  faktor damping terdokumentasi; max displacement per iterasi dibatasi.
+- Oracle: seed sama → posisi identik; graf dua klaster terpisah tetap
+  terpisah; tidak ada NaN untuk graf kosong/1 node (hasil awal dikembalikan).
+
+## 6. Fruchterman-Reingold
+
+- Referensi: Fruchterman & Reingold (1991). k = C·sqrt(area/V); gaya tolak
+  k²/d, tarik d²/k; temperatur menurun linear. O(iter·V²). Preset <2000 node
+  adalah rekomendasi, bukan batas matematis.
+
+## 7. Circular & Radial (ego) layout
+
+- Circular: urutan = indeks (atau degree/label dengan tie-break deterministik
+  pada ID); sudut seragam. Radial: ego di pusat, alter 1-hop radius r1,
+  2-hop radius r2; sudut alter diurutkan (cluster/degree lalu ID) dengan
+  spacing anti-tabrakan sederhana. Topologi tidak diubah.
+
+## 8. Louvain (`algo::community::louvain`)
+
+- Referensi: Blondel et al. (2008). Local moving memaksimalkan ΔQ
+  (modularity dengan faktor resolusi γ) atau CPM:
+  Q_CPM = Σ_c [e_c − γ·n_c(n_c−1)/2] (undirected, bobot).
+  Agregasi berulang sampai ΔQ < 1e-7 (tol). Mengembalikan assignment +
+  modularity terhitung ulang dari definisi standar.
+- Kompleksitas praktis mendekati O(E) per level. Deterministik: urutan node
+  tetap menurut indeks internal; pergeseran seri (bukan paralel) pada fase
+  moving untuk determinisme penuh.
+- Oracle: dua klaster padat terhubung lemah → modularity ≥ 0.4 dan dua
+  assignment berbeda; Karate Club Q ∈ [0.35, 0.45].
+
+## 9. Leiden (disederhanakan, dinyatakan jujur)
+
+- Referensi: Traag, Waltman & van Eck (2019). Implementasi kami:
+  (1) local moving (sama mesinnya dengan Louvain fase-1, objektif modularity
+  atau CPM), (2) **refinement**: setiap cluster dipecah menjadi komponen
+  terhubungnya (subgraf terinduksi); node di subgraf bagian dipindah bila
+  menaikkan objektif, (3) agregasi. Berbeda dari leidenalg penuh: tidak ada
+  split-merge move probabilistik & fase refinement tidak memakai subset move
+  acak. Hasil merge small-cluster (`merge_small_clusters`) adalah
+  post-processing terpisah dan tidak diberi label hasil Leiden murni.
+- Oracle: tidak ada cluster yang terputus (sifat yang dijaminkan fase
+  refinement); determinisme seed sama.
+
+## 10. Modularity Q
+
+\[ Q=\frac{1}{2m}\sum_{ij}\left[A_{ij}-\gamma\frac{k_i k_j}{2m}\right]\delta(c_i,c_j) \]
+undirected; directed memakai bentuk k^{out}k^{in}/m. m = total bobot edge/2 undirected.
+
+## 11. Degree & Strength
+
+Undirected: degree menghitung loop 2× (konvensi standar). Directed:
+in/out/total terpisah. Strength = jumlah bobot; bobot negatif ditolak untuk
+metrik yang mengasumsikan non-negatif (pesan jelas), kecuali sign dipertahankan
+pada graf untuk analisis signed terpisah.
+
+## 12. Betweenness (Brandes, exact)
+
+- Referensi: Brandes (2001). Unweighted: BFS dari tiap sumber, akumulasi
+  dependensi. Weighted: Dijkstra (jarak = cost eksplisit; strength tidak
+  pernah diam-diam menjadi distance). Normalisasi undirected membagi 2;
+  versi ternormalisasi dibagi (n−1)(n−2)/2 (undirected) bila diminta —
+  API mengembalikan nilai mentah pasangan dan menyediakan normalisasi
+  eksplisit. Kompleksitas O(VE) unweighted, O(V(E log V)) weighted.
+- Approximate: sampling k sumber dengan RNG bersemai (seed dicatat), hasil
+  berlabel approximate. Default exact bila V ≤ 3000 (terkalibrasi, dapat
+  dioverride) — keputusan mempertimbangkan E juga di facade.
+
+## 13. Closeness (Wasserman-Faust)
+
+Untuk graf terdiskoneksi: \(C_{WF}(v)=\frac{|R|-1}{n-1}\cdot\frac{|R|-1}{\sum_{u\in R}d(v,u)}\),
+R = himpunan terjangkau. Directed memakai jarak keluar. Graf terhubung mereduksi ke closeness klasik.
+
+## 14. Harmonic centrality
+
+\(H(v)=\sum_{u\ne v} 1/d(v,u)\), tak-terjangkau berkontribusi 0 (definisi,
+bukan substitusi ∞ arbitrer). Versi ternormalisasi membagi (n−1).
+
+## 15. PageRank
+
+Iterasi: \(pr = (1-d)/n + d(\sum_{u→v} pr_u/outdeg_w(u) + dangling/n)\), d=0.85
+default, tol 1e-6 (maks iterasi param). Bobot membagi menurut out-strength.
+Jumlah ≈ 1.0. Oracle: graf bintang — pusat tertinggi; graf 2 node simetris — 0.5/0.5.
+
+## 16. Eigenvector centrality
+
+Power iteration pada A (undirected) / A^T (directed: otoritas masuk,
+terdokumentasi). Non-negatif disyaratkan. Kegagalan konver/atol dalam
+iterasi maksimum → status `FailedToConverge`, bukan angka dipaksa.
+Graf terputus: iterasi dari vektor initial bersemai seragam menyatakan
+keterbatasan apa adanya.
+
+## 17. K-core (Batagelj–Zaveršnik)
+
+Pengupasan berulang node degree < k. Core number per node; k-core subgraph =
+node dengan core ≥ k. O(V+E) dengan bucket degree.
+
+## 18. Burt structural holes
+
+- Constraint (Burt 1992): \(c_i=\sum_j (p_{ij}+\sum_q p_{iq}p_{qj})^2\),
+  p_ij = proporsi investasi i ke j (bobot ternormalisasi out-strength).
+- Effective size: \(n_i - \frac{2t}{\bar{}} \)… bentuk implementasi:
+  size − (2·t_hubungan_antar_alter / (size))... — definisi operasional yang
+  dipakai ditulis pada kode & test: untuk unweighted undirected,
+  effective_size = Σ_j (1 − Σ_q p_iq·m_jq) dengan m_jq = 1 bila alter j
+  terhubung q (Burt). Efficiency = effective_size / size. Directed memakai
+  alter keluar. Batasan: interpretasi broker bergantung asumsi relasi.
+
+## 19. Transitivity & local clustering
+
+Undirected: global = 3·triangles / triples terhubung. Lokal per node:
+2·e(N(v))/(deg(deg−1)); deg<2 → 0 (atau Undefined sesuai API grafik
+directed: konversi ke undirected dinyatakan). Weighted clustering tidak
+dicampur: versi weighted memakai metode Barrat bila diminta (terdokumentasi
+pada fungsi). Transitivity ≠ rata-rata clustering lokal.
+
+## 20. Reciprocity & assortativity
+
+- Reciprocity directed: proporsi edge yang pasangannya ada (definisi bobot
+  tak berbobot; loop tidak dihitung).
+- Degree assortativity (Newman 2002): korelasi Pearson degree di ujung edge.
+  Undirected dengan rumus excess-degree; directed memakai korelasi
+  out-degree sumber vs in-degree target (dinyatakan eksplisit).
+
+## 21. Diameter & average path length
+
+Exact: BFS semua sumber (tereduksi per komponen untuk diameter komponen
+terbesar bila diminta). Sampling: BFS dari k sumber bersemai; hasil
+berlabel approximate + seed + jumlah sumber disimpan. Graf tak terhubung:
+diameter = tak terdefinisi global → kembalikan diameter komponen terbesar
+dengan catatan, bukan ∞.
+
+## 22. Components, ego, shortest path
+
+- WCC: union-find/BFS pada proyeksi undirected. SCC: Kosaraju iteratif
+  (tanpa rekursi dalam).
+- Ego: node + alter dalam radius 1/2, edges alter–alter opsional, ID asli.
+- Shortest path: BFS (unweighted) / Dijkstra (cost ≥ 0); jalur tunggal
+  deterministik (tie-break predecessor indeks terkecil). Alternatif semua
+  jalur-terpendek tidak diimplementasikan (batasan dinyatakan).
+
+## 23. Term relevance (NLP)
+
+- Skor utama (gaya VOSviewer, van Eck et al. 2010 untuk term mapping):
+  untuk term i, distribusi term lain yang ber-ko-okurensi P_i(j) dibandingkan
+  distribusi global P(j); relevance_i = frekuensi_i × KL(P_i || P) /
+  normalisasi... Bentuk operasional implementasi:
+  \(rel_i = \sum_j P_i(j)\ln\frac{P_i(j)}{P(j)}\) dibobot frekuensi; tie-break
+  alfabetis. Korpus < 20 dokumen → fallback TF-IDF (tf·ln(docfreq terbalik)),
+  kriteria & parameter (fraksi top 0.6) dapat dikonfigurasi. Ini aproksimasi
+  terinspirasi, bukan klaim identik perangkat referensi.
+
+## 24. h/g/m-index
+
+- h: maks h s.t. ≥h paper ≥ h sitasi. g: maks g s.t. Σ_{i≤g} cit_i ≥ g².
+  m: h / tahun_aktif, tahun_aktif = tahun_terakhir − tahun_pertama + 1
+  berdasarkan tahun publikasi entitas; bila tahun tidak diketahui →
+  status Undefined (bukan tebakan).
+
+## 25. Bradford zones
+
+Sumber diurutkan menurun produktivitas (tie: nama). Zona dibuat dengan
+menambah sumber sampai kumulatif artikel mencapai sepertiga total (zona 2)
+dan dua pertiga (zona 3). Toleransi tie dinyatakan; tidak memaksa jumlah
+sumber sama rata.
+
+## 26. Lotka
+
+Distribusi observasi f(n) = jumlah penulis dengan n paper. Eksponen β dari
+regresi log f(n) vs log n (n≥1, f>0). Teoritis: C/n^β, C dinormalisasi agar
+Σ=1 pada rentang teramati. KS distance sebagai diagnostik — tidak mengklaim
+fit hanya dari visual.
+
+## 27. Thematic map (Callon)
+
+Per cluster kata: centrality = Σ bobot edge eksternal ke cluster lain;
+density = Σ bobot edge internal / pasangan mungkin. Cut = median
+centrality & density. Kuadran: Motor (tinggi/tinggi), Basic (tinggi/rendah),
+Niche (rendah/tinggi), Emerging-or-Declining (rendah/rendah). Sensitif pada
+thesaurus/threshold — dinyatakan.
+
+## 28. Kleinberg burst (2-state, disederhanakan & dinyatakan)
+
+- Referensi: Kleinberg (2003). Model: tiap tahun t, x_t kemunculan dari N_t
+  dokumen, baseline rate p0 = Σx/ΣN. State 0 rate p0; state 1 rate
+  p1 = min(0.999, s·p0), s=2 default. Viterbi meminimalkan
+  −Σ log-lik binomial + γ·ln(T)·(transisi ke atas), γ default 1.
+  Interval burst = run state 1 berurutan; strength = peningkatan log-likelihood
+  selama interval vs selalu state 0. Batasan: 2-state (bukan multi-state
+  berjenjang Kleinberg penuh), tanpa smoothing; dinyatakan eksplisit.
+
+## 29. KDE heatmap
+
+Gaussian 2D separable: konvolusi kernel radius 3σ pada grid (default 512;
+1024 untuk export tinggi), boundary di-clamp (tepi berkurang kepadatan —
+dinyatakan), bobot node = size param. Bukan histogram.
+
+## 30. Label placement
+
+Kandidat diurutkan prioritas (param: citations/TLS/betweenness/pagerank/
+weight/custom) lalu ID. Spatial hash grid sel = ukuran label maks;
+langkah bbox collision; label yang tak muat disembunyikan dan dilaporkan.
+Tidak mengklaim nol overlap untuk label yang disembunyikan.
+
+## 31. Benchmark (metodologi)
+
+Dataset sintetis berlabel parameter (V 1k/10k/50k, E bervariasi, komponen
+terputus) diuji sebagai test yang diabaikan default (`--ignored`) yang
+dicatat developer di CI bila perlu; angka target master §26 adalah target
+engineering, bukan jaminan universal, dan tidak diklaim tanpa run aktual.
+Fungsi `estimate_memory` memakai checked arithmetic.

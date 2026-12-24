@@ -1,0 +1,63 @@
+# Security — Threat Model, Trust Boundaries, Mitigations
+
+## Aset
+
+- Data penelitian pengguna (record bibliografis, proyek, mapping anonimitas).
+- Integritas hasil ilmiah (overwrite senyap = kerusakan aset).
+- Kredensial pengguna (API key OpenAlex opsional).
+- Ketersediaan aplikasi (DoS dari file/URL berbahaya).
+
+## Batas kepercayaan
+
+1. **Semua file impor tidak tepercaya** — CSV/TSV/RIS/BibTeX/XML/JSON/GML/
+   Pajek/thesaurus/stopwords, apa pun ekstensinya. Isi diperiksa, ukuran dibatasi.
+2. **Jaringan hanya ke OpenAlex** — host allowlist tetap
+   `https://api.openalex.org`. Tidak ada fetch URL dari metadata impor.
+3. **Database lokal** — file SQLite di disk pengguna; pembuka hanya path dari UI.
+4. **FFI boundary** — input Kotlin/String/JSON dari Android diperlakukan sama
+   tidak tepercayanya; panic boundary di `bibsna-ffi`.
+
+## Aktor & abuse case → mitigasi → test
+
+| Ancaman | Mitigasi | Test |
+|---|---|---|
+| XXE / XML bomb (GEXF, GraphML, PubMed XML) | Parser XML tertulis sendiri: tanpa resolusi entitas eksternal, entitas hanya 5 bawaan + numerik, tolak DOCTYPE, batas kedalaman/elemen/panjang teks dari `ResourceLimits` | `bibsna-ingest` security tests |
+| SSRF | Base URL tetap allowlist; skema HTTPS wajib; redirect ke host lain ditolak (ureq agent tanpa follow lintas-host — konfigurasi `max_redirects` dengan validasi host tujuan di wrapper); tolak kredensial pada URL; batas ukuran & waktu respons | unit test validasi URL + loopback ditolak |
+| CSV formula injection saat export | Sel `= + - @` (setelah spasi/tab pemicu Excel) di-escape prefix `'`; kebijakan pada `bibsna-render::csv_escape_cell` | render tests |
+| Path traversal / penulisan sewenang | API tulis file mengambil path dari pemanggil UI; core tidak menerima path dari isi file impor; nama file export tidak diturunkan dari label node tanpa sanitasi pemanggil | code review + test nama |
+| Secret leakage | API key hanya di header `Authorization: Bearer`; tidak di URL/cache/log/project export; pesan error menyensor; cache query menyimpan query kanonik tanpa key | grep CI secret scan; unit test cache key |
+| Decompression / alokasi tak terbatas | Batas eksplisit setiap parser (file/record/field/node/edge/pagination/dimensi export), `checked_mul` pada estimasi memori facade | limits tests |
+| Anonymization leakage | `Anonymizer` mengganti semua label; exporter menerima graph yang sudah dianonimkan; test memindaian seluruh output (label, description, atribut, url) untuk label asli | stats/render tests |
+| Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke: parser diberi input cacat acak deterministik tanpa panic | ingest tests |
+| Supply chain | `cargo-deny` menolak GPL/AGPL & crate terlarang (forceatlas2/openssl-sys/iced/gpui/egui/slint); `cargo-audit` di CI; versi eksplisit + `--locked` | CI gates |
+
+## RUSTSEC-2026-0459 (terverifikasi 2026-12-24)
+
+Advisory resmi: `libsqlite3-sys` via C SQLite CVE-2026-119375 — SQLite
+< 3.54.0 dapat mengembalikan memori page-cache tak terinisialisasi saat
+membuka DB bersama sibling `-wal` dengan page size berbeda. Patched:
+libsqlite3-sys ≥ 0.39.0 (SQLite 3.54.0) / 0.39.1 (3.54.1, bersama rusqlite
+0.41). Proyek mematok **rusqlite 0.43.0** (libsqlite3-sys 0.40.x, SQLite
+bundled ≥ 3.54.1) dan test `bibsna-db` menegaskan versi runtime ≥ 3.54.1;
+CI `cargo audit` menjadi gate. Sumber: RustSec advisory database.
+
+## TLS
+
+ureq dengan feature `rustls` (ring, webpki-roots) — TLS berbasis Rust,
+tanpa `openssl-sys` (Native TLS tidak diaktifkan). Root: webpki-roots.
+
+## Privasi (privacy by default)
+
+Nol telemetry, nol upload otomatis, nol remote logging, nol API key
+hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
+(query/fetch). Cache lokal dapat dihapus pengguna via API DB
+(`delete_project`, cache query terpisah dari secret).
+
+## Risiko residual (dinyatakan jujur)
+
+- Parser subset (GML/EndNote XML/dsb.) dapat menolak konstruksi sah tertentu
+  dengan diagnostics — aman, tetapi cakupan bukan 100% spesifikasi ekor panjang.
+- Rasterizer/PDF mandiri memakai font standar — tipografi terbatas.
+- Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
+  dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
+- Fuzzing hanya smoke deterministik di CI; fuzzing berkelanjutan di luar cakupan v1.

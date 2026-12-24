@@ -1,0 +1,13 @@
+[package]
+name = "bibsna-render"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "Label placement, KDE heatmap, SVG/PDF/PNG export, graph format exporters"
+
+[dependencies]
+bibsna-model = { path = "../bibsna-model", version = "1.0.0" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2"
