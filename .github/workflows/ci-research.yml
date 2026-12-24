@@ -60,6 +60,14 @@ jobs:
       - name: Run clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: TEMP clippy diagnostics (remove before tag)
+        if: always()
+        run: |
+          set +e
+          cargo clippy --workspace --all-targets -- -D warnings > "$RUNNER_TEMP/c.txt" 2>&1
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/c.txt" | grep -E "^error|-->" | head -40 | cut -c1-220 | sed 's/%/%25/g' | tr '\n' '|' | sed 's/|/%0A/g' > "$RUNNER_TEMP/e.txt"
+          echo "::warning::CLIPPY_ERRS $(cat "$RUNNER_TEMP/e.txt")"
+
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
 
