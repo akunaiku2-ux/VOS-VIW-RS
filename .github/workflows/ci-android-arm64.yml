@@ -121,12 +121,18 @@ jobs:
             fi
           fi
 
-      - name: Surface Gradle failure tail (diagnostic)
+      - name: Surface Gradle root cause (diagnostic)
         if: always()
         run: |
           if [ -f app-android/gradle.log ]; then
-            tail -n 70 app-android/gradle.log | grep -v '^[[:space:]]*$' | while IFS= read -r l; do
-              echo "::error title=gradle-tail::${l//%/%25}"
+            {
+              grep -n -A6 "What went wrong" app-android/gradle.log | head -30
+              echo "--- last Caused by chain:"
+              grep -n "Caused by" app-android/gradle.log | tail -6
+              echo "--- Where / Build file:"
+              grep -n -A3 "Where:" app-android/gradle.log | head -12
+            } | while IFS= read -r l; do
+              echo "::error title=gradle-root::${l//%/%25}"
             done
           fi
 
