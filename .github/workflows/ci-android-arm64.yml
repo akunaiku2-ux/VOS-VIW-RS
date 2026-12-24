@@ -118,6 +118,7 @@ jobs:
           gradle-version: "9.6.0"
 
       - name: Build release APK (arm64-v8a only)
+        shell: bash -o pipefail {0}
         run: gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle.log
         working-directory: app-android
 
