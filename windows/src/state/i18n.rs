@@ -295,6 +295,7 @@ pub const EN: &[(&str, &str)] = &[
         "inspector.no_selection",
         "Click a node on the Canvas to see its details.",
     ),
+    ("exp.graph", "Graph"),
 ];
 
 /// Tabel ID: (kunci, teks).
@@ -580,6 +581,7 @@ pub const ID: &[(&str, &str)] = &[
         "inspector.no_selection",
         "Klik node di Canvas untuk melihat detailnya.",
     ),
+    ("exp.graph", "Graf"),
 ];
 
 /// Cari teks untuk kunci pada bahasa; kunci tak dikenal → kunci itu

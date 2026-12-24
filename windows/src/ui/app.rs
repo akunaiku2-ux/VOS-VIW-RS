@@ -76,6 +76,7 @@ pub struct App {
     table_sort: SortState,
     export_format: usize,
     export_dpi: usize,
+    graph_format: usize,
     inspector_layout: usize,
     inspector_seed: u64,
     inspector_resolution: f64,
@@ -123,6 +124,7 @@ impl App {
             table_sort: SortState::default(),
             export_format: 0,
             export_dpi: 1,
+            graph_format: 0,
             inspector_layout: 0,
             inspector_seed: 42,
             inspector_resolution: 1.0,
@@ -408,6 +410,38 @@ impl App {
                     &pal,
                     &mut self.selected,
                 );
+            }
+        }
+        ui.add_space(16.0);
+        ui.label(egui::RichText::new(t(lang, "exp.graph")).strong());
+        for (i, format) in bridge::GRAPH_FORMATS.iter().enumerate() {
+            ui.radio_value(&mut self.graph_format, i, bridge::graph_format_label(*format));
+        }
+        ui.add_space(8.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "exp.save")))
+            .clicked()
+        {
+            let format = bridge::GRAPH_FORMATS[self.graph_format];
+            let ext = format.extension();
+            let picked = rfd::FileDialog::new()
+                .add_filter(bridge::graph_format_label(format), &[ext])
+                .set_file_name(format!("graph.{ext}"))
+                .save_file();
+            if let Some(path) = picked {
+                if let Some(graph) = self.graph.clone() {
+                    let label = path.display().to_string();
+                    self.start_job(label, move |_| {
+                        match bridge::export_graph_bytes(&graph, format) {
+                            Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
+                                Ok(()) => JobOutput::Exported(path.display().to_string()),
+                                Err(e) => JobOutput::Failed(e),
+                            },
+                            Err(e) => JobOutput::Failed(e),
+                        }
+                    });
+                }
             }
         }
     }

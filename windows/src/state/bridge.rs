@@ -12,6 +12,7 @@ use bibsna_core::engine::{
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
+use bibsna_render::GraphExportFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
 use std::fs::File;
@@ -232,4 +233,34 @@ pub fn reanalyze(
         .analyze_graph(graph, options, token, &None)
         .map_err(|e| e.to_string())?;
     Ok((graph.clone(), analysis))
+}
+
+/// Format ekspor graf (urutan = indeks radio).
+pub const GRAPH_FORMATS: [GraphExportFormat; 6] = [
+    GraphExportFormat::Gexf,
+    GraphExportFormat::Graphml,
+    GraphExportFormat::Gml,
+    GraphExportFormat::Pajek,
+    GraphExportFormat::EdgeCsv,
+    GraphExportFormat::VosJson,
+];
+
+/// Label tampilan format graf (nama format, bukan terjemahan).
+pub fn graph_format_label(format: GraphExportFormat) -> &'static str {
+    match format {
+        GraphExportFormat::Gexf => "GEXF",
+        GraphExportFormat::Graphml => "GraphML",
+        GraphExportFormat::Gml => "GML",
+        GraphExportFormat::Pajek => "Pajek (.net)",
+        GraphExportFormat::EdgeCsv => "Edge CSV",
+        GraphExportFormat::VosJson => "VOS JSON",
+    }
+}
+
+/// Ekspor graf lewat facade sebagai byte UTF-8.
+pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Vec<u8>, String> {
+    BibSnaEngine::new()
+        .export_graph(graph, format)
+        .map(String::into_bytes)
+        .map_err(|e| e.to_string())
 }
