@@ -56,7 +56,11 @@ pub fn escape_xml(text: &str) -> String {
 
 /// Accepts `#rrggbb` or the literal `none`.
 pub fn validate_paint(paint: &str) -> Result<(), SvgError> {
-    if paint == "none" { Ok(()) } else { validate_colour(paint) }
+    if paint == "none" {
+        Ok(())
+    } else {
+        validate_colour(paint)
+    }
 }
 
 /// Accepts only `#rrggbb` hexadecimal colours.
@@ -170,7 +174,10 @@ impl SvgDoc {
         validate_paint(fill)?;
         validate_paint(stroke)?;
         let allowed = |c: char| {
-            matches!(c, 'M' | 'L' | 'C' | 'Q' | 'Z' | '0'..='9' | ' ' | '.' | '-' | ',')
+            matches!(
+                c,
+                'M' | 'L' | 'C' | 'Q' | 'Z' | '0'..='9' | ' ' | '.' | '-' | ','
+            )
         };
         if d.is_empty() || !d.chars().all(allowed) {
             return Err(SvgError::InvalidPath);

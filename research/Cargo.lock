@@ -1233,6 +1233,8 @@ name = "res-viz-adv"
 version = "1.0.0"
 dependencies = [
  "res-model",
+ "res-svg",
+ "thiserror",
 ]
 
 [[package]]

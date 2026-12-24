@@ -24,7 +24,10 @@ pub const OKABE_ITO: [&str; 8] = [
 
 /// Palette colour for index `i` (wraps around).
 pub fn palette(i: usize) -> &'static str {
-    OKABE_ITO.get(i % OKABE_ITO.len()).copied().unwrap_or("#000000")
+    OKABE_ITO
+        .get(i % OKABE_ITO.len())
+        .copied()
+        .unwrap_or("#000000")
 }
 
 /// Errors for visualisation data preparation and rendering.

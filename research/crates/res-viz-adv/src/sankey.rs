@@ -44,7 +44,9 @@ pub struct Sankey {
 /// Build the three-column flow. `top_n` must be between 1 and 50 (default 15).
 pub fn build(records: &[[String; 3]], top_n: usize) -> VizResult<Sankey> {
     if !(1..=50).contains(&top_n) {
-        return Err(VizError::InvalidInput("top_n must be between 1 and 50".into()));
+        return Err(VizError::InvalidInput(
+            "top_n must be between 1 and 50".into(),
+        ));
     }
     let clean: Vec<[&str; 3]> = records
         .iter()
@@ -105,7 +107,9 @@ pub fn build(records: &[[String; 3]], top_n: usize) -> VizResult<Sankey> {
         let mut pairs: BTreeMap<(String, String), u64> = BTreeMap::new();
         for r in &kept {
             if let (Some(a), Some(b)) = (r.get(c), r.get(c + 1)) {
-                *pairs.entry(((*a).to_string(), (*b).to_string())).or_insert(0) += 1;
+                *pairs
+                    .entry(((*a).to_string(), (*b).to_string()))
+                    .or_insert(0) += 1;
             }
         }
         for ((a, b), value) in pairs {
@@ -172,8 +176,18 @@ pub fn to_svg(sankey: &Sankey, title: &str) -> VizResult<String> {
         if link.source >= y_top.len() || link.target >= y_top.len() {
             continue;
         }
-        let src_col = sankey.nodes.get(link.source).map(|n| n.column).unwrap_or(0).min(2);
-        let tgt_col = sankey.nodes.get(link.target).map(|n| n.column).unwrap_or(1).min(2);
+        let src_col = sankey
+            .nodes
+            .get(link.source)
+            .map(|n| n.column)
+            .unwrap_or(0)
+            .min(2);
+        let tgt_col = sankey
+            .nodes
+            .get(link.target)
+            .map(|n| n.column)
+            .unwrap_or(1)
+            .min(2);
         let band = link.value as f64 * scale;
         let x1 = COL_X[src_col] + NODE_W;
         let x2 = COL_X[tgt_col];
@@ -194,7 +208,11 @@ pub fn to_svg(sankey: &Sankey, title: &str) -> VizResult<String> {
         let col = n.column.min(2);
         let y = y_top[i];
         doc.rect(COL_X[col], y, NODE_W, h[i].max(1.0), palette(col))?;
-        doc.text(COL_X[col] + NODE_W + 6.0, y + 12.0, &format!("{} ({})", n.label, n.weight))?;
+        doc.text(
+            COL_X[col] + NODE_W + 6.0,
+            y + 12.0,
+            &format!("{} ({})", n.label, n.weight),
+        )?;
     }
     Ok(doc.finish())
 }
@@ -217,7 +235,12 @@ mod tests {
         ];
         let s = build(&rows, 2)?;
         assert_eq!(s.dropped_records, 1);
-        let first: u64 = s.links.iter().filter(|l| s.nodes[l.source].column == 0).map(|l| l.value).sum();
+        let first: u64 = s
+            .links
+            .iter()
+            .filter(|l| s.nodes[l.source].column == 0)
+            .map(|l| l.value)
+            .sum();
         assert_eq!(first, 3);
         Ok(())
     }

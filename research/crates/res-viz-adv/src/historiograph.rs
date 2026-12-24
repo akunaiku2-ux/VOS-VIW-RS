@@ -54,7 +54,9 @@ pub struct Historiograph {
 /// Build the historiograph. `top_n` must be between 1 and 100 (default 20–30).
 pub fn build(works: &[Work], citations: &[Citation], top_n: usize) -> VizResult<Historiograph> {
     if !(1..=100).contains(&top_n) {
-        return Err(VizError::InvalidInput("top_n must be between 1 and 100".into()));
+        return Err(VizError::InvalidInput(
+            "top_n must be between 1 and 100".into(),
+        ));
     }
     let mut ids = BTreeSet::new();
     for w in works {
@@ -62,10 +64,16 @@ pub fn build(works: &[Work], citations: &[Citation], top_n: usize) -> VizResult<
             return Err(VizError::InvalidInput("work id is empty".into()));
         }
         if !(1000..=3000).contains(&w.year) {
-            return Err(VizError::InvalidInput(format!("year out of range for {}", w.id)));
+            return Err(VizError::InvalidInput(format!(
+                "year out of range for {}",
+                w.id
+            )));
         }
         if !ids.insert(w.id.as_str()) {
-            return Err(VizError::InvalidInput(format!("duplicate work id {}", w.id)));
+            return Err(VizError::InvalidInput(format!(
+                "duplicate work id {}",
+                w.id
+            )));
         }
     }
     let mut lcs: BTreeMap<&str, u64> = BTreeMap::new();
@@ -129,7 +137,9 @@ pub fn to_svg(graph: &Historiograph, title: &str) -> VizResult<String> {
     doc.rect(0.0, 0.0, W, H, "#ffffff")?;
     doc.text(20.0, 40.0, title)?;
     for (citing, cited) in &graph.links {
-        if let (Some(&(x1, y1)), Some(&(x2, y2))) = (pos.get(citing.as_str()), pos.get(cited.as_str())) {
+        if let (Some(&(x1, y1)), Some(&(x2, y2))) =
+            (pos.get(citing.as_str()), pos.get(cited.as_str()))
+        {
             doc.line(x1, y1, x2, y2, "#999999")?;
         }
     }
@@ -137,7 +147,11 @@ pub fn to_svg(graph: &Historiograph, title: &str) -> VizResult<String> {
         if let Some(&(x, y)) = pos.get(n.id.as_str()) {
             let r = 4.0 + (n.lcs as f64).sqrt() * 2.0;
             doc.circle(x, y, r.min(20.0), "#0072B2")?;
-            doc.text(x + 8.0, y + 4.0, &format!("{} · GCS {} · LCS {}", n.id, n.gcs, n.lcs))?;
+            doc.text(
+                x + 8.0,
+                y + 4.0,
+                &format!("{} · GCS {} · LCS {}", n.id, n.gcs, n.lcs),
+            )?;
         }
     }
     Ok(doc.finish())

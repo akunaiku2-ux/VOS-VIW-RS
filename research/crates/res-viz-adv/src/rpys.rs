@@ -50,7 +50,9 @@ pub fn analyze(cited_years: &[i32], n_peaks: usize) -> VizResult<Rpys> {
         return Err(VizError::InvalidInput("no cited years".into()));
     }
     if cited_years.iter().any(|y| !(1000..=3000).contains(y)) {
-        return Err(VizError::InvalidInput("cited year outside 1000..=3000".into()));
+        return Err(VizError::InvalidInput(
+            "cited year outside 1000..=3000".into(),
+        ));
     }
     let first = cited_years.iter().copied().min().unwrap_or(0);
     let last = cited_years.iter().copied().max().unwrap_or(0);
@@ -78,8 +80,16 @@ pub fn analyze(cited_years: &[i32], n_peaks: usize) -> VizResult<Rpys> {
             deviation,
         });
     }
-    let mut ranked: Vec<Point> = points.iter().copied().filter(|p| p.deviation > 0.0).collect();
-    ranked.sort_by(|a, b| b.deviation.total_cmp(&a.deviation).then(a.year.cmp(&b.year)));
+    let mut ranked: Vec<Point> = points
+        .iter()
+        .copied()
+        .filter(|p| p.deviation > 0.0)
+        .collect();
+    ranked.sort_by(|a, b| {
+        b.deviation
+            .total_cmp(&a.deviation)
+            .then(a.year.cmp(&b.year))
+    });
     ranked.truncate(n_peaks);
     Ok(Rpys {
         points,

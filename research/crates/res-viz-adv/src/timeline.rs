@@ -37,10 +37,16 @@ fn validate(nodes: &[Node]) -> VizResult<(i32, i32)> {
     let mut ids = BTreeSet::new();
     for n in nodes {
         if !ids.insert(n.id.as_str()) {
-            return Err(VizError::InvalidInput(format!("duplicate node id {}", n.id)));
+            return Err(VizError::InvalidInput(format!(
+                "duplicate node id {}",
+                n.id
+            )));
         }
         if !(1000..=3000).contains(&n.year) {
-            return Err(VizError::InvalidInput(format!("year out of range for {}", n.id)));
+            return Err(VizError::InvalidInput(format!(
+                "year out of range for {}",
+                n.id
+            )));
         }
     }
     let first = nodes.iter().map(|n| n.year).min().unwrap_or(0);
@@ -60,7 +66,8 @@ pub fn horizontal_svg(nodes: &[Node], links: &[Link], title: &str) -> VizResult<
     const ROW: f64 = 60.0;
     const Y0: f64 = 100.0;
     let clusters: BTreeSet<usize> = nodes.iter().map(|n| n.cluster).collect();
-    let row_of: BTreeMap<usize, usize> = clusters.iter().enumerate().map(|(i, c)| (*c, i)).collect();
+    let row_of: BTreeMap<usize, usize> =
+        clusters.iter().enumerate().map(|(i, c)| (*c, i)).collect();
     let height = Y0 + ROW * clusters.len() as f64 + 60.0;
     let span = f64::from((last - first).max(1));
     let x_of = |year: i32| X0 + f64::from(year - first) / span * (X1 - X0);
@@ -79,7 +86,9 @@ pub fn horizontal_svg(nodes: &[Node], links: &[Link], title: &str) -> VizResult<
         doc.line(X0, y, X1, y, "#dddddd")?;
     }
     for link in links {
-        if let (Some(&(x1, y1)), Some(&(x2, y2))) = (pos.get(link.a.as_str()), pos.get(link.b.as_str())) {
+        if let (Some(&(x1, y1)), Some(&(x2, y2))) =
+            (pos.get(link.a.as_str()), pos.get(link.b.as_str()))
+        {
             let xm = (x1 + x2) / 2.0;
             let bow = (y1 - y2).abs() / 2.0 + 20.0;
             let ym = (y1 + y2) / 2.0 - bow;
@@ -152,7 +161,10 @@ mod tests {
     fn timezone_orders_by_cluster_within_year() -> VizResult<()> {
         let nodes = vec![n("b", 1, 2000), n("a", 0, 2000), n("c", 0, 2001)];
         let cols = timezone_columns(&nodes)?;
-        assert_eq!(cols.get(&2000).cloned(), Some(vec!["a".to_string(), "b".to_string()]));
+        assert_eq!(
+            cols.get(&2000).cloned(),
+            Some(vec!["a".to_string(), "b".to_string()])
+        );
         Ok(())
     }
 
