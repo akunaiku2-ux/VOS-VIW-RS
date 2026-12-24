@@ -88,8 +88,9 @@ CI hijau yang dapat ditautkan.
 - Export JSON netral aditif `papers.json` dan `network_snapshot.json` telah
   diimplementasikan dengan dokumentasi ADR-0020 serta test unit/FFI untuk
   preservasi envelope legacy, mapping, parameter/seed, dan validasi error.
-  Kontrak branch saat ini `1.2.0`; verifikasi GitHub Actions dan konsumsi
-  adapter oleh AGENT-RESEARCH belum diklaim sampai run/integrasi aktual selesai.
+  Kontrak branch saat ini `1.2.0`; run pull-request GitHub Actions pada head
+  formatting `98aeaa5` telah `SUCCESS` (ID run di ADR-0020 dan PR). Konsumsi
+  adapter oleh AGENT-RESEARCH tetap belum diklaim sampai integrasi aktual selesai.
 - Lisensi/atribusi fixture Karate dan kandidat real-graph telah diaudit tanpa
   menyetujui atau mengganti dataset. Tidak ada kandidat yang telah melewati
   full clearance review; detail dan sumber ada di

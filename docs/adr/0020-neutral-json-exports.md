@@ -82,6 +82,8 @@ Unit test core mencakup alias paper, urutan record, round trip snapshot dengan
 dan tanpa `NetworkBuildConfig`, panjang array, posisi non-finite, urutan layout,
 map cluster, seed, resolution, dan layout tidak dikenal. Test FFI mencakup
 preservasi envelope legacy, export paper netral, snapshot file-ready, dan error
-`InvalidInput` untuk panjang array serta metadata invalid. Bukti fmt/clippy/test,
-Android/Windows FFI check, dan run GitHub Actions aktual dicatat pada PR dan
-`CHANGELOG.md`; belum ada klaim CI sebelum run selesai.
+`InvalidInput` untuk panjang array serta metadata invalid. Run pull-request pada
+head formatting `98aeaa5` telah `SUCCESS`: `ci-rust` `51642345721`,
+`ci-ffi-check` `51642345839`, `ci-windows` `51642345691`, dan
+`ci-android-arm64` `51642345712`. Bukti dan head final dicatat juga pada komentar
+PR/issue #9. Konsumsi adapter oleh AGENT-RESEARCH tetap belum diklaim.
