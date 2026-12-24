@@ -74,10 +74,13 @@ jobs:
           cp /tmp/clippy.txt ci-diagnostics/clippy-latest.txt || echo "no clippy output" > ci-diagnostics/clippy-latest.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -B ci-diag-tmp
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          git fetch -q origin "$BRANCH"
+          git checkout -q -B ci-diag-tmp FETCH_HEAD
+          cp /tmp/clippy.txt ci-diagnostics/clippy-latest.txt || echo "no clippy output" > ci-diagnostics/clippy-latest.txt
           git add -f ci-diagnostics
           git commit -q -m "[RESEARCH] ci: clippy diagnostics (github-actions[bot], temporary)"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          git push origin "HEAD:refs/heads/${BRANCH}"
           echo "published"
 
       - name: Run workspace unit & mathematical correctness tests
