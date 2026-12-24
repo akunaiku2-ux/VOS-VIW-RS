@@ -4,6 +4,8 @@
 //! and every colour and coordinate is validated, so untrusted labels cannot
 //! inject markup or non-finite geometry.
 
+pub mod render;
+
 use std::fmt::Write as _;
 use thiserror::Error;
 
@@ -19,6 +21,18 @@ pub enum SvgError {
     /// A coordinate or length is NaN or infinite.
     #[error("coordinate must be finite")]
     NonFinite,
+    /// The SVG text could not be parsed or rendered.
+    #[error("render failed: {0}")]
+    Render(String),
+    /// Raster resolution outside the supported 72..=600 DPI range.
+    #[error("unsupported resolution {0} DPI (expected 72..=600)")]
+    InvalidDpi(u32),
+    /// The requested raster would exceed the pixel budget.
+    #[error("raster is too large for the pixel budget")]
+    TooLarge,
+    /// The caller cancelled the job (RES-HC-10).
+    #[error("operation cancelled")]
+    Cancelled,
 }
 
 /// Escape the five XML special characters.

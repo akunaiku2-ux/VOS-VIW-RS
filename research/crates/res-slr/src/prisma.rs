@@ -1,8 +1,9 @@
 //! T2-06: PRISMA 2020 flow counts with RES-HC-09 balance invariants and an SVG layout.
-//! PDF/PNG export is intentionally not here yet (needs `svg2pdf` / `resvg`).
+//! PDF/PNG export lives in `export_pdf` / `export_png` (via `res-svg`).
 
 use crate::screening::{Decision, Stage};
 use crate::{SlrError, SlrResult};
+use res_model::CancellationToken;
 use res_svg::SvgDoc;
 use rusqlite::{Connection, params};
 
@@ -191,6 +192,29 @@ impl PrismaFlow {
         }
         Ok(())
     }
+}
+
+/// Render the flow as a vector PDF (T2-06). Re-checks RES-HC-09 before rendering.
+pub fn export_pdf(
+    flow: &PrismaFlow,
+    token: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> SlrResult<Vec<u8>> {
+    flow.check_balance()?;
+    let svg = render_svg(flow)?;
+    Ok(res_svg::render::svg_to_pdf(&svg, token, progress)?)
+}
+
+/// Render the flow as a white-background PNG at `dpi` (72..=600). Re-checks RES-HC-09.
+pub fn export_png(
+    flow: &PrismaFlow,
+    dpi: u32,
+    token: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> SlrResult<Vec<u8>> {
+    flow.check_balance()?;
+    let svg = render_svg(flow)?;
+    Ok(res_svg::render::svg_to_png(&svg, dpi, token, progress)?)
 }
 
 /// Count decisions for one reviewer, stage and status (from `screening_decisions`).
@@ -395,6 +419,22 @@ mod tests {
         assert!(svg.starts_with("<svg"));
         assert!(svg.contains("Studies included (n = 15)"));
         assert!(svg.contains("viewBox=\"0 0 1200 980\"") || svg.contains("1200"));
+        Ok(())
+    }
+
+    #[test]
+    fn exports_pdf_and_png_from_balanced_and_draft_flows() -> SlrResult<()> {
+        let token = CancellationToken::new();
+        let flow = PrismaFlow::compute(&sample())?;
+        let pdf = export_pdf(&flow, &token, &mut |_| {})?;
+        assert!(pdf.starts_with(b"%PDF-"));
+        let png = export_png(&flow, 150, &token, &mut |_| {})?;
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        let mut draft_input = sample();
+        draft_input.pending_ta = 5;
+        let draft = PrismaFlow::compute(&draft_input)?;
+        assert!(export_pdf(&draft, &token, &mut |_| {})?.starts_with(b"%PDF-"));
         Ok(())
     }
 

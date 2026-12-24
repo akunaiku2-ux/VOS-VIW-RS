@@ -1,9 +1,8 @@
 //! `res-slr` — Tier 2 systematic literature review (T2-01 .. T2-10).
 //!
 //! M2 status (see `docs/research-audit.md` §4): T2-01..T2-08 are implemented
-//! with unit tests. T2-06 renders SVG only (PDF/PNG arrive with
-//! `svg2pdf`/`resvg`). T2-09 (risk-of-bias plots) and T2-10 (ZIP package)
-//! are not started.
+//! with unit tests. T2-06 renders SVG, PDF (`svg2pdf`) and PNG (`resvg`).
+//! T2-09 (risk-of-bias plots) and T2-10 (ZIP package) are implemented.
 
 pub mod active;
 pub mod appraisal;
