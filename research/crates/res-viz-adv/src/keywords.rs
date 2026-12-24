@@ -155,10 +155,14 @@ pub fn cloud(
     max_size: f64,
 ) -> VizResult<Vec<Placed>> {
     if !(width > 0.0 && height > 0.0 && min_size > 0.0 && max_size >= min_size) {
-        return Err(VizError::InvalidInput("invalid canvas or font sizes".into()));
+        return Err(VizError::InvalidInput(
+            "invalid canvas or font sizes".into(),
+        ));
     }
     if words.iter().any(|(_, w)| !w.is_finite() || *w < 0.0) {
-        return Err(VizError::InvalidInput("weights must be finite and >= 0".into()));
+        return Err(VizError::InvalidInput(
+            "weights must be finite and >= 0".into(),
+        ));
     }
     let max_w = words.iter().map(|(_, w)| *w).fold(0.0_f64, f64::max);
     if max_w <= 0.0 {
@@ -219,13 +223,7 @@ pub fn growth_svg(g: &Growth, cumulative: bool, title: &str) -> VizResult<String
     const Y0: f64 = 90.0;
     const Y1: f64 = 540.0;
     let series = if cumulative { &g.cumulative } else { &g.yearly };
-    let max_v = series
-        .iter()
-        .flatten()
-        .copied()
-        .max()
-        .unwrap_or(0)
-        .max(1) as f64;
+    let max_v = series.iter().flatten().copied().max().unwrap_or(0).max(1) as f64;
     let n = g.years.len();
     let x_of = |y: usize| {
         if n <= 1 {
@@ -267,10 +265,7 @@ pub fn trend_svg(trend_rows: &[Trend], title: &str) -> VizResult<String> {
     const W: f64 = 1200.0;
     let rows = trend_rows.len().max(1);
     let height = 120.0 + 36.0 * rows as f64;
-    let max_v = trend_rows
-        .iter()
-        .map(|t| t.q3)
-        .fold(1.0_f64, f64::max);
+    let max_v = trend_rows.iter().map(|t| t.q3).fold(1.0_f64, f64::max);
     let max_f = trend_rows
         .iter()
         .map(|t| t.frequency)

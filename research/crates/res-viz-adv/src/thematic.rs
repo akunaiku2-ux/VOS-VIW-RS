@@ -76,9 +76,7 @@ pub fn similarity(a: &BTreeSet<String>, b: &BTreeSet<String>, measure: Measure) 
 /// Build the thematic-evolution links. `threshold` is in `[0, 1]`.
 pub fn build(slices: &[Slice], measure: Measure, threshold: f64) -> VizResult<Evolution> {
     if !SLICE_RANGE.contains(&slices.len()) {
-        return Err(VizError::InvalidInput(
-            "need 2 to 6 time slices".into(),
-        ));
+        return Err(VizError::InvalidInput("need 2 to 6 time slices".into()));
     }
     if !(0.0..=1.0).contains(&threshold) {
         return Err(VizError::InvalidInput("threshold must be in [0, 1]".into()));
@@ -204,7 +202,11 @@ pub fn alluvial_svg(slices: &[Slice], evo: &Evolution, title: &str) -> VizResult
             let y = node_top[t][i];
             let h = node_h[t][i].max(1.0);
             doc.rect(col_x[t], y, NODE_W, h, palette(i))?;
-            doc.text(col_x[t] + NODE_W + 6.0, y + 12.0, &format!("{} ({})", c.name, c.terms.len()))?;
+            doc.text(
+                col_x[t] + NODE_W + 6.0,
+                y + 12.0,
+                &format!("{} ({})", c.name, c.terms.len()),
+            )?;
         }
     }
     Ok(doc.finish())

@@ -26,32 +26,162 @@ pub struct Country {
 
 /// Canonical countries known to the module.
 pub static COUNTRIES: &[Country] = &[
-    Country { code: "US", name: "United States", lat: 39.8, lon: -98.6 },
-    Country { code: "GB", name: "United Kingdom", lat: 54.0, lon: -2.0 },
-    Country { code: "CN", name: "China", lat: 35.9, lon: 104.2 },
-    Country { code: "ID", name: "Indonesia", lat: -2.5, lon: 118.0 },
-    Country { code: "DE", name: "Germany", lat: 51.2, lon: 10.4 },
-    Country { code: "FR", name: "France", lat: 46.2, lon: 2.2 },
-    Country { code: "JP", name: "Japan", lat: 36.2, lon: 138.3 },
-    Country { code: "IN", name: "India", lat: 20.6, lon: 78.9 },
-    Country { code: "BR", name: "Brazil", lat: -14.2, lon: -51.9 },
-    Country { code: "AU", name: "Australia", lat: -25.3, lon: 133.8 },
-    Country { code: "CA", name: "Canada", lat: 56.1, lon: -106.3 },
-    Country { code: "IT", name: "Italy", lat: 41.9, lon: 12.6 },
-    Country { code: "ES", name: "Spain", lat: 40.5, lon: -3.7 },
-    Country { code: "NL", name: "Netherlands", lat: 52.1, lon: 5.3 },
-    Country { code: "KR", name: "South Korea", lat: 35.9, lon: 127.8 },
-    Country { code: "MY", name: "Malaysia", lat: 4.2, lon: 101.9 },
-    Country { code: "SG", name: "Singapore", lat: 1.35, lon: 103.8 },
-    Country { code: "TH", name: "Thailand", lat: 15.9, lon: 100.9 },
-    Country { code: "VN", name: "Vietnam", lat: 14.1, lon: 108.3 },
-    Country { code: "RU", name: "Russia", lat: 61.5, lon: 105.3 },
-    Country { code: "ZA", name: "South Africa", lat: -30.6, lon: 22.9 },
-    Country { code: "NG", name: "Nigeria", lat: 9.1, lon: 8.7 },
-    Country { code: "EG", name: "Egypt", lat: 26.8, lon: 30.8 },
-    Country { code: "MX", name: "Mexico", lat: 23.6, lon: -102.6 },
-    Country { code: "SE", name: "Sweden", lat: 60.1, lon: 18.6 },
-    Country { code: "CH", name: "Switzerland", lat: 46.8, lon: 8.2 },
+    Country {
+        code: "US",
+        name: "United States",
+        lat: 39.8,
+        lon: -98.6,
+    },
+    Country {
+        code: "GB",
+        name: "United Kingdom",
+        lat: 54.0,
+        lon: -2.0,
+    },
+    Country {
+        code: "CN",
+        name: "China",
+        lat: 35.9,
+        lon: 104.2,
+    },
+    Country {
+        code: "ID",
+        name: "Indonesia",
+        lat: -2.5,
+        lon: 118.0,
+    },
+    Country {
+        code: "DE",
+        name: "Germany",
+        lat: 51.2,
+        lon: 10.4,
+    },
+    Country {
+        code: "FR",
+        name: "France",
+        lat: 46.2,
+        lon: 2.2,
+    },
+    Country {
+        code: "JP",
+        name: "Japan",
+        lat: 36.2,
+        lon: 138.3,
+    },
+    Country {
+        code: "IN",
+        name: "India",
+        lat: 20.6,
+        lon: 78.9,
+    },
+    Country {
+        code: "BR",
+        name: "Brazil",
+        lat: -14.2,
+        lon: -51.9,
+    },
+    Country {
+        code: "AU",
+        name: "Australia",
+        lat: -25.3,
+        lon: 133.8,
+    },
+    Country {
+        code: "CA",
+        name: "Canada",
+        lat: 56.1,
+        lon: -106.3,
+    },
+    Country {
+        code: "IT",
+        name: "Italy",
+        lat: 41.9,
+        lon: 12.6,
+    },
+    Country {
+        code: "ES",
+        name: "Spain",
+        lat: 40.5,
+        lon: -3.7,
+    },
+    Country {
+        code: "NL",
+        name: "Netherlands",
+        lat: 52.1,
+        lon: 5.3,
+    },
+    Country {
+        code: "KR",
+        name: "South Korea",
+        lat: 35.9,
+        lon: 127.8,
+    },
+    Country {
+        code: "MY",
+        name: "Malaysia",
+        lat: 4.2,
+        lon: 101.9,
+    },
+    Country {
+        code: "SG",
+        name: "Singapore",
+        lat: 1.35,
+        lon: 103.8,
+    },
+    Country {
+        code: "TH",
+        name: "Thailand",
+        lat: 15.9,
+        lon: 100.9,
+    },
+    Country {
+        code: "VN",
+        name: "Vietnam",
+        lat: 14.1,
+        lon: 108.3,
+    },
+    Country {
+        code: "RU",
+        name: "Russia",
+        lat: 61.5,
+        lon: 105.3,
+    },
+    Country {
+        code: "ZA",
+        name: "South Africa",
+        lat: -30.6,
+        lon: 22.9,
+    },
+    Country {
+        code: "NG",
+        name: "Nigeria",
+        lat: 9.1,
+        lon: 8.7,
+    },
+    Country {
+        code: "EG",
+        name: "Egypt",
+        lat: 26.8,
+        lon: 30.8,
+    },
+    Country {
+        code: "MX",
+        name: "Mexico",
+        lat: 23.6,
+        lon: -102.6,
+    },
+    Country {
+        code: "SE",
+        name: "Sweden",
+        lat: 60.1,
+        lon: 18.6,
+    },
+    Country {
+        code: "CH",
+        name: "Switzerland",
+        lat: 46.8,
+        lon: 8.2,
+    },
 ];
 
 /// Lower-case alias → alpha-2 code (`USA`, `UK`, `England`, `Peoples R China`, …).
@@ -161,7 +291,9 @@ pub struct Collaboration {
 /// Each paper is a list of country names (as written in the record).
 pub fn analyse<P: AsRef<[String]>>(papers: &[P], top_m: usize) -> VizResult<Collaboration> {
     if !(1..=100).contains(&top_m) {
-        return Err(VizError::InvalidInput("top_m must be between 1 and 100".into()));
+        return Err(VizError::InvalidInput(
+            "top_m must be between 1 and 100".into(),
+        ));
     }
     let mut scp: BTreeMap<&'static str, u64> = BTreeMap::new();
     let mut mcp: BTreeMap<&'static str, u64> = BTreeMap::new();
@@ -263,7 +395,10 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
         let (x2, y2) = project(lb, ob);
         let (mx, my) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
         let bow = ((x2 - x1).powi(2) + (y2 - y1).powi(2)).sqrt() * 0.25;
-        let d = format!("M {x1:.2} {y1:.2} Q {mx:.2} {:.2} {x2:.2} {y2:.2}", my - bow);
+        let d = format!(
+            "M {x1:.2} {y1:.2} Q {mx:.2} {:.2} {x2:.2} {y2:.2}",
+            my - bow
+        );
         let opacity = (0.2 + 0.8 * pair.count as f64 / max_pair).min(1.0);
         doc.path(&d, "none", "#0072B2", opacity)?;
     }
@@ -294,7 +429,11 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
         582.0,
         "Map: country centroids on an equirectangular frame (polygon layer pending).",
     )?;
-    doc.text(640.0, 600.0, &format!("Papers with a recognised country: {}", c.papers_used))?;
+    doc.text(
+        640.0,
+        600.0,
+        &format!("Papers with a recognised country: {}", c.papers_used),
+    )?;
     Ok(doc.finish())
 }
 
@@ -324,7 +463,14 @@ mod tests {
         ];
         let c = analyse(&papers, 5)?;
         assert_eq!(c.papers_used, 2);
-        assert_eq!(c.pairs, vec![Pair { a: "ID", b: "US", count: 1 }]);
+        assert_eq!(
+            c.pairs,
+            vec![Pair {
+                a: "ID",
+                b: "US",
+                count: 1
+            }]
+        );
         let id = c.countries.iter().find(|s| s.code == "ID");
         assert_eq!(id.map(|s| (s.scp, s.mcp)), Some((1, 1)));
         assert!((id.map_or(0.0, CountryStat::mcp_pct) - 50.0).abs() < 1e-12);
