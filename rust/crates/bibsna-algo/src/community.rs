@@ -445,17 +445,23 @@ mod tests {
         }
         let g = b.build();
         assert_eq!(g.node_count(), n);
+        assert_eq!(g.edge_count(), n);
         let started = std::time::Instant::now();
         let c = louvain(&g, 1.0, 42, &CancellationToken::new()).expect("louvain");
+        let elapsed = started.elapsed();
         eprintln!(
-            "scale_ring_50k_louvain: {} nodes, {} communities, Q={:.4}, elapsed={:?}",
+            "scale_ring_50k_louvain: nodes={} edges={} communities={} modularity={:.9} iterations={} elapsed={:?} elapsed_secs={:.9}",
             g.node_count(),
+            g.edge_count(),
             c.count,
             c.modularity,
-            started.elapsed()
+            c.iterations,
+            elapsed,
+            elapsed.as_secs_f64()
         );
         assert!(c.count >= 2);
         assert!(c.modularity.is_finite());
+        assert!(c.iterations > 0);
     }
 
     #[test]

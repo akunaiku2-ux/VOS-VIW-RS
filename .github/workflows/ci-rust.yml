@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      benchmark:
+        description: Run the 50k-node Louvain scale benchmark with stable Rust
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -305,4 +310,64 @@ jobs:
         with:
           name: parser-fuzz-artifacts
           path: rust/fuzz/artifacts
+          if-no-files-found: ignore
+
+  benchmark:
+    name: Scale benchmark 50k (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.benchmark == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-benchmark-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-benchmark-
+      - name: Run 50k Louvain benchmark
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked -- --ignored scale_ring_50k_louvain --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-50k.log"
+      - name: Surface benchmark failures
+        if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/benchmark-50k.log" ]; then
+            {
+              echo '## 50k benchmark output (tail)'
+              echo '```'
+              tail -n 240 "${RUNNER_TEMP}/benchmark-50k.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "${RUNNER_TEMP}/benchmark-50k.log" | head -n 80 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done || true
+          fi
+      - name: Record benchmark result
+        if: success()
+        run: |
+          {
+            echo '## 50k Louvain scale benchmark'
+            echo '```'
+            grep 'scale_ring_50k_louvain:' "${RUNNER_TEMP}/benchmark-50k.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload benchmark log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-50k-log
+          path: ${{ runner.temp }}/benchmark-50k.log
           if-no-files-found: ignore
