@@ -68,6 +68,17 @@ jobs:
           rc=$?
           tail -c 30000 "$GITHUB_WORKSPACE/clippy-out.txt"
           exit $rc
+      # END TEMP-DIAG-CLIPPY
+
+      - name: Run workspace unit & mathematical correctness tests
+        # TEMP-DIAG-TEST: capture output for publish (remove before merge)
+        run: |
+          cargo test --workspace --locked > "$GITHUB_WORKSPACE/test-out.txt" 2>&1
+          rc=$?
+          grep -E "panicked|FAILED|failed|test result|error" "$GITHUB_WORKSPACE/test-out.txt" | head -150
+          tail -c 20000 "$GITHUB_WORKSPACE/test-out.txt"
+          exit $rc
+
       - name: TEMP publish clippy output (bot, skip ci)
         if: failure()
         env:
@@ -88,17 +99,6 @@ jobs:
           git commit -m "[RESEARCH] ci: TEMP clippy diagnostics [skip ci]"
           git status --short
           git push origin "HEAD:refs/heads/$DIAG_BRANCH"
-      # END TEMP-DIAG-CLIPPY
-
-      - name: Run workspace unit & mathematical correctness tests
-        # TEMP-DIAG-TEST: capture output for publish (remove before merge)
-        run: |
-          cargo test --workspace --locked > "$GITHUB_WORKSPACE/test-out.txt" 2>&1
-          rc=$?
-          grep -E "panicked|FAILED|failed|test result|error" "$GITHUB_WORKSPACE/test-out.txt" | head -150
-          tail -c 20000 "$GITHUB_WORKSPACE/test-out.txt"
-          exit $rc
-
       - name: Verify SQLite bundled version closes RUSTSEC-2026-0459
         run: |
           cargo metadata --format-version 1 | python3 -c "
