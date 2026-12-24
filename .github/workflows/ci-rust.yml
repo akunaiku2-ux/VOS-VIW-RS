@@ -382,7 +382,7 @@ jobs:
             grep 'scale_louvain_matrix' "${RUNNER_TEMP}/benchmark-matrix.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep 'scale_louvain_matrix' "${RUNNER_TEMP}/benchmark-matrix.log" | while IFS= read -r line; do
+          grep 'scale_louvain_matrix_summary:' "${RUNNER_TEMP}/benchmark-matrix.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
       - name: Check benchmark matrix completeness

@@ -297,6 +297,7 @@ fn scale_louvain_matrix() {
 
         let mut first_assignment: Option<Vec<u32>> = None;
         let mut first_modularity: Option<f64> = None;
+        let mut first_result: Option<(usize, f64, usize)> = None;
         let mut samples = Vec::with_capacity(MEASURED_RUNS);
         for repeat in 0..MEASURED_RUNS {
             let started = Instant::now();
@@ -309,6 +310,11 @@ fn scale_louvain_matrix() {
             } else {
                 first_assignment = Some(communities.assignment.clone());
                 first_modularity = Some(communities.modularity);
+                first_result = Some((
+                    communities.count,
+                    communities.modularity,
+                    communities.iterations,
+                ));
             }
             if let Some(expected) = first_modularity {
                 assert!((expected - communities.modularity).abs() < 1e-12);
@@ -336,6 +342,8 @@ fn scale_louvain_matrix() {
             );
         }
 
+        let (community_count, modularity_value, iterations) =
+            first_result.expect("at least one measured run");
         let mut min = f64::INFINITY;
         let mut max = 0.0f64;
         let mut sum = 0.0f64;
@@ -348,8 +356,18 @@ fn scale_louvain_matrix() {
         let range = max - min;
         let slow_fast_ratio = if min > 0.0 { max / min } else { f64::INFINITY };
         eprintln!(
-            "scale_louvain_matrix_summary: dataset={} runs={} warmup_runs={} min_secs={:.9} max_secs={:.9} mean_secs={:.9} range_secs={:.9} slow_fast_ratio={:.6} deterministic=true build_elapsed_secs={:.9}",
+            "scale_louvain_matrix_summary: dataset={} nodes={} edges={} directed={} attributes_per_node={} label_length={} seed={} resolution={} communities={} modularity={:.9} iterations={} runs={} warmup_runs={} min_secs={:.9} max_secs={:.9} mean_secs={:.9} range_secs={:.9} slow_fast_ratio={:.6} deterministic=true correctness=passed build_elapsed_secs={:.9}",
             case.name,
+            graph.node_count(),
+            graph.edge_count(),
+            graph.directed,
+            case.attributes_per_node,
+            case.label_length,
+            case.seed,
+            case.resolution,
+            community_count,
+            modularity_value,
+            iterations,
             samples.len(),
             WARMUP_RUNS,
             min,
