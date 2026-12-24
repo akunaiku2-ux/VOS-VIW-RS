@@ -615,6 +615,7 @@ impl BibSnaEngine {
     /// subgraph: original edges are retained when both endpoints are selected.
     /// Progress reports visited nodes; cancellation is checked between nodes.
     pub fn ego_network(
+        &self,
         graph: &Graph,
         seed_id: &str,
         max_hops: usize,
@@ -635,9 +636,7 @@ impl BibSnaEngine {
         let mut selected = vec![false; idx.n];
         for (index, distance) in distances.iter().enumerate() {
             if let Some(hops) = distance {
-                if *hops <= max_hops {
-                    selected[index] = true;
-                }
+                selected[index] = *hops <= max_hops;
             }
         }
         token.check()?;
@@ -670,6 +669,7 @@ impl BibSnaEngine {
     /// (`weighted=true`). Directed graphs follow outgoing edges; undirected
     /// graphs follow both directions. Weighted traversal rejects negative edges.
     pub fn shortest_path(
+        &self,
         graph: &Graph,
         source_id: &str,
         target_id: &str,
