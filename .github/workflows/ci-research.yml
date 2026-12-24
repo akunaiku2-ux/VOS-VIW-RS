@@ -63,6 +63,14 @@ jobs:
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
 
+      - name: TEMP test diagnostics (remove before tag)
+        if: always()
+        run: |
+          set +e
+          cargo test --workspace --locked --no-fail-fast > "$RUNNER_TEMP/t.txt" 2>&1
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/t.txt" | grep -E "FAILED|panicked|failures:|left:|right:|test result: FAILED" | head -40 | cut -c1-220 | sed 's/%/%25/g' | tr '\n' '|' | sed 's/|/%0A/g' > "$RUNNER_TEMP/e.txt"
+          echo "::warning::TESTERRS $(cat "$RUNNER_TEMP/e.txt")"
+
       - name: Verify SQLite bundled version closes RUSTSEC-2026-0459
         run: |
           cargo metadata --format-version 1 | python3 -c "
