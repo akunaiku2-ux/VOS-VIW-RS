@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      cancellation:
+        description: Run the cooperative cancellation latency matrix with stable Rust
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -469,4 +474,77 @@ jobs:
         with:
           name: benchmark-viewport-matrix-log
           path: ${{ runner.temp }}/benchmark-viewport.log
+          if-no-files-found: ignore
+
+  cancellation-benchmark:
+    name: Cancellation latency benchmark (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.cancellation == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-cancellation-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-cancellation-
+      - name: Run cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-cancellation.log"
+      - name: Surface cancellation benchmark failures
+        if: failure()
+        run: |
+          if [ -f "${RUNNER_TEMP}/benchmark-cancellation.log" ]; then
+            {
+              echo '## Cancellation benchmark output'
+              echo '```'
+              tail -n 240 "${RUNNER_TEMP}/benchmark-cancellation.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "${RUNNER_TEMP}/benchmark-cancellation.log" | head -n 80 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done || true
+          fi
+      - name: Record cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Cancellation latency matrix'
+            echo '```'
+            grep 'scale_cancellation_latency' "${RUNNER_TEMP}/benchmark-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-cancellation.log"
+          samples=$(grep -c 'scale_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          test "$samples" -eq 9
+          test "$summaries" -eq 3
+          echo "::notice::cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Upload cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-cancellation.log
           if-no-files-found: ignore
