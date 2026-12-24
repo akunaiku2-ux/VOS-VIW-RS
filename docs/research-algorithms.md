@@ -42,3 +42,17 @@ dengan test hijau. Stub `todo!()` tidak boleh ada pada `research-ready-v1.0.0`.
 
 Implementasi aljabar linier dan statistik (`nalgebra`, `statrs`) belum ditambahkan ke
 `Cargo.lock` pada M0. Keputusan pemilihan ada di ADR-0202.
+
+## 6. Status implementasi (M1)
+
+Rumus yang sudah diimplementasikan dan diuji di `res-discovery`:
+- Salton cosine `|A∩B|/√(|A||B|)` (T1-01, BC & CC), kombinasi `α·mean(BC)+(1−α)·mean(CC)`.
+- Bridge `√(Sim(u,A)·Sim(u,B))` (T1-04).
+- h-index, g-index (`Σ_{i≤g} c_i ≥ g²`), m, e (`√(Σ_{i≤h} c_i − h²)`), hI,norm (`⌊c_i/a_i⌋`),
+  hI,annual, AWCR `Σ c_i/max(1, Y_now−y_i+1)`, AW = √AWCR (T1-07).
+- DAG: penghapusan self-loop, anomali kronologi (sitasi ke karya yang lebih baru),
+  DFS back-edge removal deterministik (T1-05).
+- k-core (peeling iteratif), TF-IDF smooth-idf L2, cosine (T1-06).
+
+Catatan: master prompt §14 menyebut `T1-07` memakai `h`-index sebagai "dihitung manual";
+nilai uji di repositori dihitung manual dari rumus yang sama (lihat tes `h_and_g_match_manual_computation`).

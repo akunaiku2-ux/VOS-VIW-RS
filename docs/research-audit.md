@@ -1,6 +1,6 @@
 # AGENT-RESEARCH — Audit M0 (Agent Skills, standar metodologis, status 36 modul)
 
-Dokumen ini adalah keluaran M0 (`research-contract-v0.1.0`). Setiap klaim status
+Dokumen ini adalah keluaran M0 (`research-contract-v0.1.0`) dan diperbarui pada M1. Setiap klaim status
 dibedakan secara jujur: **scaffold** (kompilabel, belum berfungsi),
 **implemented**, **tested**, **verified** (bukti CI), atau **not-started**.
 
@@ -44,20 +44,33 @@ Kedua repositori dibaca sebagai sumber metodologi. Tidak ada kode dari keduanya 
   4. Branch kerja memakai branch sesi Arena `arena/7f33a1df-vos-viw-rs`, bukan
      `research/init-prompt`, karena aturan sesi tidak mengizinkan branch lain.
 
-## 4. Status 36 modul (per M0)
+## 4. Status 36 modul (per M1)
 
-| ID | Modul | Crate | Status M0 |
+Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
+**belum** = tidak ada di M1 dan tidak diklaim.
+
+| ID | Modul | Crate | Status M1 |
 | --- | --- | --- | --- |
-| T1-01..T1-08 | Discovery & Impact | `res-discovery` | scaffold (registry ID) |
-| T2-01..T2-10 | SLR / PRISMA / Active Learning | `res-slr` | scaffold (registry ID) |
-| T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | scaffold (registry ID) |
-| T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | scaffold (registry ID) |
-| T3-11, T3-12, T3-14, T3-16, T3-18 | Corpus, NLP, enrichment, report | `res-corpus` | scaffold (registry ID) |
+| T1-01 | Seed-paper similarity | `res-discovery` | algoritma: BC/CC Salton, kombinasi α, ranking top-N (10..=150). **belum**: pengambilan kandidat OpenAlex, layout force, SVG. |
+| T1-02 | Prior & derivative works | `res-discovery` | algoritma prior works (frekuensi referensi dalam seed, urut lokal → global). **belum**: derivative works (`filter=cites:`), flag OA/retraksi. |
+| T1-03 | Citation timeline | `res-discovery` | helper: normalisasi `log10(c+1)`, jitter deterministik. **belum**: render SVG/PDF/PNG, kurva Bezier. |
+| T1-04 | Bridge & shortest path | `res-discovery` | algoritma: rata-rata geometrik, BFS jalur terpendek hingga k=5 (iteratif). **belum**: Dijkstra berbobot invers-kemiripan. |
+| T1-05 | Citation DAG & core | `res-discovery` | algoritma: DAG (self-loop + anomali kronologi + pemutusan siklus DFS, `cycle_broken_count`), k-core peeling, expand_neighbors. **belum**: drill-down/collapse state, SVG vertikal. |
+| T1-06 | Topic bubble map | `res-discovery` | algoritma: tokenisasi, TF-IDF ter-normalisasi L2, cosine, radius gelembung. **belum**: klasterisasi komunitas, circle packing, pengambilan OpenAlex, SVG. |
+| T1-07 | Impact profiler | `res-discovery` | **algoritma lengkap**: h, g, m, e, hI,norm, hI,annual, AWCR, AW, dan statistik dasar; diuji dengan nilai hitung manual. |
+| T1-08 | Update tracker | `res-discovery` | diff lokal item baru (unik, terurut). **belum**: panggilan OpenAlex, persistensi `watched_*`, event `NewAlertsDetected`. |
+| T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | scaffold (registry ID) — M2. |
+| T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | scaffold — M3. |
+| T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | scaffold — M3. |
+| T3-11, T3-12, T3-14, T3-16, T3-18 | Corpus, NLP, enrichment, report | `res-corpus` | scaffold — M4. |
 
-Infrastruktur M0 yang sudah ada dan diuji unit: `res-model` (DTO, cancellation,
-progress clamp, SplitMix64 seeded RNG), `res-db` (gerbang SQLite ≥ 3.54.1),
-`res-svg` (builder SVG deterministik + escape XML + validasi warna), `res-core`
-(`ResearchEngine` + `self_check()`), `res-ffi` (UniFFI, panic guard), `res-uniffi-bindgen`.
+Infrastruktur M1 yang diuji:
+- `res-db`: skema **V001 verbatim** dari master prompt §6 (19 tabel termasuk
+  `schema_migrations` dan `res_cache_kv`; prompt menulis "16 tabel", dicatat sebagai
+  perbedaan wording), migrasi idempoten dengan checksum SHA-256, pragma
+  `foreign_keys`/`busy_timeout`/`secure_delete`/`synchronous`, WAL untuk file DB,
+  uji CASCADE dan CHECK.
+- `res-model`, `res-svg`, `res-core`, `res-ffi`: sama seperti M0.
 
-Bukti CI untuk M0 akan dicantumkan pada PR dan pada tag `research-contract-v0.1.0`.
-Modul yang berstatus scaffold **belum** dinyatakan selesai.
+Bukti CI untuk M1: lihat PR #6 dan komentar Status Board. Modul yang berstatus
+"belum" **tidak** dinyatakan selesai.
