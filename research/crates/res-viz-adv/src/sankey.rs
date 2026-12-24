@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn link_totals_match_kept_records() -> VizResult<()> {
-        let rows = vec![
+        let rows = [
             rec("k1", "s1", "2020"),
             rec("k1", "s2", "2021"),
             rec("k2", "s1", "2020"),

@@ -178,8 +178,8 @@ mod tests {
 
     #[test]
     fn lcs_counts_only_internal_citations() -> VizResult<()> {
-        let works = vec![w("a", 2000, 50), w("b", 2005, 40), w("c", 2010, 10)];
-        let cites = vec![c("b", "a"), c("c", "a"), c("c", "external")];
+        let works = [w("a", 2000, 50), w("b", 2005, 40), w("c", 2010, 10)];
+        let cites = [c("b", "a"), c("c", "a"), c("c", "external")];
         let g = build(&works, &cites, 3)?;
         let a = g.nodes.iter().find(|n| n.id == "a").map(|n| n.lcs);
         assert_eq!(a, Some(2));
@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn keeps_top_by_gcs_and_orders_by_year() -> VizResult<()> {
-        let works = vec![w("old", 1990, 5), w("new", 2020, 100), w("mid", 2005, 50)];
+        let works = [w("old", 1990, 5), w("new", 2020, 100), w("mid", 2005, 50)];
         let g = build(&works, &[], 2)?;
         let years: Vec<i32> = g.nodes.iter().map(|n| n.year).collect();
         assert_eq!(years, vec![2005, 2020]);
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicates_and_bad_top_n() {
-        let dup = vec![w("a", 2000, 1), w("a", 2001, 2)];
+        let dup = [w("a", 2000, 1), w("a", 2001, 2)];
         assert!(build(&dup, &[], 5).is_err());
         assert!(build(&[w("a", 2000, 1)], &[], 0).is_err());
     }

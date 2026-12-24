@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn timezone_orders_by_cluster_within_year() -> VizResult<()> {
-        let nodes = vec![n("b", 1, 2000), n("a", 0, 2000), n("c", 0, 2001)];
+        let nodes = [n("b", 1, 2000), n("a", 0, 2000), n("c", 0, 2001)];
         let cols = timezone_columns(&nodes)?;
         assert_eq!(
             cols.get(&2000).cloned(),
@@ -170,8 +170,8 @@ mod tests {
 
     #[test]
     fn horizontal_svg_draws_arcs_and_labels() -> VizResult<()> {
-        let nodes = vec![n("a", 0, 2000), n("b", 1, 2010)];
-        let links = vec![Link {
+        let nodes = [n("a", 0, 2000), n("b", 1, 2010)];
+        let links = [Link {
             a: "a".into(),
             b: "b".into(),
         }];

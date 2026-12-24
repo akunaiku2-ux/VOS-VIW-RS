@@ -131,7 +131,7 @@ pub fn to_svg(rpys: &Rpys, title: &str) -> VizResult<String> {
         let i = (peak.year - rpys.points.first().map(|p| p.year).unwrap_or(peak.year)) as f64;
         let x = X0 + i * bar_w;
         let y = BASE - peak.deviation * scale;
-        doc.text(x, y - 6.0, &format!("{}", peak.year))?;
+        doc.text(x, y - 6.0, &peak.year.to_string())?;
     }
     Ok(doc.finish())
 }
