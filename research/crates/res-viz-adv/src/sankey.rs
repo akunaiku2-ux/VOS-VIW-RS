@@ -60,7 +60,7 @@ pub fn build(records: &[[String; 3]], top_n: usize) -> VizResult<Sankey> {
         let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
         for r in &clean {
             if let Some(v) = r.get(c) {
-                *counts.entry(v).or_insert(0) += 1;
+                *counts.entry(*v).or_insert(0) += 1;
             }
         }
         let mut ranked: Vec<(&str, u64)> = counts.into_iter().collect();
