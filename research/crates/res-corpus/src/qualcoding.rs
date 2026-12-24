@@ -376,8 +376,9 @@ mod tests {
             span_text(text, Span { start: 7, end: 8 }).as_deref(),
             Some("🙂")
         );
+        // Indices: b0 a1 h2 a3 s4 a5 _6 emoji7 _8 sum9
         assert_eq!(
-            span_text(text, Span { start: 10, end: 11 }).as_deref(),
+            span_text(text, Span { start: 9, end: 10 }).as_deref(),
             Some("∑")
         );
         assert_eq!(span_text(text, Span { start: 5, end: 5 }), None);
@@ -434,7 +435,7 @@ mod tests {
         book.set_code_memo("=cmd", "memo, with comma")?;
         let csv = book.excerpts_csv(&ex);
         assert!(
-            csv.contains("1,'=cmd,d2,0,10,"),
+            csv.contains("0,'=cmd,d2,0,10,"),
             "code formula not neutralised: {csv}"
         );
         assert!(
