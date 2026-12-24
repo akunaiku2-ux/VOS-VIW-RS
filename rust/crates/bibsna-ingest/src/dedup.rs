@@ -275,13 +275,13 @@ pub fn deduplicate(
     let mut matched_pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
 
     let union_pair = |uf: &mut UnionFind,
-                          audit: &mut Vec<DedupAuditEntry>,
-                          matched: &mut BTreeSet<(usize, usize)>,
-                          a: usize,
-                          b: usize,
-                          similarity: f64,
-                          strategy: &str,
-                          identifiers: Vec<String>| {
+                      audit: &mut Vec<DedupAuditEntry>,
+                      matched: &mut BTreeSet<(usize, usize)>,
+                      a: usize,
+                      b: usize,
+                      similarity: f64,
+                      strategy: &str,
+                      identifiers: Vec<String>| {
         let key = (a.min(b), a.max(b));
         if matched.insert(key) {
             uf.union(a, b);

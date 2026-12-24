@@ -179,11 +179,7 @@ impl OpenAlexClient {
         loop {
             token.check()?;
             let user_agent = self.config.user_agent.as_str();
-            let api_key = self
-                .config
-                .api_key
-                .as_deref()
-                .filter(|k| !k.is_empty());
+            let api_key = self.config.api_key.as_deref().filter(|k| !k.is_empty());
             let send_result = match (method, json_body) {
                 ("POST", Some(body)) => {
                     let mut req = self.agent.post(url).header("User-Agent", user_agent);
