@@ -3,6 +3,19 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` §12.
 
+## [Unreleased]
+
+### Added
+
+- Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
+  XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
+
+### Known limitations
+
+- Cargo-fuzz/libFuzzer coverage-guided dan performance-regression gate tetap
+  `not-started`; fuzz-lite deterministik tidak diklaim sebagai harness fuzz
+  coverage-guided.
+
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 
 Bukti rilis: run `ci-rust` (fmt/clippy `-D warnings`/test/SQLite gate/
