@@ -24,7 +24,11 @@ GitHub Actions retains at most 10 notice annotations per step. Each scale check 
 failure. The raw-log gate is the authority for completeness.
 
 The workflow now records the 12 summaries in two steps (six notices each) so all summaries
-are retained as annotations. The raw log remains the completeness source.
+are retained as annotations. Fresh verification dispatch `51635343606` on head `cafaedc`
+passed the raw-log gate and check run `159604537527` returned **12 unique
+viewport-query summary notices**, covering all four bounds at all three LOD levels. The
+newest-first annotation order matches part 2 followed by part 1 (six notices each). The raw
+log remains the completeness source.
 
 ## Retrieved comparison (10 cases visible in both old runs)
 
@@ -67,5 +71,5 @@ combined into a single viewport-performance claim.
 - No local ignored-matrix run is claimed; evidence comes from CI.
 - Large-scale real fixtures, memory/CPU/allocation, and UI buffer consumption remain
   outside this evidence.
-- The new two-step annotation workflow requires a fresh CI dispatch to verify retention of
-  all 12 notices.
+- The fresh dispatch verifies annotation retention and raw-log completeness only; it does
+  not establish an SLO, a complete cross-runner variance claim, or UI buffer consumption.
