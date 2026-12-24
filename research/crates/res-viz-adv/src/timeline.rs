@@ -133,7 +133,7 @@ pub fn timezone_svg(nodes: &[Node], title: &str) -> VizResult<String> {
         let x = X0 + i as f64 * width;
         doc.text(x, Y0 - 16.0, &format!("{year}"))?;
         if let Some(ids) = columns.get(year) {
-            for (row, id) in ids.iter().enumerate() {
+            for row in 0..ids.len() {
                 let y = Y0 + row as f64 * 18.0;
                 if y > H - 20.0 {
                     break;
