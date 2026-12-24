@@ -1010,13 +1010,10 @@ mod tests {
         let snapshot_json = engine
             .export_network_snapshot_json(&snapshot)
             .expect("snapshot json");
-        let decoded = crate::export::NetworkSnapshot::from_json(&snapshot_json)
-            .expect("snapshot round trip");
+        let decoded =
+            crate::export::NetworkSnapshot::from_json(&snapshot_json).expect("snapshot round trip");
         assert_eq!(decoded.graph.nodes.len(), built.graph.nodes.len());
-        assert_eq!(
-            decoded.node_id_to_cluster_id.len(),
-            built.graph.nodes.len()
-        );
+        assert_eq!(decoded.node_id_to_cluster_id.len(), built.graph.nodes.len());
     }
 
     #[test]

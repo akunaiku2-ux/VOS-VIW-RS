@@ -170,9 +170,7 @@ impl NetworkSnapshot {
             ));
         }
         if !self.parameters.resolution.is_finite() || self.parameters.resolution <= 0.0 {
-            return Err(invalid_input(
-                "snapshot resolution must be finite and > 0",
-            ));
+            return Err(invalid_input("snapshot resolution must be finite and > 0"));
         }
         if self.layout.nodes.len() != self.graph.nodes.len() {
             return Err(invalid_input(format!(
@@ -277,9 +275,9 @@ impl NetworkSnapshot {
 /// source strings, not resolved local paper IDs.
 pub fn paper_to_neutral_json(paper: &PaperRecord) -> Result<serde_json::Value> {
     let mut value = serde_json::to_value(paper).map_err(serialization_error)?;
-    let object = value.as_object_mut().ok_or_else(|| {
-        invalid_input("paper serialization did not produce an object")
-    })?;
+    let object = value
+        .as_object_mut()
+        .ok_or_else(|| invalid_input("paper serialization did not produce an object"))?;
     let raw_references = serde_json::to_value(&paper.references).map_err(serialization_error)?;
     object.insert("raw_references".to_string(), raw_references);
     Ok(value)
@@ -359,13 +357,9 @@ mod tests {
 
     #[test]
     fn snapshot_export_contains_stable_mapping_parameters_and_seed() {
-        let snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         let text = network_snapshot_json(&snapshot).expect("snapshot JSON");
         let document: serde_json::Value = serde_json::from_str(&text).expect("snapshot JSON");
         assert_eq!(document["seed"], 42);
@@ -389,13 +383,9 @@ mod tests {
     fn snapshot_round_trip_preserves_optional_network_configuration() {
         let mut parameters = parameters();
         parameters.network = Some(NetworkBuildConfig::default());
-        let snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[0, 1],
-            parameters,
-        )
-        .expect("snapshot");
+        let snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[0, 1], parameters)
+                .expect("snapshot");
         let text = network_snapshot_json(&snapshot).expect("snapshot JSON");
         let decoded = NetworkSnapshot::from_json(&text).expect("snapshot round trip");
         let network = decoded.parameters.network.expect("network parameters");
@@ -410,13 +400,9 @@ mod tests {
             .expect_err("short positions must fail");
         assert!(error.to_string().contains("positions length 1"));
 
-        let error = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 0.0), (1.0, 1.0)],
-            &[0],
-            parameters(),
-        )
-        .expect_err("short clusters must fail");
+        let error =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 0.0), (1.0, 1.0)], &[0], parameters())
+                .expect_err("short clusters must fail");
         assert!(error.to_string().contains("cluster assignments length 1"));
 
         assert!(NetworkSnapshot::from_parts(
@@ -448,54 +434,34 @@ mod tests {
 
     #[test]
     fn snapshot_rejects_inconsistent_order_mapping_and_metadata() {
-        let mut snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let mut snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         snapshot.layout.nodes.swap(0, 1);
         assert!(snapshot.validate().is_err());
 
-        let mut snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let mut snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         snapshot.layout.nodes.pop();
         let error = snapshot.validate().expect_err("short layout must fail");
         assert!(error.to_string().contains("layout positions length 1"));
 
-        let mut snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let mut snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         snapshot.layout.clusters.swap(0, 1);
         assert!(snapshot.validate().is_err());
 
-        let mut snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let mut snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         snapshot.node_id_to_cluster_id.insert("a".to_string(), 9);
         assert!(snapshot.validate().is_err());
 
-        let mut snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let mut snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         snapshot.seed = 43;
         assert!(snapshot.validate().is_err());
 
@@ -522,13 +488,9 @@ mod tests {
 
     #[test]
     fn snapshot_from_json_validates_semantic_errors() {
-        let snapshot = NetworkSnapshot::from_parts(
-            graph(),
-            &[(0.0, 1.0), (2.0, 3.0)],
-            &[4, 4],
-            parameters(),
-        )
-        .expect("snapshot");
+        let snapshot =
+            NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())
+                .expect("snapshot");
         let mut document = serde_json::to_value(&snapshot).expect("snapshot value");
         document["seed"] = serde_json::json!(43);
         assert!(NetworkSnapshot::from_json(&document.to_string()).is_err());

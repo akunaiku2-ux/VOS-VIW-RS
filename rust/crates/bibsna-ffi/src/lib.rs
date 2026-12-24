@@ -645,8 +645,7 @@ mod tests {
         let legacy = engine
             .import_papers_summary_json(ris, "ris", "")
             .expect("legacy import");
-        let legacy: serde_json::Value =
-            serde_json::from_str(&legacy).expect("legacy import json");
+        let legacy: serde_json::Value = serde_json::from_str(&legacy).expect("legacy import json");
         let legacy_object = legacy.as_object().expect("legacy envelope object");
         assert_eq!(legacy_object.len(), 3);
         assert!(legacy.get("paper_count").is_some());
@@ -672,12 +671,8 @@ mod tests {
     fn network_snapshot_json_validates_lengths_and_returns_file_ready_document() {
         let engine = FfiEngine::new(1);
         let graph = tiny_graph_json();
-        let positions = serde_json::to_string(&vec![
-            (0.0, 0.0),
-            (1.0, 0.0),
-            (0.0, 1.0),
-        ])
-        .expect("positions json");
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])
+            .expect("positions json");
         let clusters = serde_json::to_string(&vec![0, 1, 1]).expect("clusters json");
         let parameters = serde_json::to_string(&SnapshotParameters {
             seed: 42,
@@ -688,8 +683,8 @@ mod tests {
         })
         .expect("parameters json");
 
-        let short_positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0)])
-            .expect("short positions json");
+        let short_positions =
+            serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0)]).expect("short positions json");
         let error = engine
             .network_snapshot_json(&graph, &short_positions, &clusters, &parameters)
             .expect_err("short positions must fail");
@@ -706,7 +701,10 @@ mod tests {
             .expect_err("short clusters must fail");
         match error {
             FfiError::InvalidInput(message) => {
-                assert!(message.contains("cluster assignments length 2"), "{message}");
+                assert!(
+                    message.contains("cluster assignments length 2"),
+                    "{message}"
+                );
             }
             other => panic!("unexpected error: {other:?}"),
         }
