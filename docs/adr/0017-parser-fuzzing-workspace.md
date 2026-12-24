@@ -31,10 +31,12 @@ biblio, XML, dan SNA menerima input tidak tepercaya dan sudah memiliki
 ## Consequences
 
 Coverage-guided fuzzing dapat direproduksi tanpa mengubah build stable.
-Build dan smoke tiga target telah diverifikasi pada run `51620048548`
-(`abcd739`). Namun smoke CI bukan fuzzing kontinu, bukan bukti keamanan lengkap,
-dan belum merupakan performance-regression gate atau benchmark 50k; keduanya
-serta fuzzing kontinu tetap `not-started`.
+Build dan smoke 45 detik untuk ketiga target telah diverifikasi pada run
+`51621041221` (`1c311cf`); lockfile fuzz tetap tidak berubah. Smoke CI bukan
+fuzzing kontinu atau bukti keamanan lengkap, dan fuzzing kontinu tetap
+`not-started`. Benchmark ring 50k serta gate regresi relatif awal didokumentasikan
+secara terpisah pada ADR-0015; cakupan penuh performance regression master §26
+tetap `not-started`.
 
 ## Alternatives considered
 

@@ -11,16 +11,23 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
 - Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan
   SNA di `rust/fuzz`, dengan seed corpus dan job `workflow_dispatch` opt-in.
-  Build serta smoke 45 detik per target telah lulus pada run `51620048548`
-  untuk commit harness `abcd739`.
+  Build serta smoke 45 detik untuk ketiga target telah lulus pada run
+  `51621041221` (head `1c311cf`); lockfile fuzz tetap tidak berubah.
+- Benchmark opt-in `scale_ring_50k_louvain` dan job CI terkait. Tiga run aktual
+  mencatat 50.000 node/edge, 22.910 komunitas, modularity `0.541754984`, dan
+  wall-clock Louvain `8.898350809 s`, `6.961186382 s`, serta `5.716614290 s`.
+  Baseline relatif awal dan gate `2.0×` didokumentasikan di ADR-0015 serta
+  `docs/benchmarks/50k-louvain.md`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
 ### Known limitations
 
 - Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing
-  kontinu, performance-regression gate, dan publikasi benchmark 50k tetap
-  `not-started`.
+  kontinu tetap `not-started`. Gate regresi relatif awal untuk ring 50k telah
+  diverifikasi, tetapi cakupan penuh master §26—dataset lain, viewport
+  50k/200k, memory/CPU/allocation/cancellation, import skala besar, dan export
+  DPI—tetap `not-started`.
 
 ## [1.0.0] — `core-ready-v1.0.0` — 2026-12-24
 
@@ -59,9 +66,10 @@ milestone: `docs/core-audit.md` dan Status Board (GitHub Issue #2).
 
 ### Known limitations (tidak diklaim selesai)
 
-- Fuzzing parser dan performance-regression gate: not-started.
-- Angka benchmark skala 10k–50k node belum diterbitkan (metodologi
-  ADR-0015; hanya klaim dari run aktual yang boleh dikutip).
+- Pada tag `1.0.0`, fuzzing parser dan performance-regression gate masih
+  `not-started`; status terkini dicatat pada bagian `[Unreleased]` di atas.
+- Pada tag `1.0.0`, angka benchmark skala 10k–50k node belum diterbitkan
+  (metodologi ADR-0015; hanya klaim dari run aktual yang boleh dikutip).
 - Konsumsi kontrak oleh AGENT-UI (M4) belum terverifikasi; tidak ada
   issue `handoff:ui-to-core` terbuka pada saat rilis.
 - Companion API (Crossref/Europe PMC/Semantic Scholar), GEXF dynamic

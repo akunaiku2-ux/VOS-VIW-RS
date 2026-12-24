@@ -60,6 +60,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
 - Rasterizer/PDF mandiri memakai font standar — tipografi terbatas.
 - Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
   dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
-- Harness coverage-guided di `rust/fuzz` telah lulus build dan smoke singkat
-  pada run `51620048548` (`abcd739`), tetapi hanya berjalan pada dispatch
-  opt-in. Fuzzing berkelanjutan tetap di luar cakupan v1.
+- Harness coverage-guided di `rust/fuzz` telah lulus build dan smoke 45 detik
+  untuk ketiga target pada run `51621041221` (`1c311cf`), dengan lockfile
+  fuzz tidak berubah; job hanya berjalan pada dispatch opt-in. Fuzzing
+  berkelanjutan tetap di luar cakupan v1.
+- Benchmark ring 50k pada ADR-0015 mengukur wall-clock Louvain, bukan
+  ketahanan parser atau pemakaian memori. Tiga run aktual dan gate relatif
+  awal telah dicatat; metrik parser skala besar, memory/CPU/allocation, dan
+  variasi dataset tetap `not-started`.
