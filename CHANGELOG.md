@@ -7,6 +7,8 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- API aditif flat viewport query dengan visible edges, LOD deterministik,
+  seleksi atribut, mapping stabil, dan FFI `viewport_query_json`; lihat ADR-0019.
 - Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan
   scaling dari 96 DPI, chunk `pHYs`, validasi dimensi, dan contract version
   `1.1.0` pada branch ini; lihat ADR-0018. API legacy tetap dipertahankan.

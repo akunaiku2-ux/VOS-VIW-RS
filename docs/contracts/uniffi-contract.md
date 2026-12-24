@@ -88,7 +88,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
-| `export_graph_text(...)`, `viewport_nodes_json(...)`, `corpus_statistics_json(...)` | export, viewport, statistik |
+| `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan

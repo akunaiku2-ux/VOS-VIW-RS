@@ -8,7 +8,7 @@
 
 use bibsna_core::{
     AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, PaperImportFormat,
-    ViewportBounds,
+    ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_render::GraphExportFormat;
@@ -392,6 +392,26 @@ impl FfiEngine {
         })
     }
 
+    /// Build a flat viewport buffer from graph, positions, and options JSON.
+    /// The response preserves source node/edge mappings and visible edges.
+    pub fn viewport_query_json(
+        &self,
+        graph_json: &str,
+        positions_json: &str,
+        options_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            let graph = parse_graph(graph_json)?;
+            let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
+                .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
+            let options: ViewportQueryOptions = serde_json::from_str(options_json)
+                .map_err(|e| FfiError::InvalidInput(format!("viewport options JSON: {e}")))?;
+            let buffer =
+                BibSnaEngine::viewport_query(&graph, &positions, &options).map_err(map_core_error)?;
+            to_json(&buffer)
+        })
+    }
+
     /// Corpus statistics (h/g/m + Bradford/Lotka) as JSON.
     pub fn corpus_statistics_json(
         &self,
@@ -538,6 +558,36 @@ mod tests {
             std::sync::Arc::clone(&token),
         );
         assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn viewport_query_json_preserves_flat_mappings() {
+        let engine = FfiEngine::new(1);
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])
+            .expect("positions json");
+        let options = serde_json::to_string(&ViewportQueryOptions {
+            bounds: ViewportBounds {
+                min_x: 0.0,
+                max_x: 1.0,
+                min_y: 0.0,
+                max_y: 1.0,
+            },
+            lod: 0,
+            weights: None,
+            clusters: None,
+            attribute_names: Vec::new(),
+        })
+        .expect("options json");
+        let text = engine
+            .viewport_query_json(&tiny_graph_json(), &positions, &options)
+            .expect("viewport query");
+        let doc: serde_json::Value = serde_json::from_str(&text).expect("viewport json");
+        assert_eq!(doc["node_indices"].as_array().map(Vec::len), Some(3));
+        assert_eq!(doc["node_ids"].as_array().map(Vec::len), Some(3));
+        assert_eq!(doc["positions"].as_array().map(Vec::len), Some(6));
+        assert_eq!(doc["edge_indices"].as_array().map(Vec::len), Some(3));
+        assert_eq!(doc["edge_endpoints"].as_array().map(Vec::len), Some(6));
+        assert_eq!(doc["lod"], 0);
     }
 
     #[test]

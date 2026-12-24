@@ -278,11 +278,18 @@ memperbaiki diam-diam. Tidak menyimpan secret.
 
 ## 11. Viewport query & self-check (bibsna-core)
 
-`viewport_query(graph, layout, bounds, lod)` → buffer datar
-(`positions: Vec<f32>`, `sizes`, `colors_rgb: Vec<u32>`, `edge_endpoints:
-Vec<u32>`, pemetaan id↔index stabil). `self_check()` memverifikasi versi
-SQLite, FTS5, smoke render SVG→PNG 16×16, Leiden mini, parse RIS sampel —
-tanpa mengubah data proyek.
+Target awal adalah `viewport_query(graph, layout, bounds, lod)` → buffer datar.
+Implementasi aktual pada branch ini adalah aditif
+`BibSnaEngine::viewport_query(graph, positions, &ViewportQueryOptions)` dan
+free function `viewport_query`, dengan `ViewportBuffer` yang memuat
+`node_indices`/`node_ids`, `positions: Vec<f32>`, `sizes`, `colors_rgb`,
+`edge_indices`, `edge_endpoints`, seleksi atribut, dan `lod`. Edge hanya
+termasuk jika kedua endpoint lolos query; LOD memakai sampling graph-order
+deterministik (`2^lod`-th visible node). Mapping tetap mengacu pada urutan
+insert graph. `self_check()` memverifikasi versi SQLite, FTS5, smoke render
+SVG→PNG 16×16, Leiden mini, parse RIS sampel — tanpa mengubah data proyek.
+FFI core-side menambahkan `viewport_query_json(graph_json, positions_json,
+options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 
 ## 12. Perubahan kontrak
 
