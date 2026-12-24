@@ -1,4 +1,0 @@
-+ cargo fmt --all
-+ git status --short
- M autofmt.log
-+ git diff --quiet -- .
