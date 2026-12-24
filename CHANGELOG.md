@@ -19,6 +19,11 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 - Ekstensi kontrak aditif PNG DPI (`render_png_with_dpi` dan facade core) dengan
   scaling dari 96 DPI, chunk `pHYs`, validasi dimensi, dan contract version
   `1.1.0` pada branch ini; lihat ADR-0018. API legacy tetap dipertahankan.
+- Matrix opt-in `scale_dpi_matrix` untuk export renderer 300/600 DPI pada fixture
+  sintetis 256 node/512 edge. Dispatch aktual `51653982372` (head `4da2f349`)
+  lulus 6 sampel/2 cases dengan correctness/determinism; mean `0.263376547 s`
+  pada 300 DPI dan `1.029252566 s` pada 600 DPI. Bukti satu-runner dan batasnya
+  ada di `docs/benchmarks/dpi-matrix.md`.
 - Fuzz-lite deterministik (truncasi dan mutasi seeded) untuk parser biblio,
   XML, dan SNA, beserta test pinning skema JSON netral pada PR #3.
 - Harness cargo-fuzz/libFuzzer coverage-guided untuk parser biblio, XML, dan
@@ -56,9 +61,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   Viewport node-filter 50k/200k dan visible-edge/LOD telah diverifikasi pada run
   aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
   skala besar/fixture nyata, memory/CPU/allocation, cancellation untuk operasi
-  selain Louvain, dan import skala besar—tetap `not-started`. API PNG DPI sudah
-  tersedia, tetapi benchmark DPI, method FFI DPI, dan konsumsi UI tetap terbuka.
-  Matrix cancellation Louvain telah diverifikasi pada satu run (`51629036032`),
+  selain Louvain, dan import skala besar—tetap `not-started`. Benchmark renderer
+  PNG DPI 300/600 telah diverifikasi pada run `51653982372`; method FFI DPI dan
+  konsumsi UI tetap terbuka. Matrix cancellation Louvain telah diverifikasi pada
+  satu run (`51629036032`),
   bukan SLO lintas runner. Adapter `papers.json` ke DTO research dan konsumsi
   X-01/X-02/X-06/X-07/X-10 tetap diverifikasi pada sisi research; raw reference
   core belum otomatis menjadi ID paper lokal. Audit lisensi/atribusi fixture
