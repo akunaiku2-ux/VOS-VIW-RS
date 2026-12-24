@@ -64,13 +64,24 @@ jobs:
           rc=$?
           tail -c 30000 "$GITHUB_WORKSPACE/clippy-out.txt"
           exit $rc
-      - name: TEMP upload clippy output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: clippy-diag
-          path: clippy-out.txt
-          if-no-files-found: ignore
+      - name: TEMP publish clippy output (bot, skip ci)
+        if: failure()
+        env:
+          DIAG_BRANCH: arena/7f33a1df-vos-viw-rs
+        run: |
+          set +e
+          cp "$GITHUB_WORKSPACE/clippy-out.txt" /tmp/clippy-out.txt
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin "$DIAG_BRANCH"
+          git checkout -B "$DIAG_BRANCH" FETCH_HEAD
+          mkdir -p ci-diagnostics
+          cp /tmp/clippy-out.txt ci-diagnostics/clippy-out.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-diagnostics/clippy-out.txt
+          git commit -m "[RESEARCH] ci: TEMP clippy diagnostics [skip ci]"
+          git push origin "HEAD:refs/heads/$DIAG_BRANCH"
+          exit 0
       # END TEMP-DIAG-CLIPPY
 
       - name: Run workspace unit & mathematical correctness tests
