@@ -406,8 +406,8 @@ impl FfiEngine {
                 .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
             let options: ViewportQueryOptions = serde_json::from_str(options_json)
                 .map_err(|e| FfiError::InvalidInput(format!("viewport options JSON: {e}")))?;
-            let buffer =
-                BibSnaEngine::viewport_query(&graph, &positions, &options).map_err(map_core_error)?;
+            let buffer = BibSnaEngine::viewport_query(&graph, &positions, &options)
+                .map_err(map_core_error)?;
             to_json(&buffer)
         })
     }

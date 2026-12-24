@@ -156,12 +156,7 @@ fn assert_buffer(
         .node_indices
         .iter()
         .enumerate()
-        .map(|(buffer_index, source)| {
-            (
-                *source,
-                u32::try_from(buffer_index).expect("buffer index"),
-            )
-        })
+        .map(|(buffer_index, source)| (*source, u32::try_from(buffer_index).expect("buffer index")))
         .collect();
     let index_map = graph.index_map();
     for (edge_position, edge_index) in buffer.edge_indices.iter().enumerate() {
