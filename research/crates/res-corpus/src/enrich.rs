@@ -53,8 +53,9 @@ pub fn plan_batches(dois: &[String], batch_size: usize) -> ModelResult<Vec<Vec<S
     let mut seen = std::collections::BTreeSet::new();
     let mut unique = Vec::new();
     for (index, raw) in dois.iter().enumerate() {
-        let doi = normalise_doi(raw)
-            .ok_or_else(|| ModelError::InvalidInput(format!("doi at index {index} is not valid")))?;
+        let doi = normalise_doi(raw).ok_or_else(|| {
+            ModelError::InvalidInput(format!("doi at index {index} is not valid"))
+        })?;
         if seen.insert(doi.clone()) {
             unique.push(doi);
         }
@@ -125,7 +126,10 @@ pub fn retraction_warning(retracted_dois: &[String]) -> Option<String> {
     if retracted_dois.is_empty() {
         return None;
     }
-    let mut list: Vec<String> = retracted_dois.iter().filter_map(|d| normalise_doi(d)).collect();
+    let mut list: Vec<String> = retracted_dois
+        .iter()
+        .filter_map(|d| normalise_doi(d))
+        .collect();
     list.sort();
     list.dedup();
     Some(format!(
@@ -145,7 +149,10 @@ mod tests {
             normalise_doi(" https://doi.org/10.1000/ABC.1 "),
             Some("10.1000/abc.1".to_string())
         );
-        assert_eq!(normalise_doi("doi:10.2000/x"), Some("10.2000/x".to_string()));
+        assert_eq!(
+            normalise_doi("doi:10.2000/x"),
+            Some("10.2000/x".to_string())
+        );
         assert_eq!(normalise_doi("10.5/short"), None);
         assert_eq!(normalise_doi("not a doi"), None);
         assert_eq!(normalise_doi("10.1000/has space"), None);
@@ -199,8 +206,12 @@ mod tests {
     #[test]
     fn retraction_warning_lists_unique_dois() {
         assert_eq!(retraction_warning(&[]), None);
-        let w = retraction_warning(&["10.1000/B".to_string(), "10.1000/a".to_string(), "10.1000/b".to_string()])
-            .unwrap_or_default();
+        let w = retraction_warning(&[
+            "10.1000/B".to_string(),
+            "10.1000/a".to_string(),
+            "10.1000/b".to_string(),
+        ])
+        .unwrap_or_default();
         assert!(w.starts_with("WARNING: 2 retracted"));
         assert!(w.ends_with("10.1000/a, 10.1000/b"));
     }
