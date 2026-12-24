@@ -498,7 +498,10 @@ impl App {
             (t(lang, "stats.authors"), stats.author_count.to_string()),
             (t(lang, "stats.sources"), stats.source_count.to_string()),
             (t(lang, "stats.years"), years),
-            (t(lang, "stats.total_citations"), idx.total_citations.to_string()),
+            (
+                t(lang, "stats.total_citations"),
+                idx.total_citations.to_string(),
+            ),
             (t(lang, "stats.citations_per_doc"), cpd),
             ("h-index", idx.h_index.to_string()),
             ("g-index", idx.g_index.to_string()),
@@ -530,20 +533,22 @@ impl App {
                 } else {
                     ui.label(t(lang, "stats.not_enough_zones"));
                 }
-                egui::Grid::new("bradford_grid").striped(true).show(ui, |ui| {
-                    ui.label(t(lang, "stats.zone"));
-                    ui.label(t(lang, "stats.sources"));
-                    ui.label(t(lang, "stats.articles"));
-                    ui.label(t(lang, "stats.cumulative"));
-                    ui.end_row();
-                    for z in &b.zones {
-                        ui.label(z.zone.to_string());
-                        ui.label(z.sources.len().to_string());
-                        ui.label(z.articles.to_string());
-                        ui.label(z.cumulative_articles.to_string());
+                egui::Grid::new("bradford_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(t(lang, "stats.zone"));
+                        ui.label(t(lang, "stats.sources"));
+                        ui.label(t(lang, "stats.articles"));
+                        ui.label(t(lang, "stats.cumulative"));
                         ui.end_row();
-                    }
-                });
+                        for z in &b.zones {
+                            ui.label(z.zone.to_string());
+                            ui.label(z.sources.len().to_string());
+                            ui.label(z.articles.to_string());
+                            ui.label(z.cumulative_articles.to_string());
+                            ui.end_row();
+                        }
+                    });
                 if b.unknown_source_articles > 0 {
                     let count = b.unknown_source_articles.to_string();
                     ui.label(fill(t(lang, "stats.unknown_source"), &[("count", &count)]));
