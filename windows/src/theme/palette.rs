@@ -104,7 +104,7 @@ impl Palette {
             bg_surface: [0xF7, 0xF8, 0xFA],
             bg_raised: [0xFF, 0xFF, 0xFF],
             border_subtle: [0xE1, 0xE4, 0xE8],
-            border_strong: [0x6B, 0x74, 0x7E],  // 4.75:1 on #FFFFFF (WCAG 1.4.11 >= 3:1)
+            border_strong: [0x6B, 0x74, 0x7E], // 4.75:1 on #FFFFFF (WCAG 1.4.11 >= 3:1)
             text_primary: [0x1A, 0x1D, 0x21],
             text_secondary: [0x5B, 0x64, 0x70],
             text_disabled: [0x9A, 0xA3, 0xAD],
