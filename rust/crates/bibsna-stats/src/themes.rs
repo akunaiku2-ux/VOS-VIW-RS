@@ -7,7 +7,8 @@
 //!   (0 for singletons).
 //! - Quadrants split at the medians of the observed theme sets:
 //!   high/high = Motor, high centrality/low density = Basic,
-//!   low/high = Niche, low/low = EmergingOrDeclining.
+//!   low/high = Niche, low/low = EmergingOrDeclining. A value exactly
+//!   at the median counts as high on both dimensions.
 
 use crate::error::{Result, StatsError};
 use bibsna_model::Graph;
@@ -179,10 +180,17 @@ mod tests {
         let themes = callon_themes(&g, &assignment).expect("themes");
         // median centrality = 3 (values 3,3,0 -> sorted 0,3,3 median 3)
         // median density = 1 (2, 0.5, 1)
+        // Boundary convention: a value exactly at the median counts as
+        // high on both dimensions (see module docs).
+        // c0: centrality 3 >= 3, density 2 >= 1 -> Motor
         let c0 = themes.iter().find(|t| t.cluster == 0).expect("c0");
         assert_eq!(c0.quadrant, Quadrant::Motor);
+        // c1: centrality 3 >= 3, density 0.5 < 1 -> Basic
+        let c1 = themes.iter().find(|t| t.cluster == 1).expect("c1");
+        assert_eq!(c1.quadrant, Quadrant::Basic);
+        // c2: centrality 0 < 3, density 1 >= 1 (at the median) -> Niche
         let c2 = themes.iter().find(|t| t.cluster == 2).expect("c2");
-        assert_eq!(c2.quadrant, Quadrant::EmergingOrDeclining);
+        assert_eq!(c2.quadrant, Quadrant::Niche);
     }
 
     #[test]
