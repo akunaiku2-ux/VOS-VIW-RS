@@ -464,10 +464,7 @@ fn insert_one(conn: &Connection, record: &PaperRecord, project_id: Option<i64>) 
             "paper id must not be empty".to_string(),
         ));
     }
-    let raw_metadata_json = record
-        .raw_metadata
-        .as_ref()
-        .map(|value| value.to_string());
+    let raw_metadata_json = record.raw_metadata.as_ref().map(|value| value.to_string());
     conn.execute("DELETE FROM papers WHERE id = ?1", params![record.id])?;
     conn.execute(
         "INSERT INTO papers(id, project_id, title, abstract_text, publication_year, \
@@ -590,10 +587,8 @@ pub fn sqlite_runtime_version() -> String {
     let Ok(conn) = Connection::open_in_memory() else {
         return "0.0.0".to_string();
     };
-    conn.query_row("SELECT sqlite_version()", [], |row| {
-        row.get::<_, String>(0)
-    })
-    .unwrap_or_else(|_| "0.0.0".to_string())
+    conn.query_row("SELECT sqlite_version()", [], |row| row.get::<_, String>(0))
+        .unwrap_or_else(|_| "0.0.0".to_string())
 }
 
 #[cfg(test)]
@@ -685,7 +680,9 @@ mod tests {
 
         let hits = db.search_papers("neural", 10, &token).expect("search");
         assert_eq!(hits, vec!["p1".to_string()]);
-        let author_hits = db.search_papers("Smith", 10, &token).expect("author search");
+        let author_hits = db
+            .search_papers("Smith", 10, &token)
+            .expect("author search");
         assert_eq!(author_hits, vec!["p1".to_string(), "p2".to_string()]);
 
         // Replacing p1 re-indexes: the old title no longer matches,
@@ -693,11 +690,10 @@ mod tests {
         db.insert_paper(&sample_paper("p1", "Quantum Fields"), None)
             .expect("replace p1");
         assert_eq!(db.paper_count(None).expect("count"), 2);
-        assert!(
-            db.search_papers("neural", 10, &token)
-                .expect("search")
-                .is_empty()
-        );
+        assert!(db
+            .search_papers("neural", 10, &token)
+            .expect("search")
+            .is_empty());
         assert_eq!(
             db.search_papers("quantum", 10, &token).expect("search"),
             vec!["p1".to_string()]
@@ -743,10 +739,7 @@ mod tests {
         let mut db = BibSnaDb::open_in_memory().expect("open");
         let mut limits = ResourceLimits::default();
         limits.max_records = 1;
-        let records = vec![
-            sample_paper("p1", "One"),
-            sample_paper("p2", "Two"),
-        ];
+        let records = vec![sample_paper("p1", "One"), sample_paper("p2", "Two")];
         let err = db
             .insert_papers(&records, None, &limits, &CancellationToken::new())
             .expect_err("limit must fail");
