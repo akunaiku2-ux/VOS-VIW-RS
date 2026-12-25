@@ -377,7 +377,9 @@ fn bad_asset(what: &str) -> VizError {
 }
 
 fn number_pair(value: &res_model::serde_json::Value) -> VizResult<(f64, f64)> {
-    let items = value.as_array().ok_or_else(|| bad_asset("expected a pair"))?;
+    let items = value
+        .as_array()
+        .ok_or_else(|| bad_asset("expected a pair"))?;
     match items.as_slice() {
         [a, b] => Ok((
             a.as_f64().ok_or_else(|| bad_asset("non-numeric pair"))?,
@@ -422,12 +424,16 @@ pub fn outlines() -> VizResult<Vec<Outline>> {
     let topo: Value = from_str(WORLD_TOPOJSON).map_err(|_| bad_asset("invalid JSON"))?;
     let scale = number_pair(&topo["transform"]["scale"])?;
     let translate = number_pair(&topo["transform"]["translate"])?;
-    let raw_arcs = topo["arcs"].as_array().ok_or_else(|| bad_asset("no arcs"))?;
+    let raw_arcs = topo["arcs"]
+        .as_array()
+        .ok_or_else(|| bad_asset("no arcs"))?;
 
     // Quantised arcs are delta-encoded: accumulate, then apply the transform.
     let mut arcs: Vec<Vec<(f64, f64)>> = Vec::with_capacity(raw_arcs.len());
     for arc in raw_arcs {
-        let deltas = arc.as_array().ok_or_else(|| bad_asset("arc is not a list"))?;
+        let deltas = arc
+            .as_array()
+            .ok_or_else(|| bad_asset("arc is not a list"))?;
         let (mut qx, mut qy) = (0.0_f64, 0.0_f64);
         let mut points = Vec::with_capacity(deltas.len());
         for delta in deltas {
@@ -460,7 +466,9 @@ pub fn outlines() -> VizResult<Vec<Outline>> {
                 .as_array()
                 .ok_or_else(|| bad_asset("polygon is not a list"))?;
             for refs in ring_refs {
-                let refs = refs.as_array().ok_or_else(|| bad_asset("ring is not a list"))?;
+                let refs = refs
+                    .as_array()
+                    .ok_or_else(|| bad_asset("ring is not a list"))?;
                 let ring = assemble_ring(&arcs, refs)?;
                 if ring.len() >= 3 {
                     rings.push(ring);
@@ -624,9 +632,7 @@ mod tests {
                 }
             }
         }
-        let us = shapes
-            .iter()
-            .find(|s| s.name == "United States of America");
+        let us = shapes.iter().find(|s| s.name == "United States of America");
         assert!(us.is_some_and(|s| !s.rings.is_empty()));
         assert_eq!(
             normalise("United States of America").map(|c| c.code),
