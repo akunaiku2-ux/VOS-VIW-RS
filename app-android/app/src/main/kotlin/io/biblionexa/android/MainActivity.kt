@@ -41,6 +41,9 @@ private val TABS = listOf(
 /** Indeks tab Import di [TABS]. */
 private const val IMPORT_TAB = 1
 
+/** Indeks tab Map (Explore, A-03) di [TABS]. */
+private const val MAP_TAB = 2
+
 /** Indeks tab Stats di [TABS]. */
 private const val STATS_TAB = 3
 
@@ -100,6 +103,7 @@ private fun AppShell() {
                     apiKey = openAlexKey,
                     onApiKeyChange = { openAlexKey = it },
                 )
+                MAP_TAB -> ExploreScreen(papersJson)
                 STATS_TAB -> StatsScreen(papersJson)
                 SETTINGS_TAB -> SettingsScreen()
                 else -> EngineStatus()
