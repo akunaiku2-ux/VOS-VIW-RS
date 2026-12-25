@@ -1,11 +1,12 @@
 //! World collaboration map (spec T3-02): country normalisation, SCP/MCP
 //! statistics, top collaboration pairs and an equirectangular SVG.
 //!
-//! **Not yet implemented:** the Natural Earth `110m` CC0 polygon layer
-//! (`assets/world_110m_cc0.json`). The asset is not bundled and cannot be
-//! fetched within the sandbox's allowed hosts, so the map draws country
-//! centroids and great-circle-style arcs over an equirectangular frame. The
-//! data layer (aliases, SCP/MCP, pairs) is complete.
+//! The country outlines come from `research/assets/world_110m_cc0.json`, a
+//! Natural Earth 110m countries layer (public domain) in TopoJSON, embedded at
+//! compile time (ADR-0204). Outlines are decoded here; countries that have
+//! collaboration statistics are shaded by their share of papers. Arcs and
+//! centroid markers are drawn on top. Great-circle arcs are approximated by
+//! quadratic curves in the projected frame.
 
 use crate::{VizError, VizResult, palette};
 use res_svg::SvgDoc;
@@ -359,6 +360,142 @@ pub fn analyse<P: AsRef<[String]>>(papers: &[P], top_m: usize) -> VizResult<Coll
     })
 }
 
+/// Embedded Natural Earth 110m countries layer (TopoJSON, public domain).
+const WORLD_TOPOJSON: &str = include_str!("../../../assets/world_110m_cc0.json");
+
+/// One country outline: rings of (longitude, latitude) in decimal degrees.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outline {
+    /// Name as stored in the asset (Natural Earth English name).
+    pub name: String,
+    /// Exterior and interior rings.
+    pub rings: Vec<Vec<(f64, f64)>>,
+}
+
+fn bad_asset(what: &str) -> VizError {
+    VizError::InvalidInput(format!("embedded world asset: {what}"))
+}
+
+fn number_pair(value: &res_model::serde_json::Value) -> VizResult<(f64, f64)> {
+    let items = value.as_array().ok_or_else(|| bad_asset("expected a pair"))?;
+    match items.as_slice() {
+        [a, b] => Ok((
+            a.as_f64().ok_or_else(|| bad_asset("non-numeric pair"))?,
+            b.as_f64().ok_or_else(|| bad_asset("non-numeric pair"))?,
+        )),
+        _ => Err(bad_asset("expected exactly two numbers")),
+    }
+}
+
+/// Join arc references (negative index = reversed arc `!i`) into one ring.
+fn assemble_ring(
+    arcs: &[Vec<(f64, f64)>],
+    refs: &[res_model::serde_json::Value],
+) -> VizResult<Vec<(f64, f64)>> {
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for reference in refs {
+        let index = reference
+            .as_i64()
+            .ok_or_else(|| bad_asset("arc index is not an integer"))?;
+        let (position, reverse) = if index >= 0 {
+            (index as usize, false)
+        } else {
+            ((!index) as usize, true)
+        };
+        let arc = arcs
+            .get(position)
+            .ok_or_else(|| bad_asset("arc index out of range"))?;
+        let mut points = arc.clone();
+        if reverse {
+            points.reverse();
+        }
+        // The first point of every arc after the first repeats the previous end.
+        let skip = usize::from(!out.is_empty());
+        out.extend(points.into_iter().skip(skip));
+    }
+    Ok(out)
+}
+
+/// Decode the embedded TopoJSON `countries` object into outlines.
+pub fn outlines() -> VizResult<Vec<Outline>> {
+    use res_model::serde_json::{Value, from_str};
+    let topo: Value = from_str(WORLD_TOPOJSON).map_err(|_| bad_asset("invalid JSON"))?;
+    let scale = number_pair(&topo["transform"]["scale"])?;
+    let translate = number_pair(&topo["transform"]["translate"])?;
+    let raw_arcs = topo["arcs"].as_array().ok_or_else(|| bad_asset("no arcs"))?;
+
+    // Quantised arcs are delta-encoded: accumulate, then apply the transform.
+    let mut arcs: Vec<Vec<(f64, f64)>> = Vec::with_capacity(raw_arcs.len());
+    for arc in raw_arcs {
+        let deltas = arc.as_array().ok_or_else(|| bad_asset("arc is not a list"))?;
+        let (mut qx, mut qy) = (0.0_f64, 0.0_f64);
+        let mut points = Vec::with_capacity(deltas.len());
+        for delta in deltas {
+            let (dx, dy) = number_pair(delta)?;
+            qx += dx;
+            qy += dy;
+            points.push((qx * scale.0 + translate.0, qy * scale.1 + translate.1));
+        }
+        arcs.push(points);
+    }
+
+    let geometries = topo["objects"]["countries"]["geometries"]
+        .as_array()
+        .ok_or_else(|| bad_asset("no countries object"))?;
+    let mut out = Vec::with_capacity(geometries.len());
+    for geometry in geometries {
+        // Polygon: arcs = [ring, ...]; MultiPolygon: arcs = [polygon, ...].
+        let polygons: Vec<&Value> = match geometry["type"].as_str() {
+            Some("Polygon") => vec![&geometry["arcs"]],
+            Some("MultiPolygon") => geometry["arcs"]
+                .as_array()
+                .ok_or_else(|| bad_asset("multipolygon arcs"))?
+                .iter()
+                .collect(),
+            _ => continue,
+        };
+        let mut rings = Vec::new();
+        for polygon in polygons {
+            let ring_refs = polygon
+                .as_array()
+                .ok_or_else(|| bad_asset("polygon is not a list"))?;
+            for refs in ring_refs {
+                let refs = refs.as_array().ok_or_else(|| bad_asset("ring is not a list"))?;
+                let ring = assemble_ring(&arcs, refs)?;
+                if ring.len() >= 3 {
+                    rings.push(ring);
+                }
+            }
+        }
+        let name = geometry["properties"]["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        out.push(Outline { name, rings });
+    }
+    Ok(out)
+}
+
+/// Append one ring as SVG path commands. Jumps wider than half the frame
+/// (antimeridian crossings) start a new subpath instead of a long chord.
+fn push_ring(d: &mut String, ring: &[(f64, f64)]) {
+    const HALF_WIDTH: f64 = 560.0;
+    let mut previous_x: Option<f64> = None;
+    for &(lon, lat) in ring {
+        // Antarctica and the Arctic edge are clipped to the frame's latitude band.
+        let (x, y) = project(lat.clamp(-60.0, 85.0), lon.clamp(-180.0, 180.0));
+        let command = match previous_x {
+            Some(px) if (x - px).abs() < HALF_WIDTH => "L",
+            _ => "M",
+        };
+        d.push_str(&format!("{command} {x:.2} {y:.2} "));
+        previous_x = Some(x);
+    }
+    if previous_x.is_some() {
+        d.push_str("Z ");
+    }
+}
+
 fn centroid(code: &str) -> Option<(f64, f64)> {
     COUNTRIES
         .iter()
@@ -385,6 +522,27 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
     doc.rect(0.0, 0.0, W, H, "#ffffff")?;
     doc.text(20.0, 40.0, title)?;
     doc.rect(40.0, 90.0, 1120.0, 440.0, "#eef4f8")?;
+
+    let totals: BTreeMap<String, f64> = c
+        .countries
+        .iter()
+        .map(|s| (s.code.to_string(), (s.scp + s.mcp) as f64))
+        .collect();
+    let max_total = totals.values().copied().fold(1.0, f64::max);
+    for outline in outlines()? {
+        let code = normalise(&outline.name).map(|k| k.code);
+        let (fill, opacity) = match code.and_then(|k| totals.get(k)) {
+            Some(total) => ("#0072B2", 0.25 + 0.75 * total / max_total),
+            None => ("#d6dee6", 1.0),
+        };
+        let mut d = String::new();
+        for ring in &outline.rings {
+            push_ring(&mut d, ring);
+        }
+        if !d.is_empty() {
+            doc.path(d.trim_end(), fill, "#ffffff", opacity)?;
+        }
+    }
 
     let max_pair = c.pairs.first().map_or(1, |p| p.count) as f64;
     for pair in &c.pairs {
@@ -427,7 +585,7 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
     doc.text(
         640.0,
         582.0,
-        "Map: country centroids on an equirectangular frame (polygon layer pending).",
+        "Map: Natural Earth 110m countries (public domain), equirectangular frame.",
     )?;
     doc.text(
         640.0,
@@ -452,6 +610,42 @@ mod tests {
         assert_eq!(normalise("England").map(|c| c.code), Some("GB"));
         assert_eq!(normalise("  indonesia ").map(|c| c.code), Some("ID"));
         assert!(normalise("Atlantis").is_none());
+    }
+
+    #[test]
+    fn embedded_outlines_decode_within_coordinate_bounds() -> VizResult<()> {
+        let shapes = outlines()?;
+        assert!(shapes.len() >= 170, "got {}", shapes.len());
+        for shape in &shapes {
+            for ring in &shape.rings {
+                for &(lon, lat) in ring {
+                    assert!((-180.0..=180.0).contains(&lon), "{} lon {lon}", shape.name);
+                    assert!((-90.0..=90.0).contains(&lat), "{} lat {lat}", shape.name);
+                }
+            }
+        }
+        let us = shapes
+            .iter()
+            .find(|s| s.name == "United States of America");
+        assert!(us.is_some_and(|s| !s.rings.is_empty()));
+        assert_eq!(
+            normalise("United States of America").map(|c| c.code),
+            Some("US")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn map_svg_draws_outlines_and_shades_collaborators() -> VizResult<()> {
+        let papers: [Vec<String>; 2] = [
+            paper(&["Indonesia", "USA"]),
+            paper(&["Indonesia", "Peoples R China"]),
+        ];
+        let c = analyse(&papers, 5)?;
+        let svg = to_svg(&c, "Test")?;
+        assert!(svg.matches("<path").count() > 150);
+        assert!(svg.contains("Natural Earth 110m"));
+        Ok(())
     }
 
     #[test]

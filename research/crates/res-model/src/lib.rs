@@ -7,6 +7,10 @@
 
 pub mod core_adapter;
 
+/// Re-exported so sibling crates can parse embedded JSON assets without a
+/// second dependency edge (keeps `Cargo.lock` unchanged).
+pub use serde_json;
+
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

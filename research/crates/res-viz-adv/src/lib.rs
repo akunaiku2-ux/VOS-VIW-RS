@@ -3,7 +3,7 @@
 //! Each module returns structured data first and renders SVG second, so the
 //! numbers can be tested without parsing graphics.
 //!
-//! Implemented: T3-01, T3-02 (data layer; polygon map pending), T3-03 (CA +
+//! Implemented: T3-01, T3-02 (Natural Earth 110m polygons, SCP/MCP), T3-03 (CA +
 //! Ward; PCA, classical MDS and MCA in `ordination`), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15.
 
 pub mod conceptual;
