@@ -65,7 +65,7 @@ pub enum GraphImportFormat {
 }
 
 /// Network kinds the facade can build.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NetworkKind {
     Coauthorship(CoauthorshipEntity),
     KeywordCooccurrence(KeywordField),
@@ -500,6 +500,24 @@ impl BibSnaEngine {
         Ok(built)
     }
 
+    /// Build a network while reporting boundary progress to Rust callers.
+    /// The original [`BibSnaEngine::build_network`] signature remains unchanged.
+    pub fn build_network_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        kind: NetworkKind,
+        config: &NetworkBuildConfig,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<BuiltNetwork> {
+        emit_boundary_progress(progress, "network", "build", 0.0, "building network");
+        let result = self.build_network(papers, kind, config, token);
+        if result.is_ok() {
+            emit_boundary_progress(progress, "network", "build", 1.0, "network ready");
+        }
+        result
+    }
+
     /// Relevant terms (KL-divergence or TF-IDF fallback) for titles+abstracts.
     pub fn relevant_terms(
         &self,
@@ -523,6 +541,28 @@ impl BibSnaEngine {
             &scores,
             config.top_fraction,
         ))
+    }
+
+    /// Extract relevant terms while reporting boundary progress to Rust callers.
+    pub fn relevant_terms_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        config: &bibsna_nlp::TermExtractionConfig,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<bibsna_nlp::TermRelevance>> {
+        emit_boundary_progress(
+            progress,
+            "relevant-terms",
+            "extract",
+            0.0,
+            "extracting terms",
+        );
+        let result = self.relevant_terms(papers, config, token);
+        if result.is_ok() {
+            emit_boundary_progress(progress, "relevant-terms", "extract", 1.0, "terms ready");
+        }
+        result
     }
 
     /// Term co-occurrence network from titles+abstracts, with optional
@@ -563,6 +603,30 @@ impl BibSnaEngine {
             config,
             token,
         )?)
+    }
+
+    /// Build a term network while reporting boundary progress to Rust callers.
+    pub fn term_network_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        config: &NetworkBuildConfig,
+        nlp_config: &bibsna_nlp::TermExtractionConfig,
+        thesaurus: Option<&Thesaurus>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<BuiltNetwork> {
+        emit_boundary_progress(
+            progress,
+            "term-network",
+            "extract",
+            0.0,
+            "extracting terms per paper",
+        );
+        let result = self.term_network(papers, config, nlp_config, thesaurus, token);
+        if result.is_ok() {
+            emit_boundary_progress(progress, "term-network", "build", 1.0, "term network ready");
+        }
+        result
     }
 
     /// Analyze a graph: metrics, communities, layout, centralities.
@@ -1395,6 +1459,69 @@ mod tests {
             crate::export::NetworkSnapshot::from_json(&snapshot_json).expect("snapshot round trip");
         assert_eq!(decoded.graph.nodes.len(), built.graph.nodes.len());
         assert_eq!(decoded.node_id_to_cluster_id.len(), built.graph.nodes.len());
+    }
+
+    #[test]
+    fn paper_network_progress_variants_preserve_results() {
+        let engine = BibSnaEngine::new();
+        let papers = vec![
+            paper("p1", "Alpha graph", &["Ada", "Ben"], 2020),
+            paper("p2", "Beta networks", &["Ada", "Cid"], 2021),
+        ];
+        let config = NetworkBuildConfig::default();
+        let nlp_config = bibsna_nlp::TermExtractionConfig::default();
+        let token = CancellationToken::new();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(
+            Vec::<bibsna_model::ProgressEvent>::new(),
+        ));
+        let sink = std::sync::Arc::clone(&events);
+        let progress: Option<ProgressCallback> = Some(std::sync::Arc::new(move |event| {
+            if let Ok(mut events) = sink.lock() {
+                events.push(event);
+            }
+        }));
+
+        let built = engine
+            .build_network_with_progress(
+                &papers,
+                NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+                &config,
+                &token,
+                &progress,
+            )
+            .expect("progress network");
+        let decoded: BuiltNetwork =
+            serde_json::from_str(&serde_json::to_string(&built).expect("built json"))
+                .expect("built round trip");
+        assert_eq!(decoded.graph.nodes.len(), built.graph.nodes.len());
+
+        engine
+            .term_network_with_progress(&papers, &config, &nlp_config, None, &token, &progress)
+            .expect("progress term network");
+        let terms = engine
+            .relevant_terms_with_progress(&papers, &nlp_config, &token, &progress)
+            .expect("progress relevant terms");
+        assert!(!terms.is_empty());
+        let events = events.lock().expect("progress lock");
+        assert!(events.iter().any(|event| event.fraction == 0.0));
+        assert!(events.iter().any(|event| event.fraction == 1.0));
+        drop(events);
+
+        token.cancel();
+        let cancelled = engine
+            .build_network_with_progress(
+                &papers,
+                NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+                &config,
+                &token,
+                &None,
+            )
+            .expect_err("pre-cancelled network");
+        assert!(matches!(
+            cancelled,
+            CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
     }
 
     #[test]

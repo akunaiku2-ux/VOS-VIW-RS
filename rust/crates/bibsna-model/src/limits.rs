@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Configurable ceilings for untrusted-input processing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ResourceLimits {
     /// Maximum accepted input file size in bytes.
     pub max_file_bytes: u64,

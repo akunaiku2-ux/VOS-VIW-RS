@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ThesaurusEntry {
     pub label: String,
+    #[serde(alias = "replace by", alias = "replaceBy")]
     pub replace_by: String,
 }
 

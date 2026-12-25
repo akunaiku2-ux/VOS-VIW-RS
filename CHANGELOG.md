@@ -7,6 +7,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.5.0`: FFI `build_network_json(papers_json, kind, config_json, cancel)`,
+  `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)`,
+  dan `relevant_terms_json(papers_json, nlp_config_json, cancel)` beserta alias
+  `_cancellable` dan convenience `_sync` untuk konstruksi jaringan
+  dari `PaperRecord[]`. `build_network_json` menerima semua kind `NetworkKind`
+  melalui nama friendly atau JSON serde dan mengembalikan `BuiltNetwork` dengan
+  `graph`, `parameters`, serta `diagnostics`; term network memakai envelope yang
+  sama, sedangkan relevant terms mengembalikan array `TermRelevance`. Config
+  parsial `{}`, schema NLP/stopwords/thesaurus, dan alias ditentukan pada ADR-0022.
+  Facade Rust mendapatkan varian `*_with_progress` aditif dengan boundary progress
+  tanpa mengubah signature lama. Cancellation meneruskan token sebelum/sesudah
+  operasi dan Netgen error baru dipetakan tanpa mengubah error legacy.
+  Consumption oleh Android/Kotlin dan verifikasi emulator tetap pekerjaan UI
+  setelah merge, bukan klaim pada increment CORE ini. Lihat ADR-0022.
 - Kontrak aditif `1.4.0`: facade `BibSnaEngine` dan FFI JSON/cancellable untuk
   OpenAlex `validate_oql`, `execute_oql`, dan `search_works`. API key opsional
   diterima eksplisit per panggilan dari UI, hanya dikirim melalui header

@@ -42,7 +42,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.4.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.5.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -82,7 +82,8 @@ aditif dengan output owned bytes, pemeriksaan token sebelum/sesudah render, dan
 batas 64 MiB; kontrak saat ADR-0021 tetap `1.2.0`. Increment ego/path dan
 statistik/Leiden berikutnya menaikkan kontrak aditif ke `1.3.0`; eksposur
 OpenAlex facade/FFI dengan API key eksplisit per panggilan menaikkannya ke
-`1.4.0`.
+`1.4.0`. Exposur paper-to-network JSON dengan cancellation dan boundary progress
+pada kontrak `1.5.0` dijelaskan di ADR-0022.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -108,18 +109,24 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `detect_bursts_json(years_json, counts_json, scale, gamma)` | array `Burst`; varian `*_cancellable` tersedia |
 | `trend_topics_json(term_years_json, corpus_end_year, top_n, min_total)` | array `TrendTopic`; input term years `[[term, [year, ...]], ...]`; varian `*_cancellable` tersedia |
 | `leiden_json(graph_json, resolution, seed)` | JSON `assignment`, `count`, `modularity`, `iterations`; varian `*_cancellable` tersedia |
+| `build_network_json(papers_json, kind, config_json, cancel)` | `PaperRecord[]` + `NetworkKind` friendly/JSON + config parsial; output `BuiltNetwork` (`graph`, `parameters`, `diagnostics`); alias `*_cancellable` dan convenience `*_sync` tersedia |
+| `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)` | term co-occurrence dengan config NLP parsial dan thesaurus opsional; envelope `BuiltNetwork` yang sama; alias `*_cancellable` dan convenience `*_sync` tersedia |
+| `relevant_terms_json(papers_json, nlp_config_json, cancel)` | array `TermRelevance`; alias `*_cancellable` dan convenience `*_sync` tersedia |
 | `validate_oql_json(query, api_key)` | verdict OQL sebagai JSON string; varian `*_cancellable` tersedia |
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0` dan `1.4.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`, `1.4.0`, dan `1.5.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Ego/path mengembalikan indeks dan ID node; statistik
 mengembalikan array serializable result; Leiden mengembalikan assignment dan
 metrik komunitas. Varian cancellable memeriksa token sebelum/sesudah operasi
 serta meneruskan checkpoint core. Tidak ada retained UI progress listener pada
 boundary sinkron ini; `ProgressCallback` tetap tersedia bagi pemanggil Rust.
 Error input algoritma/statistik baru dipetakan ke `FfiError::InvalidInput`, sedangkan
-mapping error method legacy tidak diubah.
+mapping error method legacy tidak diubah. Schema network/NLP 1.5.0, kind yang
+diterima, alias thesaurus, mapping Netgen error, dan batas progress didokumentasikan
+lengkap pada ADR-0022. Varian *with_progress* pada facade Rust tetap aditif; listener
+UI pada boundary UniFFI sinkron tidak diklaim ada.
 
 Untuk `render_map_png_dpi` dan varian cancellable-nya, `clusters_json` bersifat
 nullable; `None` berarti semua node memakai cluster default renderer yang sama
