@@ -41,6 +41,10 @@ Aturan:
   Primitive netgen/NLP synchronous tidak mengklaim checkpoint per dokumen.
   Boundary UniFFI sinkron belum men-retain UI listener; API #17 dan varian
   cancellable meneruskan token `cancel` dan memeriksanya sebelum/sesudah operasi.
+  Facade network/NLP juga memeriksa token di awal dan sebelum hasil berhasil
+  dikembalikan. Co-occurrence memiliki checkpoint setiap 1.024 dokumen dan
+  1.024 pasangan; relevansi memiliki checkpoint setiap 256 dokumen/istilah dan
+  1.024 pasangan. Pemeriksaan awal berlaku untuk input kosong.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
