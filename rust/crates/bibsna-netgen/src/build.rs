@@ -53,6 +53,7 @@ pub enum KeywordField {
 /// Parameters of one network construction; stored on the result for
 /// reproducibility (master §12.7).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NetworkBuildConfig {
     pub counting: CountingMethod,
     pub normalization: WeightNormalization,
@@ -83,7 +84,7 @@ impl Default for NetworkBuildConfig {
 }
 
 /// Built network plus the parameters and diagnostics that produced it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BuiltNetwork {
     pub graph: Graph,
     pub parameters: NetworkBuildConfig,
@@ -467,7 +468,7 @@ pub fn bibliographic_coupling(
 }
 
 /// Which cited-reference aspect defines co-citation nodes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CocitationAspect {
     References,
     Sources,

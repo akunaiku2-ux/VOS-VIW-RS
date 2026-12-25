@@ -8,10 +8,13 @@
 //! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, MapFormat,
+    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, MapFormat, NetworkKind,
     NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
-use bibsna_model::{CancellationToken, Graph, PaperRecord};
+use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
+use bibsna_netgen::{CoauthorshipEntity, CocitationAspect, KeywordField, NetworkBuildConfig};
+use bibsna_nlp::relevance::TermCounting;
+use bibsna_nlp::{StopwordSet, TermExtractionConfig, Thesaurus, ThesaurusEntry};
 use bibsna_render::GraphExportFormat;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
@@ -81,6 +84,22 @@ fn map_openalex_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_network_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Netgen(bibsna_netgen::NetgenError::InvalidInput(message))
+        | CoreError::Netgen(bibsna_netgen::NetgenError::LimitExceeded(message))
+        | CoreError::Nlp(bibsna_nlp::NlpError::InvalidInput(message))
+        | CoreError::Nlp(bibsna_nlp::NlpError::CircularThesaurus(message))
+        | CoreError::Nlp(bibsna_nlp::NlpError::ConflictingThesaurus(message))
+        | CoreError::Model(bibsna_model::ModelError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled) => FfiError::Cancelled,
+        other => map_core_error(other),
+    }
+}
+
 fn parse_graph(json: &str) -> std::result::Result<Graph, FfiError> {
     serde_json::from_str::<Graph>(json)
         .map_err(|e| FfiError::InvalidInput(format!("graph JSON: {e}")))
@@ -100,6 +119,202 @@ fn parse_optional_json<T: serde::de::DeserializeOwned>(
                 .map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
         })
         .transpose()
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum StopwordInput {
+    Words(Vec<String>),
+    Set(StopwordSetInput),
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+struct StopwordSetInput {
+    language: Option<String>,
+    words: Option<Vec<String>>,
+    custom_added: Vec<String>,
+    custom_removed: Vec<String>,
+}
+
+impl Default for StopwordInput {
+    fn default() -> Self {
+        Self::Set(StopwordSetInput::default())
+    }
+}
+
+impl StopwordInput {
+    fn into_stopword_set(self) -> Result<StopwordSet, FfiError> {
+        match self {
+            Self::Words(words) => Ok(StopwordSet::from_words(words)),
+            Self::Set(input) => {
+                // An explicit words array replaces the base list. Otherwise
+                // select a built-in language, defaulting to English.
+                let mut set = if let Some(words) = input.words {
+                    StopwordSet::from_words(words)
+                } else {
+                    match input
+                        .language
+                        .as_deref()
+                        .map(|language| language.trim().to_ascii_lowercase())
+                        .as_deref()
+                    {
+                        None | Some("") => StopwordSet::english(),
+                        Some("en") | Some("english") => StopwordSet::english(),
+                        Some("id") | Some("in") | Some("indonesian") | Some("indonesia") => {
+                            StopwordSet::indonesian()
+                        }
+                        Some(language) => {
+                            return Err(FfiError::InvalidInput(format!(
+                                "unknown stopwords language '{language}'"
+                            )));
+                        }
+                    }
+                };
+                set = set
+                    .with_custom(&input.custom_added)
+                    .without(&input.custom_removed);
+                Ok(set)
+            }
+        }
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(default)]
+struct TermExtractionConfigInput {
+    max_ngram: usize,
+    min_frequency: usize,
+    counting: TermCounting,
+    stopwords: StopwordInput,
+    top_fraction: f64,
+    min_docs_for_kl: usize,
+    limits: ResourceLimits,
+}
+
+impl Default for TermExtractionConfigInput {
+    fn default() -> Self {
+        Self {
+            max_ngram: 2,
+            min_frequency: 1,
+            counting: TermCounting::Full,
+            stopwords: StopwordInput::default(),
+            top_fraction: 0.6,
+            min_docs_for_kl: 20,
+            limits: ResourceLimits::default(),
+        }
+    }
+}
+
+impl TermExtractionConfigInput {
+    fn into_config(self) -> Result<TermExtractionConfig, FfiError> {
+        let stopwords = self.stopwords.into_stopword_set()?;
+        Ok(TermExtractionConfig {
+            max_ngram: self.max_ngram,
+            min_frequency: self.min_frequency,
+            counting: self.counting,
+            stopwords,
+            top_fraction: self.top_fraction,
+            min_docs_for_kl: self.min_docs_for_kl,
+            limits: self.limits,
+        })
+    }
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum ThesaurusInput {
+    Entries(Vec<ThesaurusEntry>),
+    Document { entries: Vec<ThesaurusEntry> },
+}
+
+fn parse_papers(json: &str) -> Result<Vec<PaperRecord>, FfiError> {
+    serde_json::from_str(json).map_err(|e| FfiError::InvalidInput(format!("papers JSON: {e}")))
+}
+
+fn parse_network_config(json: &str) -> Result<NetworkBuildConfig, FfiError> {
+    serde_json::from_str(json)
+        .map_err(|e| FfiError::InvalidInput(format!("network config JSON: {e}")))
+}
+
+fn parse_nlp_config(json: &str) -> Result<TermExtractionConfig, FfiError> {
+    let input: TermExtractionConfigInput = serde_json::from_str(json)
+        .map_err(|e| FfiError::InvalidInput(format!("NLP config JSON: {e}")))?;
+    input.into_config()
+}
+
+fn parse_network_kind(value: &str) -> Result<NetworkKind, FfiError> {
+    let trimmed = value.trim();
+    let normalized = trimmed.to_ascii_lowercase().replace(['-', ' ', '/'], "_");
+    let kind = match normalized.as_str() {
+        "coauthorship"
+        | "co_authorship"
+        | "coauthorship_authors"
+        | "co_authorship_authors"
+        | "authors"
+        | "author" => NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+        "coauthorshipauthors" => NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+        "coauthorship_organizations"
+        | "co_authorship_organizations"
+        | "organizations"
+        | "affiliations" => NetworkKind::Coauthorship(CoauthorshipEntity::Organizations),
+        "coauthorship_countries" | "co_authorship_countries" | "countries" => {
+            NetworkKind::Coauthorship(CoauthorshipEntity::Countries)
+        }
+        "keyword"
+        | "keywords"
+        | "keyword_cooccurrence"
+        | "keyword_co_occurrence"
+        | "cooccurrence"
+        | "co_occurrence"
+        | "all_keywords" => NetworkKind::KeywordCooccurrence(KeywordField::All),
+        "keywordcooccurrence" => NetworkKind::KeywordCooccurrence(KeywordField::All),
+        "keyword_author" | "author_keywords" => {
+            NetworkKind::KeywordCooccurrence(KeywordField::Author)
+        }
+        "keyword_index" | "index_keywords" => NetworkKind::KeywordCooccurrence(KeywordField::Index),
+        "citation" | "citations" => NetworkKind::Citation,
+        "bibliographic_coupling" | "coupling" => NetworkKind::BibliographicCoupling,
+        "bibliographiccoupling" => NetworkKind::BibliographicCoupling,
+        "cocitation"
+        | "co_citation"
+        | "cocitation_references"
+        | "co_citation_references"
+        | "references" => NetworkKind::Cocitation(CocitationAspect::References),
+        "cocitation_sources" | "co_citation_sources" | "sources" => {
+            NetworkKind::Cocitation(CocitationAspect::Sources)
+        }
+        "cocitation_authors" | "co_citation_authors" => {
+            NetworkKind::Cocitation(CocitationAspect::Authors)
+        }
+        _ if trimmed.starts_with('{') || trimmed.starts_with('"') => {
+            return serde_json::from_str::<NetworkKind>(trimmed)
+                .map_err(|e| FfiError::InvalidInput(format!("network kind JSON: {e}")));
+        }
+        _ => {
+            return Err(FfiError::InvalidInput(format!(
+                "unknown network kind '{value}'"
+            )));
+        }
+    };
+    Ok(kind)
+}
+
+fn parse_thesaurus(value: Option<String>) -> Result<Option<Thesaurus>, FfiError> {
+    let Some(json) = value else {
+        return Ok(None);
+    };
+    if json.trim().is_empty() || json.trim() == "null" {
+        return Ok(None);
+    }
+    let input: ThesaurusInput = serde_json::from_str(&json)
+        .map_err(|e| FfiError::InvalidInput(format!("thesaurus JSON: {e}")))?;
+    let entries = match input {
+        ThesaurusInput::Entries(entries) | ThesaurusInput::Document { entries } => entries,
+    };
+    Thesaurus::from_entries(entries)
+        .map(Some)
+        .map_err(|e| FfiError::InvalidInput(format!("thesaurus JSON: {e}")))
 }
 
 fn map_render_core_error(err: CoreError) -> FfiError {
@@ -356,6 +571,69 @@ fn search_works_json_impl(
     to_json(&result)
 }
 
+fn build_network_json_impl(
+    papers_json: &str,
+    kind: &str,
+    config_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let kind = parse_network_kind(kind)?;
+    let config = parse_network_config(config_json)?;
+    let built = BibSnaEngine::new()
+        .build_network_with_progress(&papers, kind, &config, token, &None)
+        .map_err(map_network_core_error)?;
+    check_cancellation(token)?;
+    to_json(&built)
+}
+
+fn term_network_json_impl(
+    papers_json: &str,
+    config_json: &str,
+    nlp_config_json: &str,
+    thesaurus_json: Option<String>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let config = parse_network_config(config_json)?;
+    let nlp_config = parse_nlp_config(nlp_config_json)?;
+    let thesaurus = parse_thesaurus(thesaurus_json)?;
+    let mut built = BibSnaEngine::new()
+        .term_network_with_progress(
+            &papers,
+            &config,
+            &nlp_config,
+            thesaurus.as_ref(),
+            token,
+            &None,
+        )
+        .map_err(map_network_core_error)?;
+    if let Some(thesaurus) = thesaurus.as_ref() {
+        for issue in &thesaurus.issues {
+            built.diagnostics.push(format!("thesaurus: {issue:?}"));
+        }
+    }
+    check_cancellation(token)?;
+    to_json(&built)
+}
+
+fn relevant_terms_json_impl(
+    papers_json: &str,
+    nlp_config_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let nlp_config = parse_nlp_config(nlp_config_json)?;
+    let terms = BibSnaEngine::new()
+        .relevant_terms_with_progress(&papers, &nlp_config, token, &None)
+        .map_err(map_network_core_error)?;
+    check_cancellation(token)?;
+    to_json(&terms)
+}
+
 fn callon_themes_json_impl(
     graph_json: &str,
     assignment_json: &str,
@@ -534,6 +812,143 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
+    }
+
+    /// Build a bibliometric network from a JSON array of `PaperRecord`.
+    ///
+    /// `kind` accepts friendly names such as `co-authorship`, `keyword`,
+    /// `citation`, `bibliographic-coupling`, and `co-citation`, or a JSON
+    /// representation of `NetworkKind`. `config_json` uses `NetworkBuildConfig`
+    /// and may be `{}` to select defaults. The result is a JSON `BuiltNetwork`
+    /// with `graph`, `parameters`, and `diagnostics` fields. `cancel` is the
+    /// requested cooperative cancellation handle.
+    pub fn build_network_json(
+        &self,
+        papers_json: &str,
+        kind: &str,
+        config_json: &str,
+        cancel: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| build_network_json_impl(papers_json, kind, config_json, &cancel.token))
+    }
+
+    /// Alias for the cancellable `build_network_json` entry point.
+    /// The synchronous UniFFI boundary does not retain a UI progress listener;
+    /// Rust callers can use `build_network_with_progress` directly.
+    pub fn build_network_json_cancellable(
+        &self,
+        papers_json: &str,
+        kind: &str,
+        config_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| build_network_json_impl(papers_json, kind, config_json, &token.token))
+    }
+
+    /// Non-cancellable convenience variant using a fresh token.
+    pub fn build_network_json_sync(
+        &self,
+        papers_json: &str,
+        kind: &str,
+        config_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new()))
+    }
+
+    /// Build a term co-occurrence network from paper titles and abstracts.
+    ///
+    /// `config_json` is a `NetworkBuildConfig` object. `nlp_config_json` accepts
+    /// the additive NLP config schema documented in the core contract. The
+    /// optional thesaurus is an array of `{label, replace_by}` entries or an
+    /// object with an `entries` array. The result has the same `BuiltNetwork`
+    /// envelope as `build_network_json`; `cancel` is the cancellation handle.
+    pub fn term_network_json(
+        &self,
+        papers_json: &str,
+        config_json: &str,
+        nlp_config_json: &str,
+        thesaurus_json: Option<String>,
+        cancel: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            term_network_json_impl(
+                papers_json,
+                config_json,
+                nlp_config_json,
+                thesaurus_json,
+                &cancel.token,
+            )
+        })
+    }
+
+    /// Alias for the cancellable `term_network_json` entry point.
+    pub fn term_network_json_cancellable(
+        &self,
+        papers_json: &str,
+        config_json: &str,
+        nlp_config_json: &str,
+        thesaurus_json: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            term_network_json_impl(
+                papers_json,
+                config_json,
+                nlp_config_json,
+                thesaurus_json,
+                &token.token,
+            )
+        })
+    }
+
+    /// Non-cancellable convenience variant using a fresh token.
+    pub fn term_network_json_sync(
+        &self,
+        papers_json: &str,
+        config_json: &str,
+        nlp_config_json: &str,
+        thesaurus_json: Option<String>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            term_network_json_impl(
+                papers_json,
+                config_json,
+                nlp_config_json,
+                thesaurus_json,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Select relevant terms from paper titles and abstracts as a JSON array.
+    /// Each item contains `term`, `score`, and `method`. `cancel` is the
+    /// requested cooperative cancellation handle.
+    pub fn relevant_terms_json(
+        &self,
+        papers_json: &str,
+        nlp_config_json: &str,
+        cancel: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &cancel.token))
+    }
+
+    /// Alias for the cancellable `relevant_terms_json` entry point.
+    pub fn relevant_terms_json_cancellable(
+        &self,
+        papers_json: &str,
+        nlp_config_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &token.token))
+    }
+
+    /// Non-cancellable convenience variant using a fresh token.
+    pub fn relevant_terms_json_sync(
+        &self,
+        papers_json: &str,
+        nlp_config_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &CancellationToken::new()))
     }
 
     /// Return an induced ego network within `max_hops` of `seed_id` as JSON.
@@ -1082,6 +1497,149 @@ mod tests {
             b.add_edge(GraphEdge::new(u, v, 1.0)).expect("edge");
         }
         serde_json::to_string(&b.build()).expect("graph json")
+    }
+
+    fn network_papers_json() -> String {
+        let papers = vec![
+            PaperRecord {
+                id: "p1".to_string(),
+                title: Some("Neural networks".to_string()),
+                abstract_text: Some("Graph learning systems".to_string()),
+                authors: vec!["Ada".to_string(), "Ben".to_string()],
+                author_keywords: vec!["graph".to_string(), "network".to_string()],
+                index_keywords: vec!["bibliometrics".to_string()],
+                ..PaperRecord::default()
+            },
+            PaperRecord {
+                id: "p2".to_string(),
+                title: Some("Graph systems".to_string()),
+                abstract_text: Some("Neural graph systems".to_string()),
+                authors: vec!["Ada".to_string(), "Cid".to_string()],
+                author_keywords: vec!["graph".to_string(), "systems".to_string()],
+                index_keywords: vec!["bibliometrics".to_string()],
+                ..PaperRecord::default()
+            },
+        ];
+        serde_json::to_string(&papers).expect("network papers json")
+    }
+
+    #[test]
+    fn paper_network_json_envelopes_and_cancellation() {
+        let engine = FfiEngine::new(1);
+        let papers = network_papers_json();
+        let config = "{}";
+
+        let built_text = engine
+            .build_network_json(
+                &papers,
+                "co-authorship",
+                config,
+                FfiCancellationToken::new(),
+            )
+            .expect("build network JSON");
+        let built: bibsna_netgen::BuiltNetwork =
+            serde_json::from_str(&built_text).expect("BuiltNetwork round trip");
+        assert_eq!(built.graph.nodes.len(), 3);
+        assert_eq!(built.graph.edges.len(), 2);
+        let built_document: serde_json::Value =
+            serde_json::from_str(&built_text).expect("built network document");
+        assert!(built_document.get("graph").is_some());
+        assert!(built_document.get("parameters").is_some());
+        assert!(built_document.get("diagnostics").is_some());
+
+        let cancellable = engine
+            .build_network_json_cancellable(
+                &papers,
+                "co-authorship",
+                config,
+                FfiCancellationToken::new(),
+            )
+            .expect("cancellable build network");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&built_text).expect("built json"),
+            serde_json::from_str::<serde_json::Value>(&cancellable).expect("cancellable json")
+        );
+
+        let json_kind = serde_json::to_string(&NetworkKind::KeywordCooccurrence(KeywordField::All))
+            .expect("network kind json");
+        let keyword_text = engine
+            .build_network_json(&papers, &json_kind, config, FfiCancellationToken::new())
+            .expect("JSON NetworkKind");
+        let keyword: serde_json::Value =
+            serde_json::from_str(&keyword_text).expect("keyword network document");
+        assert!(keyword["graph"]["nodes"].as_array().is_some());
+
+        let term_text = engine
+            .term_network_json(&papers, config, "{}", None, FfiCancellationToken::new())
+            .expect("term network JSON");
+        let term_cancellable = engine
+            .term_network_json_cancellable(&papers, config, "{}", None, FfiCancellationToken::new())
+            .expect("cancellable term network");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&term_text).expect("term json"),
+            serde_json::from_str::<serde_json::Value>(&term_cancellable)
+                .expect("cancellable term json")
+        );
+
+        let thesaurus = r#"[{"label":"graph","replace by":"network"}]"#;
+        engine
+            .term_network_json(
+                &papers,
+                config,
+                "{}",
+                Some(thesaurus.to_string()),
+                FfiCancellationToken::new(),
+            )
+            .expect("thesaurus aliases");
+
+        let relevant_text = engine
+            .relevant_terms_json(&papers, "{}", FfiCancellationToken::new())
+            .expect("relevant terms JSON");
+        let relevant: serde_json::Value =
+            serde_json::from_str(&relevant_text).expect("relevant terms document");
+        assert!(relevant.as_array().is_some_and(|terms| !terms.is_empty()));
+        assert!(relevant[0].get("term").is_some());
+        assert!(relevant[0].get("score").is_some());
+        assert!(relevant[0].get("method").is_some());
+        let relevant_cancellable = engine
+            .relevant_terms_json_cancellable(&papers, "{}", FfiCancellationToken::new())
+            .expect("cancellable relevant terms");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&relevant_text).expect("relevant json"),
+            serde_json::from_str::<serde_json::Value>(&relevant_cancellable)
+                .expect("cancellable relevant json")
+        );
+
+        let invalid = engine
+            .build_network_json(
+                &papers,
+                "not-a-network",
+                config,
+                FfiCancellationToken::new(),
+            )
+            .expect_err("unknown network kind");
+        assert!(matches!(invalid, FfiError::InvalidInput(_)));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.build_network_json_cancellable(
+            &papers,
+            "co-authorship",
+            config,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.term_network_json_cancellable(
+            &papers,
+            config,
+            "{}",
+            None,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled =
+            engine.relevant_terms_json_cancellable(&papers, "{}", std::sync::Arc::clone(&token));
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
     }
 
     #[test]

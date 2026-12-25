@@ -35,6 +35,12 @@ Aturan:
   (KDE), per elemen (export besar). Statistik Callon/Burst/trend pada wrapper
   facade memeriksa token di boundary primitive dan tidak mengklaim checkpoint
   di dalam loop synchronous tersebut.
+- Pada kontrak `1.5.0`, facade `build_network_with_progress`,
+  `term_network_with_progress`, dan `relevant_terms_with_progress` menerbitkan
+  boundary progress `0.0` sebelum primitive dan `1.0` setelah hasil berhasil.
+  Primitive netgen/NLP synchronous tidak mengklaim checkpoint per dokumen.
+  Boundary UniFFI sinkron belum men-retain UI listener; API #17 dan varian
+  cancellable meneruskan token `cancel` dan memeriksanya sebelum/sesudah operasi.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -66,6 +72,9 @@ Aturan keras:
   `Internal`; cancellation tetap `Cancelled`.
 - Baris/record yang gagal pada parser format baris dilaporkan dalam
   `ImportReport.failed_rows` / warnings — bukan panic dan bukan pengabaian diam-diam.
+- API network/NLP aditif 1.5.0 memetakan invalid input, thesaurus invalid, dan
+  resource limit relevan ke `InvalidInput` di FFI. `NetgenError::Cancelled`
+  dipetakan ke `Cancelled`; mapping error method legacy tidak diubah.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.
