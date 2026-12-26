@@ -5,18 +5,36 @@
 //! no external dependency.
 #![allow(clippy::needless_range_loop)]
 
+use res_model::{CancellationToken, ModelResult};
+
 /// Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations.
 ///
 /// Returns eigenvalues sorted in descending order and the matching unit
 /// eigenvectors (`vectors[k]` belongs to `values[k]`).
+#[allow(dead_code)] // kept for callers that do not need cancellation
 pub fn jacobi_eigen(input: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
+    jacobi_eigen_observed(input, &CancellationToken::new(), &mut |_| {}).unwrap_or_default()
+}
+
+/// Maximum number of Jacobi sweeps.
+pub const MAX_SWEEPS: usize = 100;
+
+/// [`jacobi_eigen`] with a cancellation checkpoint and a progress callback
+/// (`0.0..=1.0`) before every sweep; the final call reports `1.0`.
+pub fn jacobi_eigen_observed(
+    input: &[Vec<f64>],
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> ModelResult<(Vec<f64>, Vec<Vec<f64>>)> {
     let n = input.len();
     let mut a: Vec<Vec<f64>> = input.to_vec();
     let mut v = vec![vec![0.0; n]; n];
     for (i, row) in v.iter_mut().enumerate() {
         row[i] = 1.0;
     }
-    for _ in 0..100 {
+    for sweep in 0..MAX_SWEEPS {
+        cancel.checkpoint()?;
+        progress(sweep as f64 / MAX_SWEEPS as f64);
         let mut off = 0.0;
         for p in 0..n {
             for q in (p + 1)..n {
@@ -57,6 +75,7 @@ pub fn jacobi_eigen(input: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
             }
         }
     }
+    progress(1.0);
     let diag: Vec<f64> = (0..n).map(|i| a[i][i]).collect();
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&x, &y| diag[y].total_cmp(&diag[x]));
@@ -65,7 +84,7 @@ pub fn jacobi_eigen(input: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
         .iter()
         .map(|&k| (0..n).map(|r| v[r][k]).collect())
         .collect();
-    (values, vectors)
+    Ok((values, vectors))
 }
 
 /// One agglomeration step of Ward's linkage.

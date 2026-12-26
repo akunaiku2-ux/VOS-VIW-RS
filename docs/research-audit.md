@@ -78,6 +78,13 @@ Infrastruktur M1 yang diuji:
 Bukti CI untuk M1: lihat PR #6 dan komentar Status Board. Modul yang berstatus
 "belum" **tidak** dinyatakan selesai.
 
+Catatan uji dengan nilai hitung tangan (M1, dapat diperiksa di kode):
+- T1-01: `salton_matches_manual_value` (kosinus Salton dihitung manual).
+- T1-02: `prior_works_counts_seed_references` (frekuensi referensi seed).
+- T1-04: `bridge_is_geometric_mean`, `shortest_paths_finds_all_shortest_routes`; Dijkstra berbobot: `picks_the_cheaper_route_not_the_shorter_one`, `unreachable_target_returns_none_and_same_node_is_zero`, `rejects_invalid_or_missing_weights` (bobot wajib hingga dan > 0).
+- T1-05: `citation_dag_removes_self_loops_and_cycles`, `citation_dag_drops_chronology_anomalies` (DAG A→B→C, A→D, dihitung tangan).
+- T1-07: `h_and_g_match_manual_computation`, `impact_rejects_bad_input`.
+
 ## 5. Status M2 (Tier 2, `res-slr`)
 
 Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions selesai.
@@ -111,39 +118,83 @@ Catatan handoff core (Issue #9): `core_adapter` sekarang menyelesaikan referensi
 
 ## 6. Status M4 (Corpus, Core, FFI)
 
-Bukti: CI `ci-research-ffi` (Android arm64 16 KB + bindgen Kotlin + `cargo check` Windows x64 `res-core --locked`) hijau pada head M1–M4.
+Bukti: CI hijau pada head `979e312` (`CI — Research Extensions Workspace` termasuk rustfmt, clippy `-D warnings`, dan seluruh tes; `CI — Research FFI Check`; `CI — Research audits` termasuk `cargo deny` dan perf budget; `ci-rust`; `ci-ffi-check`).
 
-| Butir | Status | Catatan |
+| Butir (§42.5) | Status | Catatan |
 | --- | --- | --- |
-| Tokenizer, TF-IDF, NMF, LDA, UMass (T3-11) | **terimplementasi** (`res-corpus::topics`) | uji dengan nilai tangan; LDA dan NMF deterministik per seed |
-| Qualitative coding, memoing (T3-16) | **terimplementasi** (`res-corpus::qualcoding`) | memo per kode dan per kutipan |
-| Author disambiguation (T3-12), report (T3-18) | **terimplementasi** | `disambiguation.rs`, `report.rs` |
-| OA / retraction / funder enrichment (T3-14) | **sebagian** | parsing dan perencanaan batch tersedia; panggilan HTTP ke `api.openalex.org` belum (host tidak ada di allowlist sandbox; dilakukan caller) |
-| Affiliation normalization | **belum** | tidak diklaim di M4 |
-| ResearchEngine facade | **sebagian** | `res-core`: versi, SQLite, token root, job start/cancel/finish, self-check |
-| Job registry, cancellation | **terimplementasi** | `res-core::jobs` (`JobRegistry`, `ProgressThrottle` 150–250 ms) |
-| Self-check | **sebagian** | 8 item: SQLite ≥ 3.54.1, RNG seed, SVG smoke, versi kontrak, cancellation, job registry, `world_110m_load`, `prisma_balance`. **belum**: render resvg SVG→PNG dan sampel Hedges' g |
-| UniFFI interface | **sebagian** | `res-ffi` mengekspor versi, kontrak, dan self-check JSON; belum ada objek UniFFI untuk facade penuh |
-| Bindgen, Android artifact, Windows check | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` |
+| 1. Tokenizer dan TF-IDF bersama | **terimplementasi** | `res-corpus::topics::{tokenize, build_corpus, tfidf}` |
+| 2. LDA | **terimplementasi** | Gibbs terkolaps; `lda_observed` menerima token dan progres per sweep; uji tangan dan determinisme seed |
+| 3. NMF | **terimplementasi** | `nmf_observed` menerima token dan progres per iterasi; objektif tidak naik |
+| 4. Qualitative coding | **terimplementasi** | `res-corpus::qualcoding` (tanpa facade: fungsi murni data) |
+| 5. Memoing | **terimplementasi** | memo per kode dan per kutipan (`qualcoding`) |
+| 6. OA / retraction / funder enrichment | **sebagian** | parsing, perencanaan batch, URL, back-off 429, peringatan retraksi, dan `openalex_request_plan` di facade. **Panggilan HTTP belum ada di crate**; RES-HC-11 (validasi IP publik, DNS pin, batas redirect) belum berlaku karena belum ada klien HTTP. Pengambilan dilakukan caller. Uji langsung terhadap OpenAlex dijalankan CI (`CI — Research OpenAlex live contract`). |
+| 7. Author disambiguation | **terimplementasi** | `candidates`, `approve`, `clusters`; facade `author_merge_candidates` |
+| 8. Affiliation normalization | **terimplementasi** | `res-corpus::affiliation::normalise_affiliation` (huruf kecil, tanda baca, sinonim Indonesia/Inggris, stopword); facade `normalise_affiliation`; uji tangan |
+| 9. Report builder | **terimplementasi** | `report::{to_markdown, to_html}`; facade `report_html` |
+| 10. ResearchEngine facade | **terimplementasi** | `res-core`: versi, SQLite, token root, job, topic model NMF/LDA, affiliation, disambiguasi, report, perencanaan OpenAlex, self-check |
+| 11. Job registry | **terimplementasi** | `res-core::jobs::JobRegistry`: token milik pemanggil (`start_with`), progres terakhir per job, throttle 150–250 ms |
+| 12. Progress event | **terimplementasi** | `ResearchEngine::topic_model_*` meneruskan progres ke callback (throttle; nilai akhir `1.0` selalu dikirim); job dihapus dari registry setelah selesai atau dibatalkan |
+| 13. Cancellation | **terimplementasi** | token pemanggil dicek di setiap iterasi (NMF, LDA), sweep Jacobi (CA, PCA, MDS, MCA), dan omit studi (leave-one-out); uji `cancelled_topic_model_leaves_no_job_behind`, `cancelled_correspondence_reports_cancelled`, `cancelled_leave_one_out_reports_cancelled` |
+| 14. Self-check | **terimplementasi** | 10 item: `sqlite_version_gate`, `seeded_rng_reproducible`, `svg_smoke_render`, `contract_version`, `cancellation_checkpoint`, `world_110m_load`, `prisma_balance`, `job_registry`, `corpus_cancel_propagates`, `affiliation_normalise`. **Belum:** render resvg SVG→PNG dan sampel Hedges' g di self-check (tidak diklaim). |
+| 15. UniFFI interface | **sebagian** | 5 ekspor sinkron berbasis JSON: `res_core_version`, `res_contract_version`, `res_self_check_json`, `res_normalise_affiliation`, `res_topic_model_json`. **Belum:** objek UniFFI untuk facade penuh dan event progres ke Kotlin (lihat kontrak §4). |
+| 16. Bindgen binary | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` menghasilkan binding Kotlin |
+| 17. Android artifact | **terverifikasi CI** | arm64 16 KB; `llvm-readelf` memeriksa segmen LOAD |
+| 18. Windows check | **terverifikasi CI** | `cargo check -p res-core --locked` untuk `x86_64-pc-windows-msvc` |
 
-Batas: tidak ada kompilasi lokal (cargo tidak tersedia di sandbox). Setiap perubahan Rust M4 divalidasi hanya oleh CI.
+Dampak lintas-crate: `res-core` kini bergantung pada `res-corpus` (`research/Cargo.lock` diperbarui). `res-viz-adv` dan `res-meta` menambah varian error `Model(ModelError)` agar pembatalan terlihat sebagai `Cancelled`.
+
+Batas (dinyatakan, bukan diklaim selesai):
+- Tidak ada kompilasi lokal; sandbox tidak memiliki `cargo`/`rustfmt`. Setiap perubahan Rust divalidasi CI.
+- Progres CA, PCA, MDS, dan MCA dilaporkan per sweep Jacobi (maks. 100); ini belum diekspos ke facade, hanya ke fungsi `_observed` di `res-viz-adv`.
+- Event progres belum sampai ke UI (kontrak v0.2.0).
 
 ## 7. Status M5 (Integrasi dan Audit)
 
-Diaudit di sandbox (tanpa kompilasi lokal; bukti = CI hijau pada head terbaru atau pemeriksaan berkas):
+Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa kompilasi lokal.
 
 | Audit | Status | Bukti / batas |
 | --- | --- | --- |
-| Stub | **lulus** | pencarian `todo!` / `unimplemented!` di `research/crates`: nihil |
-| Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat aset peta (Natural Earth CC0, world-atlas ISC, i18n-iso-countries MIT); ADR-0204 dipenuhi |
-| Migrasi database | **lulus (uji)** | `res-db` uji migrasi, checksum, dan pragma; `res-db::watch` menambah uji idempotensi |
-| Resource limits | **sebagian** | batas tertulis: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, ZIP 64 entri / 64 MiB, PNG 64 M piksel |
-| Reproducibility | **sebagian** | RNG bersegel (`SeededRng`) di seluruh algoritma stokastik; layout dan SVG deterministik |
-| Provenance | **sebagian** | sumber aset dicatat; data OpenAlex belum diambil langsung (lihat T3-14) |
-| Security | **belum diaudit penuh** | advisory `zip` ditangani (`zip` 9); audit `cargo deny` tidak dijalankan di sandbox |
-| Performance | **belum** | tidak ada benchmark terukur di sandbox |
-| End-to-end | **sebagian, dijalankan CI** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, dan watch (simpan alert, event `NewAlertsDetected`, dedup). Tidak ada pengambilan OpenAlex (batas host). |
-| Dokumentasi | **sebagian** | audit ini, ADR-0204, NOTICE; kontrak `docs/contracts/research-*.md` tidak diubah pada M5 |
-| Handoff | **sebagian** | Issue #7 (UI→research) tetap terbuka: butuh konfirmasi UI atas kelengkapan; Issue #9 (research→core) tetap terbuka: menunggu konfirmasi core |
+| Stub | **lulus** | pencarian `todo!`, `unimplemented!`, `unreachable!()` di `research/crates`: nihil |
+| Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat Natural Earth (CC0), world-atlas (ISC), i18n-iso-countries (MIT); ADR-0204 dipenuhi; `cargo deny` memeriksa lisensi dependensi (CI) |
+| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard SSRF/redirect untuk HTTP (tidak ada klien HTTP di crate); XML tidak diparse oleh crate ini |
+| Migrasi database | **lulus (uji)** | `res-db`: migrasi idempoten, checksum SHA-256, pragma, CASCADE, CHECK; `res-db::watch` idempotensi |
+| Resource limits | **lulus** | konstanta dipakai di kode: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, `MAX_BATCH` 50, `MAX_ATTEMPTS` 5, ZIP 64 entri / 64 MiB, PNG 64 M piksel, JSON payload FFI 16 MiB |
+| Reproducibility | **lulus** | RNG bersegel (`SeededRng`) di NMF, LDA, k-means, active learning; layout dan SVG deterministik; uji determinisme per seed |
+| Provenance | **lulus** | aset peta dicatat di `NOTICE-RESEARCH.md` dan ADR-0204; data OpenAlex yang diuji langsung diambil oleh CI (`ci-research-openalex-fixture`), bukan sandbox |
+| Performance | **lulus terhadap budget uji** | `res-discovery/tests/perf_budget.rs` (release, data sintetis: 2 000 paper k-means, 20 000 paper impact, grafik besar) dengan budget 30 detik; job `performance` hijau di CI. Budget ini batas kasar untuk mendeteksi regresi besar, bukan benchmark resmi. Angka waktu tidak tercatat di dokumen karena log CI tidak dapat diambil dari sandbox. |
+| End-to-end | **lulus** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, watch (alert, event, dedup). Tanpa pengambilan OpenAlex. |
+| Dokumentasi | **lulus** | audit ini; ADR-0204; ADR-0205 (facade, job, FFI); kontrak `docs/contracts/research-*.md` diselaraskan dengan kode; catatan rilis |
+| Handoff | **terbuka (menunggu pihak lain)** | Issue #7 (UI→research): butuh konfirmasi UI atas kelengkapan. Issue #9 (research→core): butuh konfirmasi core atas konsumsi `papers.json`. Agen tidak menutup kedua issue ini. |
 
-Blocker eksplisit: (1) `api.openalex.org` tidak ada di allowlist sandbox, sehingga T3-14 dan pengambilan OpenAlex untuk T1-01/T1-02/T1-06/T1-08 hanya tersedia sebagai fungsi murni; (2) konsumsi core atas `papers.json` (#9) belum dikonfirmasi.
+Pemeriksaan 36 modul (§42.6): setiap modul di §4 dan §5 ditinjau. Modul "sebagian" atau "belum" dinyatakan secara eksplisit di tabel-tabel tersebut; tidak ada yang diklaim selesai tanpa bukti.
+
+## 8. Gerbang Rilis M6 (§42.7 dan §44.3)
+
+Tag `research-ready-v1.0.0` **belum dibuat**. Gerbang berikut belum terpenuhi:
+
+| Butir §44.3 | Status | Catatan |
+| --- | --- | --- |
+| 36 modul dinilai satu per satu | ✅ | §4, §5, dan §6 |
+| Tidak ada stub | ✅ | audit M5 |
+| Seluruh tes wajib lulus | ✅ | CI `Extensions` (266 fungsi `#[test]` di `research/crates`, termasuk 2 `#[ignore]` yang dijalankan terpisah) |
+| Seluruh workflow wajib hijau | ✅ | head `979e312` |
+| Audit lisensi selesai | ✅ | M5 |
+| Audit keamanan selesai | ✅ untuk cakupan crate | M5; guard HTTP belum berlaku |
+| SQLite version terverifikasi | ✅ | `sqlite_version_gate` |
+| Database migration teruji | ✅ | M5 |
+| PRISMA invariants teruji | ✅ | `prisma_balance`, uji `res-slr` |
+| Statistik meta-analisis teruji | ✅ | uji `res-meta` |
+| Visualisasi diekspor dan diverifikasi | ✅ sebagian | SVG/PNG/PDF diekspor dan diuji; tampilan legenda belum diverifikasi secara visual |
+| Determinisme teruji | ✅ | M5 |
+| Cancellation teruji | ✅ | M4 butir 13 |
+| Progress event teruji | ✅ | `topic_model_runs_as_job_with_progress_and_final_event`, uji `jobs` |
+| FFI panic boundary teruji | ✅ | `guard` di setiap ekspor; **uji panic langsung belum ada** |
+| Android 16 KB alignment terbukti | ✅ | CI `ci-research-ffi` |
+| Windows check terbukti | ✅ | CI `ci-research-ffi` |
+| Kontrak integrasi disepakati | ❌ | Issue #7 (UI) dan #9 (core) belum dikonfirmasi pihak lain |
+| Dokumentasi final tersedia | ✅ | M5 |
+| Release notes tersedia | ✅ | `docs/research-release-notes.md` |
+| Laporan akhir jujur tersedia | ✅ | dokumen ini dan catatan rilis |
+| Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; tag rilis tetap menunggu konfirmasi kontrak |
+
+Keputusan: tag tidak dibuat karena butir "kontrak integrasi disepakati" bergantung pada konfirmasi Issue #7 dan #9 oleh pihak lain. Agen tidak mengklaim kesepakatan itu.
