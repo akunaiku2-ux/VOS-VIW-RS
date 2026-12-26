@@ -22,6 +22,11 @@ on:
         required: false
         default: false
         type: boolean
+      resource:
+        description: Measure process CPU, peak RSS, and allocation usage for the RIS import matrix
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -594,6 +599,112 @@ jobs:
         with:
           name: benchmark-import-matrix-log
           path: ${{ runner.temp }}/benchmark-import.log
+          if-no-files-found: ignore
+
+  resource-benchmark:
+    name: Resource usage benchmark (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.resource == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-resource-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-resource-
+      - name: Install resource measurement tools
+        working-directory: ${{ github.workspace }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y time valgrind
+          LC_ALL=C /usr/bin/time --version
+          LC_ALL=C valgrind --version
+      - name: Build resource benchmark executable
+        run: |
+          set -euo pipefail
+          cargo test -p bibsna-core --locked --test import_matrix --no-run --message-format=json > "${RUNNER_TEMP}/resource-build.json"
+          executable=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "import_matrix") | .executable // empty' "${RUNNER_TEMP}/resource-build.json" | tail -n 1)
+          test -n "$executable"
+          test -x "$executable"
+          printf '%s\n' "$executable" > "${RUNNER_TEMP}/resource-test-executable"
+      - name: Run import matrix with GNU time
+        run: |
+          set -euo pipefail
+          executable=$(cat "${RUNNER_TEMP}/resource-test-executable")
+          LC_ALL=C /usr/bin/time -v "$executable" --exact scale_import_matrix --ignored --nocapture --test-threads=1 > "${RUNNER_TEMP}/benchmark-resource.log" 2> "${RUNNER_TEMP}/benchmark-resource-time.log"
+          cat "${RUNNER_TEMP}/benchmark-resource-time.log" >> "${RUNNER_TEMP}/benchmark-resource.log"
+      - name: Run import matrix under Valgrind
+        run: |
+          set -euo pipefail
+          executable=$(cat "${RUNNER_TEMP}/resource-test-executable")
+          LC_ALL=C valgrind --tool=memcheck --leak-check=full --errors-for-leak-kinds=none --error-exitcode=99 --log-file="${RUNNER_TEMP}/benchmark-resource-valgrind.log" "$executable" --exact scale_import_matrix --ignored --nocapture --test-threads=1 > "${RUNNER_TEMP}/benchmark-resource-allocation.log" 2>&1
+      - name: Record resource usage
+        if: success()
+        run: |
+          set -euo pipefail
+          time_log="${RUNNER_TEMP}/benchmark-resource-time.log"
+          valgrind_log="${RUNNER_TEMP}/benchmark-resource-valgrind.log"
+          max_rss=$(sed -n 's/^Maximum resident set size (kbytes): //p' "$time_log" | tail -n 1)
+          user_secs=$(sed -n 's/^User time (seconds): //p' "$time_log" | tail -n 1)
+          system_secs=$(sed -n 's/^System time (seconds): //p' "$time_log" | tail -n 1)
+          cpu_percent=$(sed -n 's/^Percent of CPU this job got: //p' "$time_log" | tail -n 1)
+          heap_line=$(grep 'total heap usage:' "$valgrind_log" | tail -n 1)
+          test -n "$max_rss"
+          test -n "$user_secs"
+          test -n "$system_secs"
+          test -n "$cpu_percent"
+          test -n "$heap_line"
+          allocs=$(printf '%s\n' "$heap_line" | sed -E 's/.*total heap usage: ([0-9,]+) allocs,.*/\1/' | tr -d ',')
+          bytes_allocated=$(printf '%s\n' "$heap_line" | sed -E 's/.*total heap usage: [0-9,]+ allocs, [0-9,]+ frees, ([0-9,]+) bytes allocated.*/\1/' | tr -d ',')
+          test -n "$allocs"
+          test -n "$bytes_allocated"
+          metrics="max_rss_kib=${max_rss} user_secs=${user_secs} system_secs=${system_secs} cpu_percent=${cpu_percent} allocation_events=${allocs} bytes_allocated=${bytes_allocated}"
+          printf 'resource_usage: %s scope=process_incl_fixture_and_harness\n' "$metrics" | tee -a "${RUNNER_TEMP}/benchmark-resource.log"
+          {
+            echo '## Resource usage (process-level)'
+            echo '```'
+            printf 'resource_usage: %s scope=process_incl_fixture_and_harness\n' "$metrics"
+            echo '```'
+            echo 'GNU time and Valgrind measure the complete test process, including fixture generation and the test harness; they are not isolated per-import allocator measurements.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::resource usage ${metrics}"
+      - name: Check resource benchmark completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-resource.log"
+          samples=$(grep -c 'scale_import_matrix: records=' "$log" || true)
+          summaries=$(grep -c 'scale_import_matrix_summary:.*deterministic=true correctness=passed' "$log" || true)
+          test "$samples" -eq 3
+          test "$summaries" -eq 1
+          grep -q 'Maximum resident set size' "${RUNNER_TEMP}/benchmark-resource-time.log"
+          grep -q 'total heap usage:' "${RUNNER_TEMP}/benchmark-resource-valgrind.log"
+          grep -q 'ERROR SUMMARY: 0 errors' "${RUNNER_TEMP}/benchmark-resource-valgrind.log"
+          echo "::notice::resource benchmark completeness passed: ${samples} measured samples, 1 deterministic case"
+      - name: Upload resource usage logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-resource-usage-log
+          path: |
+            ${{ runner.temp }}/benchmark-resource.log
+            ${{ runner.temp }}/benchmark-resource-time.log
+            ${{ runner.temp }}/benchmark-resource-allocation.log
+            ${{ runner.temp }}/benchmark-resource-valgrind.log
           if-no-files-found: ignore
 
   cancellation-benchmark:
