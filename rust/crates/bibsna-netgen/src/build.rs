@@ -112,8 +112,10 @@ fn build_pairwise(
     node_label: impl Fn(&str) -> String,
     token: &CancellationToken,
 ) -> Result<BuiltNetwork> {
+    token.check()?;
     let mut occurrences: BTreeMap<String, usize> = BTreeMap::new();
     let mut pair_weights: BTreeMap<(String, String), f64> = BTreeMap::new();
+    let mut pair_steps = 0usize;
     for (idx, entities) in documents.iter().enumerate() {
         if idx % 1024 == 0 {
             token.check()?;
@@ -143,9 +145,15 @@ fn build_pairwise(
                     (uniq[j].clone(), uniq[i].clone())
                 };
                 *pair_weights.entry(key).or_default() += w;
+                pair_steps += 1;
+                if pair_steps == 1024 {
+                    token.check()?;
+                    pair_steps = 0;
+                }
             }
         }
     }
+    token.check()?;
 
     let min_occ = config.min_occurrences.max(config.min_documents);
     let mut kept: Vec<(String, usize)> = occurrences
@@ -184,6 +192,7 @@ fn build_pairwise(
     graph.edges = edges;
     apply_graph_filters(&mut graph, config, &mut diagnostics);
     graph.validate()?;
+    token.check()?;
     Ok(BuiltNetwork {
         graph,
         parameters: config.clone(),
@@ -913,5 +922,13 @@ mod tests {
         assert!((cos.edges[0].weight - 0.5).abs() < 1e-12);
         let raw = bipartite_projection(&edges, ProjectionMode::Raw).expect("raw");
         assert_eq!(raw.edges[0].weight, 1.0);
+    }
+
+    #[test]
+    fn pairwise_network_checks_cancellation_for_empty_input() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = term_cooccurrence_network(&[], &NetworkBuildConfig::default(), &token);
+        assert!(matches!(result, Err(NetgenError::Cancelled)));
     }
 }

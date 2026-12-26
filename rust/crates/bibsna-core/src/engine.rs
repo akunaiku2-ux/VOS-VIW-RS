@@ -486,6 +486,7 @@ impl BibSnaEngine {
         config: &NetworkBuildConfig,
         token: &CancellationToken,
     ) -> Result<BuiltNetwork> {
+        token.check()?;
         let built = match kind {
             NetworkKind::Coauthorship(entity) => {
                 coauthorship_network(papers, entity, config, token)?
@@ -497,6 +498,7 @@ impl BibSnaEngine {
             NetworkKind::BibliographicCoupling => bibliographic_coupling(papers, config, token)?,
             NetworkKind::Cocitation(aspect) => cocitation_network(papers, aspect, config, token)?,
         };
+        token.check()?;
         Ok(built)
     }
 
@@ -525,6 +527,7 @@ impl BibSnaEngine {
         config: &bibsna_nlp::TermExtractionConfig,
         token: &CancellationToken,
     ) -> Result<Vec<bibsna_nlp::TermRelevance>> {
+        token.check()?;
         let documents: Vec<String> = papers
             .iter()
             .map(|p| {
@@ -537,10 +540,9 @@ impl BibSnaEngine {
             .collect();
         let terms = bibsna_nlp::extract_terms(&documents, config, token)?;
         let scores = bibsna_nlp::relevance_scores(&documents, &terms, config, token)?;
-        Ok(bibsna_nlp::select_relevant_terms(
-            &scores,
-            config.top_fraction,
-        ))
+        let selected = bibsna_nlp::select_relevant_terms(&scores, config.top_fraction);
+        token.check()?;
+        Ok(selected)
     }
 
     /// Extract relevant terms while reporting boundary progress to Rust callers.
@@ -575,6 +577,7 @@ impl BibSnaEngine {
         thesaurus: Option<&Thesaurus>,
         token: &CancellationToken,
     ) -> Result<BuiltNetwork> {
+        token.check()?;
         let mut terms_per_paper: Vec<Vec<String>> = Vec::with_capacity(papers.len());
         for p in papers {
             token.check()?;
@@ -598,11 +601,9 @@ impl BibSnaEngine {
             }
             terms_per_paper.push(unique);
         }
-        Ok(bibsna_netgen::term_cooccurrence_network(
-            &terms_per_paper,
-            config,
-            token,
-        )?)
+        let built = bibsna_netgen::term_cooccurrence_network(&terms_per_paper, config, token)?;
+        token.check()?;
+        Ok(built)
     }
 
     /// Build a term network while reporting boundary progress to Rust callers.
@@ -1520,6 +1521,55 @@ mod tests {
         assert!(matches!(
             cancelled,
             CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+
+        let cancelled = engine
+            .term_network(&papers, &config, &nlp_config, None, &token)
+            .expect_err("pre-cancelled term network");
+        assert!(matches!(
+            cancelled,
+            CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled)
+                | CoreError::Nlp(bibsna_nlp::NlpError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .relevant_terms(&papers, &nlp_config, &token)
+            .expect_err("pre-cancelled relevant terms");
+        assert!(matches!(
+            cancelled,
+            CoreError::Nlp(bibsna_nlp::NlpError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+
+        let empty: &[PaperRecord] = &[];
+        let cancelled = engine
+            .build_network(
+                empty,
+                NetworkKind::Coauthorship(CoauthorshipEntity::Authors),
+                &config,
+                &token,
+            )
+            .expect_err("pre-cancelled empty network");
+        assert!(matches!(
+            cancelled,
+            CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .term_network(empty, &config, &nlp_config, None, &token)
+            .expect_err("pre-cancelled empty term network");
+        assert!(matches!(
+            cancelled,
+            CoreError::Netgen(bibsna_netgen::NetgenError::Cancelled)
+                | CoreError::Model(bibsna_model::ModelError::Cancelled)
+        ));
+        let cancelled = engine
+            .relevant_terms(empty, &nlp_config, &token)
+            .expect_err("pre-cancelled empty relevant terms");
+        assert!(matches!(
+            cancelled,
+            CoreError::Nlp(bibsna_nlp::NlpError::Cancelled)
                 | CoreError::Model(bibsna_model::ModelError::Cancelled)
         ));
     }
