@@ -905,9 +905,7 @@ impl BibSnaEngine {
                 .ensure_field_len(&edge.right, "bipartite right")?;
             left_ids.insert(edge.left.as_str());
         }
-        self.config
-            .limits
-            .ensure_graph_size(left_ids.len(), 0)?;
+        self.config.limits.ensure_graph_size(left_ids.len(), 0)?;
 
         let graph = project_bipartite(edges, mode, token)?;
         self.config
