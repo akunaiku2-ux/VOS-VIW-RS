@@ -164,7 +164,7 @@ Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa k
 | Performance | **lulus terhadap budget uji** | `res-discovery/tests/perf_budget.rs` (release, data sintetis: 2 000 paper k-means, 20 000 paper impact, grafik besar) dengan budget 30 detik; job `performance` hijau di CI. Budget ini batas kasar untuk mendeteksi regresi besar, bukan benchmark resmi. Angka waktu tidak tercatat di dokumen karena log CI tidak dapat diambil dari sandbox. |
 | End-to-end | **lulus** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, watch (alert, event, dedup). Tanpa pengambilan OpenAlex. |
 | Dokumentasi | **lulus** | audit ini; ADR-0204; ADR-0205 (facade, job, FFI); kontrak `docs/contracts/research-*.md` diselaraskan dengan kode; catatan rilis |
-| Handoff | **terbuka (menunggu pihak lain)** | Issue #7 (UI→research): butuh konfirmasi UI atas kelengkapan. Issue #9 (research→core): butuh konfirmasi core atas konsumsi `papers.json`. Agen tidak menutup kedua issue ini. |
+| Handoff | **sebagian** | Issue #7 (UI→research) ditutup dengan bukti CI pada `472c7be`. Issue #9 (research→core) tetap terbuka: menunggu konfirmasi core atas konsumsi `papers.json`. Agen tidak menutup #9. |
 
 Pemeriksaan 36 modul (§42.6): setiap modul di §4 dan §5 ditinjau. Modul "sebagian" atau "belum" dinyatakan secara eksplisit di tabel-tabel tersebut; tidak ada yang diklaim selesai tanpa bukti.
 

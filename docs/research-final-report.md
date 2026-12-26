@@ -1,0 +1,120 @@
+# AGENT-RESEARCH — Laporan Akhir (§43.2)
+
+**Branch:** `arena/7f33a1df-vos-viw-rs` · **Head terverifikasi CI:** `472c7be` · **PR implementasi:** #29 (merged ke `main` pada `6f3128d`) · **PR dasar:** #6 (merged, `d5576ed`)
+
+Definisi status (§43.3): *Not Started*, *In Progress*, *Implemented* (kode ada, verifikasi belum lengkap), *Verified* (tes dan pemeriksaan yang ditentukan lulus), *Released* (masuk tag rilis), *Blocked* (menunggu keputusan eksternal). Ketiganya tidak disamakan.
+
+## 1. Ringkasan hasil
+- M0–M5 selesai di kode dan terverifikasi di CI. Rincian per modul ada di `docs/research-audit.md` §4–§7.
+- M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; lima ekspor FFI berbasis JSON.
+- M6 **belum selesai**: tag `research-ready-v1.0.0` tidak dibuat karena gerbang "kontrak integrasi disepakati" menunggu konfirmasi core di Issue #9.
+
+## 2. Status 36 modul
+Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) dan §5 (Tier 2). Ringkasan:
+
+| Status | Modul |
+| --- | --- |
+| Verified (algoritma + tes CI) | T1-01..T1-08 (algoritma; pengambilan OpenAlex di caller), T2-01..T2-10, T3-09, T3-10, T3-17, T3-11 (algoritma), T3-12, T3-16, T3-18 |
+| Implemented (belum seluruh verifikasi) | T3-02 (legenda belum diverifikasi visual), T3-03 (CA/PCA/MDS/MCA), T3-01, T3-04..T3-08, T3-13, T3-15 (modul ada, verifikasi visual legenda belum) |
+| In Progress / sebagian | T3-14 (parsing dan perencanaan ada; HTTP belum di crate; guard RES-HC-11 belum berlaku) |
+| Belum (ditandai di audit §4) | Bagian rancangan v0.2.0 kontrak UI (progres ke UI, listener); item bertanda "belum" di `docs/research-audit.md` §4 |
+| Blocked | Rilis (`research-ready-v1.0.0`) menunggu konfirmasi core (#9) |
+
+## 3. Status setiap crate
+| Crate | Status | Catatan |
+| --- | --- | --- |
+| res-model | Verified | DTO, error, cancellation, RNG bersegel, `core_adapter` |
+| res-db | Verified | V001 verbatim, migrasi checksum, pragma, `watch` |
+| res-svg | Verified | builder SVG, PDF/PNG (72–600 DPI) |
+| res-discovery | Verified | T1-01..T1-08 (algoritma); uji perf budget (`#[ignore]`, dijalankan CI) |
+| res-slr | Verified | T2-01..T2-10; ZIP `build_package` belum menerima token |
+| res-meta | Verified | T3-09, T3-10, T3-17; leave-one-out dengan token |
+| res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
+| res-corpus | Verified (sebagian T3-14) | T3-11, T3-12, T3-16, T3-18, affiliation; HTTP OpenAlex tidak di crate |
+| res-core | Verified | facade, job, progres, self-check 10 item |
+| res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
+| res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
+
+## 4. Versi kontrak
+- `CONTRACT_VERSION = "0.1.0"` (`res-model`).
+- Tag `research-contract-v0.1.0` → `d5576ed`.
+- Kontrak v0.2.0 (progres ke UI, listener, byte-payload, penamaan hash, kode error) masih rancangan.
+
+## 5. Daftar ADR
+- ADR-0200 — workspace research dan netralitas DTO.
+- ADR-0201 — pipeline render SVG/PDF/PNG.
+- ADR-0202 — crate aljabar linear dan statistik.
+- ADR-0203 — desain active learning offline.
+- ADR-0204 — embedding peta Natural Earth (CC0), ISO codes.
+- ADR-0205 — facade `ResearchEngine`, registry job, dan batas FFI (baru di M4).
+
+## 6. Hasil CI (head `472c7be`)
+| Workflow | Run ID | Hasil |
+| --- | --- | --- |
+| CI — Research Extensions Workspace (Tier 1-3) | 51956616536 | success (rustfmt, clippy `-D warnings`, seluruh tes) |
+| CI — Research audits (cargo-deny & performance budget) | 51956616525 | success (cargo deny, perf budget) |
+| CI — Research FFI Check (Android arm64 16KB + Windows x64) | 51956616535 | success |
+| ci-rust | 51956616548 | success |
+| ci-ffi-check | 51956616528 | success |
+
+Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pada head sebelumnya (`51953317346`).
+
+## 7. Hasil tes matematis
+- Tes dengan nilai hitung tangan: Salton (`salton_matches_manual_value`), H/G (`h_and_g_match_manual_computation`), DAG A→B→C/A→D, jalur terpendek berbobot, dan uji rumus meta-analisis (`res-meta`). Daftar lengkap di `docs/research-audit.md` §4.
+- Total fungsi `#[test]` di `research/crates`: 266 (statis, dihitung dari sumber; 2 di antaranya `#[ignore]` dan dijalankan terpisah di CI). Jumlah eksekusi tidak dicatat terpisah dari log CI karena log tidak dapat diambil dari sandbox.
+- Hasil numerik tervalidasi terhadap nilai referensi hanya untuk kasus yang tercantum di audit; tidak ada klaim validasi terhadap seluruh referensi buku teks.
+
+## 8. Hasil tes security
+- `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI.
+- Advisory `zip` ditangani dengan `zip` 9.
+- Batas ZIP (64 entri, 64 MiB), PNG (64 M piksel), payload FFI (16 MiB), dan batas pohon/tahun dipakai di kode.
+- **Belum:** guard SSRF/redirect untuk HTTP (tidak ada klien HTTP di crate); uji panic FFI langsung.
+
+## 9. Hasil audit lisensi
+- Aset peta: Natural Earth 110m (CC0-1.0), world-atlas (ISC), i18n-iso-countries (MIT), tercatat di `NOTICE-RESEARCH.md` dan ADR-0204.
+- `cargo deny` memeriksa lisensi dependensi (hijau di CI).
+
+## 10. Hasil pemeriksaan Android alignment
+- CI `ci-research-ffi`: build `res-ffi` untuk `aarch64-linux-android` (API 26), `llvm-readelf` memeriksa segmen LOAD align ≥ 0x4000, binding Kotlin dihasilkan. Hijau pada `472c7be`.
+
+## 11. Hasil Windows check
+- CI `ci-research-ffi`: `cargo check -p res-core --locked` untuk `x86_64-pc-windows-msvc`. Hijau pada `472c7be`.
+
+## 12. Status migrasi database
+- V001 diterapkan verbatim dari master prompt §6 (19 tabel termasuk `schema_migrations` dan `res_cache_kv`). Prompt menulis "16 tabel"; perbedaan ini dicatat di audit.
+- Migrasi idempoten dengan checksum SHA-256; uji CASCADE dan CHECK; `res-db::watch` diuji idempotensinya.
+- SQLite ≥ 3.54.1 diperiksa oleh self-check (`sqlite_version_gate`).
+
+## 13. Status integrasi UI/Core
+- **UI (Issue #7):** handoff ditutup dengan bukti CI pada `472c7be`. Kontrak UI diselaraskan dengan kode (`docs/contracts/research-ui-extensions-contract.md`).
+- **Core (Issue #9):** research sudah menyediakan facade dan ekspor FFI, serta adapter `res-model::core_adapter` untuk `papers.json`. **Konsumsi oleh core belum dikonfirmasi.** Issue #9 tetap terbuka. Komentar di Issue #9 yang mengutip commit core tidak bisa diverifikasi di repo ini, jadi tidak dipakai sebagai dasar.
+
+## 14. Daftar keterbatasan
+1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
+2. Pengambilan HTTP OpenAlex belum ada di crate; guard RES-HC-11 belum berlaku.
+3. Progres belum diekspos ke Kotlin/UI; kontrak v0.2.0 masih rancangan.
+4. Operasi tanpa token: bootstrap T3-10 (belum diimplementasi) dan ZIP `build_package` (T2-10).
+5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
+6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
+7. Self-check belum mencakup render resvg SVG→PNG dan sampel Hedges' g.
+8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
+9. Tidak ada kompilasi lokal: sandbox tidak punya `cargo`/`rustfmt`. Semua verifikasi Rust lewat CI.
+10. Perf budget hanya batas kasar (30 detik, data sintetis), bukan benchmark resmi; angka waktu tidak tercatat.
+11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
+
+## 15. Daftar pekerjaan lanjutan
+1. Core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2.
+2. Klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect), jika fitur ini dirilis.
+3. Kontrak v0.2.0: listener progres ke UI dan kode error.
+4. Facade untuk CA/PCA/MDS/MCA dan bootstrap T3-10; token untuk ZIP export.
+5. Verifikasi visual legenda dan tata letak SVG.
+6. Self-check tambahan (resvg, Hedges' g).
+
+## 16. Tag rilis
+- `research-contract-v0.1.0` → `d5576ed` (ada).
+- `research-ready-v1.0.0` → **belum dibuat** (Blocked: menunggu konfirmasi core).
+
+## 17. Bukti tidak ada perubahan di luar kepemilikan
+- File yang diubah PR #29 (24 file): seluruhnya di bawah `research/`, `docs/`, dan dua workflow `.github/workflows/ci-research-audit.yml` serta `ci-research-openalex-fixture.yml`. Tidak ada file di `rust/`, `AGENTS-CORE.md`, `.github/workflows/ci-rust.yml`, `windows/`, `app-android/`, atau `AGENTS-UI.md`.
+- Perbandingan `a5167cc` vs `origin/main` menunjukkan banyak file di luar kepemilikan, tetapi itu berasal dari PR core dan UI yang sudah di-merge ke `main` oleh pihak lain, bukan dari branch ini.
+- Commit trailer co-author agen sudah dihapus (riwayat ditulis ulang sebelumnya, lihat ringkasan sesi).
