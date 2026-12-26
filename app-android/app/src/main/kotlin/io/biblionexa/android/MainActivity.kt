@@ -58,13 +58,12 @@ private const val SETTINGS_TAB = 4
 private const val PROJECTS_TAB = 0
 
 /**
- * Preferensi sesi (A-05): tema (0 sistem, 1 terang, 2 gelap), bahasa
- * ("system", "en", "id"), dan jumlah thread engine. Tidak disimpan ke disk.
+ * Preferensi sesi (A-05): tema (0 sistem, 1 terang, 2 gelap) dan bahasa
+ * ("system", "en", "id"). Tidak disimpan ke disk.
  */
 internal class AppPrefs {
     var themeMode by mutableIntStateOf(0)
     var language by mutableStateOf("system")
-    var threads by mutableIntStateOf(4)
 }
 
 class MainActivity : ComponentActivity() {

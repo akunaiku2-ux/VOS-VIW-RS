@@ -235,23 +235,6 @@ private fun PreferencesSection(
                 )
             }
         }
-        Text(
-            text = stringResource(R.string.settings_threads),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1, 2, 4, 8).forEach { n ->
-                FilterChip(
-                    selected = prefs.threads == n,
-                    onClick = {
-                        prefs.threads = n
-                        EngineConfig.threads = n
-                    },
-                    label = { Text(n.toString()) },
-                )
-            }
-        }
         OutlinedTextField(
             value = apiKey,
             onValueChange = onApiKeyChange,

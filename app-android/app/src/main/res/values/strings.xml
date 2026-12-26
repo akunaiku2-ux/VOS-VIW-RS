@@ -106,7 +106,6 @@
     <string name="lang_system">System</string>
     <string name="lang_en">English</string>
     <string name="lang_id">Bahasa Indonesia</string>
-    <string name="settings_threads">Engine threads</string>
     <string name="settings_api_key">OpenAlex API key (optional)</string>
     <string name="settings_api_key_note">Kept in memory for this session only. Never saved to disk.</string>
     <string name="settings_export_heading">Export keyword network</string>
