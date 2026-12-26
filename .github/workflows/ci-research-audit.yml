@@ -35,7 +35,12 @@ jobs:
           tool: cargo-deny
       - name: cargo deny check (licenses, advisories, bans, sources)
         working-directory: research
-        run: cargo deny --locked check --config deny.toml
+        run: |
+          set -o pipefail
+          cargo deny --locked check --config deny.toml 2>&1 | tee "$RUNNER_TEMP/deny.log"
+      - name: Publish deny findings as annotations
+        if: failure()
+        run: grep -E "error|warning|denied|rejected" "$RUNNER_TEMP/deny.log" | head -40 | sed 's/^/::error::/' || true
 
   performance:
     runs-on: ubuntu-latest
@@ -59,3 +64,7 @@ jobs:
           set -o pipefail
           cargo test --release -p res-discovery --test perf_budget -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/perf.log"
           grep -q "test result: ok. 1 passed" "$RUNNER_TEMP/perf.log"
+      - name: Publish performance failures as annotations
+        if: failure()
+        working-directory: .
+        run: grep -E "error|panicked|budget|elapsed" "$RUNNER_TEMP/perf.log" | head -40 | sed 's/^/::error::/' || true
