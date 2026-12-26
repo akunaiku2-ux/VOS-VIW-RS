@@ -1,6 +1,9 @@
 name: TEMP research OpenAlex reachability probe
 
 on:
+  push:
+    branches: [arena/7f33a1df-vos-viw-rs]
+    paths: [".github/workflows/ci-research-openalex-probe.yml"]
   workflow_dispatch:
 
 permissions:
