@@ -50,12 +50,16 @@ CI hijau yang dapat ditautkan.
 | M1 model/db/ingestion | ya, termasuk `bibsna-db` (schema v1, migrasi `user_version`, FTS5+trigger, `integrity_check`, audit dedup) | ya — parser fixtures, dedup, migrasi+FTS5+integrity test DB | ya — run CI hijau (tautan run terbaru di Status Board/PR) |
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
-| M4 handoff UI | Core-side cancellation/progress, viewport, PNG DPI byte payload, graph/NLP/OpenAlex facade dan FFI telah diimplementasikan melalui PR #3/#13/#18; kontrak aditif saat ini `1.5.0`. Konsumsi UI sebagian telah dilaporkan AGENT-UI; acceptance perangkat/emulator dan layar tersisa tetap terbuka di issue #4/#12/#14 | test token/cancellation/viewport/DPI/network/OpenAlex + CI Rust/FFI/Windows/Android pada head final masing-masing PR | core-side implemented dan CI-verified; konsumsi UI sebagian, verifikasi device/emulator dan layar tersisa belum selesai |
+| M4 handoff UI | Core-side cancellation/progress, viewport, PNG DPI byte payload, graph/NLP/OpenAlex facade dan FFI telah diimplementasikan melalui PR #3/#13/#18; kontrak aditif saat ini `1.7.0`, termasuk konfigurasi Rayon instance-local melalui ADR-0025. Konsumsi UI sebagian telah dilaporkan AGENT-UI; acceptance perangkat/emulator dan layar tersisa tetap terbuka di issue #4/#12/#14 | test token/cancellation/viewport/DPI/network/OpenAlex + CI Rust/FFI/Windows/Android pada head final masing-masing PR | core-side implemented dan CI-verified; konsumsi UI sebagian, verifikasi device/emulator dan layar tersisa belum selesai |
 | M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + layout VOS/ForceAtlas2 exact/Barnes–Hut/Fruchterman–Reingold + ForceAtlas2 Barnes–Hut scale + paper-import cancellation matrix (PubMed XML/EndNote XML/CSV/RIS) + PNG DPI 300/600 matrix + import RIS 20k matrix + process resource usage matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, satu run matrix cancellation, satu run layout cancellation, serta run PNG DPI dan import RIS aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); layout cancellation **verified** pada dispatch `51942021308` (`ff83f28`) dengan 36 sampel/12 cases; ForceAtlas2 Barnes–Hut scale **verified** pada dispatch `51942021308` (`ff83f28`) dengan 9 sampel/3 cases; paper-import cancellation termasuk RIS **verified** pada dispatch `51930122092` (`f2fb601`) dengan 36 sampel/12 cases; PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case; resource usage process-level **verified** pada dispatch `51936955870` (`c52006e`) dengan 3 measured samples/1 deterministic case, cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
 
+- Konfigurasi Rayon instance-local (`1.7.0`, ADR-0025) telah diimplementasikan
+  dengan test validasi dan pengukuran worker aktual. Verifikasi final tetap
+  harus merujuk run CI pada PR #36; konsumsi UI/device dan tuning adaptif
+  Android tidak diklaim oleh increment CORE ini.
 - Companion API (Crossref/Europe PMC/Semantic Scholar): not-started, tidak diklaim.
 - UniFFI async & `read_file_fd`: deferred ke kontrak berikutnya; permukaan v1 sinkron. Target-only record/API pada draf `uniffi-contract.md` tidak diklaim tersedia; permukaan aktual dicatat di bagian implementasi aktual dokumen tersebut (ADR-0016).
 - GEXF dynamic attributes, GraphML nested graph, EndNote XML subset: diagnostics eksplisit.
@@ -106,7 +110,7 @@ CI hijau yang dapat ditautkan.
 - Cooperative cancellation untuk paper import di luar Louvain telah ditambahkan
   melalui varian aditif untuk parser PubMed XML/EndNote XML dan checkpoint CSV,
   RIS, serta format teks; signature legacy, envelope JSON, dan `CONTRACT_VERSION`
-  tetap `1.5.0`. RIS mempunyai checkpoint 256 baris, progress byte, dan test
+  pada increment tersebut `1.5.0`; kontrak branch saat ini `1.7.0`. RIS mempunyai checkpoint 256 baris, progress byte, dan test
   pre/mid-cancellation deterministic. Matrix sintetis PubMed XML/EndNote XML/CSV/RIS
   diverifikasi pada dispatch aktual `51930122092` (head `f2fb601`) dengan
   **36 sampel/12 case-delay combinations**, gate **9 sampel/3 case** per format,
@@ -131,8 +135,8 @@ CI hijau yang dapat ditautkan.
 - Export JSON netral aditif `papers.json` dan `network_snapshot.json` telah
   diimplementasikan dengan dokumentasi ADR-0020 serta test unit/FFI untuk
   preservasi envelope legacy, mapping, parameter/seed, dan validasi error.
-  Kontrak bersama saat ini `1.5.0`; implementasi export netral telah di-merge
-  melalui PR #3. Konsumsi adapter oleh AGENT-RESEARCH tetap belum diklaim sampai
+  Kontrak saat increment export tersebut `1.5.0`; kontrak branch saat ini
+  `1.7.0`. Implementasi export netral telah di-merge melalui PR #3. Konsumsi adapter oleh AGENT-RESEARCH tetap belum diklaim sampai
   integrasi aktual selesai.
 - Lisensi/atribusi fixture Karate dan kandidat real-graph telah diaudit tanpa
   menyetujui atau mengganti dataset. Tidak ada kandidat yang telah melewati

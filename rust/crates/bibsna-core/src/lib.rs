@@ -17,11 +17,12 @@ pub use bibsna_netgen::{CountingMethod, WeightNormalization};
 pub use bibsna_stats::AnonymizationResult;
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
-    EgoEdge, EgoNetwork, EgoNode, GraphImportFormat, GraphImportOutcome, ImportOutcome, LayoutKind,
-    MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind, PaperImportFormat,
-    SelfCheckReport, ShortestPath, ViewportBounds, MIN_SQLITE,
+    EgoEdge, EgoNetwork, EgoNode, EngineConfig, GraphImportFormat, GraphImportOutcome,
+    ImportOutcome, LayoutKind, MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind,
+    PaperImportFormat, SelfCheckReport, ShortestPath, ViewportBounds, ANDROID_MAX_RAYON_THREADS,
+    MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
 };
-pub use error::{CoreError, Result};
+pub use error::{CoreError, EngineConfigError, Result};
 pub use export::{
     network_snapshot_json, paper_to_neutral_json, papers_json, NetworkSnapshot, SnapshotParameters,
 };
@@ -31,4 +32,4 @@ pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.6.0";
+pub const CONTRACT_VERSION: &str = "1.7.0";

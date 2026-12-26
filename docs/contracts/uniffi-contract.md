@@ -32,8 +32,13 @@ Records (`#[derive(uniffi::Record)]`): `FfiSelfCheck`, `FfiViewport`,
 Objects (`#[derive(uniffi::Object)]`):
 
 - `FfiEngine` — facade atas `BibSnaEngine`.
-  Constructor: `FfiEngine::new(rayon_threads: u32, android_mode: bool)`.
-  Android membatasi thread ≤ 4 bila `android_mode`.
+  Foreign primary constructor: `FfiEngine(rayon_threads: u32)`, yang
+  dikembalikan sebagai `Result` di boundary sehingga invalid count dan
+  kegagalan alokasi pool menjadi `FfiError`. Constructor aditif
+  `FfiEngine.new_with_mode(rayon_threads: u32, android_mode: bool)` menyediakan
+  mode eksplisit; Android mode membatasi pool ≤ 4 worker. API Rust legacy
+  `FfiEngine::new(u32) -> Self` tetap tersedia tanpa panic; error inisialisasi
+  disimpan dan dikembalikan oleh operasi berikutnya.
 - `FfiCancellationToken` — `cancel()`, `is_cancelled()`; dapat dipanggil
   berulang dan aman setelah selesai.
 
@@ -42,7 +47,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.6.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.7.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -86,6 +91,12 @@ OpenAlex facade/FFI dengan API key eksplisit per panggilan menaikkannya ke
 pada kontrak `1.5.0` dijelaskan di ADR-0022. Kontrak aditif `1.6.0` menambahkan
 manual CSV mapping/preview serta paper anonymization, restoration, dan sharing
 export melalui ADR-0023/ADR-0024; method legacy dan envelope-nya tidak berubah.
+Kontrak aditif `1.7.0` (ADR-0025) menerapkan dedicated instance-local Rayon
+pool, menambahkan `new_with_mode`, dan membuat constructor UniFFI `new`
+fallible tanpa mengubah nama atau argumen foreign-nya. `rayon_threads()` kini
+melaporkan jumlah worker pool aktual untuk engine valid; desktop menerima
+1–64, sedangkan Android mode dibatasi 1–4. Method legacy dan envelope-nya
+tetap dipertahankan.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -93,8 +104,9 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 
 | API | Catatan |
 |---|---|
-| `FfiEngine::new(rayon_threads: u32)` | constructor aktual, satu argumen |
-| `core_version`, `contract_version`, `rayon_threads`, `sqlite_version` | metadata versi/thread/SQLite |
+| `FfiEngine::new(rayon_threads: u32)` | foreign primary constructor; fallible di boundary, satu argumen; Rust legacy `new(u32) -> Self` tetap ada |
+| `FfiEngine::new_with_mode(rayon_threads: u32, android_mode: bool)` | constructor aditif; Android mode cap 4 worker, desktop 1–64 |
+| `core_version`, `contract_version`, `rayon_threads`, `sqlite_version` | metadata versi/thread aktual/SQLite |
 | `self_check_json() -> Result<String, FfiError>` | JSON `SelfCheckReport` |
 | `analyze_graph_json(...)` | envelope analisis legacy; signature tidak berubah |
 | `analyze_graph_json_cancellable(..., token: Arc<FfiCancellationToken>)` | analisis dengan cancellation kooperatif |
@@ -123,8 +135,10 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`, `1.4.0`, `1.5.0`, dan `1.6.0` di atas memakai JSON string untuk input/output dan
-panic boundary yang sama. Ego/path mengembalikan indeks dan ID node; statistik
+Method kontrak `1.3.0`, `1.4.0`, `1.5.0`, `1.6.0`, dan `1.7.0` di atas memakai JSON string untuk input/output dan
+panic boundary yang sama. Pada kontrak `1.7.0`, entry point engine menjalankan
+closure melalui pool instance yang dikonfigurasi; signature dan envelope JSON
+tidak berubah. Ego/path mengembalikan indeks dan ID node; statistik
 mengembalikan array serializable result; Leiden mengembalikan assignment dan
 metrik komunitas. Varian cancellable memeriksa token sebelum/sesudah operasi
 serta meneruskan checkpoint core. Tidak ada retained UI progress listener pada

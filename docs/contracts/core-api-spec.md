@@ -1,10 +1,11 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.6.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.7.0
 
-Versi kontrak pada branch ini: **1.6.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.7.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
-FFI (ADR-0022), manual CSV mapping (ADR-0023), dan paper anonymization (ADR-0024)
-bersifat aditif dan belum merupakan tag rilis baru.
+FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
+dan konfigurasi Rayon instance-local (ADR-0025) bersifat aditif dan belum
+merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -23,21 +24,38 @@ perubahan dicatat di `CHANGELOG.md`.
 ## 2. Facade `BibSnaEngine` (bibsna-core)
 
 ```rust
-pub struct BibSnaEngine { /* pool rayon, config */ }
+pub struct EngineConfig {
+    pub rayon_threads: Option<usize>,
+    pub limits: ResourceLimits,
+    pub android_mode: bool,
+}
+
+pub struct BibSnaEngine { /* effective config + optional instance pool */ }
 impl BibSnaEngine {
-    pub fn new(config: EngineConfig) -> Self;
-    pub fn with_default_config() -> Self;
+    pub fn new() -> Self;                         // legacy global Rayon
+    pub fn with_limits(limits: ResourceLimits) -> Self;
+    pub fn with_config(config: EngineConfig) -> Result<Self, EngineConfigError>;
     pub fn config(&self) -> &EngineConfig;
-    pub fn core_version(&self) -> &'static str;
+    pub fn limits(&self) -> &ResourceLimits;
+    pub fn version(&self) -> &'static str;
     pub fn contract_version(&self) -> &'static str;
     pub fn job_pool_size(&self) -> usize;
+    pub fn run_in_pool<F, T>(&self, f: F) -> T;
     pub fn self_check(&self) -> SelfCheckReport;
     pub fn estimate_memory(&self, estimate: MemoryEstimateInput) -> MemoryEstimate;
 }
 ```
 
-`EngineConfig { rayon_threads: Option<usize>, limits: ResourceLimits,
-android_mode: bool }`. Android mode membatasi pool ≤ 4 thread.
+`rayon_threads: None` mempertahankan behavior global Rayon legacy, kecuali
+`android_mode = true` yang selalu membuat pool dedicated. Nilai eksplisit
+diterima mulai dari 1; desktop dibatasi sampai 64 dan ditolak dengan
+`EngineConfigError::ThreadCountExceeded` bila lebih. Android mode membatasi
+pool sampai 4 worker; permintaan di atas batas tersebut di-cap, sedangkan
+nol tetap ditolak. `job_pool_size()` melaporkan jumlah pool aktual, bukan
+sekadar echo konfigurasi. `run_in_pool` menjalankan closure dan nested Rayon
+operations dalam pool instance; betweenness yang memakai `par_iter` telah
+dibungkus dengannya. Konstruksi pool tidak pernah memanggil `build_global`,
+jadi engine lain tidak mengubah pool proses secara diam-diam.
 
 ## 3. Model (bibsna-model)
 
@@ -262,7 +280,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.6.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.7.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -542,6 +560,13 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.7.0**: aditif `EngineConfig`, dedicated instance-local Rayon pool,
+  `with_config`, `job_pool_size`, dan `run_in_pool`; FFI menambahkan
+  `new_with_mode` dan melaporkan worker aktual. Constructor UniFFI `new`
+  tetap bernama sama secara foreign, tetapi mengembalikan `Result` sehingga
+  invalid count/allocation failure menjadi `FfiError`. API Rust legacy
+  `FfiEngine::new(u32) -> Self` dan envelope method lama tetap ada. Detail:
+  [`docs/adr/0025-rayon-engine-thread-pool.md`](../adr/0025-rayon-engine-thread-pool.md).
 - **1.6.0**: aditif manual CSV mapping/preview dan paper anonymization melalui
   facade serta FFI, termasuk cancellation, preset mapping JSON yang dapat
   digunakan ulang, pemisahan mapping privat, restorasi label, dan export sharing

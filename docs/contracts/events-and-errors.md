@@ -70,7 +70,7 @@ facade memetakannya. Pola:
 | bibsna-stats | `StatsError::{Cancelled, InvalidInput, InsufficientData}` |
 | bibsna-render | `RenderError::{Cancelled, InvalidInput, Io, LimitExceeded}` |
 | bibsna-db | `DbError::{Cancelled, Sqlite(rusqlite::Error), Migration{found, required}, LimitExceeded}` |
-| bibsna-core | `CoreError` memetakan semua di atas + `Cancelled` |
+| bibsna-core | `CoreError` memetakan semua di atas + `Cancelled`; `EngineConfigError::{InvalidThreadCount, ThreadCountExceeded, PoolBuild}` untuk konfigurasi pool |
 | bibsna-ffi | `FfiError` (aman UI; panic → `Panic`) |
 
 Aturan keras:
@@ -88,6 +88,12 @@ Aturan keras:
 - API CSV mapping/anonymization aditif 1.6.0 memetakan `InvalidInput` dan limit
   input ke `InvalidInput`, sedangkan cancellation tetap `Cancelled`. Error
   legacy `import_papers_summary_json` dan method lain tidak diubah.
+- Kontrak `1.7.0` memetakan `EngineConfigError::InvalidThreadCount` dan
+  `ThreadCountExceeded` ke `FfiError::InvalidInput`; kegagalan build pool
+  (`PoolBuild`) ke `FfiError::Internal`. Constructor UniFFI `new` mengembalikan
+  error tersebut sebelum engine digunakan. API Rust legacy yang infallible
+  menyimpan error inisialisasi dan mengembalikannya pada operasi berikutnya,
+  bukan panic. Tidak ada fallback ke global pool yang menyembunyikan error.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.
