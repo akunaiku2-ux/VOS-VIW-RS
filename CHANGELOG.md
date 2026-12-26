@@ -7,6 +7,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Coverage cooperative cancellation untuk BibTeX, MEDLINE NBIB, dan EndNote
+  Tagged: progress intermediate dengan processed/total, progress akhir `done`,
+  pemeriksaan token sebelum/sesudah callback, serta test pre-cancelled,
+  intermediate-callback, dan final-callback cancellation. Matrix opt-in paper
+  import diperluas menjadi tujuh format dengan gate per format. Signature
+  publik, envelope JSON, dan `CONTRACT_VERSION` tetap tidak berubah.
 - Kontrak aditif `1.9.0` untuk handoff UI #30: penulis VOSviewer `.map`
   melalui `bibsna-render`, facade `BibSnaEngine::export_vosviewer_map` /
   `export_vosviewer_map_with_layout`, dan FFI

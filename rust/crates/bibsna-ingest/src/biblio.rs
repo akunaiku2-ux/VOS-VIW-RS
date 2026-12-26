@@ -621,6 +621,9 @@ pub fn preview_csv_bibliographic(
 // ---------------------------------------------------------------------------
 
 const RIS_CHECKPOINT_STRIDE: usize = 256;
+const BIBTEX_CHECKPOINT_STRIDE: usize = 4096;
+const MEDLINE_CHECKPOINT_STRIDE: usize = 512;
+const ENDNOTE_CHECKPOINT_STRIDE: usize = 512;
 
 /// Split a `TAG  - value` style line into (tag, value).
 fn split_tag_line(line: &str) -> Option<(String, String)> {
@@ -937,10 +940,24 @@ pub fn parse_bibtex(
         line: 1,
     };
     let mut records = Vec::new();
+    let total_chars = scanner.chars.len();
 
     while scanner.pos < scanner.chars.len() {
-        if scanner.pos.is_multiple_of(4096) {
+        if scanner.pos.is_multiple_of(BIBTEX_CHECKPOINT_STRIDE) {
             token.check()?;
+            if scanner.pos > 0 {
+                emit_progress(
+                    progress,
+                    ProgressEvent::new(
+                        "import-bibtex",
+                        "import",
+                        scanner.pos as f64 / total_chars as f64,
+                        "parsing input",
+                    )
+                    .with_counts(scanner.pos as u64, total_chars as u64),
+                );
+                token.check()?;
+            }
         }
         if scanner.peek() != Some('@') {
             scanner.bump();
@@ -972,7 +989,18 @@ pub fn parse_bibtex(
         let mut in_quote = false;
         let mut terminated = false;
         while let Some(c) = scanner.bump() {
-            if scanner.pos.is_multiple_of(4096) {
+            if scanner.pos.is_multiple_of(BIBTEX_CHECKPOINT_STRIDE) {
+                token.check()?;
+                emit_progress(
+                    progress,
+                    ProgressEvent::new(
+                        "import-bibtex",
+                        "import",
+                        scanner.pos as f64 / total_chars as f64,
+                        "parsing input",
+                    )
+                    .with_counts(scanner.pos as u64, total_chars as u64),
+                );
                 token.check()?;
             }
             if in_quote {
@@ -1039,10 +1067,12 @@ pub fn parse_bibtex(
     }
 
     report.records_valid = records.len();
+    token.check()?;
     emit_progress(
         progress,
         ProgressEvent::new("import-bibtex", "import", 1.0, "done"),
     );
+    token.check()?;
     finish_report(&mut report, started);
     token.check()?;
     Ok((records, report))
@@ -1233,10 +1263,28 @@ pub fn parse_medline_nbib(
     // Records are separated by blank lines.
     let mut blocks: Vec<Vec<&str>> = Vec::new();
     let mut current_block: Vec<&str> = Vec::new();
-    for (line_index, line) in content.lines().enumerate() {
-        if line_index % 512 == 0 {
+    let total_bytes = content.len();
+    let mut processed_bytes = 0usize;
+    for (line_index, raw_line) in content.split_inclusive('\n').enumerate() {
+        if line_index.is_multiple_of(MEDLINE_CHECKPOINT_STRIDE) {
             token.check()?;
+            if line_index > 0 {
+                emit_progress(
+                    progress,
+                    ProgressEvent::new(
+                        "import-medline",
+                        "import",
+                        processed_bytes as f64 / total_bytes as f64,
+                        "parsing input",
+                    )
+                    .with_counts(processed_bytes as u64, total_bytes as u64),
+                );
+                token.check()?;
+            }
         }
+        processed_bytes = processed_bytes.saturating_add(raw_line.len());
+        let line = raw_line.strip_suffix('\n').unwrap_or(raw_line);
+        let line = line.strip_suffix('\r').unwrap_or(line);
         if line.trim().is_empty() {
             if !current_block.is_empty() {
                 blocks.push(std::mem::take(&mut current_block));
@@ -1338,6 +1386,12 @@ pub fn parse_medline_nbib(
     }
     let _ = &blocks;
     report.records_valid = records.len();
+    token.check()?;
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-medline", "import", 1.0, "done"),
+    );
+    token.check()?;
     finish_report(&mut report, started);
     token.check()?;
     Ok((records, report))
@@ -1352,7 +1406,7 @@ pub fn parse_endnote_tagged(
     content: &str,
     limits: &ResourceLimits,
     token: &CancellationToken,
-    _progress: &Option<ProgressCallback>,
+    progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
     token.check()?;
     let started = Instant::now();
@@ -1376,10 +1430,28 @@ pub fn parse_endnote_tagged(
         }
     };
 
-    for (i, line) in content.lines().enumerate() {
-        if i % 512 == 0 {
+    let total_bytes = content.len();
+    let mut processed_bytes = 0usize;
+    for (i, raw_line) in content.split_inclusive('\n').enumerate() {
+        if i.is_multiple_of(ENDNOTE_CHECKPOINT_STRIDE) {
             token.check()?;
+            if i > 0 {
+                emit_progress(
+                    progress,
+                    ProgressEvent::new(
+                        "import-endnote-tagged",
+                        "import",
+                        processed_bytes as f64 / total_bytes as f64,
+                        "parsing input",
+                    )
+                    .with_counts(processed_bytes as u64, total_bytes as u64),
+                );
+                token.check()?;
+            }
         }
+        processed_bytes = processed_bytes.saturating_add(raw_line.len());
+        let line = raw_line.strip_suffix('\n').unwrap_or(raw_line);
+        let line = line.strip_suffix('\r').unwrap_or(line);
         let Some(rest) = line.strip_prefix('%') else {
             continue;
         };
@@ -1429,6 +1501,12 @@ pub fn parse_endnote_tagged(
     }
     flush(&mut current, &mut records, &mut report);
     report.records_valid = records.len();
+    token.check()?;
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-endnote-tagged", "import", 1.0, "done"),
+    );
+    token.check()?;
     finish_report(&mut report, started);
     token.check()?;
     Ok((records, report))
@@ -1441,6 +1519,143 @@ mod tests {
 
     fn run<R>(r: R) -> R {
         r
+    }
+
+    type BibliographicParser = fn(
+        &str,
+        &ResourceLimits,
+        &CancellationToken,
+        &Option<ProgressCallback>,
+    ) -> Result<(Vec<PaperRecord>, ImportReport)>;
+
+    fn assert_pre_cancelled(parse: BibliographicParser) {
+        let token = CancellationToken::new();
+        token.cancel();
+        assert!(matches!(
+            parse("", &ResourceLimits::default(), &token, &None),
+            Err(IngestError::Cancelled)
+        ));
+    }
+
+    fn assert_intermediate_cancellation(
+        parse: BibliographicParser,
+        input: &str,
+        job_id: &str,
+    ) {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        let token = CancellationToken::new();
+        let canceller = token.clone();
+        let intermediate_events = Arc::new(AtomicUsize::new(0));
+        let events_seen = intermediate_events.clone();
+        let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
+            if event.fraction < 1.0 {
+                assert_eq!(event.job_id, job_id);
+                assert!(event.processed.is_some());
+                assert!(event.total.is_some());
+                events_seen.fetch_add(1, Ordering::SeqCst);
+                canceller.cancel();
+            }
+        }));
+
+        assert!(matches!(
+            parse(input, &ResourceLimits::default(), &token, &progress),
+            Err(IngestError::Cancelled)
+        ));
+        assert!(
+            intermediate_events.load(Ordering::SeqCst) > 0,
+            "cancellation must be requested by an intermediate progress event"
+        );
+    }
+
+    fn assert_final_callback_cancellation(
+        parse: BibliographicParser,
+        input: &str,
+        job_id: &str,
+    ) {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        let token = CancellationToken::new();
+        let canceller = token.clone();
+        let final_events = Arc::new(AtomicUsize::new(0));
+        let events_seen = final_events.clone();
+        let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
+            if event.fraction == 1.0 {
+                assert_eq!(event.job_id, job_id);
+                events_seen.fetch_add(1, Ordering::SeqCst);
+                canceller.cancel();
+            }
+        }));
+
+        assert!(matches!(
+            parse(input, &ResourceLimits::default(), &token, &progress),
+            Err(IngestError::Cancelled)
+        ));
+        assert_eq!(final_events.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn bibtex_medline_and_endnote_reject_pre_cancelled_tokens() {
+        let parsers: [BibliographicParser; 3] = [
+            parse_bibtex,
+            parse_medline_nbib,
+            parse_endnote_tagged,
+        ];
+        for parse in parsers {
+            assert_pre_cancelled(parse);
+        }
+    }
+
+    #[test]
+    fn bibtex_medline_and_endnote_progress_can_request_cancellation() {
+        let mut bibtex = String::new();
+        for index in 0..300 {
+            bibtex.push_str(&format!(
+                "@article{{key{index}, title={{Benchmark paper with a long title to reach cancellation checkpoints {index}}}, author={{Author}}, year={{2020}}, doi={{10.1000/benchmark-{index}}}}}\n"
+            ));
+        }
+        assert_intermediate_cancellation(parse_bibtex, &bibtex, "import-bibtex");
+
+        let mut medline = String::new();
+        for index in 0..600 {
+            medline.push_str(&format!("TI  - Benchmark paper {index}\n"));
+        }
+        assert_intermediate_cancellation(parse_medline_nbib, &medline, "import-medline");
+
+        let mut endnote = String::new();
+        for index in 0..600 {
+            endnote.push_str(&format!("%T Benchmark paper {index}\n"));
+        }
+        assert_intermediate_cancellation(
+            parse_endnote_tagged,
+            &endnote,
+            "import-endnote-tagged",
+        );
+    }
+
+    #[test]
+    fn bibtex_medline_and_endnote_final_progress_can_request_cancellation() {
+        assert_final_callback_cancellation(
+            parse_bibtex,
+            "@article{key, title={Deep Nets}, author={Author}, year={2020}}",
+            "import-bibtex",
+        );
+        assert_final_callback_cancellation(
+            parse_medline_nbib,
+            "PMID- 12345\nTI  - Deep Nets\nFAU - Smith, Jane",
+            "import-medline",
+        );
+        assert_final_callback_cancellation(
+            parse_endnote_tagged,
+            "%0 Journal Article\n%T Deep Nets\n%A Smith, Jane",
+            "import-endnote-tagged",
+        );
     }
 
     #[test]
