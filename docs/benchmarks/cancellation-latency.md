@@ -48,9 +48,11 @@ untuk SLO, interval kepercayaan, atau baseline regresi.
 ## Paper-import increment
 
 Job opt-in yang sama kini juga menjalankan `scale_import_cancellation_latency`
-untuk facade paper import PubMed XML, EndNote XML, dan CSV. Dispatch aktual
-`51920601025` pada head `f28a583` lulus **27 sampel/9 case-delay combinations**;
-semua hasil berupa `Cancelled`. Definisi metrik, fixture, dan tabel angka ada di
+untuk facade paper import PubMed XML, EndNote XML, CSV, dan RIS. Dispatch aktual
+`51930122092` pada head `f2fb601` lulus **36 sampel/12 case-delay combinations**;
+semua hasil berupa `Cancelled`, dengan gate **9 sampel/3 case** untuk setiap
+format. RIS menambahkan checkpoint 256 baris, progress byte, dan test pre/mid-
+cancellation deterministic. Definisi metrik, fixture, dan tabel angka ada di
 [`import-cancellation-matrix.md`](import-cancellation-matrix.md). Bukti ini
 masih satu runner dengan fixture sintetis, bukan SLO atau cakupan §26 penuh.
 
@@ -69,8 +71,8 @@ bukan SLO atau bukti performance gate §26 penuh.
 ## Yang masih belum diukur
 
 - Cancellation latency untuk betweenness, KDE, dan export besar.
-- Cancellation latency untuk RIS dan format import lain, serta fixture import
-  bibliographic nyata, tetap `not-started`.
+- Cancellation latency untuk BibTeX, MEDLINE NBIB, EndNote Tagged, serta fixture
+  import bibliographic nyata, tetap `not-started`.
 - Peak memory, CPU utilization, allocation count, dan variasi statistik lintas
   beberapa run/runner.
 - Fixture nyata berskala tetap `not-started`. Import RIS sintetis 20.000 record
