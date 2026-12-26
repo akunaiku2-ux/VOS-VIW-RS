@@ -228,7 +228,10 @@ mod tests {
     fn bipartite_is_offered_and_uses_projection_path() {
         assert!(Unit::available(Mode::Bibliometric).contains(&Unit::Bipartite));
         assert!(Unit::Bipartite.network_kind().is_none());
-        assert_eq!(ProjectionKind::Cosine.core(), bibsna_core::ProjectionMode::Cosine);
+        assert_eq!(
+            ProjectionKind::Cosine.core(),
+            bibsna_core::ProjectionMode::Cosine
+        );
     }
 
     #[test]

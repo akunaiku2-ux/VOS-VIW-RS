@@ -615,7 +615,11 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(t(lang, "builder.projection"));
                 for kind in ProjectionKind::ALL {
-                    ui.selectable_value(&mut self.builder.projection, kind, t(lang, kind.label_key()));
+                    ui.selectable_value(
+                        &mut self.builder.projection,
+                        kind,
+                        t(lang, kind.label_key()),
+                    );
                 }
             });
         } else {
