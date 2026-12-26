@@ -5,10 +5,12 @@
 //! (RES-HC-08, RES-HC-11). Every formula is covered by a hand-computed test.
 //! Status per sub-feature is listed in `docs/research-audit.md` §4.
 
+pub mod bubble;
 pub mod derivative;
 pub mod layout;
 pub mod shortest;
 pub mod svg;
+pub mod tree;
 
 use res_model::SeededRng;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -742,6 +744,26 @@ pub fn new_watch_items(known: &IdSet, fetched: &[PaperId]) -> Vec<PaperId> {
         .collect()
 }
 
+/// Events emitted by Tier 1 operations for the application layer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResearchEvent {
+    /// A watch check stored items that were not known before.
+    NewAlertsDetected {
+        /// Watch that produced the alerts.
+        watch_id: String,
+        /// Number of newly stored items.
+        new_items: usize,
+    },
+}
+
+/// Event for a completed watch check, or `None` when nothing new was stored.
+pub fn watch_event(watch_id: &str, new_items: usize) -> Option<ResearchEvent> {
+    (new_items > 0).then(|| ResearchEvent::NewAlertsDetected {
+        watch_id: watch_id.to_string(),
+        new_items,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1069,6 +1091,23 @@ mod tests {
         assert_eq!(
             new_watch_items(&known, &fetched),
             vec!["W2".to_string(), "W3".to_string()]
+        );
+    }
+}
+
+#[cfg(test)]
+mod event_tests {
+    use super::*;
+
+    #[test]
+    fn watch_event_is_emitted_only_for_new_items() {
+        assert_eq!(watch_event("w1", 0), None);
+        assert_eq!(
+            watch_event("w1", 2),
+            Some(ResearchEvent::NewAlertsDetected {
+                watch_id: "w1".into(),
+                new_items: 2,
+            })
         );
     }
 }

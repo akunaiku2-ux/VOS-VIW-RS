@@ -36,7 +36,12 @@ pub enum DbError {
         /// Migration version whose checksum differs.
         version: i64,
     },
+    /// A caller-supplied value failed validation before reaching SQLite.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
 }
+
+pub mod watch;
 
 /// Open an in-memory database with the research pragmas applied.
 pub fn open_in_memory() -> Result<Connection, DbError> {
