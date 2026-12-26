@@ -133,6 +133,16 @@ pub fn to_svg(rpys: &Rpys, title: &str) -> VizResult<String> {
         let y = BASE - peak.deviation * scale;
         doc.text(x, y - 6.0, &peak.year.to_string())?;
     }
+    crate::legend(
+        &mut doc,
+        900.0,
+        56.0,
+        "Bar height = |deviation|",
+        &[
+            ("#0072B2", "Positive deviation (peak candidate)".to_string()),
+            ("#D55E00", "Negative deviation".to_string()),
+        ],
+    )?;
     Ok(doc.finish())
 }
 

@@ -201,6 +201,14 @@ pub fn to_svg(map: &DualMap, title: &str) -> VizResult<String> {
             &format!("{name} ({total})"),
         )?;
     }
+    let groups: Vec<(&str, String)> = map
+        .sources
+        .iter()
+        .enumerate()
+        .take(4)
+        .map(|(i, (name, _))| (palette(i), name.clone()))
+        .collect();
+    crate::legend(&mut doc, 20.0, H - 90.0, "Colour = citing source", &groups)?;
     Ok(doc.finish())
 }
 

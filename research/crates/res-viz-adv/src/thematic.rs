@@ -209,6 +209,12 @@ pub fn alluvial_svg(slices: &[Slice], evo: &Evolution, title: &str) -> VizResult
             )?;
         }
     }
+    let classes = slices.iter().map(|s| s.clusters.len()).max().unwrap_or(0);
+    let entries: Vec<(&str, String)> = (0..classes)
+        .take(6)
+        .map(|i| (palette(i), format!("Cluster {} (rank in slice)", i + 1)))
+        .collect();
+    crate::legend(&mut doc, 940.0, 56.0, "Colour = cluster", &entries)?;
     Ok(doc.finish())
 }
 

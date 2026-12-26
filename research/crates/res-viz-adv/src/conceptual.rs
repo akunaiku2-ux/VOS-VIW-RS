@@ -241,6 +241,11 @@ pub fn dendrogram_svg(concept: &Concept, title: &str) -> VizResult<String> {
         doc.circle(pos_x[leaf], BASE + 4.0, 4.0, colour)?;
         doc.text_rotated(pos_x[leaf], BASE + 22.0, 90.0, &concept.row_labels[leaf])?;
     }
+    let classes = concept.clusters.iter().copied().max().map_or(0, |m| m + 1);
+    let entries: Vec<(&str, String)> = (0..classes)
+        .map(|c| (palette(c), format!("Cluster {}", c + 1)))
+        .collect();
+    crate::legend(&mut doc, W - 260.0, 56.0, "Colour = Ward cluster", &entries)?;
     Ok(doc.finish())
 }
 
@@ -284,6 +289,11 @@ pub fn map_svg(concept: &Concept, title: &str) -> VizResult<String> {
         doc.rect(sx(p[0]) - 4.0, sy(p[1]) - 4.0, 8.0, 8.0, "#444444")?;
         doc.text(sx(p[0]) + 7.0, sy(p[1]) + 4.0, &concept.col_labels[j])?;
     }
+    let classes = concept.clusters.iter().copied().max().map_or(0, |m| m + 1);
+    let entries: Vec<(&str, String)> = (0..classes)
+        .map(|c| (palette(c), format!("Cluster {}", c + 1)))
+        .collect();
+    crate::legend(&mut doc, W - 260.0, 56.0, "Colour = Ward cluster", &entries)?;
     Ok(doc.finish())
 }
 

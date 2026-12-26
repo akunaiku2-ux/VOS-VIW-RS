@@ -239,6 +239,13 @@ pub fn scatter_svg(points: &[[f64; 2]], labels: &[String], title: &str) -> VizRe
         doc.circle(sx(p[0]), sy(p[1]), 5.0, "#0072B2")?;
         doc.text(sx(p[0]) + 7.0, sy(p[1]) + 4.0, label)?;
     }
+    crate::legend(
+        &mut doc,
+        20.0,
+        H - 36.0,
+        "Points",
+        &[("#0072B2", "Item (label beside point)".to_string())],
+    )?;
     Ok(doc.finish())
 }
 

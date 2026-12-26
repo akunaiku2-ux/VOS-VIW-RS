@@ -257,6 +257,14 @@ pub fn growth_svg(g: &Growth, cumulative: bool, title: &str) -> VizResult<String
             doc.text(X1 + 6.0, y_of(*last) + 4.0, term)?;
         }
     }
+    let terms: Vec<(&str, String)> = g
+        .terms
+        .iter()
+        .enumerate()
+        .take(8)
+        .map(|(t, term)| (palette(t), term.clone()))
+        .collect();
+    crate::legend(&mut doc, 940.0, 56.0, "Colour = term", &terms)?;
     Ok(doc.finish())
 }
 
@@ -264,7 +272,7 @@ pub fn growth_svg(g: &Growth, cumulative: bool, title: &str) -> VizResult<String
 pub fn trend_svg(trend_rows: &[Trend], title: &str) -> VizResult<String> {
     const W: f64 = 1200.0;
     let rows = trend_rows.len().max(1);
-    let height = 120.0 + 36.0 * rows as f64;
+    let height = 200.0 + 36.0 * rows as f64;
     let max_v = trend_rows.iter().map(|t| t.q3).fold(1.0_f64, f64::max);
     let max_f = trend_rows
         .iter()
@@ -288,6 +296,17 @@ pub fn trend_svg(trend_rows: &[Trend], title: &str) -> VizResult<String> {
         let radius = 3.0 + 9.0 * (t.frequency as f64 / max_f).sqrt();
         doc.circle(xm, y, radius, palette(1))?;
     }
+    crate::legend(
+        &mut doc,
+        20.0,
+        height - 60.0,
+        "Trend marks",
+        &[
+            (palette(0), "Interquartile range (Q1 to Q3)".to_string()),
+            (palette(1), "Median circle (radius = sqrt of frequency)".to_string()),
+            ("#000000", "Median tick".to_string()),
+        ],
+    )?;
     Ok(doc.finish())
 }
 
@@ -299,6 +318,11 @@ pub fn cloud_svg(placed: &[Placed], width: f64, height: f64, title: &str) -> Viz
     for p in placed {
         doc.text_sized(p.x, p.y + p.size, p.size, &p.term)?;
     }
+    doc.text(
+        20.0,
+        height - 12.0,
+        "Font size is proportional to document frequency.",
+    )?;
     Ok(doc.finish())
 }
 

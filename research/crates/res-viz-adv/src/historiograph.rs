@@ -154,6 +154,16 @@ pub fn to_svg(graph: &Historiograph, title: &str) -> VizResult<String> {
             )?;
         }
     }
+    crate::legend(
+        &mut doc,
+        920.0,
+        56.0,
+        "Node and link",
+        &[
+            ("#0072B2", "Paper (radius grows with LCS, capped)".to_string()),
+            ("#999999", "Citation link (citing to cited)".to_string()),
+        ],
+    )?;
     Ok(doc.finish())
 }
 

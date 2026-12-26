@@ -214,6 +214,10 @@ pub fn to_svg(sankey: &Sankey, title: &str) -> VizResult<String> {
             &format!("{} ({})", n.label, n.weight),
         )?;
     }
+    let columns: Vec<(&str, String)> = (0..COL_X.len())
+        .map(|c| (palette(c), format!("Column {}", c + 1)))
+        .collect();
+    crate::legend(&mut doc, 820.0, 56.0, "Colour = column", &columns)?;
     Ok(doc.finish())
 }
 

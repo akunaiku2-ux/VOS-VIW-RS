@@ -101,6 +101,16 @@ pub fn horizontal_svg(nodes: &[Node], links: &[Link], title: &str) -> VizResult<
             doc.circle(x, y, 5.0, "#0072B2")?;
         }
     }
+    crate::legend(
+        &mut doc,
+        920.0,
+        56.0,
+        "Cluster row",
+        &[
+            ("#0072B2", "Paper (plotted at publication year)".to_string()),
+            ("#888888", "Link between related papers".to_string()),
+        ],
+    )?;
     Ok(doc.finish())
 }
 
@@ -142,6 +152,13 @@ pub fn timezone_svg(nodes: &[Node], title: &str) -> VizResult<String> {
             }
         }
     }
+    crate::legend(
+        &mut doc,
+        20.0,
+        H - 36.0,
+        "Column = publication year",
+        &[("#56B4E9", "One bar = one paper".to_string())],
+    )?;
     Ok(doc.finish())
 }
 

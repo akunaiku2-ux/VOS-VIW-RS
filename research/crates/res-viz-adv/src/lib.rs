@@ -33,6 +33,23 @@ pub const OKABE_ITO: [&str; 8] = [
     "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#000000",
 ];
 
+/// Titled legend: one colour swatch and label per entry, laid out downward from `(x, y)`.
+pub(crate) fn legend(
+    doc: &mut res_svg::SvgDoc,
+    x: f64,
+    y: f64,
+    title: &str,
+    entries: &[(&str, String)],
+) -> VizResult<()> {
+    doc.text(x, y, title)?;
+    for (i, (colour, label)) in entries.iter().enumerate() {
+        let row = y + 16.0 + i as f64 * 16.0;
+        doc.rect(x, row - 10.0, 12.0, 12.0, *colour)?;
+        doc.text(x + 18.0, row, label)?;
+    }
+    Ok(())
+}
+
 /// Palette colour for index `i` (wraps around).
 pub fn palette(i: usize) -> &'static str {
     OKABE_ITO
