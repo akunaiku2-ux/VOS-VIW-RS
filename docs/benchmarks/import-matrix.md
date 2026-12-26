@@ -55,9 +55,9 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
   tetap **not-started**. Resource usage process-level untuk benchmark RIS yang
   sama telah diverifikasi pada dispatch `51936955870`; detail dan batas cakupannya
   ada di [`resource-usage.md`](resource-usage.md). Cancellation latency untuk RIS
-  telah diverifikasi bersama matrix sintetis
-  PubMed XML, EndNote XML, CSV, dan RIS pada dispatch `51930122092` dengan
-  36 sampel/12 case-delay (lihat
+  telah diverifikasi bersama matrix sintetis tujuh format (PubMed XML, EndNote
+  XML, CSV, RIS, BibTeX, MEDLINE NBIB, dan EndNote Tagged) pada dispatch
+  `52000771685` dengan 63 sampel/21 case-delay (lihat
   [`import-cancellation-matrix.md`](import-cancellation-matrix.md)). Fixture
   bibliographic nyata dan cakupan penuh performance gate master §26 tetap
   **not-started**; bukti non-cancellation ini hanya menutup import RIS sintetis
