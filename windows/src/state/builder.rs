@@ -5,7 +5,9 @@
 //! `handoff:ui-to-core`), jadi tidak ditampilkan.
 
 use bibsna_core::engine::NetworkKind;
-use bibsna_netgen::{CoauthorshipEntity, CocitationAspect, CountingMethod, KeywordField, NetworkBuildConfig};
+use bibsna_netgen::{
+    CoauthorshipEntity, CocitationAspect, CountingMethod, KeywordField, NetworkBuildConfig,
+};
 use bibsna_nlp::{parse_thesaurus, StopwordSet, TermExtractionConfig, Thesaurus};
 
 /// Mode analisis: bibliometrik atau jaringan sosial (SNA).
@@ -197,8 +199,14 @@ mod tests {
 
     #[test]
     fn ngram_is_clamped_to_one_to_three() {
-        let low = BuilderSettings { max_ngram: 0, ..BuilderSettings::default() };
-        let high = BuilderSettings { max_ngram: 9, ..BuilderSettings::default() };
+        let low = BuilderSettings {
+            max_ngram: 0,
+            ..BuilderSettings::default()
+        };
+        let high = BuilderSettings {
+            max_ngram: 9,
+            ..BuilderSettings::default()
+        };
         assert_eq!(low.term_config().max_ngram, 1);
         assert_eq!(high.term_config().max_ngram, 3);
     }

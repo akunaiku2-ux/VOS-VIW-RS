@@ -588,7 +588,11 @@ impl App {
                 Mode::Bibliometric,
                 t(lang, "builder.mode_bibliometric"),
             );
-            ui.selectable_value(&mut self.builder.mode, Mode::Sna, t(lang, "builder.mode_sna"));
+            ui.selectable_value(
+                &mut self.builder.mode,
+                Mode::Sna,
+                t(lang, "builder.mode_sna"),
+            );
         });
         self.builder.normalize();
         ui.horizontal_wrapped(|ui| {
@@ -620,8 +624,16 @@ impl App {
             ui.label(egui::RichText::new(t(lang, "builder.nlp_title")).strong());
             ui.horizontal(|ui| {
                 ui.label(t(lang, "builder.nlp_language"));
-                ui.selectable_value(&mut self.builder.indonesian, false, t(lang, "builder.nlp_en"));
-                ui.selectable_value(&mut self.builder.indonesian, true, t(lang, "builder.nlp_id"));
+                ui.selectable_value(
+                    &mut self.builder.indonesian,
+                    false,
+                    t(lang, "builder.nlp_en"),
+                );
+                ui.selectable_value(
+                    &mut self.builder.indonesian,
+                    true,
+                    t(lang, "builder.nlp_id"),
+                );
             });
             ui.add(
                 egui::Slider::new(&mut self.builder.max_ngram, 1..=3)
@@ -659,13 +671,14 @@ impl App {
             let settings = self.builder.clone();
             let papers = self.papers.clone();
             self.builder_pending = Some(settings.clone());
-            self.start_job("map builder".to_string(), move |token| {
-                match bridge::build_map(&papers, &settings, &token) {
+            self.start_job(
+                "map builder".to_string(),
+                move |token| match bridge::build_map(&papers, &settings, &token) {
                     Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                     Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                     Err(e) => JobOutput::Failed(e),
-                }
-            });
+                },
+            );
         }
         if self.graph.is_some() && self.builder_built.as_ref() != Some(&self.builder) {
             ui.label(t(lang, "builder.rebuild_hint"));
