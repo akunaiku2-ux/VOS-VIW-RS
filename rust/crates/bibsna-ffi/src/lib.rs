@@ -1116,9 +1116,7 @@ impl FfiEngine {
         edges_json: &str,
         mode: &str,
     ) -> Result<String, FfiError> {
-        self.guard(|| {
-            bipartite_projection_json_impl(edges_json, mode, &CancellationToken::new())
-        })
+        self.guard(|| bipartite_projection_json_impl(edges_json, mode, &CancellationToken::new()))
     }
 
     /// Cancellable variant of `bipartite_projection_json` with the same JSON
@@ -1129,9 +1127,7 @@ impl FfiEngine {
         mode: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        self.guard(|| {
-            bipartite_projection_json_impl(edges_json, mode, &token.token)
-        })
+        self.guard(|| bipartite_projection_json_impl(edges_json, mode, &token.token))
     }
 
     /// Build a term co-occurrence network from paper titles and abstracts.
@@ -2149,11 +2145,7 @@ mod tests {
         ])
         .expect("bipartite edges JSON");
 
-        for (mode, expected) in [
-            ("raw", 1.0),
-            ("Jaccard", 1.0 / 3.0),
-            ("Cosine", 0.5),
-        ] {
+        for (mode, expected) in [("raw", 1.0), ("Jaccard", 1.0 / 3.0), ("Cosine", 0.5)] {
             let text = engine
                 .bipartite_projection_json(&edges, mode)
                 .expect("bipartite projection JSON");
@@ -2164,11 +2156,7 @@ mod tests {
             assert!(!graph.directed);
 
             let cancellable = engine
-                .bipartite_projection_json_cancellable(
-                    &edges,
-                    mode,
-                    FfiCancellationToken::new(),
-                )
+                .bipartite_projection_json_cancellable(&edges, mode, FfiCancellationToken::new())
                 .expect("cancellable bipartite projection");
             assert_eq!(
                 serde_json::from_str::<serde_json::Value>(&text).expect("projected JSON"),

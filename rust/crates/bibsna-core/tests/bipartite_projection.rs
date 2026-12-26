@@ -1,6 +1,4 @@
-use bibsna_core::{
-    BipartiteEdge, BibSnaEngine, CoreError, EngineConfig, ProjectionMode,
-};
+use bibsna_core::{BibSnaEngine, BipartiteEdge, CoreError, EngineConfig, ProjectionMode};
 use bibsna_model::{CancellationToken, ModelError, ProgressCallback, ResourceLimits};
 use std::sync::{Arc, Mutex};
 
@@ -90,13 +88,29 @@ fn facade_enforces_input_and_graph_limits() {
     ));
 
     let edges_limit = engine_with_limits(ResourceLimits {
-        max_edges: 3,
+        max_edges: 0,
         ..ResourceLimits::default()
     });
     assert!(matches!(
         edges_limit.bipartite_projection(&edges, ProjectionMode::Raw, &token),
         Err(CoreError::Model(ModelError::LimitExceeded(_)))
     ));
+
+    let duplicate_only = vec![
+        BipartiteEdge {
+            left: "a".into(),
+            right: "x".into(),
+            weight: 1.0,
+        },
+        BipartiteEdge {
+            left: "a".into(),
+            right: "x".into(),
+            weight: 2.0,
+        },
+    ];
+    assert!(edges_limit
+        .bipartite_projection(&duplicate_only, ProjectionMode::Raw, &token)
+        .is_ok());
 
     let fields = engine_with_limits(ResourceLimits {
         max_field_chars: 3,
@@ -137,11 +151,10 @@ fn facade_reports_boundary_progress_and_honors_callback_cancellation() {
     let events = Arc::new(Mutex::new(Vec::new()));
     let callback_events = Arc::clone(&events);
     let progress: ProgressCallback = Arc::new(move |event| {
-        callback_events.lock().expect("events").push((
-            event.job_id,
-            event.stage,
-            event.fraction,
-        ));
+        callback_events
+            .lock()
+            .expect("events")
+            .push((event.job_id, event.stage, event.fraction));
     });
     engine
         .bipartite_projection_with_progress(
@@ -189,6 +202,8 @@ fn facade_rejects_non_finite_weights_as_structured_errors() {
     }];
     assert!(matches!(
         engine.bipartite_projection(&edges, ProjectionMode::Raw, &CancellationToken::new()),
-        Err(CoreError::Netgen(bibsna_netgen::NetgenError::InvalidInput(_)))
+        Err(CoreError::Netgen(bibsna_netgen::NetgenError::InvalidInput(
+            _
+        )))
     ));
 }

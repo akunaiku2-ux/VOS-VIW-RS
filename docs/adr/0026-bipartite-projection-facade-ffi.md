@@ -25,10 +25,11 @@ adds the standard optional `ProgressCallback` and emits boundary events `0.0`
 and `1.0` for job `network`, stage `bipartite-projection`; it does not claim
 per-pair UI progress events.
 
-The engine validates `max_records` (input edge count), `max_edges`
-(conservatively, input edge count), `max_nodes` (unique left entities), and
-`max_field_chars` (left/right IDs) before projection. Limits produce structured
-errors; input is never silently truncated or trimmed.
+The engine validates `max_records` (input edge count), `max_nodes` (unique left
+entities), and `max_field_chars` (left/right IDs) before projection, then checks
+`max_edges` against the output graph. Limits produce structured errors; input
+is never silently truncated or trimmed, and duplicate input edges may produce
+a smaller output graph.
 
 ### Netgen compatibility and cancellation
 

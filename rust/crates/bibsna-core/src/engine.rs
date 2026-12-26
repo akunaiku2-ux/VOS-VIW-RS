@@ -17,10 +17,10 @@ use bibsna_model::{
     ResourceLimits, Rng,
 };
 use bibsna_netgen::{
-    bibliographic_coupling,
-    bipartite_projection_cancellable as project_bipartite, citation_network, coauthorship_network,
-    cocitation_network, cooccurrence_network, BipartiteEdge, BuiltNetwork, CoauthorshipEntity,
-    CocitationAspect, KeywordField, NetworkBuildConfig, ProjectionMode,
+    bibliographic_coupling, bipartite_projection_cancellable as project_bipartite,
+    citation_network, coauthorship_network, cocitation_network, cooccurrence_network,
+    BipartiteEdge, BuiltNetwork, CoauthorshipEntity, CocitationAspect, KeywordField,
+    NetworkBuildConfig, ProjectionMode,
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
@@ -877,8 +877,9 @@ impl BibSnaEngine {
 
     /// Project weighted bipartite edges onto their left-mode entities.
     ///
-    /// Input edges and unique left nodes are checked against the engine's
-    /// resource limits before projection. The returned graph is undirected and
+    /// Input records and unique left nodes are checked against the engine's
+    /// resource limits before projection; the output graph is checked afterward.
+    /// The returned graph is undirected and
     /// contains only left-mode nodes; right-mode entities are represented by
     /// each node's `bipartite_degree` attribute. Cancellation is checked during
     /// aggregation and pairwise similarity computation.
@@ -906,9 +907,12 @@ impl BibSnaEngine {
         }
         self.config
             .limits
-            .ensure_graph_size(left_ids.len(), edges.len())?;
+            .ensure_graph_size(left_ids.len(), 0)?;
 
         let graph = project_bipartite(edges, mode, token)?;
+        self.config
+            .limits
+            .ensure_graph_size(graph.nodes.len(), graph.edges.len())?;
         token.check()?;
         Ok(graph)
     }

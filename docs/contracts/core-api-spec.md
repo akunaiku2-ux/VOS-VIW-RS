@@ -205,10 +205,11 @@ untuk input kosong. `bipartite_projection` legacy di `bibsna-netgen` tetap ada
 sebagai wrapper fresh-token; varian cancellable menambahkan checkpoint selama
 agregasi dan perhitungan pasangan.
 
-Facade memeriksa `max_records` untuk jumlah edge input, `max_edges` secara
-konservatif untuk jumlah edge input, `max_nodes` untuk entity left unik, dan
-`max_field_chars` untuk setiap ID left/right. Batas ini diterapkan sebelum
-projection; hasil tidak dipotong atau di-trim secara diam-diam.
+Facade memeriksa `max_records` untuk jumlah edge input, `max_nodes` untuk
+entity left unik sebelum projection, `max_field_chars` untuk setiap ID
+left/right, dan `max_edges` untuk jumlah edge pada graph hasil setelah
+projection. Batas ini tidak mengubah atau memotong input/hasil secara diam-diam;
+duplikat edge input tetap dapat menghasilkan graph yang lebih kecil.
 
 ## 7. Algoritma (bibsna-algo) — ringkasan kontrak
 
