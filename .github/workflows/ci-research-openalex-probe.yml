@@ -1,0 +1,18 @@
+name: TEMP research OpenAlex reachability probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe api.openalex.org
+        run: |
+          set -x
+          curl -sS -m 30 -o /tmp/works.json -w "http=%{http_code}\n" "https://api.openalex.org/works?per-page=1&select=id,title" || true
+          head -c 400 /tmp/works.json || true
