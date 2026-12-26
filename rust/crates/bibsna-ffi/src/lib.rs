@@ -256,9 +256,7 @@ enum CsvMappingInput {
 /// Parse either `[{"column":"Raw","field":"title"}]` or
 /// `{"Raw":"title"}`. `null` and an omitted mapping request automatic aliases;
 /// a null field in an entry/object deliberately ignores that column.
-fn parse_csv_mapping_json(
-    value: Option<&str>,
-) -> Result<Option<Vec<CsvColumnMapping>>, FfiError> {
+fn parse_csv_mapping_json(value: Option<&str>) -> Result<Option<Vec<CsvColumnMapping>>, FfiError> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -279,8 +277,7 @@ fn parse_csv_mapping_json(
 }
 
 fn parse_string_map(json: &str, field: &str) -> Result<BTreeMap<String, String>, FfiError> {
-    serde_json::from_str(json)
-        .map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
+    serde_json::from_str(json).map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
 }
 
 fn parse_network_config(json: &str) -> Result<NetworkBuildConfig, FfiError> {
@@ -1516,12 +1513,7 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         guard(|| {
-            import_papers_mapped_json_impl(
-                content,
-                source_database,
-                mapping_json,
-                &token.token,
-            )
+            import_papers_mapped_json_impl(content, source_database, mapping_json, &token.token)
         })
     }
 
@@ -1549,9 +1541,7 @@ impl FfiEngine {
         anonymize_affiliations: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
-            anonymize_papers_json_impl(papers_json, anonymize_affiliations, &token.token)
-        })
+        guard(|| anonymize_papers_json_impl(papers_json, anonymize_affiliations, &token.token))
     }
 
     /// Restore author/affiliation labels with private mapping JSON objects.
@@ -2205,13 +2195,15 @@ mod tests {
         let preview = engine
             .preview_csv_import_json(csv, "custom", Some(mapping.to_string()), 1)
             .expect("mapped CSV preview");
-        let preview: serde_json::Value =
-            serde_json::from_str(&preview).expect("preview JSON");
+        let preview: serde_json::Value = serde_json::from_str(&preview).expect("preview JSON");
         assert_eq!(preview["preview_count"], 1);
         assert_eq!(preview["papers"].as_array().map(Vec::len), Some(1));
         assert_eq!(preview["report"]["records_valid"], 2);
         assert_eq!(preview["papers"][0]["title"], "Deep Nets");
-        assert_eq!(preview["papers"][0]["authors"].as_array().map(Vec::len), Some(2));
+        assert_eq!(
+            preview["papers"][0]["authors"].as_array().map(Vec::len),
+            Some(2)
+        );
         assert_eq!(preview["mapping"][2]["field"], serde_json::Value::Null);
 
         let imported = engine
@@ -2221,8 +2213,7 @@ mod tests {
                 r#"{"My Title":"title","Writer":"authors","IgnoreMe":null}"#,
             )
             .expect("mapped CSV import");
-        let imported: serde_json::Value =
-            serde_json::from_str(&imported).expect("import JSON");
+        let imported: serde_json::Value = serde_json::from_str(&imported).expect("import JSON");
         assert_eq!(imported["paper_count"], 2);
         assert_eq!(imported["papers"][1]["title"], "Second");
         assert!(imported.get("report").is_some());
@@ -2232,7 +2223,12 @@ mod tests {
             .expect("automatic CSV preview");
         let automatic: serde_json::Value =
             serde_json::from_str(&automatic).expect("automatic preview JSON");
-        assert_eq!(automatic["report"]["unknown_fields"].as_array().map(Vec::len), Some(1));
+        assert_eq!(
+            automatic["report"]["unknown_fields"]
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
 
         let invalid = engine
             .import_papers_mapped_json(csv, "custom", r#"[{"column":"missing","field":"title"}]"#)
@@ -2277,7 +2273,10 @@ mod tests {
         let anonymized: serde_json::Value =
             serde_json::from_str(&anonymized).expect("anonymized JSON");
         assert_eq!(anonymized["papers"][0]["authors"][0], "Author_001");
-        assert_eq!(anonymized["papers"][0]["affiliations"][0], "Affiliation_001");
+        assert_eq!(
+            anonymized["papers"][0]["affiliations"][0],
+            "Affiliation_001"
+        );
         assert!(anonymized["author_map"]["Ada Lovelace"].is_string());
         assert!(anonymized["affiliation_map"]["Example University"].is_string());
 
@@ -2312,11 +2311,8 @@ mod tests {
 
         let token = FfiCancellationToken::new();
         token.cancel();
-        let cancelled = engine.anonymize_papers_json_cancellable(
-            &input,
-            true,
-            std::sync::Arc::clone(&token),
-        );
+        let cancelled =
+            engine.anonymize_papers_json_cancellable(&input, true, std::sync::Arc::clone(&token));
         assert!(matches!(cancelled, Err(FfiError::Cancelled)));
         let cancelled = engine.anonymized_papers_for_sharing_json_cancellable(
             &input,

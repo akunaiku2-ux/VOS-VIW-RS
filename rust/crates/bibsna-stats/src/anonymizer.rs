@@ -108,14 +108,7 @@ pub fn anonymize_papers(
     };
     let papers = papers
         .iter()
-        .map(|paper| {
-            transform_paper(
-                paper,
-                &author_map,
-                &affiliation_map,
-                anonymize_affiliations,
-            )
-        })
+        .map(|paper| transform_paper(paper, &author_map, &affiliation_map, anonymize_affiliations))
         .collect();
     AnonymizationResult {
         papers,
@@ -189,12 +182,7 @@ pub fn restore_papers(
             out.authors = paper
                 .authors
                 .iter()
-                .map(|label| {
-                    authors
-                        .get(label)
-                        .cloned()
-                        .unwrap_or_else(|| label.clone())
-                })
+                .map(|label| authors.get(label).cloned().unwrap_or_else(|| label.clone()))
                 .collect();
             if let Some(corresponding) = &paper.corresponding_author {
                 out.corresponding_author = Some(

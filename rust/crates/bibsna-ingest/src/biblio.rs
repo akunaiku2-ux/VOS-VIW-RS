@@ -282,10 +282,7 @@ fn canonical_field_from_name(value: &str) -> Option<Canon> {
     (normalize_header(canon.field_name()) == normalized).then_some(canon)
 }
 
-fn resolved_mapping_entries(
-    headers: &[String],
-    fields: &[Option<Canon>],
-) -> Vec<CsvColumnMapping> {
+fn resolved_mapping_entries(headers: &[String], fields: &[Option<Canon>]) -> Vec<CsvColumnMapping> {
     headers
         .iter()
         .zip(fields.iter())
@@ -552,14 +549,8 @@ pub fn parse_csv_bibliographic(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
-    let outcome = parse_csv_bibliographic_impl(
-        content,
-        source_database,
-        None,
-        limits,
-        token,
-        progress,
-    )?;
+    let outcome =
+        parse_csv_bibliographic_impl(content, source_database, None, limits, token, progress)?;
     Ok((outcome.papers, outcome.report))
 }
 
@@ -606,14 +597,8 @@ pub fn preview_csv_bibliographic(
             "CSV preview limit {max_preview_rows} exceeds {MAX_CSV_PREVIEW_ROWS} rows"
         )));
     }
-    let outcome = parse_csv_bibliographic_impl(
-        content,
-        source_database,
-        mapping,
-        limits,
-        token,
-        progress,
-    )?;
+    let outcome =
+        parse_csv_bibliographic_impl(content, source_database, mapping, limits, token, progress)?;
     let CsvParseOutcome {
         papers,
         report,
