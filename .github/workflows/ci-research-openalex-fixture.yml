@@ -51,4 +51,4 @@ jobs:
         working-directory: research
         env:
           RES_OPENALEX_FIXTURE: ${{ runner.temp }}/openalex-works.json
-        run: cargo test -p res-corpus live_openalex_response_parses -- --ignored --exact live_contract::live_openalex_response_parses
+        run: cargo test -p res-corpus live_openalex_response_parses -- --ignored
