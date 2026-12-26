@@ -16,10 +16,114 @@ use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
 use bibsna_render::GraphExportFormat;
 use bibsna_stats::{Burst, ThemeMetrics};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Berkas proyek di `data/projects/*.json` (W-01).
+#[derive(Serialize, Deserialize)]
+pub struct ProjectFile {
+    pub name: String,
+    pub papers: Vec<PaperRecord>,
+}
+
+/// Ringkasan satu proyek untuk daftar.
+#[derive(Clone)]
+pub struct ProjectEntry {
+    pub stem: String,
+    pub path: PathBuf,
+    pub bytes: u64,
+}
+
+/// Folder proyek di dalam direktori data.
+pub fn project_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("projects")
+}
+
+/// Penanda galat bila berkas proyek hilang (UI menampilkan "cari ulang").
+pub const PROJECT_NOT_FOUND: &str = "project-not-found";
+
+/// Nama berkas aman dari teks bebas (huruf, angka, spasi, `-`, `_`).
+pub fn sanitize_project_name(raw: &str) -> String {
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(60)
+        .collect();
+    let cleaned = cleaned.trim().to_string();
+    if cleaned.is_empty() {
+        "project".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// Daftar proyek (berkas `.json`), urut nama.
+pub fn list_projects(dir: &Path) -> Result<Vec<ProjectEntry>, String> {
+    let read = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut out = Vec::new();
+    for entry in read.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
+        out.push(ProjectEntry {
+            stem: stem.to_string(),
+            path,
+            bytes,
+        });
+    }
+    out.sort_by(|a, b| a.stem.cmp(&b.stem));
+    Ok(out)
+}
+
+/// Simpan makalah sebagai proyek baru; nama bentrok diberi akhiran `(n)`.
+pub fn save_project(dir: &Path, name: &str, papers: &[PaperRecord]) -> Result<PathBuf, String> {
+    let base = sanitize_project_name(name);
+    let mut path = dir.join(format!("{base}.json"));
+    let mut n = 2;
+    while path.exists() {
+        path = dir.join(format!("{base} ({n}).json"));
+        n += 1;
+    }
+    let file = ProjectFile {
+        name: base,
+        papers: papers.to_vec(),
+    };
+    let bytes = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
+    write_atomic(&path, &bytes)?;
+    Ok(path)
+}
+
+/// Muat proyek; berkas hilang dilaporkan sebagai `PROJECT_NOT_FOUND`.
+pub fn load_project(path: &Path) -> Result<ProjectFile, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(PROJECT_NOT_FOUND.to_string());
+        }
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Hapus berkas proyek.
+pub fn delete_project(path: &Path) -> Result<(), String> {
+    std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))
+}
 
 /// Parameter Kleinberg untuk burst kata kunci (skala s, gamma), sama dengan default CORE.
 const BURST_SCALE: f64 = 2.0;
@@ -60,6 +164,8 @@ pub fn openalex_fetch_page(
         .map_err(|e| e.to_string())?;
     let parsed = outcome.records.len();
     Ok(ImportSummary {
+        pre_dedup: outcome.records.clone(),
+        audit: Vec::new(),
         papers: outcome.records,
         partial: outcome.partial,
         rows_read: parsed,
@@ -123,6 +229,10 @@ pub fn self_check() -> SelfCheckReport {
 /// Ringkasan hasil impor + deduplikasi.
 pub struct ImportSummary {
     pub papers: Vec<PaperRecord>,
+    /// Makalah sebelum deduplikasi (untuk Undo di wizard W-02).
+    pub pre_dedup: Vec<PaperRecord>,
+    /// Audit deduplikasi per pasangan (W-02).
+    pub audit: Vec<bibsna_ingest::DedupAuditEntry>,
     /// True when an OpenAlex page was cut short by the server (W-03).
     pub partial: bool,
     pub rows_read: usize,
@@ -146,11 +256,14 @@ pub fn import_and_dedup(
     let rows_read = imported.report.rows_read;
     let rejected = imported.report.records_rejected;
     let parsed = imported.papers.len();
+    let pre_dedup = imported.papers.clone();
     let deduped = engine
         .deduplicate_papers(imported.papers, &DedupConfig::default(), token, &None)
         .map_err(|e| e.to_string())?;
     Ok(ImportSummary {
         papers: deduped.papers,
+        pre_dedup,
+        audit: deduped.audit,
         partial: false,
         rows_read,
         rejected,

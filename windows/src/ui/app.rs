@@ -13,6 +13,7 @@ use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
 use bibsna_core::MapFormat;
+use bibsna_ingest::DedupAuditEntry;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_stats::{Quadrant, ThemeMetrics};
 use std::sync::mpsc::{self, TryRecvError};
@@ -29,6 +30,7 @@ enum Screen {
     Export,
     Stats,
     Settings,
+    Projects,
 }
 
 /// Hasil pekerjaan latar.
@@ -40,6 +42,18 @@ enum JobOutput {
     Exported(String),
     Cancelled,
     Failed(String),
+}
+
+/// Ringkasan impor untuk wizard W-02 (sebelum dan sesudah dedup).
+struct ImportReview {
+    source: String,
+    rows_read: usize,
+    rejected: usize,
+    parsed: usize,
+    final_count: usize,
+    pre_dedup: Vec<PaperRecord>,
+    audit: Vec<DedupAuditEntry>,
+    undone: bool,
 }
 
 /// Pekerjaan yang sedang berjalan.
@@ -66,6 +80,9 @@ pub struct App {
     papers: Vec<PaperRecord>,
     import_log: Vec<String>,
     stats: Option<CorpusStatistics>,
+    /// Hasil impor terakhir untuk wizard W-02.
+    import_review: Option<ImportReview>,
+    wizard_step: usize,
     /// Tema Callon dan burst kata kunci (W-07), dihitung saat impor selesai.
     themes: Vec<ThemeMetrics>,
     bursts: Vec<bridge::KeywordBurst>,
@@ -88,6 +105,11 @@ pub struct App {
     api_key: String,
     /// Kueri OQL OpenAlex (W-03).
     oa_query: String,
+    /// Nama proyek baru dan daftar proyek (W-01).
+    project_name: String,
+    projects: Vec<bridge::ProjectEntry>,
+    /// Proyek yang menunggu konfirmasi hapus (klik kedua).
+    pending_delete: Option<std::path::PathBuf>,
     table_query: String,
     table_sort: SortState,
     export_format: usize,
@@ -129,6 +151,8 @@ impl App {
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
+            import_review: None,
+            wizard_step: 0,
             themes: Vec::new(),
             bursts: Vec::new(),
             graph: None,
@@ -145,6 +169,9 @@ impl App {
             self_check_lines: Vec::new(),
             api_key: String::new(),
             oa_query: String::new(),
+            project_name: String::new(),
+            projects: Vec::new(),
+            pending_delete: None,
             table_query: String::new(),
             table_sort: SortState::default(),
             export_format: 0,
@@ -213,6 +240,17 @@ impl App {
                     ],
                 ));
                 self.stats = Some(bridge::corpus_stats(&summary.papers));
+                self.import_review = Some(ImportReview {
+                    source: label.to_string(),
+                    rows_read: summary.rows_read,
+                    rejected: summary.rejected,
+                    parsed: summary.parsed,
+                    final_count: summary.papers.len(),
+                    pre_dedup: summary.pre_dedup,
+                    audit: summary.audit,
+                    undone: false,
+                });
+                self.wizard_step = 0;
                 let token = CancellationToken::new();
                 match bridge::callon_and_bursts(&summary.papers, &token) {
                     Ok((themes, bursts)) => {
@@ -306,6 +344,7 @@ impl App {
             (Screen::Export, "nav.export"),
             (Screen::Stats, "nav.stats"),
             (Screen::Settings, "nav.settings"),
+            (Screen::Projects, "nav.projects"),
         ];
         for (screen, key) in items {
             if ui
@@ -482,6 +521,7 @@ impl App {
         for line in &self.import_log {
             ui.label(line.as_str());
         }
+        self.import_wizard(ui);
         if self.papers.is_empty() && self.pending.is_none() {
             ui.label(t(lang, "common.empty"));
         }
@@ -933,6 +973,312 @@ impl App {
         self.theme_burst_sections(ui);
     }
 
+    /// Wizard tinjau impor (W-02): Berkas, Pemetaan, Pratinjau, Dedup, Ringkasan.
+    fn import_wizard(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        let Some(mut review) = self.import_review.take() else {
+            return;
+        };
+        ui.add_space(12.0);
+        ui.separator();
+        ui.label(egui::RichText::new(t(lang, "wizard.title")).strong());
+        ui.horizontal_wrapped(|ui| {
+            let steps = [
+                "wizard.step_file",
+                "wizard.step_mapping",
+                "wizard.step_preview",
+                "wizard.step_dedup",
+                "wizard.step_summary",
+            ];
+            for (i, &key) in steps.iter().enumerate() {
+                if ui
+                    .selectable_label(self.wizard_step == i, t(lang, key))
+                    .clicked()
+                {
+                    self.wizard_step = i;
+                }
+            }
+        });
+        let mut undo_clicked = false;
+        match self.wizard_step {
+            0 => {
+                let rows = review.rows_read.to_string();
+                let rejected = review.rejected.to_string();
+                ui.label(fill(
+                    t(lang, "wizard.file"),
+                    &[
+                        ("source", &review.source),
+                        ("rows", &rows),
+                        ("rejected", &rejected),
+                    ],
+                ));
+            }
+            1 => {
+                ui.label(t(lang, "wizard.mapping_auto"));
+            }
+            2 => {
+                egui::Grid::new("wizard_preview")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(t(lang, "wizard.col_title"));
+                        ui.label(t(lang, "wizard.col_year"));
+                        ui.label(t(lang, "wizard.col_authors"));
+                        ui.end_row();
+                        for p in review.pre_dedup.iter().take(20) {
+                            ui.label(p.title.as_deref().unwrap_or("—"));
+                            ui.label(
+                                p.publication_year
+                                    .map(|y| y.to_string())
+                                    .unwrap_or_else(|| "—".to_string()),
+                            );
+                            ui.label(p.authors.len().to_string());
+                            ui.end_row();
+                        }
+                    });
+            }
+            3 => {
+                if review.audit.is_empty() {
+                    ui.label(t(lang, "wizard.no_duplicates"));
+                } else {
+                    let shown = review.audit.len().min(200);
+                    ui.label(fill(
+                        t(lang, "wizard.dedup_count"),
+                        &[
+                            ("shown", &shown.to_string()),
+                            ("total", &review.audit.len().to_string()),
+                        ],
+                    ));
+                    egui::ScrollArea::vertical()
+                        .max_height(260.0)
+                        .show(ui, |ui| {
+                            egui::Grid::new("wizard_dedup")
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    ui.label(t(lang, "wizard.col_pair_a"));
+                                    ui.label(t(lang, "wizard.col_pair_b"));
+                                    ui.label(t(lang, "wizard.col_similarity"));
+                                    ui.label(t(lang, "wizard.col_strategy"));
+                                    ui.end_row();
+                                    for entry in review.audit.iter().take(shown) {
+                                        ui.label(entry.record_a.as_str());
+                                        ui.label(entry.record_b.as_str());
+                                        ui.label(format!("{:.2}", entry.similarity));
+                                        ui.label(entry.strategy.as_str());
+                                        ui.end_row();
+                                    }
+                                });
+                        });
+                    ui.small(t(lang, "wizard.decisions_note"));
+                }
+            }
+            _ => {
+                let merged = review.parsed.saturating_sub(review.final_count);
+                ui.label(fill(
+                    t(lang, "wizard.summary"),
+                    &[
+                        ("parsed", &review.parsed.to_string()),
+                        ("final", &review.final_count.to_string()),
+                        ("merged", &merged.to_string()),
+                    ],
+                ));
+                let idle = self.job.is_none();
+                if ui
+                    .add_enabled(
+                        idle && !review.undone,
+                        egui::Button::new(t(lang, "wizard.undo")),
+                    )
+                    .clicked()
+                {
+                    undo_clicked = true;
+                }
+                if review.undone {
+                    ui.label(t(lang, "wizard.undone"));
+                }
+            }
+        }
+        if undo_clicked {
+            self.papers = review.pre_dedup.clone();
+            self.graph = None;
+            self.refresh_analysis();
+            review.undone = true;
+            review.final_count = self.papers.len();
+            self.status = t(lang, "wizard.undone").to_string();
+        }
+        self.import_review = Some(review);
+    }
+
+    /// Hitung ulang statistik, Callon, dan burst dari `self.papers`.
+    fn refresh_analysis(&mut self) {
+        let token = CancellationToken::new();
+        self.stats = Some(bridge::corpus_stats(&self.papers));
+        match bridge::callon_and_bursts(&self.papers, &token) {
+            Ok((themes, bursts)) => {
+                self.themes = themes;
+                self.bursts = bursts;
+            }
+            Err(_) => {
+                self.themes.clear();
+                self.bursts.clear();
+            }
+        }
+    }
+
+    /// Layar Projects (W-01): simpan, buka, duplikat, hapus, dan mulai cepat OQL.
+    fn projects_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.projects"));
+        let dir = bridge::project_dir(&self.location.data_dir);
+        ui.horizontal(|ui| {
+            if ui.button(t(lang, "projects.refresh")).clicked() {
+                self.refresh_projects();
+            }
+            if ui.button(t(lang, "projects.quick_start")).clicked() {
+                self.oa_query = "title.search:bibliometrics".to_string();
+                self.screen = Screen::Import;
+            }
+        });
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new(t(lang, "projects.save_title")).strong());
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.project_name)
+                    .hint_text(t(lang, "projects.name")),
+            );
+            let can_save = !self.papers.is_empty() && self.job.is_none();
+            if ui
+                .add_enabled(
+                    can_save,
+                    egui::Button::new(t(lang, "projects.save_current")),
+                )
+                .clicked()
+            {
+                let name = self.project_name.clone();
+                match bridge::save_project(&dir, &name, &self.papers) {
+                    Ok(path) => {
+                        let shown = path.display().to_string();
+                        self.status = fill(t(lang, "projects.saved"), &[("path", &shown)]);
+                        self.refresh_projects();
+                    }
+                    Err(e) => {
+                        self.status = fill(t(lang, "projects.failed"), &[("reason", &e)]);
+                    }
+                }
+            }
+        });
+        ui.add_space(8.0);
+        if self.projects.is_empty() {
+            ui.label(t(lang, "projects.empty"));
+            return;
+        }
+        let entries = self.projects.clone();
+        let idle = self.job.is_none();
+        for entry in entries {
+            ui.horizontal(|ui| {
+                ui.label(entry.stem.as_str());
+                ui.label(format!("{} KB", entry.bytes / 1024));
+                if ui
+                    .add_enabled(idle, egui::Button::new(t(lang, "action.open")))
+                    .clicked()
+                {
+                    self.open_project(&entry.path);
+                }
+                if ui
+                    .add_enabled(idle, egui::Button::new(t(lang, "projects.duplicate")))
+                    .clicked()
+                {
+                    self.duplicate_project(&entry.path, &entry.stem);
+                }
+                let confirming = self.pending_delete.as_deref() == Some(entry.path.as_path());
+                let label = if confirming {
+                    t(lang, "projects.confirm_delete")
+                } else {
+                    t(lang, "projects.delete")
+                };
+                if ui.add_enabled(idle, egui::Button::new(label)).clicked() {
+                    if confirming {
+                        self.pending_delete = None;
+                        match bridge::delete_project(&entry.path) {
+                            Ok(()) => {
+                                self.status =
+                                    fill(t(lang, "projects.deleted"), &[("name", &entry.stem)]);
+                                self.refresh_projects();
+                            }
+                            Err(e) => {
+                                self.status = fill(t(lang, "projects.failed"), &[("reason", &e)]);
+                            }
+                        }
+                    } else {
+                        self.pending_delete = Some(entry.path.clone());
+                    }
+                }
+            });
+        }
+    }
+
+    fn refresh_projects(&mut self) {
+        let lang = self.lang;
+        let dir = bridge::project_dir(&self.location.data_dir);
+        match bridge::list_projects(&dir) {
+            Ok(list) => self.projects = list,
+            Err(e) => {
+                self.projects.clear();
+                self.status = fill(t(lang, "projects.failed"), &[("reason", &e)]);
+            }
+        }
+    }
+
+    /// Buka proyek: makalah dimuat dan statistik dihitung ulang.
+    fn open_project(&mut self, path: &std::path::Path) {
+        let lang = self.lang;
+        match bridge::load_project(path) {
+            Ok(file) => {
+                let token = CancellationToken::new();
+                self.stats = Some(bridge::corpus_stats(&file.papers));
+                match bridge::callon_and_bursts(&file.papers, &token) {
+                    Ok((themes, bursts)) => {
+                        self.themes = themes;
+                        self.bursts = bursts;
+                    }
+                    Err(_) => {
+                        self.themes.clear();
+                        self.bursts.clear();
+                    }
+                }
+                self.papers = file.papers;
+                self.graph = None;
+                self.status = fill(t(lang, "projects.opened"), &[("name", &file.name)]);
+                self.screen = Screen::Stats;
+            }
+            Err(e) if e == bridge::PROJECT_NOT_FOUND => {
+                self.status = t(lang, "projects.not_found").to_string();
+                self.refresh_projects();
+            }
+            Err(e) => {
+                self.status = fill(t(lang, "projects.failed"), &[("reason", &e)]);
+            }
+        }
+    }
+
+    fn duplicate_project(&mut self, path: &std::path::Path, stem: &str) {
+        let lang = self.lang;
+        let dir = bridge::project_dir(&self.location.data_dir);
+        let result = bridge::load_project(path)
+            .and_then(|file| bridge::save_project(&dir, &format!("{stem} copy"), &file.papers));
+        match result {
+            Ok(_) => {
+                self.status = fill(t(lang, "projects.duplicated"), &[("name", stem)]);
+                self.refresh_projects();
+            }
+            Err(e) if e == bridge::PROJECT_NOT_FOUND => {
+                self.status = t(lang, "projects.not_found").to_string();
+                self.refresh_projects();
+            }
+            Err(e) => {
+                self.status = fill(t(lang, "projects.failed"), &[("reason", &e)]);
+            }
+        }
+    }
+
     /// Tema Callon (peta tematik) dan burst kata kunci (W-07).
     fn theme_burst_sections(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
@@ -1071,6 +1417,7 @@ impl eframe::App for App {
             Screen::Inspector => self.inspector_screen(ui),
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
+            Screen::Projects => self.projects_screen(ui),
         });
     }
 }
