@@ -192,7 +192,14 @@ pub fn trend_topics_for(
         terms.into_iter().collect()
     });
     engine()
-        .trend_topics(&term_years, end_year, TREND_TOP_N, TREND_MIN_TOTAL, token, &None)
+        .trend_topics(
+            &term_years,
+            end_year,
+            TREND_TOP_N,
+            TREND_MIN_TOTAL,
+            token,
+            &None,
+        )
         .map_err(|e| e.to_string())
 }
 
