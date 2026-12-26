@@ -103,6 +103,8 @@ pub struct App {
     /// Tema Callon dan burst kata kunci (W-07), dihitung saat impor selesai.
     themes: Vec<ThemeMetrics>,
     bursts: Vec<bridge::KeywordBurst>,
+    /// Topik tren kata kunci (W-07), dihitung bersama Callon dan Burst.
+    trends: Vec<bibsna_stats::TrendTopic>,
     graph: Option<Graph>,
     analysis: Option<AnalysisBundle>,
     scene: Option<Scene>,
@@ -178,6 +180,7 @@ impl App {
             wizard_step: 0,
             themes: Vec::new(),
             bursts: Vec::new(),
+            trends: Vec::new(),
             graph: None,
             analysis: None,
             scene: None,
@@ -285,6 +288,7 @@ impl App {
                         self.bursts.clear();
                     }
                 }
+                self.trends = bridge::trend_topics_for(&summary.papers, &token).unwrap_or_default();
                 self.papers = summary.papers;
                 self.graph = None;
                 self.analysis = None;
@@ -1313,6 +1317,7 @@ impl App {
                 self.bursts.clear();
             }
         }
+        self.trends = bridge::trend_topics_for(&self.papers, &token).unwrap_or_default();
     }
 
     /// Layar Projects (W-01): simpan, buka, duplikat, hapus, dan mulai cepat OQL.
@@ -1436,6 +1441,7 @@ impl App {
                         self.bursts.clear();
                     }
                 }
+                self.trends = bridge::trend_topics_for(&file.papers, &token).unwrap_or_default();
                 self.papers = file.papers;
                 self.graph = None;
                 self.status = fill(t(lang, "projects.opened"), &[("name", &file.name)]);
@@ -1514,6 +1520,29 @@ impl App {
                     ui.label(format!("{}–{}", row.burst.start_year, row.burst.end_year));
                     ui.label(row.burst.total_events.to_string());
                     ui.label(format!("{:.2}", row.burst.weight));
+                    ui.end_row();
+                }
+            });
+        }
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.trends")).strong());
+        if self.trends.is_empty() {
+            ui.label(t(lang, "stats.not_enough_data"));
+        } else {
+            egui::Grid::new("trend_grid").striped(true).show(ui, |ui| {
+                ui.label(t(lang, "stats.keyword"));
+                ui.label(t(lang, "stats.docs"));
+                ui.label(t(lang, "stats.recent"));
+                ui.label(t(lang, "stats.years"));
+                ui.label(t(lang, "stats.weight"));
+                ui.end_row();
+                for topic in &self.trends {
+                    ui.label(topic.term.as_str());
+                    ui.label(topic.total.to_string());
+                    ui.label(topic.recent_count.to_string());
+                    ui.label(format!("{}–{}", topic.first_year, topic.last_year));
+                    ui.label(format!("{:.2}", topic.score));
                     ui.end_row();
                 }
             });

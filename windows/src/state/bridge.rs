@@ -48,7 +48,7 @@ use bibsna_ingest::DedupConfig;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
 use bibsna_render::GraphExportFormat;
-use bibsna_stats::{Burst, ThemeMetrics};
+use bibsna_stats::{collect_term_years, Burst, ThemeMetrics, TrendTopic};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
@@ -167,6 +167,34 @@ const BURST_TOP_TERMS: usize = 10;
 const BURST_ROWS_MAX: usize = 20;
 /// Batas rentang tahun agar tahun salah ketik tidak membuat deret raksasa.
 const BURST_MAX_SPAN: i32 = 200;
+
+/// Jumlah topik tren yang ditampilkan dan ambang kemunculan minimal (W-07).
+const TREND_TOP_N: usize = 20;
+const TREND_MIN_TOTAL: usize = 3;
+
+/// Topik tren kata kunci (W-07) lewat `trend_topics` CORE. Hanya menyusun
+/// data per istilah dan tahun; perankingan dilakukan engine.
+pub fn trend_topics_for(
+    papers: &[PaperRecord],
+    token: &CancellationToken,
+) -> Result<Vec<TrendTopic>, String> {
+    let Some(end_year) = papers.iter().filter_map(|p| p.publication_year).max() else {
+        return Ok(Vec::new());
+    };
+    let term_years = collect_term_years(papers, |p| {
+        let terms: BTreeSet<String> = p
+            .author_keywords
+            .iter()
+            .chain(p.index_keywords.iter())
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        terms.into_iter().collect()
+    });
+    engine()
+        .trend_topics(&term_years, end_year, TREND_TOP_N, TREND_MIN_TOTAL, token, &None)
+        .map_err(|e| e.to_string())
+}
 
 /// Satu interval burst milik sebuah kata kunci (W-07).
 pub struct KeywordBurst {
