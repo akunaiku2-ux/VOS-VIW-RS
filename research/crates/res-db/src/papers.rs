@@ -73,7 +73,7 @@ pub fn insert_paper(conn: &Connection, row: &PaperRow<'_>) -> Result<(), DbError
             row.year,
             row.venue,
             row.references_json,
-            row.imported_at_ms
+            row.imported_at_ms,
         ],
     )?;
     Ok(())

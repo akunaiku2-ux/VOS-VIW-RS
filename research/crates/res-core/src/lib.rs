@@ -165,22 +165,19 @@ impl ResearchEngine {
                 .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))?;
             let references = res_model::serde_json::to_string(&paper.references)
                 .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))?;
-            res_db::papers::insert_paper(
-                &tx,
-                &res_db::papers::PaperRow {
-                    id: &paper.id,
-                    project_id,
-                    doi: paper.doi.as_deref(),
-                    source_db: "core",
-                    title: &paper.title,
-                    abstract_text: paper.abstract_text.as_deref(),
-                    authors_json: &authors,
-                    year: paper.year,
-                    venue: paper.source.as_deref(),
-                    references_json: &references,
-                    imported_at_ms: now_ms,
-                },
-            )?;
+            res_db::papers::insert_paper(&tx, &res_db::papers::PaperRow {
+                id: &paper.id,
+                project_id,
+                doi: paper.doi.as_deref(),
+                source_db: "core",
+                title: &paper.title,
+                abstract_text: paper.abstract_text.as_deref(),
+                authors_json: &authors,
+                year: paper.year,
+                venue: paper.source.as_deref(),
+                references_json: &references,
+                imported_at_ms: now_ms,
+            })?;
             stored += 1;
         }
         tx.commit().map_err(res_db::DbError::from)?;
