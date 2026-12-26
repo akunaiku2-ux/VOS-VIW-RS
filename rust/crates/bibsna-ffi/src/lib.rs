@@ -8,9 +8,9 @@
 //! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, GraphImportFormat, LayoutKind,
-    MapFormat, NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds,
-    ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, EngineConfig, EngineConfigError,
+    GraphImportFormat, LayoutKind, MapFormat, NetworkKind, NetworkSnapshot, PaperImportFormat,
+    SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
 use bibsna_netgen::{CoauthorshipEntity, CocitationAspect, KeywordField, NetworkBuildConfig};
@@ -34,6 +34,15 @@ pub enum FfiError {
     Internal(String),
     #[error("internal panic")]
     Panic,
+}
+
+fn map_engine_config_error(err: &EngineConfigError) -> FfiError {
+    match err {
+        EngineConfigError::InvalidThreadCount | EngineConfigError::ThreadCountExceeded(_) => {
+            FfiError::InvalidInput(err.to_string())
+        }
+        EngineConfigError::PoolBuild(_) => FfiError::Internal(err.to_string()),
+    }
 }
 
 fn map_core_error(err: CoreError) -> FfiError {
@@ -457,10 +466,52 @@ impl FfiCancellationToken {
     }
 }
 
-/// Biblionexa engine handle exposed to Android.
+/// Biblionexa engine handle exposed to Android and other FFI callers.
 #[derive(uniffi::Object)]
 pub struct FfiEngine {
+    engine: std::result::Result<Arc<BibSnaEngine>, EngineConfigError>,
     rayon_threads: u32,
+}
+
+impl FfiEngine {
+    fn build(rayon_threads: u32, android_mode: bool) -> Self {
+        let requested = usize::try_from(rayon_threads).unwrap_or(usize::MAX);
+        let config = EngineConfig {
+            rayon_threads: Some(requested),
+            android_mode,
+            ..EngineConfig::default()
+        };
+        let engine = BibSnaEngine::with_config(config).map(Arc::new);
+        Self {
+            engine,
+            rayon_threads,
+        }
+    }
+
+    /// Legacy Rust constructor. Initialization errors are retained and are
+    /// returned by operations through [`FfiEngine::guard`], avoiding a panic
+    /// on untrusted input. FFI callers use the fallible `new` constructor below.
+    pub fn new(rayon_threads: u32) -> Self {
+        Self::build(rayon_threads, false)
+    }
+
+    fn ensure_initialized(&self) -> Result<(), FfiError> {
+        match &self.engine {
+            Ok(_) => Ok(()),
+            Err(error) => Err(map_engine_config_error(error)),
+        }
+    }
+
+    fn guard<T, F>(&self, f: F) -> Result<T, FfiError>
+    where
+        F: FnOnce() -> Result<T, FfiError> + Send,
+        T: Send,
+    {
+        match &self.engine {
+            Ok(engine) => engine.run_in_pool(|| guard(f)),
+            Err(error) => Err(map_engine_config_error(error)),
+        }
+    }
 }
 
 fn analyze_graph_json_impl(
@@ -885,9 +936,23 @@ fn anonymized_papers_for_sharing_json_impl(
 
 #[uniffi::export]
 impl FfiEngine {
-    #[uniffi::constructor]
-    pub fn new(rayon_threads: u32) -> Self {
-        Self { rayon_threads }
+    /// Fallible UniFFI constructor. The foreign primary constructor remains
+    /// `FfiEngine(rayon_threads)`; invalid counts and pool allocation failures
+    /// cross the boundary as `FfiError` instead of panicking.
+    #[uniffi::constructor(name = "new")]
+    pub fn create(rayon_threads: u32) -> Result<Self, FfiError> {
+        let engine = Self::build(rayon_threads, false);
+        engine.ensure_initialized()?;
+        Ok(engine)
+    }
+
+    /// Additive constructor with explicit platform mode. Android mode caps
+    /// the dedicated pool at four workers; desktop mode permits 1–64.
+    #[uniffi::constructor(name = "new_with_mode")]
+    pub fn create_with_mode(rayon_threads: u32, android_mode: bool) -> Result<Self, FfiError> {
+        let engine = Self::build(rayon_threads, android_mode);
+        engine.ensure_initialized()?;
+        Ok(engine)
     }
 
     /// Core crate version.
@@ -900,9 +965,14 @@ impl FfiEngine {
         bibsna_core::CONTRACT_VERSION.to_string()
     }
 
-    /// Configured worker threads (echo of constructor argument).
+    /// Actual dedicated-pool worker count for a valid engine. For an engine
+    /// whose legacy Rust initialization failed, this returns the requested
+    /// value; operations on that engine return the initialization error.
     pub fn rayon_threads(&self) -> u32 {
-        self.rayon_threads
+        match &self.engine {
+            Ok(engine) => u32::try_from(engine.job_pool_size()).unwrap_or(u32::MAX),
+            Err(_) => self.rayon_threads,
+        }
     }
 
     /// Bundled SQLite runtime version.
@@ -912,7 +982,7 @@ impl FfiEngine {
 
     /// Run the deterministic self-check; returns JSON.
     pub fn self_check_json(&self) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let report = BibSnaEngine::new().self_check();
             to_json(&report)
         })
@@ -932,7 +1002,7 @@ impl FfiEngine {
         layout: &str,
         exact_betweenness: bool,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             analyze_graph_json_impl(
                 graph_json,
                 seed,
@@ -955,7 +1025,9 @@ impl FfiEngine {
         exact_betweenness: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
+        self.guard(|| {
+            analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token)
+        })
     }
 
     /// Build a bibliometric network from a JSON array of `PaperRecord`.
@@ -973,7 +1045,7 @@ impl FfiEngine {
         config_json: &str,
         cancel: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| build_network_json_impl(papers_json, kind, config_json, &cancel.token))
+        self.guard(|| build_network_json_impl(papers_json, kind, config_json, &cancel.token))
     }
 
     /// Alias for the cancellable `build_network_json` entry point.
@@ -986,7 +1058,7 @@ impl FfiEngine {
         config_json: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| build_network_json_impl(papers_json, kind, config_json, &token.token))
+        self.guard(|| build_network_json_impl(papers_json, kind, config_json, &token.token))
     }
 
     /// Non-cancellable convenience variant using a fresh token.
@@ -996,7 +1068,9 @@ impl FfiEngine {
         kind: &str,
         config_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new()))
+        self.guard(|| {
+            build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new())
+        })
     }
 
     /// Build a term co-occurrence network from paper titles and abstracts.
@@ -1014,7 +1088,7 @@ impl FfiEngine {
         thesaurus_json: Option<String>,
         cancel: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             term_network_json_impl(
                 papers_json,
                 config_json,
@@ -1034,7 +1108,7 @@ impl FfiEngine {
         thesaurus_json: Option<String>,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             term_network_json_impl(
                 papers_json,
                 config_json,
@@ -1053,7 +1127,7 @@ impl FfiEngine {
         nlp_config_json: &str,
         thesaurus_json: Option<String>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             term_network_json_impl(
                 papers_json,
                 config_json,
@@ -1073,7 +1147,7 @@ impl FfiEngine {
         nlp_config_json: &str,
         cancel: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &cancel.token))
+        self.guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &cancel.token))
     }
 
     /// Alias for the cancellable `relevant_terms_json` entry point.
@@ -1083,7 +1157,7 @@ impl FfiEngine {
         nlp_config_json: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &token.token))
+        self.guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &token.token))
     }
 
     /// Non-cancellable convenience variant using a fresh token.
@@ -1092,7 +1166,9 @@ impl FfiEngine {
         papers_json: &str,
         nlp_config_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &CancellationToken::new()))
+        self.guard(|| {
+            relevant_terms_json_impl(papers_json, nlp_config_json, &CancellationToken::new())
+        })
     }
 
     /// Return an induced ego network within `max_hops` of `seed_id` as JSON.
@@ -1104,7 +1180,9 @@ impl FfiEngine {
         seed_id: &str,
         max_hops: u32,
     ) -> Result<String, FfiError> {
-        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new()))
+        self.guard(|| {
+            ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new())
+        })
     }
 
     /// Cancellable variant of `ego_network_json` with the same JSON envelope.
@@ -1117,7 +1195,7 @@ impl FfiEngine {
         max_hops: u32,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &token.token))
+        self.guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &token.token))
     }
 
     /// Return a shortest path as JSON. `weighted=false` uses BFS hops and
@@ -1130,7 +1208,7 @@ impl FfiEngine {
         target_id: &str,
         weighted: bool,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             shortest_path_json_impl(
                 graph_json,
                 source_id,
@@ -1150,7 +1228,9 @@ impl FfiEngine {
         weighted: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token))
+        self.guard(|| {
+            shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token)
+        })
     }
 
     /// Compute Callon themes from a graph and cluster assignment JSON.
@@ -1159,7 +1239,9 @@ impl FfiEngine {
         graph_json: &str,
         assignment_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new()))
+        self.guard(|| {
+            callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new())
+        })
     }
 
     /// Cancellable variant of `callon_themes_json` with the same JSON envelope.
@@ -1169,7 +1251,7 @@ impl FfiEngine {
         assignment_json: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| callon_themes_json_impl(graph_json, assignment_json, &token.token))
+        self.guard(|| callon_themes_json_impl(graph_json, assignment_json, &token.token))
     }
 
     /// Detect bursts from yearly counts and return a JSON array.
@@ -1180,7 +1262,7 @@ impl FfiEngine {
         scale: f64,
         gamma: f64,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             detect_bursts_json_impl(
                 years_json,
                 counts_json,
@@ -1200,7 +1282,7 @@ impl FfiEngine {
         gamma: f64,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token))
+        self.guard(|| detect_bursts_json_impl(years_json, counts_json, scale, gamma, &token.token))
     }
 
     /// Rank trend topics from `[[term, [year, ...]], ...]` JSON input.
@@ -1211,7 +1293,7 @@ impl FfiEngine {
         top_n: u32,
         min_total: u32,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             trend_topics_json_impl(
                 term_years_json,
                 corpus_end_year,
@@ -1231,7 +1313,7 @@ impl FfiEngine {
         min_total: u32,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             trend_topics_json_impl(
                 term_years_json,
                 corpus_end_year,
@@ -1251,7 +1333,7 @@ impl FfiEngine {
         resolution: f64,
         seed: u64,
     ) -> Result<String, FfiError> {
-        guard(|| leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new()))
+        self.guard(|| leiden_json_impl(graph_json, resolution, seed, &CancellationToken::new()))
     }
 
     /// Cancellable variant of `leiden_json` with the same JSON envelope.
@@ -1262,7 +1344,7 @@ impl FfiEngine {
         seed: u64,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| leiden_json_impl(graph_json, resolution, seed, &token.token))
+        self.guard(|| leiden_json_impl(graph_json, resolution, seed, &token.token))
     }
 
     /// Validate an OpenAlex OQL query and return the server verdict as a JSON
@@ -1273,7 +1355,7 @@ impl FfiEngine {
         query: &str,
         api_key: Option<String>,
     ) -> Result<String, FfiError> {
-        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new()))
+        self.guard(|| validate_oql_json_impl(query, api_key.as_deref(), &CancellationToken::new()))
     }
 
     /// Cancellable variant of `validate_oql_json` with the same JSON envelope.
@@ -1283,7 +1365,7 @@ impl FfiEngine {
         api_key: Option<String>,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| validate_oql_json_impl(query, api_key.as_deref(), &token.token))
+        self.guard(|| validate_oql_json_impl(query, api_key.as_deref(), &token.token))
     }
 
     /// Execute one OpenAlex OQL page and return its paper-list JSON envelope.
@@ -1295,7 +1377,7 @@ impl FfiEngine {
         cursor: Option<String>,
         api_key: Option<String>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             execute_oql_json_impl(
                 query,
                 per_page,
@@ -1315,7 +1397,7 @@ impl FfiEngine {
         api_key: Option<String>,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             execute_oql_json_impl(
                 query,
                 per_page,
@@ -1338,7 +1420,7 @@ impl FfiEngine {
         max_records: u32,
         api_key: Option<String>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             search_works_json_impl(
                 search.as_deref(),
                 filter.as_deref(),
@@ -1363,7 +1445,7 @@ impl FfiEngine {
         api_key: Option<String>,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             search_works_json_impl(
                 search.as_deref(),
                 filter.as_deref(),
@@ -1380,7 +1462,7 @@ impl FfiEngine {
     /// `format` is one of `"gexf"`, `"graphml"`, `"gml"`, `"pajek"`,
     /// `"vos_json"`, `"vos_map"`, `"edge_list_csv"`, `"node_list_csv"`.
     pub fn import_graph_json(&self, content: &str, format: &str) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let fmt = match format {
                 "gexf" => GraphImportFormat::Gexf,
                 "graphml" => GraphImportFormat::Graphml,
@@ -1421,7 +1503,7 @@ impl FfiEngine {
         format: &str,
         source_database: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             import_papers_summary_json_impl(
                 content,
                 format,
@@ -1441,7 +1523,9 @@ impl FfiEngine {
         source_database: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| import_papers_summary_json_impl(content, format, source_database, &token.token))
+        self.guard(|| {
+            import_papers_summary_json_impl(content, format, source_database, &token.token)
+        })
     }
 
     /// Preview CSV headers, resolved column mapping, and up to 1000 parsed
@@ -1454,7 +1538,7 @@ impl FfiEngine {
         mapping_json: Option<String>,
         max_preview_rows: u32,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             preview_csv_import_json_impl(
                 content,
                 source_database,
@@ -1474,7 +1558,7 @@ impl FfiEngine {
         max_preview_rows: u32,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             preview_csv_import_json_impl(
                 content,
                 source_database,
@@ -1494,7 +1578,7 @@ impl FfiEngine {
         source_database: &str,
         mapping_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             import_papers_mapped_json_impl(
                 content,
                 source_database,
@@ -1512,7 +1596,7 @@ impl FfiEngine {
         mapping_json: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             import_papers_mapped_json_impl(content, source_database, mapping_json, &token.token)
         })
     }
@@ -1525,7 +1609,7 @@ impl FfiEngine {
         papers_json: &str,
         anonymize_affiliations: bool,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             anonymize_papers_json_impl(
                 papers_json,
                 anonymize_affiliations,
@@ -1541,7 +1625,7 @@ impl FfiEngine {
         anonymize_affiliations: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| anonymize_papers_json_impl(papers_json, anonymize_affiliations, &token.token))
+        self.guard(|| anonymize_papers_json_impl(papers_json, anonymize_affiliations, &token.token))
     }
 
     /// Restore author/affiliation labels with private mapping JSON objects.
@@ -1552,7 +1636,7 @@ impl FfiEngine {
         author_map_json: &str,
         affiliation_map_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             restore_papers_json_impl(
                 papers_json,
                 author_map_json,
@@ -1570,7 +1654,7 @@ impl FfiEngine {
         affiliation_map_json: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             restore_papers_json_impl(
                 papers_json,
                 author_map_json,
@@ -1588,7 +1672,7 @@ impl FfiEngine {
         papers_json: &str,
         anonymize_affiliations: bool,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             anonymized_papers_for_sharing_json_impl(
                 papers_json,
                 anonymize_affiliations,
@@ -1604,7 +1688,7 @@ impl FfiEngine {
         anonymize_affiliations: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             anonymized_papers_for_sharing_json_impl(
                 papers_json,
                 anonymize_affiliations,
@@ -1618,7 +1702,7 @@ impl FfiEngine {
     /// `format` is one of `"gexf"`, `"graphml"`, `"gml"`, `"pajek"`,
     /// `"edge_csv"`, `"vos_json"`.
     pub fn export_graph_text(&self, graph_json: &str, format: &str) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let graph = parse_graph(graph_json)?;
             let fmt = match format {
                 "gexf" => GraphExportFormat::Gexf,
@@ -1652,7 +1736,7 @@ impl FfiEngine {
         clusters_json: Option<String>,
         dpi: f64,
     ) -> Result<Vec<u8>, FfiError> {
-        guard(|| {
+        self.guard(|| {
             render_map_png_dpi_impl(
                 graph_json,
                 positions_json,
@@ -1675,14 +1759,14 @@ impl FfiEngine {
         dpi: f64,
         token: Arc<FfiCancellationToken>,
     ) -> Result<Vec<u8>, FfiError> {
-        guard(|| {
+        self.guard(|| {
             render_map_png_dpi_impl(graph_json, positions_json, clusters_json, dpi, &token.token)
         })
     }
 
     /// Convert a JSON array of `PaperRecord` into neutral `papers.json`.
     pub fn papers_json(&self, papers_json: &str) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let papers: Vec<PaperRecord> = serde_json::from_str(papers_json)
                 .map_err(|e| FfiError::InvalidInput(format!("papers JSON: {e}")))?;
             BibSnaEngine::new()
@@ -1702,7 +1786,7 @@ impl FfiEngine {
         clusters_json: &str,
         parameters_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let graph = parse_graph(graph_json)?;
             let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
                 .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
@@ -1727,7 +1811,7 @@ impl FfiEngine {
         min_y: f64,
         max_y: f64,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
                 .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
             let visible = BibSnaEngine::viewport_nodes(
@@ -1751,7 +1835,7 @@ impl FfiEngine {
         positions_json: &str,
         options_json: &str,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let graph = parse_graph(graph_json)?;
             let positions: Vec<(f64, f64)> = serde_json::from_str(positions_json)
                 .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))?;
@@ -1769,7 +1853,7 @@ impl FfiEngine {
         papers_json: &str,
         current_year: i32,
     ) -> Result<String, FfiError> {
-        guard(|| {
+        self.guard(|| {
             let papers: Vec<PaperRecord> = serde_json::from_str(papers_json)
                 .map_err(|e| FfiError::InvalidInput(format!("papers JSON: {e}")))?;
             let stats = BibSnaEngine::new().corpus_statistics(&papers, current_year);
@@ -1810,6 +1894,28 @@ mod tests {
             b.add_edge(GraphEdge::new(u, v, 1.0)).expect("edge");
         }
         serde_json::to_string(&b.build()).expect("graph json")
+    }
+
+    #[test]
+    fn engine_constructor_validates_thread_counts_without_panicking() {
+        let legacy = FfiEngine::new(0);
+        assert!(matches!(
+            legacy.self_check_json(),
+            Err(FfiError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            FfiEngine::create(0),
+            Err(FfiError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            FfiEngine::create(u32::MAX),
+            Err(FfiError::InvalidInput(_))
+        ));
+
+        let android = FfiEngine::create_with_mode(8, true).expect("Android pool");
+        assert_eq!(android.rayon_threads(), 4);
+        let desktop = FfiEngine::create_with_mode(8, false).expect("desktop pool");
+        assert_eq!(desktop.rayon_threads(), 8);
     }
 
     fn network_papers_json() -> String {
