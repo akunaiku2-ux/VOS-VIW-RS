@@ -838,9 +838,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-layout-cancellation.log"
           samples=$(grep -c 'scale_layout_cancellation_latency: case=' "$log" || true)
           summaries=$(grep -c 'scale_layout_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
-          # 3 algorithms × 3 delays × 3 measured samples = 27 samples/9 cases.
-          test "$samples" -eq 27
-          test "$summaries" -eq 9
+          # 4 algorithm paths × 3 delays × 3 measured samples = 36 samples/12 cases.
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
           echo "::notice::layout cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check paper-import cancellation latency completeness
         if: success()

@@ -21,6 +21,7 @@ struct Sample {
 enum LayoutAlgorithm {
     Vos,
     ForceAtlas2,
+    ForceAtlas2BarnesHut,
     FruchtermanReingold,
 }
 
@@ -29,6 +30,7 @@ impl LayoutAlgorithm {
         match self {
             Self::Vos => "vos",
             Self::ForceAtlas2 => "force_atlas2_exact",
+            Self::ForceAtlas2BarnesHut => "force_atlas2_barnes_hut",
             Self::FruchtermanReingold => "fruchterman_reingold",
         }
     }
@@ -89,6 +91,16 @@ fn run_once(graph: &Graph, algorithm: LayoutAlgorithm, delay: Duration) -> Sampl
             &token,
             &None,
         ),
+        LayoutAlgorithm::ForceAtlas2BarnesHut => force_atlas2(
+            graph,
+            &ForceAtlas2Params {
+                max_iterations: 300,
+                theta: 1.2,
+                ..Default::default()
+            },
+            &token,
+            &None,
+        ),
         LayoutAlgorithm::FruchtermanReingold => fruchterman_reingold(
             graph,
             &LayoutParams {
@@ -119,10 +131,10 @@ fn run_once(graph: &Graph, algorithm: LayoutAlgorithm, delay: Duration) -> Sampl
     }
 }
 
-/// Opt-in layout cancellation matrix for master §26. The three algorithms use
-/// the same synthetic ring and delay grid. ForceAtlas2 selects the exact
-/// all-pairs path so the matrix exercises the expensive cancellation boundary.
-/// Results are observational and are not a cross-runner performance SLO.
+/// Opt-in layout cancellation matrix for master §26. The four algorithm paths
+/// use the same synthetic ring and delay grid. ForceAtlas2 covers both exact
+/// all-pairs and Barnes–Hut repulsion so both cancellation boundaries are
+/// exercised. Results are observational and are not a cross-runner SLO.
 #[test]
 #[ignore = "scale layout cancellation matrix: run explicitly with --ignored"]
 fn scale_layout_cancellation_latency() {
@@ -132,6 +144,7 @@ fn scale_layout_cancellation_latency() {
     let algorithms = [
         LayoutAlgorithm::Vos,
         LayoutAlgorithm::ForceAtlas2,
+        LayoutAlgorithm::ForceAtlas2BarnesHut,
         LayoutAlgorithm::FruchtermanReingold,
     ];
     let delays: [(&str, u64); 3] = [("delay_1ms", 1), ("delay_5ms", 5), ("delay_20ms", 20)];
