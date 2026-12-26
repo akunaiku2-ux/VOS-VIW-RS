@@ -895,14 +895,18 @@ impl App {
                     let label = path.display().to_string();
                     let anonymize = self.export_anonymize;
                     let papers = self.papers.clone();
-                    let settings = self.builder_built.clone().unwrap_or_else(|| self.builder.clone());
+                    let settings = self
+                        .builder_built
+                        .clone()
+                        .unwrap_or_else(|| self.builder.clone());
                     self.start_job(label, move |token| {
                         let built = if anonymize {
                             bridge::anonymized_map(&papers, &settings, &token)
                         } else {
                             Ok((graph, analysis))
                         };
-                        match built.and_then(|(g, a)| bridge::render_map_bytes(&g, &a, format, dpi)) {
+                        match built.and_then(|(g, a)| bridge::render_map_bytes(&g, &a, format, dpi))
+                        {
                             Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
                                 Ok(()) => JobOutput::Exported(path.display().to_string()),
                                 Err(e) => JobOutput::Failed(e),
@@ -940,7 +944,10 @@ impl App {
                     let label = path.display().to_string();
                     let anonymize = self.export_anonymize;
                     let papers = self.papers.clone();
-                    let settings = self.builder_built.clone().unwrap_or_else(|| self.builder.clone());
+                    let settings = self
+                        .builder_built
+                        .clone()
+                        .unwrap_or_else(|| self.builder.clone());
                     self.start_job(label, move |token| {
                         let graph = if anonymize {
                             bridge::anonymized_map(&papers, &settings, &token).map(|(g, _)| g)
