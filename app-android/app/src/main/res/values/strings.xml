@@ -68,6 +68,8 @@
     <string name="openalex_partial">Partial result: the server timed out on at least one page.</string>
     <string name="openalex_no_title">(untitled)</string>
     <string name="openalex_empty">No records on this page.</string>
+    <string name="openalex_use">Use for map and statistics</string>
+    <string name="openalex_used">Set as active data. Open the Map or Stats tab.</string>
     <string name="explore_empty">Import papers first on the Import tab.</string>
     <string name="explore_loading">Building the keyword network…</string>
     <string name="explore_failed">Explore unavailable: %1$s</string>

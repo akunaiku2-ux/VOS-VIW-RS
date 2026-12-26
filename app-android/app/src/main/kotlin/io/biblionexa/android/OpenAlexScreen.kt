@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Ukuran halaman satu permintaan OpenAlex (ringan; batas total dijaga core). */
@@ -36,13 +37,18 @@ private val OA_PER_PAGE: UInt = 25u
 
 private const val OA_NONE = "—"
 
-private data class OaRecord(val title: String?, val year: Int?)
+internal data class OaRecord(val title: String?, val year: Int?)
 
-private data class OaFetch(
+/** Batas node peta ringkas dari OpenAlex (A-02). */
+internal const val OA_MAX_NODES = 1000
+
+internal data class OaFetch(
     val records: List<OaRecord>,
     val partial: Boolean,
     val pages: Int,
     val total: Long?,
+    /** Rekaman mentah (JSON array PaperRecord) untuk peta & statistik, maks [OA_MAX_NODES]. */
+    val papersJson: String,
 )
 
 private sealed interface OaState {
@@ -54,7 +60,7 @@ private sealed interface OaState {
 }
 
 /** Membaca envelope `execute_oql_json` (serde snake_case). */
-private fun parseFetch(json: String): OaFetch {
+internal fun parseFetch(json: String): OaFetch {
     val doc = JSONObject(json)
     val arr = doc.getJSONArray("records")
     val records = (0 until arr.length()).map { i ->
@@ -64,11 +70,14 @@ private fun parseFetch(json: String): OaFetch {
             year = if (r.isNull("publication_year")) null else r.getInt("publication_year"),
         )
     }
+    val capped = JSONArray()
+    for (i in 0 until minOf(arr.length(), OA_MAX_NODES)) capped.put(arr.get(i))
     return OaFetch(
         records = records,
         partial = doc.getBoolean("partial"),
         pages = doc.getInt("pages_fetched"),
         total = if (doc.isNull("total_count")) null else doc.getLong("total_count"),
+        papersJson = capped.toString(),
     )
 }
 
@@ -78,7 +87,11 @@ private fun parseFetch(json: String): OaFetch {
  * dikirim saat tombol ditekan (ADR-0104). Tidak ada permintaan saat dibuka.
  */
 @Composable
-internal fun OpenAlexScreen(apiKey: String, onApiKeyChange: (String) -> Unit) {
+internal fun OpenAlexScreen(
+    apiKey: String,
+    onApiKeyChange: (String) -> Unit,
+    onImported: (String) -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     var state by remember { mutableStateOf<OaState>(OaState.Idle) }
     val scope = rememberCoroutineScope()
@@ -163,13 +176,14 @@ internal fun OpenAlexScreen(apiKey: String, onApiKeyChange: (String) -> Unit) {
                 text = stringResource(R.string.openalex_failed, s.reason),
                 modifier = Modifier.padding(top = 16.dp),
             )
-            is OaState.Results -> OaResults(s.data)
+            is OaState.Results -> OaResults(s.data, onImported)
         }
     }
 }
 
 @Composable
-private fun OaResults(d: OaFetch) {
+private fun OaResults(d: OaFetch, onImported: (String) -> Unit) {
+    var used by remember { mutableStateOf(false) }
     Column(modifier = Modifier.padding(top = 16.dp)) {
         Text(
             text = stringResource(
@@ -185,6 +199,18 @@ private fun OaResults(d: OaFetch) {
         }
         if (d.records.isEmpty()) {
             Text(text = stringResource(R.string.openalex_empty))
+        }
+        if (d.records.isNotEmpty()) {
+            Button(
+                onClick = {
+                    onImported(d.papersJson)
+                    used = true
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            ) { Text(stringResource(R.string.openalex_use)) }
+            if (used) {
+                Text(text = stringResource(R.string.openalex_used), modifier = Modifier.padding(top = 4.dp))
+            }
         }
         d.records.forEach { r ->
             Text(
@@ -225,7 +251,7 @@ internal fun ImportHub(
             if (sub == 0) {
                 ImportScreen(onImported = onImported)
             } else {
-                OpenAlexScreen(apiKey = apiKey, onApiKeyChange = onApiKeyChange)
+                OpenAlexScreen(apiKey = apiKey, onApiKeyChange = onApiKeyChange, onImported = onImported)
             }
         }
     }
