@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 const CANCELLATION_CHECK_STRIDE: usize = 256;
 
 fn check_layout_cancellation(token: &CancellationToken, work_index: usize) -> Result<()> {
-    if work_index % CANCELLATION_CHECK_STRIDE == 0 {
+    if work_index.is_multiple_of(CANCELLATION_CHECK_STRIDE) {
         token.check()?;
     }
     Ok(())
@@ -316,7 +316,7 @@ fn mean_pairwise_distance(pos: &[(f64, f64)], token: &CancellationToken) -> Resu
     let mut sum = 0.0f64;
     let mut count = 0u64;
     for i in 0..n {
-        if i % 16 == 0 {
+        if i.is_multiple_of(16) {
             token.check()?;
         }
         for j in (i + 1)..n {
