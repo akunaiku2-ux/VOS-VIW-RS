@@ -1,27 +1,38 @@
 package io.biblionexa.android
 
 import androidx.compose.foundation.Canvas
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,6 +40,9 @@ import uniffi.bibsna_ffi.FfiEngine
 
 /** Seed tetap agar tata letak reproduksibel (HC-06). */
 private const val EXPLORE_SEED = 42UL
+
+/** Resolusi ekspor PNG (sama dengan EXPORT_DPI di core/bridge Windows). */
+private val EXPORT_DPI = listOf(150.0, 300.0, 600.0)
 
 /** Palet Okabe-Ito (ramah buta warna, design-system). */
 private val OKABE_ITO = listOf(
@@ -52,6 +66,10 @@ private data class ExploreGraph(
     val minY: Float,
     val maxY: Float,
     val communities: Int,
+    /** Graf, posisi, dan klaster sebagai JSON untuk ekspor PNG (FFI). */
+    val graphJson: String,
+    val positionsJson: String,
+    val clustersJson: String,
 )
 
 private sealed interface ExploreState {
@@ -126,6 +144,9 @@ private fun parseExplore(papersJson: String): ExploreGraph {
         minY = minY,
         maxY = maxY,
         communities = communities.getInt("count"),
+        graphJson = graph.toString(),
+        positionsJson = positions.toString(),
+        clustersJson = assign.toString(),
     )
 }
 
@@ -169,6 +190,35 @@ private fun ExploreContent(d: ExploreGraph) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     val nodeCount = d.xs.size
     val edgeCount = d.edges.size / 2
+    var dpiIndex by remember { mutableIntStateOf(1) }
+    var exportMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val savePng = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri ->
+        if (uri != null) {
+            val dpi = EXPORT_DPI[dpiIndex]
+            scope.launch {
+                exportMsg = try {
+                    withContext(Dispatchers.IO) {
+                        val bytes = FfiEngine(4u).renderMapPngDpi(
+                            d.graphJson,
+                            d.positionsJson,
+                            d.clustersJson,
+                            dpi,
+                        )
+                        val out = context.contentResolver.openOutputStream(uri)
+                            ?: error("no output stream")
+                        out.use { it.write(bytes) }
+                    }
+                    context.getString(R.string.explore_saved)
+                } catch (t: Throwable) {
+                    context.getString(R.string.explore_save_failed, t.message ?: t::class.java.simpleName)
+                }
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
@@ -179,6 +229,23 @@ private fun ExploreContent(d: ExploreGraph) {
             text = stringResource(R.string.explore_hint),
             style = MaterialTheme.typography.bodySmall,
         )
+        Row(
+            modifier = Modifier.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EXPORT_DPI.forEachIndexed { i, dpi ->
+                FilterChip(
+                    selected = dpiIndex == i,
+                    onClick = { dpiIndex = i },
+                    label = { Text(stringResource(R.string.explore_dpi, dpi.toInt())) },
+                )
+            }
+            Button(onClick = { savePng.launch("biblionexa-explore.png") }) {
+                Text(stringResource(R.string.explore_save))
+            }
+        }
+        exportMsg?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()

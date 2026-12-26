@@ -73,4 +73,8 @@
     <string name="explore_failed">Explore tidak tersedia: %1$s</string>
     <string name="explore_summary">Node: %1$d · tepi: %2$d · komunitas: %3$d</string>
     <string name="explore_hint">Ko-okurensi kata kunci, tata letak VOS. Cubit untuk zoom, geser untuk pan.</string>
+    <string name="explore_dpi">%1$d DPI</string>
+    <string name="explore_save">Simpan PNG</string>
+    <string name="explore_saved">PNG tersimpan.</string>
+    <string name="explore_save_failed">Ekspor PNG gagal: %1$s</string>
 </resources>

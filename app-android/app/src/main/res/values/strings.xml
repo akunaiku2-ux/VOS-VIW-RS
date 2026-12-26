@@ -73,4 +73,8 @@
     <string name="explore_failed">Explore unavailable: %1$s</string>
     <string name="explore_summary">Nodes: %1$d · edges: %2$d · communities: %3$d</string>
     <string name="explore_hint">Keyword co-occurrence, VOS layout. Pinch to zoom, drag to pan.</string>
+    <string name="explore_dpi">%1$d DPI</string>
+    <string name="explore_save">Save PNG</string>
+    <string name="explore_saved">PNG saved.</string>
+    <string name="explore_save_failed">PNG export failed: %1$s</string>
 </resources>
