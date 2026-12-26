@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -244,6 +246,24 @@ private fun PreferencesSection(
                 )
             }
         }
+        Text(
+            text = stringResource(R.string.settings_threads, prefs.threads),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Slider(
+            value = prefs.threads.toFloat(),
+            onValueChange = {
+                prefs.threads = it.roundToInt()
+                EngineConfig.setThreads(prefs.threads)
+            },
+            valueRange = 1f..EngineConfig.maxThreads().toFloat(),
+            steps = (EngineConfig.maxThreads() - 2).coerceAtLeast(0),
+        )
+        Text(
+            text = stringResource(R.string.settings_threads_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
         OutlinedTextField(
             value = apiKey,
             onValueChange = onApiKeyChange,

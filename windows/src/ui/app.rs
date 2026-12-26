@@ -87,6 +87,8 @@ pub struct App {
     builder_pending: Option<BuilderSettings>,
     /// Ekspor dari makalah yang dianonimkan untuk berbagi (W-09).
     export_anonymize: bool,
+    /// Thread pekerja engine (W-10); diterapkan lewat `bridge::set_threads`.
+    threads: usize,
     lang: Lang,
     mode: ThemeMode,
     screen: Screen,
@@ -171,6 +173,7 @@ impl App {
             builder_built: None,
             builder_pending: None,
             export_anonymize: false,
+            threads: bridge::set_threads(bridge::default_threads()),
             import_review: None,
             wizard_step: 0,
             themes: Vec::new(),
@@ -1525,6 +1528,18 @@ impl App {
             ui.label(t(lang, "settings.language"));
             ui.selectable_value(&mut self.lang, Lang::En, "English");
             ui.selectable_value(&mut self.lang, Lang::Id, "Bahasa Indonesia");
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "settings.threads"));
+            if ui
+                .add(egui::Slider::new(
+                    &mut self.threads,
+                    bibsna_core::MIN_RAYON_THREADS..=bibsna_core::MAX_RAYON_THREADS,
+                ))
+                .changed()
+            {
+                self.threads = bridge::set_threads(self.threads);
+            }
         });
         ui.horizontal(|ui| {
             ui.label(t(lang, "settings.theme"));

@@ -64,6 +64,7 @@ private const val PROJECTS_TAB = 0
 internal class AppPrefs {
     var themeMode by mutableIntStateOf(0)
     var language by mutableStateOf("system")
+    var threads by mutableIntStateOf(EngineConfig.threads())
 }
 
 class MainActivity : ComponentActivity() {
