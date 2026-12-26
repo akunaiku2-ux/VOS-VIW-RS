@@ -63,7 +63,9 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/clippy.log"
       - name: Publish clippy findings as annotations
         if: failure()
-        run: grep -E "^(error|warning)" "$RUNNER_TEMP/clippy.log" | head -40 | sed 's/^/::error::/' || true
+        run: |
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/clippy.log" | grep -E "^(error|warning)|-->" | head -60 | sed 's/^/::error::/' || true
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/clippy.log" | tail -60 | sed 's/^/::error::TAIL /'
 
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
