@@ -164,6 +164,8 @@ pub fn openalex_fetch_page(
         .map_err(|e| e.to_string())?;
     let parsed = outcome.records.len();
     Ok(ImportSummary {
+        pre_dedup: outcome.records.clone(),
+        audit: Vec::new(),
         papers: outcome.records,
         partial: outcome.partial,
         rows_read: parsed,
@@ -227,6 +229,10 @@ pub fn self_check() -> SelfCheckReport {
 /// Ringkasan hasil impor + deduplikasi.
 pub struct ImportSummary {
     pub papers: Vec<PaperRecord>,
+    /// Makalah sebelum deduplikasi (untuk Undo di wizard W-02).
+    pub pre_dedup: Vec<PaperRecord>,
+    /// Audit deduplikasi per pasangan (W-02).
+    pub audit: Vec<bibsna_ingest::DedupAuditEntry>,
     /// True when an OpenAlex page was cut short by the server (W-03).
     pub partial: bool,
     pub rows_read: usize,
@@ -250,11 +256,14 @@ pub fn import_and_dedup(
     let rows_read = imported.report.rows_read;
     let rejected = imported.report.records_rejected;
     let parsed = imported.papers.len();
+    let pre_dedup = imported.papers.clone();
     let deduped = engine
         .deduplicate_papers(imported.papers, &DedupConfig::default(), token, &None)
         .map_err(|e| e.to_string())?;
     Ok(ImportSummary {
         papers: deduped.papers,
+        pre_dedup,
+        audit: deduped.audit,
         partial: false,
         rows_read,
         rejected,

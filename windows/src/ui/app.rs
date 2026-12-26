@@ -15,6 +15,7 @@ use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
 use bibsna_core::MapFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_stats::{Quadrant, ThemeMetrics};
+use bibsna_ingest::DedupAuditEntry;
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -43,6 +44,18 @@ enum JobOutput {
     Failed(String),
 }
 
+/// Ringkasan impor untuk wizard W-02 (sebelum dan sesudah dedup).
+struct ImportReview {
+    source: String,
+    rows_read: usize,
+    rejected: usize,
+    parsed: usize,
+    final_count: usize,
+    pre_dedup: Vec<PaperRecord>,
+    audit: Vec<DedupAuditEntry>,
+    undone: bool,
+}
+
 /// Pekerjaan yang sedang berjalan.
 struct RunningJob {
     label: String,
@@ -67,6 +80,9 @@ pub struct App {
     papers: Vec<PaperRecord>,
     import_log: Vec<String>,
     stats: Option<CorpusStatistics>,
+    /// Hasil impor terakhir untuk wizard W-02.
+    import_review: Option<ImportReview>,
+    wizard_step: usize,
     /// Tema Callon dan burst kata kunci (W-07), dihitung saat impor selesai.
     themes: Vec<ThemeMetrics>,
     bursts: Vec<bridge::KeywordBurst>,
@@ -135,6 +151,8 @@ impl App {
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
+            import_review: None,
+            wizard_step: 0,
             themes: Vec::new(),
             bursts: Vec::new(),
             graph: None,
@@ -222,6 +240,17 @@ impl App {
                     ],
                 ));
                 self.stats = Some(bridge::corpus_stats(&summary.papers));
+                self.import_review = Some(ImportReview {
+                    source: label.to_string(),
+                    rows_read: summary.rows_read,
+                    rejected: summary.rejected,
+                    parsed: summary.parsed,
+                    final_count: summary.papers.len(),
+                    pre_dedup: summary.pre_dedup,
+                    audit: summary.audit,
+                    undone: false,
+                });
+                self.wizard_step = 0;
                 let token = CancellationToken::new();
                 match bridge::callon_and_bursts(&summary.papers, &token) {
                     Ok((themes, bursts)) => {
@@ -492,6 +521,7 @@ impl App {
         for line in &self.import_log {
             ui.label(line.as_str());
         }
+        self.import_wizard(ui);
         if self.papers.is_empty() && self.pending.is_none() {
             ui.label(t(lang, "common.empty"));
         }
@@ -941,6 +971,133 @@ impl App {
             }
         }
         self.theme_burst_sections(ui);
+    }
+
+    /// Wizard tinjau impor (W-02): Berkas, Pemetaan, Pratinjau, Dedup, Ringkasan.
+    fn import_wizard(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        let Some(mut review) = self.import_review.take() else {
+            return;
+        };
+        ui.add_space(12.0);
+        ui.separator();
+        ui.label(egui::RichText::new(t(lang, "wizard.title")).strong());
+        ui.horizontal_wrapped(|ui| {
+            let steps = [
+                "wizard.step_file",
+                "wizard.step_mapping",
+                "wizard.step_preview",
+                "wizard.step_dedup",
+                "wizard.step_summary",
+            ];
+            for (i, &key) in steps.iter().enumerate() {
+                if ui.selectable_label(self.wizard_step == i, t(lang, key)).clicked() {
+                    self.wizard_step = i;
+                }
+            }
+        });
+        let mut undo_clicked = false;
+        match self.wizard_step {
+            0 => {
+                let rows = review.rows_read.to_string();
+                let rejected = review.rejected.to_string();
+                ui.label(fill(
+                    t(lang, "wizard.file"),
+                    &[("source", &review.source), ("rows", &rows), ("rejected", &rejected)],
+                ));
+            }
+            1 => {
+                ui.label(t(lang, "wizard.mapping_auto"));
+            }
+            2 => {
+                egui::Grid::new("wizard_preview").striped(true).show(ui, |ui| {
+                    ui.label(t(lang, "wizard.col_title"));
+                    ui.label(t(lang, "wizard.col_year"));
+                    ui.label(t(lang, "wizard.col_authors"));
+                    ui.end_row();
+                    for p in review.pre_dedup.iter().take(20) {
+                        ui.label(p.title.as_deref().unwrap_or("—"));
+                        ui.label(p.publication_year.map(|y| y.to_string()).unwrap_or_else(|| "—".to_string()));
+                        ui.label(p.authors.len().to_string());
+                        ui.end_row();
+                    }
+                });
+            }
+            3 => {
+                if review.audit.is_empty() {
+                    ui.label(t(lang, "wizard.no_duplicates"));
+                } else {
+                    let shown = review.audit.len().min(200);
+                    ui.label(fill(
+                        t(lang, "wizard.dedup_count"),
+                        &[("shown", &shown.to_string()), ("total", &review.audit.len().to_string())],
+                    ));
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        egui::Grid::new("wizard_dedup").striped(true).show(ui, |ui| {
+                            ui.label(t(lang, "wizard.col_pair_a"));
+                            ui.label(t(lang, "wizard.col_pair_b"));
+                            ui.label(t(lang, "wizard.col_similarity"));
+                            ui.label(t(lang, "wizard.col_strategy"));
+                            ui.end_row();
+                            for entry in review.audit.iter().take(shown) {
+                                ui.label(entry.record_a.as_str());
+                                ui.label(entry.record_b.as_str());
+                                ui.label(format!("{:.2}", entry.similarity));
+                                ui.label(entry.strategy.as_str());
+                                ui.end_row();
+                            }
+                        });
+                    });
+                    ui.small(t(lang, "wizard.decisions_note"));
+                }
+            }
+            _ => {
+                let merged = review.parsed.saturating_sub(review.final_count);
+                ui.label(fill(
+                    t(lang, "wizard.summary"),
+                    &[
+                        ("parsed", &review.parsed.to_string()),
+                        ("final", &review.final_count.to_string()),
+                        ("merged", &merged.to_string()),
+                    ],
+                ));
+                let idle = self.job.is_none();
+                if ui
+                    .add_enabled(idle && !review.undone, egui::Button::new(t(lang, "wizard.undo")))
+                    .clicked()
+                {
+                    undo_clicked = true;
+                }
+                if review.undone {
+                    ui.label(t(lang, "wizard.undone"));
+                }
+            }
+        }
+        if undo_clicked {
+            self.papers = review.pre_dedup.clone();
+            self.graph = None;
+            self.refresh_analysis();
+            review.undone = true;
+            review.final_count = self.papers.len();
+            self.status = t(lang, "wizard.undone").to_string();
+        }
+        self.import_review = Some(review);
+    }
+
+    /// Hitung ulang statistik, Callon, dan burst dari `self.papers`.
+    fn refresh_analysis(&mut self) {
+        let token = CancellationToken::new();
+        self.stats = Some(bridge::corpus_stats(&self.papers));
+        match bridge::callon_and_bursts(&self.papers, &token) {
+            Ok((themes, bursts)) => {
+                self.themes = themes;
+                self.bursts = bursts;
+            }
+            Err(_) => {
+                self.themes.clear();
+                self.bursts.clear();
+            }
+        }
     }
 
     /// Layar Projects (W-01): simpan, buka, duplikat, hapus, dan mulai cepat OQL.
