@@ -960,10 +960,16 @@ impl App {
         ui.add_space(8.0);
         ui.label(egui::RichText::new(t(lang, "projects.save_title")).strong());
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.project_name).hint_text(t(lang, "projects.name")));
+            ui.add(
+                egui::TextEdit::singleline(&mut self.project_name)
+                    .hint_text(t(lang, "projects.name")),
+            );
             let can_save = !self.papers.is_empty() && self.job.is_none();
             if ui
-                .add_enabled(can_save, egui::Button::new(t(lang, "projects.save_current")))
+                .add_enabled(
+                    can_save,
+                    egui::Button::new(t(lang, "projects.save_current")),
+                )
                 .clicked()
             {
                 let name = self.project_name.clone();
@@ -990,10 +996,16 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(entry.stem.as_str());
                 ui.label(format!("{} KB", entry.bytes / 1024));
-                if ui.add_enabled(idle, egui::Button::new(t(lang, "action.open"))).clicked() {
+                if ui
+                    .add_enabled(idle, egui::Button::new(t(lang, "action.open")))
+                    .clicked()
+                {
                     self.open_project(&entry.path);
                 }
-                if ui.add_enabled(idle, egui::Button::new(t(lang, "projects.duplicate"))).clicked() {
+                if ui
+                    .add_enabled(idle, egui::Button::new(t(lang, "projects.duplicate")))
+                    .clicked()
+                {
                     self.duplicate_project(&entry.path, &entry.stem);
                 }
                 let confirming = self.pending_delete.as_deref() == Some(entry.path.as_path());
@@ -1007,7 +1019,8 @@ impl App {
                         self.pending_delete = None;
                         match bridge::delete_project(&entry.path) {
                             Ok(()) => {
-                                self.status = fill(t(lang, "projects.deleted"), &[("name", &entry.stem)]);
+                                self.status =
+                                    fill(t(lang, "projects.deleted"), &[("name", &entry.stem)]);
                                 self.refresh_projects();
                             }
                             Err(e) => {
