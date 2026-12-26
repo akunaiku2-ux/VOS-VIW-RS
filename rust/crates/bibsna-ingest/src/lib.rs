@@ -22,7 +22,11 @@ pub use biblio::{
     extract_year, parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged, parse_medline_nbib,
     parse_ris, split_semicolon, stable_paper_id,
 };
-pub use biblio_xml::{parse_endnote_xml, parse_pubmed_xml};
+pub use biblio_xml::{
+    parse_endnote_xml, parse_endnote_xml_cancellable, parse_pubmed_xml,
+    parse_pubmed_xml_cancellable,
+};
+pub use csv_parse::{parse_csv_table_cancellable, tokenize_delimited_cancellable};
 pub use dedup::{dedup_audit_to_csv, deduplicate, DedupAuditEntry, DedupConfig};
 pub use error::{IngestError, Result};
 pub use openalex_client::{
@@ -37,7 +41,7 @@ pub use sna::{
     parse_node_list_csv, parse_pajek_net, parse_vosviewer_json, parse_vosviewer_map,
     EdgeColumnMapping, NodeListEntry,
 };
-pub use xml::{parse_xml_document, XmlNode};
+pub use xml::{parse_xml_document, parse_xml_document_cancellable, XmlNode};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";

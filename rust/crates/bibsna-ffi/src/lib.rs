@@ -731,12 +731,15 @@ fn import_papers_summary_json_impl(
     let outcome = BibSnaEngine::new()
         .import_papers(content, fmt, source_database, token, &None)
         .map_err(map_core_error)?;
+    check_cancellation(token)?;
     let doc = serde_json::json!({
         "paper_count": outcome.papers.len(),
         "papers": outcome.papers,
         "report": outcome.report,
     });
-    to_json(&doc)
+    let json = to_json(&doc)?;
+    check_cancellation(token)?;
+    Ok(json)
 }
 
 #[uniffi::export]

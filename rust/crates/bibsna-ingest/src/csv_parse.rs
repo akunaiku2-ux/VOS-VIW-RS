@@ -7,7 +7,7 @@
 //! caller; ambiguity is never hidden.
 
 use crate::error::{IngestError, Result};
-use bibsna_model::ResourceLimits;
+use bibsna_model::{CancellationToken, ResourceLimits};
 
 /// A parsed delimited table.
 #[derive(Debug, Clone)]
@@ -23,19 +23,53 @@ const CANDIDATES: [u8; 4] = *b",;\t|";
 
 /// Tokenize `content` with an explicit delimiter into records.
 pub fn tokenize_delimited(content: &str, delimiter: u8) -> Vec<Vec<String>> {
+    tokenize_delimited_impl(content, delimiter, None).expect("infallible tokenizer")
+}
+
+/// Tokenize `content` with cooperative cancellation checkpoints.
+pub fn tokenize_delimited_cancellable(
+    content: &str,
+    delimiter: u8,
+    token: &CancellationToken,
+) -> Result<Vec<Vec<String>>> {
+    tokenize_delimited_impl(content, delimiter, Some(token))
+}
+
+fn checkpoint_csv(token: Option<&CancellationToken>, position: usize) -> Result<()> {
+    if position.is_multiple_of(4096) {
+        if let Some(token) = token {
+            token.check()?;
+        }
+    }
+    Ok(())
+}
+
+fn tokenize_delimited_impl(
+    content: &str,
+    delimiter: u8,
+    token: Option<&CancellationToken>,
+) -> Result<Vec<Vec<String>>> {
+    if let Some(token) = token {
+        token.check()?;
+    }
     let mut records: Vec<Vec<String>> = Vec::new();
     let mut record: Vec<String> = Vec::new();
     let mut field = String::new();
     let mut chars = content.chars().peekable();
     let mut in_quotes = false;
     let mut field_started = false;
+    let mut position = 0usize;
 
     let delim = delimiter as char;
     while let Some(c) = chars.next() {
+        position += 1;
+        checkpoint_csv(token, position)?;
         if in_quotes {
             if c == '"' {
                 if chars.peek() == Some(&'"') {
                     chars.next();
+                    position += 1;
+                    checkpoint_csv(token, position)?;
                     field.push('"');
                 } else {
                     in_quotes = false;
@@ -62,6 +96,8 @@ pub fn tokenize_delimited(content: &str, delimiter: u8) -> Vec<Vec<String>> {
             '\r' => {
                 if chars.peek() == Some(&'\n') {
                     chars.next();
+                    position += 1;
+                    checkpoint_csv(token, position)?;
                 }
                 record.push(std::mem::take(&mut field));
                 field_started = false;
@@ -83,16 +119,22 @@ pub fn tokenize_delimited(content: &str, delimiter: u8) -> Vec<Vec<String>> {
             records.pop();
         }
     }
-    records
+    if let Some(token) = token {
+        token.check()?;
+    }
+    Ok(records)
 }
 
 /// Count fields of the first non-empty line under each candidate delimiter.
-fn detect_delimiter(content: &str) -> u8 {
+fn detect_delimiter_impl(content: &str, token: Option<&CancellationToken>) -> Result<u8> {
+    if let Some(token) = token {
+        token.check()?;
+    }
     let first_line = content.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     let mut best = b',';
     let mut best_fields = 0usize;
     for &cand in &CANDIDATES {
-        let fields = tokenize_delimited(first_line, cand)
+        let fields = tokenize_delimited_impl(first_line, cand, token)?
             .first()
             .map(|r| r.len())
             .unwrap_or(0);
@@ -101,16 +143,39 @@ fn detect_delimiter(content: &str) -> u8 {
             best = cand;
         }
     }
-    best
+    if let Some(token) = token {
+        token.check()?;
+    }
+    Ok(best)
 }
 
 /// Parse delimited content into a table, enforcing record/field limits.
 /// Row start lines are computed by counting newlines inside quoted fields
 /// approximately (exact for unquoted rows; good enough for diagnostics).
 pub fn parse_csv_table(content: &str, limits: &ResourceLimits) -> Result<CsvTable> {
+    parse_csv_table_impl(content, limits, None)
+}
+
+/// Parse delimited content with cooperative cancellation checkpoints.
+pub fn parse_csv_table_cancellable(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+) -> Result<CsvTable> {
+    parse_csv_table_impl(content, limits, Some(token))
+}
+
+fn parse_csv_table_impl(
+    content: &str,
+    limits: &ResourceLimits,
+    token: Option<&CancellationToken>,
+) -> Result<CsvTable> {
+    if let Some(token) = token {
+        token.check()?;
+    }
     let body = content.strip_prefix('\u{feff}').unwrap_or(content);
-    let delimiter = detect_delimiter(body);
-    let records = tokenize_delimited(body, delimiter);
+    let delimiter = detect_delimiter_impl(body, token)?;
+    let records = tokenize_delimited_impl(body, delimiter, token)?;
     if records.len() > limits.max_records + 1 {
         return Err(IngestError::LimitExceeded(format!(
             "record count {} exceeds limit {}",
@@ -124,6 +189,9 @@ pub fn parse_csv_table(content: &str, limits: &ResourceLimits) -> Result<CsvTabl
     // Approximate line numbers: rows are assumed to start right after the
     // previous row; embedded newlines only shift diagnostics slightly.
     let row_lines: Vec<usize> = (2..=rows.len() + 1).collect();
+    if let Some(token) = token {
+        token.check()?;
+    }
     Ok(CsvTable {
         headers,
         rows,
@@ -178,5 +246,19 @@ mod tests {
             parse_csv_table("\u{feff}a,b\r\n1,2\r\n", &ResourceLimits::default()).expect("parse");
         assert_eq!(t.headers[0], "a");
         assert_eq!(t.rows.len(), 1);
+    }
+
+    #[test]
+    fn cancellable_csv_entry_points_reject_pre_cancelled_token() {
+        let token = CancellationToken::new();
+        token.cancel();
+        assert!(matches!(
+            tokenize_delimited_cancellable("a,b\n1,2", b',', &token),
+            Err(IngestError::Cancelled)
+        ));
+        assert!(matches!(
+            parse_csv_table_cancellable("a,b\n1,2", &ResourceLimits::default(), &token),
+            Err(IngestError::Cancelled)
+        ));
     }
 }

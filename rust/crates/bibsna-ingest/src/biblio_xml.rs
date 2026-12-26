@@ -5,9 +5,11 @@
 use crate::biblio::{extract_year, stable_paper_id};
 use crate::error::Result;
 use crate::report::ImportReport;
-use crate::xml::{parse_xml_document, XmlNode};
+use crate::xml::{parse_xml_document_cancellable, XmlNode};
 use bibsna_model::text::{normalize_doi, normalize_pmcid, normalize_pmid};
-use bibsna_model::{PaperRecord, ResourceLimits};
+use bibsna_model::{
+    emit_progress, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent, ResourceLimits,
+};
 use std::time::Instant;
 
 fn find_all_ci<'a>(node: &'a XmlNode, local_lower: &str, out: &mut Vec<&'a XmlNode>) {
@@ -43,18 +45,49 @@ pub fn parse_pubmed_xml(
     content: &str,
     limits: &ResourceLimits,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    parse_pubmed_xml_cancellable(content, limits, &CancellationToken::new(), &None)
+}
+
+/// Parse PubMed XML with cooperative cancellation and progress reporting.
+pub fn parse_pubmed_xml_cancellable(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     limits.ensure_file_size(content.len() as u64)?;
     let mut report = ImportReport::new(content.len() as u64);
-    let root = parse_xml_document(content.strip_prefix('\u{feff}').unwrap_or(content), limits)?;
+    let root = parse_xml_document_cancellable(
+        content.strip_prefix('\u{feff}').unwrap_or(content),
+        limits,
+        token,
+    )?;
     let mut articles = Vec::new();
     find_all_ci(&root, "pubmedarticle", &mut articles);
     if articles.is_empty() {
         find_all_ci(&root, "article", &mut articles);
     }
+    token.check()?;
 
+    let article_count = articles.len();
     let mut records = Vec::new();
-    for article in articles {
+    for (article_index, article) in articles.into_iter().enumerate() {
+        token.check()?;
+        if article_index % 256 == 0 {
+            emit_progress(
+                progress,
+                ProgressEvent::new(
+                    "import-pubmed-xml",
+                    "import",
+                    article_index as f64 / article_count.max(1) as f64,
+                    "parsing articles",
+                )
+                .with_counts(article_index as u64, article_count as u64),
+            );
+            token.check()?;
+        }
         report.rows_read += 1;
         let mut rec = PaperRecord {
             source_database: "pubmed".to_string(),
@@ -162,7 +195,13 @@ pub fn parse_pubmed_xml(
         rec.id = stable_paper_id(&rec);
         records.push(rec);
     }
+    token.check()?;
     report.records_valid = records.len();
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-pubmed-xml", "import", 1.0, "done"),
+    );
+    token.check()?;
     report.duration_ms = started.elapsed().as_millis() as u64;
     Ok((records, report))
 }
@@ -172,15 +211,46 @@ pub fn parse_endnote_xml(
     content: &str,
     limits: &ResourceLimits,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    parse_endnote_xml_cancellable(content, limits, &CancellationToken::new(), &None)
+}
+
+/// Parse EndNote XML with cooperative cancellation and progress reporting.
+pub fn parse_endnote_xml_cancellable(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     limits.ensure_file_size(content.len() as u64)?;
     let mut report = ImportReport::new(content.len() as u64);
-    let root = parse_xml_document(content.strip_prefix('\u{feff}').unwrap_or(content), limits)?;
+    let root = parse_xml_document_cancellable(
+        content.strip_prefix('\u{feff}').unwrap_or(content),
+        limits,
+        token,
+    )?;
     let mut record_nodes = Vec::new();
     find_all_ci(&root, "record", &mut record_nodes);
+    token.check()?;
 
+    let record_count = record_nodes.len();
     let mut records = Vec::new();
-    for node in record_nodes {
+    for (record_index, node) in record_nodes.into_iter().enumerate() {
+        token.check()?;
+        if record_index % 256 == 0 {
+            emit_progress(
+                progress,
+                ProgressEvent::new(
+                    "import-endnote-xml",
+                    "import",
+                    record_index as f64 / record_count.max(1) as f64,
+                    "parsing records",
+                )
+                .with_counts(record_index as u64, record_count as u64),
+            );
+            token.check()?;
+        }
         report.rows_read += 1;
         let mut rec = PaperRecord {
             source_database: "endnote".to_string(),
@@ -230,7 +300,13 @@ pub fn parse_endnote_xml(
         rec.id = stable_paper_id(&rec);
         records.push(rec);
     }
+    token.check()?;
     report.records_valid = records.len();
+    emit_progress(
+        progress,
+        ProgressEvent::new("import-endnote-xml", "import", 1.0, "done"),
+    );
+    token.check()?;
     report.duration_ms = started.elapsed().as_millis() as u64;
     Ok((records, report))
 }
@@ -282,5 +358,32 @@ mod tests {
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].title.as_deref(), Some("Graph Theory"));
         assert_eq!(records[0].doi.as_deref(), Some("10.2000/gt1"));
+    }
+
+    #[test]
+    fn cancellable_xml_parsers_reject_pre_cancelled_token() {
+        let token = bibsna_model::CancellationToken::new();
+        token.cancel();
+        let limits = ResourceLimits::default();
+        assert!(matches!(
+            parse_pubmed_xml_cancellable("", &limits, &token, &None),
+            Err(crate::error::IngestError::Cancelled)
+        ));
+        assert!(matches!(
+            parse_endnote_xml_cancellable("", &limits, &token, &None),
+            Err(crate::error::IngestError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn xml_progress_can_request_cancellation() {
+        let token = bibsna_model::CancellationToken::new();
+        let canceller = token.clone();
+        let progress: Option<bibsna_model::ProgressCallback> =
+            Some(std::sync::Arc::new(move |_| canceller.cancel()));
+        let xml = "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>";
+        let limits = ResourceLimits::default();
+        let result = parse_pubmed_xml_cancellable(xml, &limits, &token, &progress);
+        assert!(matches!(result, Err(crate::error::IngestError::Cancelled)));
     }
 }

@@ -94,9 +94,12 @@ tidak digabungkan menjadi baseline tunggal.
   telah diverifikasi pada dispatch `51631880946` dan `51632524346` (head
   `b23cb4b`) dengan 36 samples/12 cases; batas annotation dicatat di
   `docs/benchmarks/viewport-query-evidence.md`. Peak memory, CPU utilization,
-  allocation count, latency cancellation untuk operasi selain Louvain,
-  throughput yang dipublikasikan, fixture nyata berskala, dan benchmark import
-  format lain tetap `not-started`.
+  allocation count, latency cancellation untuk operasi selain Louvain (kecuali
+  matrix import sintetis PubMed XML/EndNote XML/CSV yang diverifikasi di bawah),
+  throughput yang dipublikasikan,
+  fixture nyata berskala, dan benchmark import format lain tetap `not-started`.
+  Matrix import sintetis tersebut diverifikasi pada dispatch `51920601025`;
+  detail di `docs/benchmarks/import-cancellation-matrix.md`.
   Import RIS sintetis 20.000 record telah diverifikasi pada dispatch aktual
   `51658588958` (head `0d0e5a9`); detail di `docs/benchmarks/import-matrix.md`.
   Benchmark renderer export 300–600 DPI telah diverifikasi pada dispatch aktual
