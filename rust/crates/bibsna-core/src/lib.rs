@@ -19,9 +19,8 @@ pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
     EgoEdge, EgoNetwork, EgoNode, EngineConfig, GraphImportFormat, GraphImportOutcome,
     ImportOutcome, LayoutKind, MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind,
-    PaperImportFormat,
-    SelfCheckReport, ShortestPath, ViewportBounds, ANDROID_MAX_RAYON_THREADS, MAX_RAYON_THREADS,
-    MIN_RAYON_THREADS, MIN_SQLITE,
+    PaperImportFormat, SelfCheckReport, ShortestPath, ViewportBounds, ANDROID_MAX_RAYON_THREADS,
+    MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
 };
 pub use error::{CoreError, EngineConfigError, Result};
 pub use export::{

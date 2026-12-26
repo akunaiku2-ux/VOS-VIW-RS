@@ -949,10 +949,7 @@ impl FfiEngine {
     /// Additive constructor with explicit platform mode. Android mode caps
     /// the dedicated pool at four workers; desktop mode permits 1–64.
     #[uniffi::constructor(name = "new_with_mode")]
-    pub fn create_with_mode(
-        rayon_threads: u32,
-        android_mode: bool,
-    ) -> Result<Self, FfiError> {
+    pub fn create_with_mode(rayon_threads: u32, android_mode: bool) -> Result<Self, FfiError> {
         let engine = Self::build(rayon_threads, android_mode);
         engine.ensure_initialized()?;
         Ok(engine)

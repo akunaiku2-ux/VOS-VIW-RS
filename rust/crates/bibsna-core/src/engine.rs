@@ -557,14 +557,12 @@ impl BibSnaEngine {
             PaperImportFormat::EndNoteTagged => {
                 bibsna_ingest::parse_endnote_tagged(content, &self.config.limits, token, progress)?
             }
-            PaperImportFormat::PubMedXml => {
-                bibsna_ingest::parse_pubmed_xml_cancellable(
-                    content,
-                    &self.config.limits,
-                    token,
-                    progress,
-                )?
-            }
+            PaperImportFormat::PubMedXml => bibsna_ingest::parse_pubmed_xml_cancellable(
+                content,
+                &self.config.limits,
+                token,
+                progress,
+            )?,
             PaperImportFormat::EndNoteXml => bibsna_ingest::parse_endnote_xml_cancellable(
                 content,
                 &self.config.limits,
