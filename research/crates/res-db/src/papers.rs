@@ -56,7 +56,9 @@ pub fn ensure_project(
 /// Insert one paper. A duplicate id is an error (`UNIQUE` constraint).
 pub fn insert_paper(conn: &Connection, row: &PaperRow<'_>) -> Result<(), DbError> {
     if row.id.trim().is_empty() || row.title.trim().is_empty() {
-        return Err(DbError::InvalidInput("paper id and title must not be empty".into()));
+        return Err(DbError::InvalidInput(
+            "paper id and title must not be empty".into(),
+        ));
     }
     conn.execute(
         "INSERT INTO res_papers (id, project_id, doi, source_db, title, abstract_text, \

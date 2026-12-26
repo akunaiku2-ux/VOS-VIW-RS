@@ -168,19 +168,22 @@ impl ResearchEngine {
         for paper in &import.papers {
             let authors = json_array(&paper.authors)?;
             let references = json_array(&paper.references)?;
-            res_db::papers::insert_paper(&tx, &res_db::papers::PaperRow {
-                id: &paper.id,
-                project_id,
-                doi: paper.doi.as_deref(),
-                source_db: "core",
-                title: &paper.title,
-                abstract_text: paper.abstract_text.as_deref(),
-                authors_json: &authors,
-                year: paper.year,
-                venue: paper.source.as_deref(),
-                references_json: &references,
-                imported_at_ms: now_ms,
-            })?;
+            res_db::papers::insert_paper(
+                &tx,
+                &res_db::papers::PaperRow {
+                    id: &paper.id,
+                    project_id,
+                    doi: paper.doi.as_deref(),
+                    source_db: "core",
+                    title: &paper.title,
+                    abstract_text: paper.abstract_text.as_deref(),
+                    authors_json: &authors,
+                    year: paper.year,
+                    venue: paper.source.as_deref(),
+                    references_json: &references,
+                    imported_at_ms: now_ms,
+                },
+            )?;
             stored += 1;
         }
         tx.commit().map_err(res_db::DbError::from)?;
@@ -189,8 +192,7 @@ impl ResearchEngine {
 
     /// Number of papers stored for `project_id`.
     pub fn paper_count(&self, project_id: &str) -> Result<i64, CoreError> {
-        res_db::papers::count_papers(&self.conn, project_id)
-            .map_err(CoreError::from)
+        res_db::papers::count_papers(&self.conn, project_id).map_err(CoreError::from)
     }
 
     /// Crate version.
