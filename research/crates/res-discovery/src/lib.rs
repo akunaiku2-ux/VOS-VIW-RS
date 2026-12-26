@@ -5,6 +5,11 @@
 //! (RES-HC-08, RES-HC-11). Every formula is covered by a hand-computed test.
 //! Status per sub-feature is listed in `docs/research-audit.md` §4.
 
+pub mod derivative;
+pub mod layout;
+pub mod shortest;
+pub mod svg;
+
 use res_model::SeededRng;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use thiserror::Error;
