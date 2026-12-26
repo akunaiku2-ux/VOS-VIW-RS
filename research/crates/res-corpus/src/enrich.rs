@@ -357,7 +357,11 @@ mod live_contract {
         assert!(!works.is_empty(), "no works in response");
         for work in &works {
             assert!(!work.doi.is_empty());
-            assert!(!work.doi.starts_with("http"), "DOI must be normalised: {}", work.doi);
+            assert!(
+                !work.doi.starts_with("http"),
+                "DOI must be normalised: {}",
+                work.doi
+            );
         }
         for expected in ["10.1038/nature14539", "10.1038/nature16961"] {
             assert!(

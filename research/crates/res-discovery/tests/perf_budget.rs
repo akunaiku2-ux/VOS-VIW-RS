@@ -4,8 +4,7 @@
 //! blow-ups, not against small regressions.
 
 use res_discovery::{
-    Adjacency, ImpactInput, PaperId, impact_profile, k_core, kmeans_cosine, tfidf_vectors,
-    tokenize,
+    Adjacency, ImpactInput, PaperId, impact_profile, k_core, kmeans_cosine, tfidf_vectors, tokenize,
 };
 use res_model::SeededRng;
 use std::collections::BTreeMap;
@@ -33,7 +32,10 @@ fn tier1_pipeline_within_budget() {
         }
     }
     let core = k_core(&graph, 3).expect("k-core");
-    assert!(!core.is_empty(), "k-core should not be empty for this graph");
+    assert!(
+        !core.is_empty(),
+        "k-core should not be empty for this graph"
+    );
 
     // 2 000 documents over a small vocabulary, clustered into 8 topics.
     let docs: Vec<(PaperId, Vec<String>)> = (0..2_000)
@@ -61,8 +63,5 @@ fn tier1_pipeline_within_budget() {
 
     let elapsed = start.elapsed().as_secs_f64();
     println!("tier1 pipeline elapsed: {elapsed:.3} s (budget {BUDGET_SECONDS} s)");
-    assert!(
-        elapsed < BUDGET_SECONDS,
-        "budget exceeded: {elapsed:.3} s"
-    );
+    assert!(elapsed < BUDGET_SECONDS, "budget exceeded: {elapsed:.3} s");
 }
