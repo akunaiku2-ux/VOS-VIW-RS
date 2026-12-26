@@ -7,6 +7,16 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Kontrak aditif `1.7.0` untuk konfigurasi Rayon yang benar-benar diterapkan:
+  `EngineConfig`, `BibSnaEngine::with_config`, dedicated instance-local pool,
+  `job_pool_size`, dan `run_in_pool`. Desktop menerima 1–64 worker; Android
+  mode membatasi 1–4 dan tidak pernah mengubah global pool. Betweenness yang
+  memakai Rayon dijalankan dalam pool konfigurasi; seluruh entry point FFI
+  melewati wrapper pool yang sama. FFI menambahkan `new_with_mode`, sementara
+  foreign constructor `new(rayon_threads)` dan API Rust legacy tetap ada.
+  Invalid count dan kegagalan build pool kembali sebagai error terstruktur,
+  bukan panic atau fallback diam-diam. Test mengukur jumlah worker aktual di
+  dalam pool serta validasi batas. Detail ADR-0025.
 - Kontrak aditif `1.6.0` untuk handoff UI #30: manual CSV column mapping dengan
   preview terbatas 1000 record, impor mapped, preset mapping JSON yang dapat
   digunakan ulang, validasi source/target/duplikat, serta varian FFI cancellable.

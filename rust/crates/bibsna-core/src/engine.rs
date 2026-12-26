@@ -558,7 +558,12 @@ impl BibSnaEngine {
                 bibsna_ingest::parse_endnote_tagged(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::PubMedXml => {
-                bibsna_ingest::parse_pubmed_xml_cancellable(content, &self.config.limits, token, progress)?
+                bibsna_ingest::parse_pubmed_xml_cancellable(
+                    content,
+                    &self.config.limits,
+                    token,
+                    progress,
+                )?
             }
             PaperImportFormat::EndNoteXml => bibsna_ingest::parse_endnote_xml_cancellable(
                 content,
@@ -789,13 +794,19 @@ impl BibSnaEngine {
     ) -> Result<GraphImportOutcome> {
         let (graph, warnings) = match format {
             GraphImportFormat::Gexf => bibsna_ingest::parse_gexf(content, &self.config.limits)?,
-            GraphImportFormat::Graphml => bibsna_ingest::parse_graphml(content, &self.config.limits)?,
+            GraphImportFormat::Graphml => {
+                bibsna_ingest::parse_graphml(content, &self.config.limits)?
+            }
             GraphImportFormat::Gml => bibsna_ingest::parse_gml(content, &self.config.limits)?,
-            GraphImportFormat::Pajek => bibsna_ingest::parse_pajek_net(content, &self.config.limits)?,
+            GraphImportFormat::Pajek => {
+                bibsna_ingest::parse_pajek_net(content, &self.config.limits)?
+            }
             GraphImportFormat::VosJson => {
                 bibsna_ingest::parse_vosviewer_json(content, &self.config.limits)?
             }
-            GraphImportFormat::VosMap => bibsna_ingest::parse_vosviewer_map(content, &self.config.limits)?,
+            GraphImportFormat::VosMap => {
+                bibsna_ingest::parse_vosviewer_map(content, &self.config.limits)?
+            }
             GraphImportFormat::EdgeListCsv => {
                 bibsna_ingest::parse_edge_list_csv(content, None, &self.config.limits)?
             }

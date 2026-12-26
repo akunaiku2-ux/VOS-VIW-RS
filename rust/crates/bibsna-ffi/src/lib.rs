@@ -1028,7 +1028,9 @@ impl FfiEngine {
         exact_betweenness: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        self.guard(|| analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token))
+        self.guard(|| {
+            analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token)
+        })
     }
 
     /// Build a bibliometric network from a JSON array of `PaperRecord`.
@@ -1069,7 +1071,9 @@ impl FfiEngine {
         kind: &str,
         config_json: &str,
     ) -> Result<String, FfiError> {
-        self.guard(|| build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new()))
+        self.guard(|| {
+            build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new())
+        })
     }
 
     /// Build a term co-occurrence network from paper titles and abstracts.
@@ -1165,7 +1169,9 @@ impl FfiEngine {
         papers_json: &str,
         nlp_config_json: &str,
     ) -> Result<String, FfiError> {
-        self.guard(|| relevant_terms_json_impl(papers_json, nlp_config_json, &CancellationToken::new()))
+        self.guard(|| {
+            relevant_terms_json_impl(papers_json, nlp_config_json, &CancellationToken::new())
+        })
     }
 
     /// Return an induced ego network within `max_hops` of `seed_id` as JSON.
@@ -1177,7 +1183,9 @@ impl FfiEngine {
         seed_id: &str,
         max_hops: u32,
     ) -> Result<String, FfiError> {
-        self.guard(|| ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new()))
+        self.guard(|| {
+            ego_network_json_impl(graph_json, seed_id, max_hops, &CancellationToken::new())
+        })
     }
 
     /// Cancellable variant of `ego_network_json` with the same JSON envelope.
@@ -1223,7 +1231,9 @@ impl FfiEngine {
         weighted: bool,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        self.guard(|| shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token))
+        self.guard(|| {
+            shortest_path_json_impl(graph_json, source_id, target_id, weighted, &token.token)
+        })
     }
 
     /// Compute Callon themes from a graph and cluster assignment JSON.
@@ -1232,7 +1242,9 @@ impl FfiEngine {
         graph_json: &str,
         assignment_json: &str,
     ) -> Result<String, FfiError> {
-        self.guard(|| callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new()))
+        self.guard(|| {
+            callon_themes_json_impl(graph_json, assignment_json, &CancellationToken::new())
+        })
     }
 
     /// Cancellable variant of `callon_themes_json` with the same JSON envelope.
@@ -1514,7 +1526,9 @@ impl FfiEngine {
         source_database: &str,
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
-        self.guard(|| import_papers_summary_json_impl(content, format, source_database, &token.token))
+        self.guard(|| {
+            import_papers_summary_json_impl(content, format, source_database, &token.token)
+        })
     }
 
     /// Preview CSV headers, resolved column mapping, and up to 1000 parsed
