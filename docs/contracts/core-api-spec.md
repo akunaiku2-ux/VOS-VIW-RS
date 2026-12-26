@@ -197,12 +197,18 @@ dan tidak boleh ikut dalam export publik.
 
 Kontrak aditif `1.6.0` (ADR-0024) mengekspos
 `BibSnaEngine::anonymize_papers`, `restore_papers`, dan
-`anonymized_papers_for_sharing` beserta varian FFI JSON/cancellable.
+`anonymized_papers_for_sharing` beserta varian FFI JSON/cancellable. Facade
+Rust juga menyediakan `anonymize_papers_with_progress`,
+`restore_papers_with_progress`, dan
+`anonymized_papers_for_sharing_with_progress`; varian tersebut menerbitkan
+progress boundary `0.0`/`1.0`, sementara primitive memeriksa cancellation per
+record. Boundary FFI sinkron tidak men-retain UI progress listener.
 `anonymize_papers_json` mengembalikan `papers`, `author_map`, dan
 `affiliation_map`; dua map terakhir bersifat privat. `restore_papers_json`
 mengembalikan `{"papers": [...]}` dan hanya memulihkan field yang ditangani
 structural pseudonymizer. `anonymized_papers_for_sharing_json` adalah export
-lossy yang hanya mengembalikan `{"papers": [...]}` tanpa map privat: ID menjadi
+lossy yang hanya mengembalikan `{"papers": [...]}` tanpa map privat; restorasi
+memeriksa token per record. ID menjadi
 `Paper_001…`, author/affiliation di-pseudonimkan (affiliation dihapus bila tidak
 diminta), sedangkan title, abstract, identifier sumber, raw metadata, URL,
 referensi, keyword, country, funding, dan metadata lain yang berpotensi

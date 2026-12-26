@@ -161,6 +161,41 @@ pub fn anonymize_papers_cancellable(
     })
 }
 
+fn reverse_pseudonym_map(map: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    map.iter()
+        .map(|(original, pseudonym)| (pseudonym.clone(), original.clone()))
+        .collect()
+}
+
+fn restore_paper(
+    paper: &PaperRecord,
+    authors: &BTreeMap<String, String>,
+    affiliations: &BTreeMap<String, String>,
+) -> PaperRecord {
+    let mut out = paper.clone();
+    out.authors = paper
+        .authors
+        .iter()
+        .map(|label| authors.get(label).cloned().unwrap_or_else(|| label.clone()))
+        .collect();
+    if let Some(corresponding) = &paper.corresponding_author {
+        out.corresponding_author = Some(
+            authors
+                .get(corresponding)
+                .cloned()
+                .unwrap_or_else(|| corresponding.clone()),
+        );
+    }
+    if !affiliations.is_empty() {
+        out.affiliations = paper
+            .affiliations
+            .iter()
+            .map(|label| affiliations.get(label).cloned().unwrap_or_else(|| label.clone()))
+            .collect();
+    }
+    out
+}
+
 /// Restore author/affiliation labels using a private original-to-pseudonym
 /// map. Unknown pseudonyms are preserved rather than silently discarded.
 pub fn restore_papers(
@@ -168,45 +203,32 @@ pub fn restore_papers(
     author_map: &BTreeMap<String, String>,
     affiliation_map: &BTreeMap<String, String>,
 ) -> Vec<PaperRecord> {
-    let reverse = |map: &BTreeMap<String, String>| {
-        map.iter()
-            .map(|(original, pseudonym)| (pseudonym.clone(), original.clone()))
-            .collect::<BTreeMap<String, String>>()
-    };
-    let authors = reverse(author_map);
-    let affiliations = reverse(affiliation_map);
+    let authors = reverse_pseudonym_map(author_map);
+    let affiliations = reverse_pseudonym_map(affiliation_map);
     papers
         .iter()
-        .map(|paper| {
-            let mut out = paper.clone();
-            out.authors = paper
-                .authors
-                .iter()
-                .map(|label| authors.get(label).cloned().unwrap_or_else(|| label.clone()))
-                .collect();
-            if let Some(corresponding) = &paper.corresponding_author {
-                out.corresponding_author = Some(
-                    authors
-                        .get(corresponding)
-                        .cloned()
-                        .unwrap_or_else(|| corresponding.clone()),
-                );
-            }
-            if !affiliations.is_empty() {
-                out.affiliations = paper
-                    .affiliations
-                    .iter()
-                    .map(|label| {
-                        affiliations
-                            .get(label)
-                            .cloned()
-                            .unwrap_or_else(|| label.clone())
-                    })
-                    .collect();
-            }
-            out
-        })
+        .map(|paper| restore_paper(paper, &authors, &affiliations))
         .collect()
+}
+
+/// Cancellable counterpart of [`restore_papers`]. Cancellation is checked at
+/// record boundaries so large paper collections remain responsive.
+pub fn restore_papers_cancellable(
+    papers: &[PaperRecord],
+    author_map: &BTreeMap<String, String>,
+    affiliation_map: &BTreeMap<String, String>,
+    token: &CancellationToken,
+) -> Result<Vec<PaperRecord>> {
+    token.check()?;
+    let authors = reverse_pseudonym_map(author_map);
+    let affiliations = reverse_pseudonym_map(affiliation_map);
+    let mut output = Vec::with_capacity(papers.len());
+    for paper in papers {
+        token.check()?;
+        output.push(restore_paper(paper, &authors, &affiliations));
+    }
+    token.check()?;
+    Ok(output)
 }
 
 /// Pseudonymize arbitrary labels (for example graph node labels).
@@ -272,13 +294,28 @@ mod tests {
         let token = CancellationToken::new();
         let result = anonymize_papers_cancellable(&papers, true, &token).expect("anonymize");
         assert_eq!(result.papers[0].authors, vec!["Author_001".to_string()]);
-        let restored = restore_papers(&result.papers, &result.author_map, &result.affiliation_map);
+        let restored = restore_papers_cancellable(
+            &result.papers,
+            &result.author_map,
+            &result.affiliation_map,
+            &token,
+        )
+        .expect("restore");
         assert_eq!(restored[0].authors, papers[0].authors);
         assert_eq!(restored[0].affiliations, papers[0].affiliations);
 
         token.cancel();
         assert!(matches!(
             anonymize_papers_cancellable(&papers, true, &token),
+            Err(crate::error::StatsError::Cancelled)
+        ));
+        assert!(matches!(
+            restore_papers_cancellable(
+                &result.papers,
+                &result.author_map,
+                &result.affiliation_map,
+                &token,
+            ),
             Err(crate::error::StatsError::Cancelled)
         ));
     }

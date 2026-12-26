@@ -20,8 +20,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   affiliation dipetakan deterministik; private map dipisahkan dari export
   sharing. Opsi sharing bersifat lossy dan menghapus title, abstract, identifier,
   raw metadata, URL, referensi, serta metadata berpotensi identifikasi lainnya,
-  tanpa mengklaim anonymization sempurna. Detail ADR-0024. Konsumsi aktual oleh
-  UI dan verifikasi perangkat/emulator tetap pekerjaan UI.
+  tanpa mengklaim anonymization sempurna. Varian facade `*_with_progress`
+  menyediakan progress boundary, dan restoration memeriksa cancellation per
+  record. Detail ADR-0024. Konsumsi aktual oleh UI dan verifikasi
+  perangkat/emulator tetap pekerjaan UI.
 - Benchmark opt-in `resource=true` untuk RIS import: GNU time mencatat wall-clock,
   peak RSS, dan CPU; Valgrind Memcheck mencatat allocation events/bytes dengan
   gate error summary nol. Dispatch aktual `51936955870` (head `c52006e`) lulus

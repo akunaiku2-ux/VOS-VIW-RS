@@ -535,6 +535,37 @@ impl BibSnaEngine {
         Ok(result)
     }
 
+    /// Progress-aware counterpart of [`BibSnaEngine::anonymize_papers`].
+    /// Boundary events bracket the operation; the primitive still checks the
+    /// token at record boundaries. FFI does not retain a UI progress listener.
+    pub fn anonymize_papers_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        anonymize_affiliations: bool,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<bibsna_stats::AnonymizationResult> {
+        emit_boundary_progress(
+            progress,
+            "anonymize-papers",
+            "pseudonymize",
+            0.0,
+            "pseudonymizing paper labels",
+        );
+        let result = self.anonymize_papers(papers, anonymize_affiliations, token);
+        if result.is_ok() {
+            emit_boundary_progress(
+                progress,
+                "anonymize-papers",
+                "pseudonymize",
+                1.0,
+                "paper labels pseudonymized",
+            );
+            token.check()?;
+        }
+        result
+    }
+
     /// Restore labels with a private original-to-pseudonym map. This operation
     /// is only reversible for fields handled by the structural pseudonymizer.
     pub fn restore_papers(
@@ -545,9 +576,45 @@ impl BibSnaEngine {
         token: &CancellationToken,
     ) -> Result<Vec<PaperRecord>> {
         token.check()?;
-        let restored = bibsna_stats::restore_papers(papers, author_map, affiliation_map);
+        let restored = bibsna_stats::restore_papers_cancellable(
+            papers,
+            author_map,
+            affiliation_map,
+            token,
+        )?;
         token.check()?;
         Ok(restored)
+    }
+
+    /// Progress-aware counterpart of [`BibSnaEngine::restore_papers`], with
+    /// boundary events and the same per-record cancellation checks.
+    pub fn restore_papers_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        author_map: &BTreeMap<String, String>,
+        affiliation_map: &BTreeMap<String, String>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<PaperRecord>> {
+        emit_boundary_progress(
+            progress,
+            "restore-papers",
+            "restore",
+            0.0,
+            "restoring paper labels",
+        );
+        let result = self.restore_papers(papers, author_map, affiliation_map, token);
+        if result.is_ok() {
+            emit_boundary_progress(
+                progress,
+                "restore-papers",
+                "restore",
+                1.0,
+                "paper labels restored",
+            );
+            token.check()?;
+        }
+        result
     }
 
     /// Produce a lossy, sharing-oriented paper export. Authors (and optionally
@@ -574,6 +641,37 @@ impl BibSnaEngine {
         }
         token.check()?;
         Ok(output)
+    }
+
+    /// Progress-aware counterpart of
+    /// [`BibSnaEngine::anonymized_papers_for_sharing`]. The progress listener
+    /// receives boundary events; no private restoration map is returned.
+    pub fn anonymized_papers_for_sharing_with_progress(
+        &self,
+        papers: &[PaperRecord],
+        anonymize_affiliations: bool,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Vec<PaperRecord>> {
+        emit_boundary_progress(
+            progress,
+            "anonymized-papers-sharing",
+            "share",
+            0.0,
+            "preparing lossy sharing export",
+        );
+        let result = self.anonymized_papers_for_sharing(papers, anonymize_affiliations, token);
+        if result.is_ok() {
+            emit_boundary_progress(
+                progress,
+                "anonymized-papers-sharing",
+                "share",
+                1.0,
+                "lossy sharing export ready",
+            );
+            token.check()?;
+        }
+        result
     }
 
     /// Import a graph from `content` in the given format.
@@ -1627,6 +1725,43 @@ mod tests {
                 "format {kind:?} must honour mid-import cancellation"
             );
         }
+    }
+
+    #[test]
+    fn paper_privacy_progress_variants_emit_boundaries() {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        let engine = BibSnaEngine::new();
+        let papers = vec![paper("p1", "Sensitive", &["Ada"], 2024)];
+        let token = CancellationToken::new();
+        let events = Arc::new(AtomicUsize::new(0));
+        let progress: Option<ProgressCallback> = {
+            let events = Arc::clone(&events);
+            Some(Arc::new(move |_| {
+                events.fetch_add(1, Ordering::SeqCst);
+            }))
+        };
+        let anonymized = engine
+            .anonymize_papers_with_progress(&papers, true, &token, &progress)
+            .expect("anonymize with progress");
+        let restored = engine
+            .restore_papers_with_progress(
+                &anonymized.papers,
+                &anonymized.author_map,
+                &anonymized.affiliation_map,
+                &token,
+                &progress,
+            )
+            .expect("restore with progress");
+        let shared = engine
+            .anonymized_papers_for_sharing_with_progress(&papers, true, &token, &progress)
+            .expect("sharing with progress");
+        assert_eq!(restored[0].authors, papers[0].authors);
+        assert_eq!(shared[0].id, "Paper_001");
+        assert_eq!(events.load(Ordering::SeqCst), 6);
     }
 
     #[test]

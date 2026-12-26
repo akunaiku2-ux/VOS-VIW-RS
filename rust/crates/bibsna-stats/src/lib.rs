@@ -15,7 +15,7 @@ pub mod trends;
 
 pub use anonymizer::{
     anonymize_labels, anonymize_papers, anonymize_papers_cancellable, pseudonym_map,
-    restore_papers, AnonymizationResult,
+    restore_papers, restore_papers_cancellable, AnonymizationResult,
 };
 pub use bursts::{counts_by_year, detect_bursts, Burst};
 pub use error::{Result, StatsError};

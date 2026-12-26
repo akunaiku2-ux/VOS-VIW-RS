@@ -23,7 +23,11 @@ Add additive contract `1.6.0` with separate structural and sharing operations:
   callers must store them locally and must not include them in public exports.
 - `BibSnaEngine::restore_papers` and FFI `restore_papers_json`/`*_cancellable`
   reverse author, corresponding-author, and affiliation labels using private
-  original-to-pseudonym maps. Unknown pseudonyms are preserved.
+  original-to-pseudonym maps. Unknown pseudonyms are preserved. Restoration
+  checks the core token at record boundaries. The facade also has
+  `anonymize_papers_with_progress`, `restore_papers_with_progress`, and
+  `anonymized_papers_for_sharing_with_progress` for boundary `0.0`/`1.0`
+  progress events; the synchronous FFI boundary does not retain a UI listener.
 - `BibSnaEngine::anonymized_papers_for_sharing` and FFI
   `anonymized_papers_for_sharing_json`/`*_cancellable` return only
   `{"papers": [...]}`. They apply a lossy sharing policy and never return the

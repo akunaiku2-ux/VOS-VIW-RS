@@ -2320,6 +2320,13 @@ mod tests {
             std::sync::Arc::clone(&token),
         );
         assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.restore_papers_json_cancellable(
+            &anonymized["papers"].to_string(),
+            &anonymized["author_map"].to_string(),
+            &anonymized["affiliation_map"].to_string(),
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
     }
 
     #[test]

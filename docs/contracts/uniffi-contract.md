@@ -165,7 +165,10 @@ mengembalikan `{"papers": [...]}` tanpa map/raw metadata, dengan identifier,
 title, abstract, URL, referensi, dan metadata berpotensi identifikasi lainnya
 dihapus. Pseudonymisasi bukan jaminan anonymization sempurna; struktur korpus dan
 metadata residual tetap dapat mengidentifikasi aktor. Semua varian baru memiliki
-`*_cancellable` dan menggunakan panic boundary yang sama.
+`*_cancellable` dan menggunakan panic boundary yang sama. Facade Rust juga
+menyediakan varian `*_with_progress` untuk anonymization, restoration, dan
+sharing dengan progress boundary; listener UI tidak disimpan pada boundary
+sinkron UniFFI.
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
