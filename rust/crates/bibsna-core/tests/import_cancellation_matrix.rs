@@ -130,11 +130,7 @@ fn scale_import_cancellation_latency() {
             records: CSV_RECORD_COUNT,
         },
     ];
-    let delays: [(&str, u64); 3] = [
-        ("delay_1ms", 1),
-        ("delay_5ms", 5),
-        ("delay_20ms", 20),
-    ];
+    let delays: [(&str, u64); 3] = [("delay_1ms", 1), ("delay_5ms", 5), ("delay_20ms", 20)];
 
     for case in &cases {
         for &(delay_name, delay_ms) in &delays {
