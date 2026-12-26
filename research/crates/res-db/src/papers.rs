@@ -36,7 +36,12 @@ pub struct PaperRow<'a> {
 }
 
 /// Create the project row if it does not exist yet. Existing rows are kept.
-pub fn ensure_project(conn: &Connection, id: &str, title: &str, now_ms: i64) -> Result<(), DbError> {
+pub fn ensure_project(
+    conn: &Connection,
+    id: &str,
+    title: &str,
+    now_ms: i64,
+) -> Result<(), DbError> {
     if id.trim().is_empty() {
         return Err(DbError::InvalidInput("project id must not be empty".into()));
     }

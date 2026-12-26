@@ -158,7 +158,7 @@ impl ResearchEngine {
     ) -> Result<CoreImportSummary, CoreError> {
         let import = res_model::core_adapter::import_papers_json(papers_json)?;
         res_db::papers::ensure_project(&self.conn, project_id, project_id, now_ms)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction().map_err(res_db::DbError::from)?;
         let mut stored = 0usize;
         for paper in &import.papers {
             let authors = res_model::serde_json::to_string(&paper.authors)
