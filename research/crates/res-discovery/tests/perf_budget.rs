@@ -4,7 +4,9 @@
 //! blow-ups, not against small regressions.
 
 use res_discovery::bubble::kmeans_cosine;
-use res_discovery::{Adjacency, ImpactInput, PaperId, impact_profile, k_core, tfidf_vectors, tokenize};
+use res_discovery::{
+    Adjacency, ImpactInput, PaperId, impact_profile, k_core, tfidf_vectors, tokenize,
+};
 use res_model::SeededRng;
 use std::collections::BTreeMap;
 use std::time::Instant;
