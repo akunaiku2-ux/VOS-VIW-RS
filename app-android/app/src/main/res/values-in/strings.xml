@@ -85,4 +85,16 @@
     <string name="stats_q_emerging">Muncul atau menurun</string>
     <string name="stats_burst">Lonjakan kata kunci (burst)</string>
     <string name="stats_burst_row">%1$s: %2$d–%3$d · %4$d dokumen · bobot %5$s</string>
+    <string name="explore_select_hint">Ketuk node untuk memilihnya, lalu gunakan kontrol Ego atau jalur.</string>
+    <string name="explore_hops">%1$d lompatan</string>
+    <string name="explore_ego">Ego network</string>
+    <string name="explore_set_start">Jadikan awal jalur</string>
+    <string name="explore_path_to">Jalur ke terpilih</string>
+    <string name="explore_clear">Hapus sorotan</string>
+    <string name="explore_detail">Terpilih: %1$s · klaster %2$d</string>
+    <string name="explore_ego_done">Ego network: %1$d node</string>
+    <string name="explore_path_done">Jalur terpendek: %1$d lompatan</string>
+    <string name="explore_path_none">Tidak ada jalur antara kedua node.</string>
+    <string name="explore_path_start_set">Awal jalur: %1$s</string>
+    <string name="explore_analysis_failed">Analisis gagal: %1$s</string>
 </resources>
