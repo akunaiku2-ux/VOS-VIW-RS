@@ -1,0 +1,54 @@
+name: CI — Research OpenAlex live contract (T3-14)
+
+on:
+  push:
+    branches: [arena/7f33a1df-vos-viw-rs]
+    paths:
+      - "research/crates/res-corpus/**"
+      - ".github/workflows/ci-research-openalex-fixture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-research-openalex-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  live-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch OpenAlex works (live)
+        run: |
+          set -euo pipefail
+          filter="doi:10.1038/nature14539|10.1038/nature16961"
+          curl -sS -f -m 60 -G "https://api.openalex.org/works" \
+            --data-urlencode "filter=${filter}" \
+            --data-urlencode "per-page=10" \
+            --data-urlencode "select=id,doi,is_retracted,open_access" \
+            -o "$RUNNER_TEMP/openalex-works.json"
+          echo "bytes=$(wc -c < "$RUNNER_TEMP/openalex-works.json")"
+
+      - name: Install Rust toolchain (pinned by research/rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: research
+
+      - name: Run live contract test
+        working-directory: research
+        env:
+          RES_OPENALEX_FIXTURE: ${{ runner.temp }}/openalex-works.json
+        run: cargo test -p res-corpus live_openalex_response_parses -- --ignored --exact live_contract::live_openalex_response_parses

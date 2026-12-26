@@ -340,3 +340,30 @@ mod parse_tests {
         assert!(parse_openalex_works(&big).is_err());
     }
 }
+
+#[cfg(test)]
+mod live_contract {
+    use super::*;
+
+    /// Contract test against a real OpenAlex response. The CI workflow
+    /// `ci-research-openalex-fixture.yml` fetches the response and runs:
+    /// `RES_OPENALEX_FIXTURE=<path> cargo test -p res-corpus -- --ignored`.
+    #[test]
+    #[ignore = "needs RES_OPENALEX_FIXTURE pointing at a live OpenAlex response"]
+    fn live_openalex_response_parses() {
+        let path = std::env::var("RES_OPENALEX_FIXTURE").expect("RES_OPENALEX_FIXTURE must be set");
+        let body = std::fs::read_to_string(&path).expect("read OpenAlex fixture");
+        let works = parse_openalex_works(&body).expect("OpenAlex response must parse");
+        assert!(!works.is_empty(), "no works in response");
+        for work in &works {
+            assert!(!work.doi.is_empty());
+            assert!(!work.doi.starts_with("http"), "DOI must be normalised: {}", work.doi);
+        }
+        for expected in ["10.1038/nature14539", "10.1038/nature16961"] {
+            assert!(
+                works.iter().any(|w| w.doi == expected),
+                "missing {expected} in live response"
+            );
+        }
+    }
+}
