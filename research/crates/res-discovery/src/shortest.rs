@@ -151,7 +151,9 @@ mod tests {
         let (adj, mut w) = graph(&[("A", "B", 1.0), ("B", "C", 1.0)]);
         w.insert(("A".into(), "B".into()), 0.0);
         assert!(weighted_shortest_path(&adj, &w, "A", "C").is_err());
-        let (adj2, w2) = graph(&[("A", "B", 1.0)]);
+        let mut adj2: Adjacency = BTreeMap::new();
+        adj2.entry("A".to_string()).or_default().insert("B".to_string());
+        let w2: BTreeMap<(PaperId, PaperId), f64> = BTreeMap::new();
         assert!(weighted_shortest_path(&adj2, &w2, "A", "C").is_err());
     }
 }
