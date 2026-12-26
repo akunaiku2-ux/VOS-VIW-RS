@@ -1139,7 +1139,9 @@ version = "1.0.0"
 dependencies = [
  "res-db",
  "res-model",
+ "res-slr",
  "res-svg",
+ "res-viz-adv",
  "serde",
  "thiserror",
 ]

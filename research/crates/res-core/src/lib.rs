@@ -125,7 +125,7 @@ impl ResearchEngine {
 
     /// Run the offline self-check suite in a fixed order.
     pub fn self_check(&self) -> SelfCheckReport {
-        let mut items = Vec::with_capacity(6);
+        let mut items = Vec::with_capacity(8);
 
         items.push(match res_db::check_sqlite_version(&self.conn) {
             Ok(v) => SelfCheckItem {
@@ -176,6 +176,33 @@ impl ResearchEngine {
             detail: "cancelled token reports Cancelled".into(),
         });
 
+        let world_ok = matches!(
+            res_viz_adv::world::outlines(),
+            Ok(shapes) if !shapes.is_empty()
+        );
+        items.push(SelfCheckItem {
+            name: "world_110m_load".into(),
+            ok: world_ok,
+            detail: "embedded Natural Earth 110m outlines decode".into(),
+        });
+
+        let prisma_input = res_slr::prisma::PrismaInput {
+            identified_by_source: vec![("scopus".into(), 100), ("wos".into(), 50)],
+            duplicates_removed: 30,
+            excluded_ta: 80,
+            not_retrieved: 10,
+            excluded_ft_reasons: vec![("wrong_outcome".into(), 12), ("wrong_study_design".into(), 3)],
+            ..Default::default()
+        };
+        let prisma_ok = res_slr::prisma::PrismaFlow::compute(&prisma_input)
+            .and_then(|flow| flow.check_balance())
+            .is_ok();
+        items.push(SelfCheckItem {
+            name: "prisma_balance".into(),
+            ok: prisma_ok,
+            detail: "reference PRISMA flow satisfies every RES-HC-09 identity".into(),
+        });
+
         let mut registry = JobRegistry::new();
         let (job, job_token) = registry.start();
         let cancelled = registry.cancel(job);
@@ -203,7 +230,7 @@ mod tests {
         let engine = ResearchEngine::new().expect("engine");
         let report = engine.self_check();
         assert!(report.all_ok(), "{report:?}");
-        assert_eq!(report.items.len(), 6);
+        assert_eq!(report.items.len(), 8);
     }
 
     #[test]

@@ -11,5 +11,7 @@ publish = false
 res-model = { path = "../res-model", version = "1.0.0" }
 res-db = { path = "../res-db", version = "1.0.0" }
 res-svg = { path = "../res-svg", version = "1.0.0" }
+res-slr = { path = "../res-slr", version = "1.0.0" }
+res-viz-adv = { path = "../res-viz-adv", version = "1.0.0" }
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2"

@@ -108,3 +108,22 @@ Catatan M3 (`res-corpus`): T3-11 memakai `SeededRng` (RES-HC-08); tidak ada depe
 
 Catatan handoff core (Issue #9): `core_adapter` sekarang menyelesaikan referensi mentah **hanya** melalui DOI yang cocok dengan tepat satu paper dalam batch impor. Referensi lain (tanpa DOI, DOI tidak ditemukan, DOI ambigu) dihitung di `unresolved_references` dan tidak pernah menjadi ID lokal.
 
+
+## 6. Status M4 (Corpus, Core, FFI)
+
+Bukti: CI `ci-research-ffi` (Android arm64 16 KB + bindgen Kotlin + `cargo check` Windows x64 `res-core --locked`) hijau pada head M1–M4.
+
+| Butir | Status | Catatan |
+| --- | --- | --- |
+| Tokenizer, TF-IDF, NMF, LDA, UMass (T3-11) | **terimplementasi** (`res-corpus::topics`) | uji dengan nilai tangan; LDA dan NMF deterministik per seed |
+| Qualitative coding, memoing (T3-16) | **terimplementasi** (`res-corpus::qualcoding`) | memo per kode dan per kutipan |
+| Author disambiguation (T3-12), report (T3-18) | **terimplementasi** | `disambiguation.rs`, `report.rs` |
+| OA / retraction / funder enrichment (T3-14) | **sebagian** | parsing dan perencanaan batch tersedia; panggilan HTTP ke `api.openalex.org` belum (host tidak ada di allowlist sandbox; dilakukan caller) |
+| Affiliation normalization | **belum** | tidak diklaim di M4 |
+| ResearchEngine facade | **sebagian** | `res-core`: versi, SQLite, token root, job start/cancel/finish, self-check |
+| Job registry, cancellation | **terimplementasi** | `res-core::jobs` (`JobRegistry`, `ProgressThrottle` 150–250 ms) |
+| Self-check | **sebagian** | 8 item: SQLite ≥ 3.54.1, RNG seed, SVG smoke, versi kontrak, cancellation, job registry, `world_110m_load`, `prisma_balance`. **belum**: render resvg SVG→PNG dan sampel Hedges' g |
+| UniFFI interface | **sebagian** | `res-ffi` mengekspor versi, kontrak, dan self-check JSON; belum ada objek UniFFI untuk facade penuh |
+| Bindgen, Android artifact, Windows check | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` |
+
+Batas: tidak ada kompilasi lokal (cargo tidak tersedia di sandbox). Setiap perubahan Rust M4 divalidasi hanya oleh CI.
