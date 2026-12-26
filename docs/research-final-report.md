@@ -17,7 +17,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | Verified (algoritma + tes CI) | T1-01..T1-08 (algoritma; pengambilan OpenAlex di caller), T2-01..T2-10, T3-09, T3-10, T3-17, T3-11 (algoritma), T3-12, T3-16, T3-18 |
 | Implemented (belum seluruh verifikasi) | T3-02 (legenda belum diverifikasi visual), T3-03 (CA/PCA/MDS/MCA), T3-01, T3-04..T3-08, T3-13, T3-15 (modul ada, verifikasi visual legenda belum) |
 | In Progress / sebagian | T3-14 (parsing dan perencanaan ada; HTTP belum di crate; guard RES-HC-11 belum berlaku) |
-| Not Started (sesuai audit §4) | Bagian rancangan v0.2.0 kontrak UI (progres ke UI, listener), Word Cloud dan bagian visual lain yang ditandai "belum" di §4 |
+| Belum (ditandai di audit §4) | Bagian rancangan v0.2.0 kontrak UI (progres ke UI, listener); item bertanda "belum" di `docs/research-audit.md` §4 |
 | Blocked | Rilis (`research-ready-v1.0.0`) menunggu konfirmasi core (#9) |
 
 ## 3. Status setiap crate
