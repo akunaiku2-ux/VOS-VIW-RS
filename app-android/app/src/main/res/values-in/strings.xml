@@ -93,6 +93,14 @@
     <string name="explore_set_start">Jadikan awal jalur</string>
     <string name="explore_path_to">Jalur ke terpilih</string>
     <string name="explore_clear">Hapus sorotan</string>
+    <string name="explore_mode_network">Jaringan</string>
+    <string name="explore_mode_overlay">Overlay (PageRank)</string>
+    <string name="explore_mode_density">Kepadatan</string>
+    <string name="explore_sheet_id">ID: %1$s</string>
+    <string name="explore_sheet_cluster">Klaster: %1$d</string>
+    <string name="explore_sheet_degree">Derajat: %1$d</string>
+    <string name="explore_sheet_pagerank">PageRank: %1$s</string>
+    <string name="explore_sheet_close">Tutup</string>
     <string name="explore_detail">Terpilih: %1$s · klaster %2$d</string>
     <string name="explore_ego_done">Ego network: %1$d node</string>
     <string name="explore_path_done">Jalur terpendek: %1$d lompatan</string>

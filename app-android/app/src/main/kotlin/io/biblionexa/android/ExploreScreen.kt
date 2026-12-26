@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -77,7 +80,17 @@ private data class ExploreGraph(
     /** Id dan label node menurut urutan indeks graf (A-03: ego dan jalur). */
     val nodeIds: List<String>,
     val labels: List<String>,
+    /** PageRank dan derajat per node (analisis VOS), untuk mode Overlay/Density dan lembar detail. */
+    val pagerank: DoubleArray,
+    val degree: IntArray,
 )
+
+/** Mode tampilan kanvas (A-03): warna klaster, PageRank, atau kepadatan derajat. */
+private enum class ExploreMode { Network, Overlay, Density }
+
+/** Warna overlay PageRank: gradasi viridis dari gelap (rendah) ke kuning (tinggi). */
+private fun overlayColor(t: Double): Color =
+    lerp(Color(0xFF440154), Color(0xFFFDE725), t.toFloat().coerceIn(0f, 1f))
 
 private sealed interface ExploreState {
     data object Empty : ExploreState
@@ -147,6 +160,10 @@ private fun parseExplore(papersJson: String): ExploreGraph {
         minY = 0f
         maxY = 0f
     }
+    val prArr = analysis.optJSONArray("pagerank") ?: JSONArray()
+    val pagerank = DoubleArray(n) { prArr.optDouble(it, 0.0) }
+    val degArr = analysis.optJSONArray("degree") ?: JSONArray()
+    val degree = IntArray(n) { degArr.optInt(it, 0) }
     return ExploreGraph(
         xs = xs,
         ys = ys,
@@ -162,6 +179,8 @@ private fun parseExplore(papersJson: String): ExploreGraph {
         clustersJson = assign.toString(),
         nodeIds = nodeIds,
         labels = labels,
+        pagerank = pagerank,
+        degree = degree,
     )
 }
 
@@ -252,6 +271,7 @@ private fun pathHighlight(d: ExploreGraph, src: Int, dst: Int): Pair<BooleanArra
 
 /** Layar Explore (A-03): graf kata kunci, pinch-zoom, seleksi node, ego, dan jalur. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun ExploreContent(d: ExploreGraph) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -260,6 +280,8 @@ private fun ExploreContent(d: ExploreGraph) {
     var dpiIndex by remember { mutableIntStateOf(1) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableIntStateOf(-1) }
+    var mode by remember { mutableStateOf(ExploreMode.Network) }
+    var sheetOpen by remember { mutableStateOf(false) }
     var pathStart by remember { mutableIntStateOf(-1) }
     var egoHops by remember { mutableIntStateOf(1) }
     var highlight by remember { mutableStateOf<BooleanArray?>(null) }
@@ -386,6 +408,24 @@ private fun ExploreContent(d: ExploreGraph) {
         }
         analysisMsg?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
 
+        Row(
+            modifier = Modifier.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                ExploreMode.Network to R.string.explore_mode_network,
+                ExploreMode.Overlay to R.string.explore_mode_overlay,
+                ExploreMode.Density to R.string.explore_mode_density,
+            ).forEach { (m, label) ->
+                FilterChip(
+                    selected = mode == m,
+                    onClick = { mode = m },
+                    label = { Text(stringResource(label)) },
+                )
+            }
+        }
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -406,7 +446,10 @@ private fun ExploreContent(d: ExploreGraph) {
                             offset,
                             tap,
                         )
-                        if (hit >= 0) selected = hit
+                        if (hit >= 0) {
+                            selected = hit
+                            sheetOpen = true
+                        }
                     }
                 },
         ) {
@@ -429,11 +472,25 @@ private fun ExploreContent(d: ExploreGraph) {
             }
 
             val radius = 4.dp.toPx()
+            val prMax = d.pagerank.maxOrNull()?.takeIf { it > 0.0 } ?: 1.0
+            val degMax = (d.degree.maxOrNull() ?: 1).coerceAtLeast(1)
             for (i in 0 until nodeCount) {
                 val c = d.clusters[i]
-                val base = OKABE_ITO[((c % OKABE_ITO.size) + OKABE_ITO.size) % OKABE_ITO.size]
+                val clusterColor = OKABE_ITO[((c % OKABE_ITO.size) + OKABE_ITO.size) % OKABE_ITO.size]
+                val base = when (mode) {
+                    ExploreMode.Overlay -> overlayColor(d.pagerank.getOrElse(i) { 0.0 } / prMax)
+                    else -> clusterColor
+                }
                 val lit = mark == null || mark[i]
                 val center = projectNode(d, i, w, h, scale, offset)
+                if (mode == ExploreMode.Density) {
+                    val share = d.degree.getOrElse(i) { 0 }.toFloat() / degMax
+                    drawCircle(
+                        color = (if (lit) clusterColor else clusterColor.copy(alpha = 0.15f)).copy(alpha = 0.25f),
+                        radius = radius * (1f + 3f * share),
+                        center = center,
+                    )
+                }
                 drawCircle(
                     color = if (lit) base else base.copy(alpha = 0.15f),
                     radius = radius,
@@ -446,6 +503,34 @@ private fun ExploreContent(d: ExploreGraph) {
                         center = center,
                         style = Stroke(width = 2.dp.toPx()),
                     )
+                }
+            }
+        }
+
+        if (sheetOpen && selected >= 0) {
+            ModalBottomSheet(onDismissRequest = { sheetOpen = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                ) {
+                    Text(text = d.labels[selected], style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(R.string.explore_sheet_id, d.nodeIds[selected]),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(text = stringResource(R.string.explore_sheet_cluster, d.clusters[selected]))
+                    Text(text = stringResource(R.string.explore_sheet_degree, d.degree.getOrElse(selected) { 0 }))
+                    Text(
+                        text = stringResource(
+                            R.string.explore_sheet_pagerank,
+                            "%.4f".format(d.pagerank.getOrElse(selected) { 0.0 }),
+                        ),
+                    )
+                    Button(
+                        onClick = { sheetOpen = false },
+                        modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                    ) { Text(stringResource(R.string.explore_sheet_close)) }
                 }
             }
         }
