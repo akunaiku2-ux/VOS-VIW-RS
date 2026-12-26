@@ -51,8 +51,11 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
   berskala, dan performa lintas runner belum dibuktikan oleh matrix ini.
 - Satu dispatch/runner dan tiga sampel tidak membentuk interval kepercayaan,
   SLO, atau baseline regresi lintas runner.
-- Peak memory, CPU utilization, dan allocation count tetap **not-started**.
-  Cancellation latency untuk RIS telah diverifikasi bersama matrix sintetis
+- Peak memory, CPU utilization, dan allocation count yang diisolasi per operasi
+  tetap **not-started**. Resource usage process-level untuk benchmark RIS yang
+  sama telah diverifikasi pada dispatch `51936955870`; detail dan batas cakupannya
+  ada di [`resource-usage.md`](resource-usage.md). Cancellation latency untuk RIS
+  telah diverifikasi bersama matrix sintetis
   PubMed XML, EndNote XML, CSV, dan RIS pada dispatch `51930122092` dengan
   36 sampel/12 case-delay (lihat
   [`import-cancellation-matrix.md`](import-cancellation-matrix.md)). Fixture

@@ -71,7 +71,9 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
   `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
   `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
-  Metrik parser skala besar, memory/CPU/allocation, fixture nyata berskala, dan
-  cakupan §26 lainnya tetap `not-started`. Audit lisensi/atribusi fixture dan
+  Metrik parser skala besar yang diisolasi, memory/CPU/allocation untuk workload
+  selain RIS import, fixture nyata berskala, dan cakupan §26 lainnya tetap
+  `not-started`. Resource usage process-level RIS import dicatat di
+  `docs/benchmarks/resource-usage.md`. Audit lisensi/atribusi fixture dan
   dataset real-graph tidak menyetujui atau mengganti dataset; lihat
   `docs/core-audit/license-and-attribution.md`.
