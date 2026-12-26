@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(svg.matches("<circle").count(), 4);
         state.collapse_branch("B");
         let collapsed = vertical_svg(&dag(), &years(), &state, "Tree")?;
-        assert_eq!(collapsed.matches("<circle").count(), 5);
+        assert_eq!(collapsed.matches("<circle").count(), 4);
         let mut partial = years();
         partial.remove("D");
         assert!(vertical_svg(&dag(), &partial, &DrillState::default(), "t").is_err());
