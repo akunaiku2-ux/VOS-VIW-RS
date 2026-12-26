@@ -64,18 +64,30 @@ toleransi terdokumentasi (ADR-0008).
   clean-room, tanpa crate AGPL `forceatlas2`.
 - Gaya: repulsion antar node ∝ (size_i+1)(size_j+1)/d² (direct) atau
   Barnes-Hut theta (approximation quadtree, O(V log V) tipikal tergantung
-  distribusi spasial — bukan jaminan untuk semua distribusi).
+  distribusi spasial — bukan jaminan untuk semua distribusi). `theta = 0`
+  memakai exact all-pairs; `theta` harus finite dan non-negative. Quadtree
+  memakai aggregate mass/center of mass, tetapi cell yang mengandung target
+  selalu diturunkan agar tidak menghitung self-force. Leaf coincident atau
+  pada depth cap (12) diperlakukan pairwise exact; worst case tetap dapat
+  menjadi O(V²). Prevent-overlap adalah pass exact all-pairs pada kedua mode
+  dan menambah radius node, sehingga tetap O(V²) ketika diaktifkan.
   Attraction ∝ w·d (linear) atau w·log(1+d) (LinLog); gravity ke pusat ∝ d;
-  strong gravity ∝ d² di pusat. Prevent-overlap menambah radius node.
-  Edge-weight influence: exponent pada w. `dissuade_hubs`/
-  `outbound_attraction_distribution`: versi sederhana yang terdokumentasi
-  (hubs = node degree tinggi menerima repulsion tambahan proporsional) —
-  bila opsi non-default tidak diaktifkan, perilakunya identik FA2 dasar.
+  strong gravity ∝ d² di pusat. Edge-weight influence: exponent pada w.
+  `dissuade_hubs`/`outbound_attraction_distribution`: versi sederhana yang
+  terdokumentasi (hubs = node degree tinggi menerima repulsion tambahan
+  proporsional) — bila opsi non-default tidak diaktifkan, perilakunya identik
+  FA2 dasar.
 - Speed adaptif disederhanakan: kecepatan global menurun mengikuti
   swinging/traction yang dihitung per node (rasio gaya berubah) dengan
   faktor damping terdokumentasi; max displacement per iterasi dibatasi.
 - Oracle: seed sama → posisi identik; graf dua klaster terpisah tetap
   terpisah; tidak ada NaN untuk graf kosong/1 node (hasil awal dikembalikan).
+  Test internal membandingkan traversal Barnes–Hut dengan `theta` sangat kecil
+  terhadap pairwise exact, memeriksa coincident nodes finite/deterministik,
+  validasi `theta`, serta prevent-overlap pada exact dan Barnes–Hut. Bukti
+  scale dan cancellation aktual ada di
+  [`benchmarks/forceatlas2-barnes-hut-matrix.md`](benchmarks/forceatlas2-barnes-hut-matrix.md)
+  dan [`benchmarks/layout-cancellation-matrix.md`](benchmarks/layout-cancellation-matrix.md).
 
 ## 6. Fruchterman-Reingold
 

@@ -369,6 +369,10 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-algo --locked --test scale_matrix -- --ignored scale_louvain_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-matrix.log"
+      - name: Run ForceAtlas2 Barnes-Hut scale matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test scale_matrix -- --ignored scale_force_atlas2_barnes_hut --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log"
       - name: Run viewport scale matrix
         run: |
           set -o pipefail
@@ -388,7 +392,7 @@ jobs:
       - name: Surface benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Benchmark output (${log##*/})"
@@ -423,6 +427,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           grep 'scale_louvain_matrix_summary:' "${RUNNER_TEMP}/benchmark-matrix.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record ForceAtlas2 Barnes-Hut scale matrix
+        if: success()
+        run: |
+          {
+            echo '## ForceAtlas2 Barnes-Hut scale matrix'
+            echo '```'
+            grep 'scale_force_atlas2_barnes_hut_summary:' "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_force_atlas2_barnes_hut_summary:' "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
       - name: Record viewport scale matrix
@@ -490,6 +506,16 @@ jobs:
           test "$samples" -eq 18
           test "$summaries" -eq 6
           echo "::notice::benchmark matrix completeness passed: ${samples} samples, ${summaries} datasets"
+      - name: Check ForceAtlas2 Barnes-Hut matrix completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-layout-barnes-hut.log"
+          samples=$(grep -c 'scale_force_atlas2_barnes_hut: case=' "$log" || true)
+          summaries=$(grep -c 'scale_force_atlas2_barnes_hut_summary:.*deterministic=true correctness=passed' "$log" || true)
+          test "$samples" -eq 9
+          test "$summaries" -eq 3
+          echo "::notice::ForceAtlas2 Barnes-Hut matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check viewport matrix completeness
         if: success()
         run: |
@@ -571,6 +597,13 @@ jobs:
         with:
           name: benchmark-louvain-matrix-log
           path: ${{ runner.temp }}/benchmark-matrix.log
+          if-no-files-found: ignore
+      - name: Upload ForceAtlas2 Barnes-Hut matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-layout-barnes-hut-log
+          path: ${{ runner.temp }}/benchmark-layout-barnes-hut.log
           if-no-files-found: ignore
       - name: Upload viewport matrix log
         if: always()
@@ -838,9 +871,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-layout-cancellation.log"
           samples=$(grep -c 'scale_layout_cancellation_latency: case=' "$log" || true)
           summaries=$(grep -c 'scale_layout_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
-          # 3 algorithms × 3 delays × 3 measured samples = 27 samples/9 cases.
-          test "$samples" -eq 27
-          test "$summaries" -eq 9
+          # 4 algorithm paths × 3 delays × 3 measured samples = 36 samples/12 cases.
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
           echo "::notice::layout cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check paper-import cancellation latency completeness
         if: success()
