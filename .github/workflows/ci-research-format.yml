@@ -1,0 +1,38 @@
+# TEMPORARY: applies rustfmt to research/ as github-actions[bot]. Delete before merge.
+name: TEMP research rustfmt
+
+on:
+  push:
+    branches: [arena/7f33a1df-vos-viw-rs]
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-format.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  fmt:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt
+      - name: cargo fmt
+        working-directory: research
+        run: cargo fmt --all
+      - name: Commit formatting
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "[RESEARCH] chore: rustfmt (github-actions[bot])"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi

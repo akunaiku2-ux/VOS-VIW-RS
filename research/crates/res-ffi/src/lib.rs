@@ -66,7 +66,7 @@ fn parse_docs(raw: &str) -> Result<Vec<(String, Option<i32>, String)>, FfiError>
         .ok_or_else(|| internal("docs must be a JSON array"))?;
     items
         .iter()
-        .map(|item| {
+        .map(|item| -> Result<(String, Option<i32>, String), FfiError> {
             let id = item
                 .get("id")
                 .and_then(serde_json::Value::as_str)
