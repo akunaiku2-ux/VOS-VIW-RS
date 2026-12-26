@@ -7,12 +7,12 @@
 //! `docs/ui-inventory.md`), operasi itu ditunda, bukan diimplementasikan
 //! ulang di UI.
 
-use crate::state::builder::BuilderSettings;
+use crate::state::builder::{BuilderSettings, ProjectionKind, Unit};
 use bibsna_core::engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, LayoutKind, MapFormat,
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
-use bibsna_core::{EngineConfig, MAX_RAYON_THREADS, MIN_RAYON_THREADS};
+use bibsna_core::{BipartiteEdge, EngineConfig, MAX_RAYON_THREADS, MIN_RAYON_THREADS};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Jumlah thread pekerja yang dipilih di Settings (W-10). 0 = pool global default.
@@ -556,19 +556,59 @@ pub fn build_map(
 ) -> Result<(Graph, AnalysisBundle), String> {
     let engine = engine();
     let config = settings.network_config();
-    let built = match settings.unit.network_kind() {
-        Some(kind) => engine.build_network(papers, kind, &config, token),
-        None => {
-            let nlp = settings.term_config();
-            let thesaurus = settings.thesaurus()?;
-            engine.term_network(papers, &config, &nlp, thesaurus.as_ref(), token)
+    let graph = match settings.unit {
+        Unit::Bipartite => bipartite_graph(papers, settings.projection, token)?,
+        unit => match unit.network_kind() {
+            Some(kind) => {
+                engine
+                    .build_network(papers, kind, &config, token)
+                    .map_err(|e| e.to_string())?
+                    .graph
+            }
+            None => {
+                let nlp = settings.term_config();
+                let thesaurus = settings.thesaurus()?;
+                engine
+                    .term_network(papers, &config, &nlp, thesaurus.as_ref(), token)
+                    .map_err(|e| e.to_string())?
+                    .graph
+            }
+        },
+    };
+    let analysis = engine
+        .analyze_graph(&graph, &AnalyzeOptions::default(), token, &None)
+        .map_err(|e| e.to_string())?;
+    Ok((graph, analysis))
+}
+
+/// Unit bipartit (W-04): tepi kata kunci (kiri) → makalah (kanan), lalu
+/// proyeksi ke kata kunci lewat `bipartite_projection` CORE. Hanya menyusun
+/// tepi dari data makalah; kemiripan dihitung engine.
+fn bipartite_graph(
+    papers: &[PaperRecord],
+    projection: ProjectionKind,
+    token: &CancellationToken,
+) -> Result<Graph, String> {
+    let mut edges = Vec::new();
+    for paper in papers {
+        let terms: BTreeSet<String> = paper
+            .author_keywords
+            .iter()
+            .chain(paper.index_keywords.iter())
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        for term in terms {
+            edges.push(BipartiteEdge {
+                left: term,
+                right: paper.id.clone(),
+                weight: 1.0,
+            });
         }
     }
-    .map_err(|e| e.to_string())?;
-    let analysis = engine
-        .analyze_graph(&built.graph, &AnalyzeOptions::default(), token, &None)
-        .map_err(|e| e.to_string())?;
-    Ok((built.graph, analysis))
+    engine()
+        .bipartite_projection(&edges, projection.core(), token)
+        .map_err(|e| e.to_string())
 }
 
 /// Bangun ulang peta dari makalah yang dianonimkan untuk berbagi (W-09).

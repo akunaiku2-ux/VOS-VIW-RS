@@ -6,7 +6,7 @@
 
 use crate::portable::DataLocation;
 use crate::state::bridge::{self, PAPER_FORMATS};
-use crate::state::builder::{BuilderSettings, Mode, Unit};
+use crate::state::builder::{BuilderSettings, Mode, ProjectionKind, Unit};
 use crate::state::i18n::{fill, t, Lang};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
@@ -611,23 +611,32 @@ impl App {
                 ui.selectable_value(&mut self.builder.unit, *unit, t(lang, unit.label_key()));
             }
         });
-        ui.horizontal(|ui| {
-            ui.label(t(lang, "builder.counting"));
-            ui.selectable_value(
-                &mut self.builder.fractional,
-                false,
-                t(lang, "builder.counting_full"),
-            );
-            ui.selectable_value(
-                &mut self.builder.fractional,
-                true,
-                t(lang, "builder.counting_fractional"),
-            );
-        });
-        ui.horizontal(|ui| {
-            ui.label(t(lang, "builder.threshold"));
-            ui.add(egui::Slider::new(&mut self.builder.min_occurrences, 1..=50));
-        });
+        if self.builder.unit == Unit::Bipartite {
+            ui.horizontal(|ui| {
+                ui.label(t(lang, "builder.projection"));
+                for kind in ProjectionKind::ALL {
+                    ui.selectable_value(&mut self.builder.projection, kind, t(lang, kind.label_key()));
+                }
+            });
+        } else {
+            ui.horizontal(|ui| {
+                ui.label(t(lang, "builder.counting"));
+                ui.selectable_value(
+                    &mut self.builder.fractional,
+                    false,
+                    t(lang, "builder.counting_full"),
+                );
+                ui.selectable_value(
+                    &mut self.builder.fractional,
+                    true,
+                    t(lang, "builder.counting_fractional"),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label(t(lang, "builder.threshold"));
+                ui.add(egui::Slider::new(&mut self.builder.min_occurrences, 1..=50));
+            });
+        }
         let mut thesaurus_ok = true;
         if self.builder.unit == Unit::Terms {
             ui.add_space(8.0);
