@@ -1270,12 +1270,7 @@ mod tests {
         let token = CancellationToken::new();
         token.cancel();
         assert!(matches!(
-            parse_ris(
-                "",
-                &ResourceLimits::default(),
-                &token,
-                &None,
-            ),
+            parse_ris("", &ResourceLimits::default(), &token, &None),
             Err(IngestError::Cancelled)
         ));
     }
@@ -1304,12 +1299,7 @@ mod tests {
             ));
         }
 
-        let result = parse_ris(
-            &ris,
-            &ResourceLimits::default(),
-            &token,
-            &progress,
-        );
+        let result = parse_ris(&ris, &ResourceLimits::default(), &token, &progress);
         assert!(matches!(result, Err(IngestError::Cancelled)));
         assert!(
             intermediate_events.load(Ordering::SeqCst) > 0,
