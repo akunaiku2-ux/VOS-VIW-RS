@@ -51,7 +51,8 @@ fn map_engine_config_error(err: &EngineConfigError) -> FfiError {
 fn map_core_error(err: CoreError) -> FfiError {
     match &err {
         CoreError::InvalidInput(m) => FfiError::InvalidInput(m.clone()),
-        CoreError::Model(bibsna_model::ModelError::Cancelled) => FfiError::Cancelled,
+        CoreError::Model(bibsna_model::ModelError::Cancelled)
+        | CoreError::Render(bibsna_render::RenderError::Cancelled) => FfiError::Cancelled,
         CoreError::Ingest(bibsna_ingest::IngestError::Cancelled)
         | CoreError::Algo(bibsna_algo::AlgoError::Cancelled)
         | CoreError::Stats(bibsna_stats::StatsError::Cancelled)
@@ -397,6 +398,17 @@ fn map_render_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_vos_map_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Render(bibsna_render::RenderError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_render_core_error(other),
+    }
+}
+
 const MAX_PNG_BYTE_PAYLOAD_BYTES: usize = 64 * 1024 * 1024;
 
 fn check_cancellation(token: &CancellationToken) -> Result<(), FfiError> {
@@ -442,6 +454,35 @@ fn render_map_png_dpi_impl(
     check_cancellation(token)?;
     check_png_byte_len(bytes.len())?;
     Ok(bytes)
+}
+
+fn export_vosviewer_map_json_impl(
+    graph_json: &str,
+    positions_json: Option<&str>,
+    clusters_json: Option<String>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    let positions: Option<Vec<(f64, f64)>> = positions_json
+        .map(|json| {
+            serde_json::from_str(json)
+                .map_err(|e| FfiError::InvalidInput(format!("positions JSON: {e}")))
+        })
+        .transpose()?;
+    let clusters: Option<Vec<u32>> = parse_optional_json(clusters_json, "clusters")?;
+    check_cancellation(token)?;
+    let text = BibSnaEngine::new()
+        .export_vosviewer_map_with_layout(
+            &graph,
+            positions.as_deref(),
+            clusters.as_deref(),
+            token,
+            &None,
+        )
+        .map_err(map_vos_map_core_error)?;
+    check_cancellation(token)?;
+    Ok(text)
 }
 
 /// Run `f`, converting any panic into [`FfiError::Panic`] (HC-08).
@@ -1757,10 +1798,17 @@ impl FfiEngine {
     /// Export a graph (JSON input) to a text format.
     ///
     /// `format` is one of `"gexf"`, `"graphml"`, `"gml"`, `"pajek"`,
-    /// `"edge_csv"`, `"vos_json"`.
+    /// `"edge_csv"`, `"vos_json"`, `"vos_map"`. The `.map` form exports node
+    /// items from attributes; use `export_vosviewer_map_json` to supply an
+    /// explicit analysis layout and cluster assignment.
     pub fn export_graph_text(&self, graph_json: &str, format: &str) -> Result<String, FfiError> {
         self.guard(|| {
             let graph = parse_graph(graph_json)?;
+            if format == "vos_map" {
+                return BibSnaEngine::new()
+                    .export_vosviewer_map(&graph)
+                    .map_err(map_vos_map_core_error);
+            }
             let fmt = match format {
                 "gexf" => GraphExportFormat::Gexf,
                 "graphml" => GraphExportFormat::Graphml,
@@ -1777,6 +1825,44 @@ impl FfiEngine {
             BibSnaEngine::new()
                 .export_graph(&graph, fmt)
                 .map_err(map_core_error)
+        })
+    }
+
+    /// Export VOSviewer `.map` node items as UTF-8 tab-separated text.
+    /// Optional `positions_json` and `clusters_json` arrays must align with
+    /// `graph.nodes`; omitted values use the corresponding node attributes.
+    pub fn export_vosviewer_map_json(
+        &self,
+        graph_json: &str,
+        positions_json: Option<String>,
+        clusters_json: Option<String>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| {
+            export_vosviewer_map_json_impl(
+                graph_json,
+                positions_json.as_deref(),
+                clusters_json,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `export_vosviewer_map_json` with the same text
+    /// output and optional layout/cluster inputs.
+    pub fn export_vosviewer_map_json_cancellable(
+        &self,
+        graph_json: &str,
+        positions_json: Option<String>,
+        clusters_json: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| {
+            export_vosviewer_map_json_impl(
+                graph_json,
+                positions_json.as_deref(),
+                clusters_json,
+                &token.token,
+            )
         })
     }
 
@@ -2706,6 +2792,40 @@ mod tests {
             .expect_err("blank node ID must fail");
         assert!(matches!(&error, FfiError::InvalidInput(_)));
         assert!(error.to_string().contains("empty"));
+    }
+
+    #[test]
+    fn vos_map_export_supports_legacy_format_layout_and_cancellation() {
+        let engine = FfiEngine::new(1);
+        let graph = tiny_graph_json();
+        let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+            .expect("positions json");
+        let text = engine
+            .export_vosviewer_map_json(
+                &graph,
+                Some(positions.clone()),
+                Some("[0, 1, 1]".to_string()),
+            )
+            .expect("VOS map export");
+        assert!(text.starts_with("id\tlabel\tx\ty\tcluster\tweight\n"));
+        assert!(text.contains("a\ta\t0\t0\t0\t2\n"));
+
+        let legacy = engine
+            .export_graph_text(&graph, "vos_map")
+            .expect("legacy VOS map format");
+        assert!(legacy.starts_with("id\tlabel\tx\ty\tcluster\tweight\n"));
+
+        let error = engine
+            .export_vosviewer_map_json(&graph, Some("not JSON".to_string()), None)
+            .expect_err("malformed positions must fail");
+        assert!(matches!(error, FfiError::InvalidInput(_)));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let error = engine
+            .export_vosviewer_map_json_cancellable(&graph, Some(positions), None, token)
+            .expect_err("pre-cancelled export must fail");
+        assert!(matches!(error, FfiError::Cancelled));
     }
 
     #[test]

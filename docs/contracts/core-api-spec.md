@@ -287,12 +287,21 @@ level/pass melalui `ProgressCallback`. Signature `leiden` lama tetap tersedia;
 - `density_heatmap` (KDE Gaussian separable, grid parameter).
 - Palettes: Viridis/Plasma/Turbo/GreenYellowRed/Okabe-Ito (interpolasi stop
   warna terdokumentasi).
-- Export: `export_svg`, `export_pdf` (vektor mandiri), `export_png`
-  (rasterizer perangkat lunak + encoder PNG mandiri; DPI mengubah dimensi piksel),
-  `export_vosviewer_json/.map/.net`, `export_gexf/graphml/gml/pajek_net`,
-  `export_nodes_csv`, `export_edges_csv`, `export_dedup_audit_csv`
-  (formula-injection escaping eksplisit untuk semua CSV).
-  Setiap exporter mengembalikan warnings lossiness.
+- Export graf: `export_graph` untuk GEXF/GraphML/GML/Pajek/edge CSV/VOS JSON,
+  serta API aditif `export_vosviewer_map`,
+  `export_vosviewer_map_with_layout`, dan `export_vosviewer_map_cancellable`
+  untuk VOSviewer `.map`. Rendering tersedia melalui `export_svg`, `export_pdf`
+  (vektor mandiri), dan `export_png` (rasterizer perangkat lunak + encoder PNG
+  mandiri; DPI mengubah dimensi piksel). Ekspor CSV lainnya memakai escaping
+  formula-injection eksplisit.
+- Kontrak `.map` (ADR-0027) menulis header `id`, `label`, `x`, `y`, `cluster`,
+  `weight`, lalu atribut custom terurut. Posisi/klaster opsional harus selaras
+  dengan `graph.nodes`; bobot yang hilang dihitung dari kekuatan insiden.
+  Format ini menyimpan **item, bukan link**: edge tetap memerlukan VOS JSON atau
+  Pajek `.net`. Nilai non-finite, array layout tidak selaras, ID kosong, header
+  ambigu, dan tab/newline pada teks ditolak sebagai error terstruktur, bukan
+  diubah diam-diam. API facade aditif memeriksa limit engine, cancellation,
+  dan progress boundary; konsumsi UI tetap terpisah.
 - `render_png_with_dpi(..., options, dpi)` adalah API aditif untuk export PNG
   beresolusi eksplisit. `options.width` dan `options.height` adalah logical
   pixel pada 96 DPI; keluaran diskalakan dengan `dpi / 96` dan chunk PNG
@@ -317,7 +326,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.8.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.9.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -557,6 +566,17 @@ bukan jaminan anonymization sempurna.
   `weight` tidak ada pada node).
 - Link: `{"source": str, "target": str, "weight": num}` — selalu lengkap.
 
+**VOSviewer `.map` FFI (kontrak `1.9.0`, ADR-0027)** —
+`export_vosviewer_map_json(graph_json, positions_json?, clusters_json?)`
+mengembalikan teks UTF-8 tab-separated, bukan envelope JSON. Array posisi dan
+klaster opsional harus selaras dengan `graph.nodes`; nilai yang tidak diberikan
+memakai atribut node. Varian `export_vosviewer_map_json_cancellable` menerima
+token di akhir signature. `export_graph_text(..., "vos_map")` tetap tersedia
+sebagai bentuk aditif untuk ekspor berbasis atribut tanpa mengubah signature
+legacy. Header standar adalah `id`, `label`, `x`, `y`, `cluster`, `weight`, diikuti
+atribut custom terurut. Format ini hanya menyimpan item, bukan edge; gunakan VOS
+JSON atau Pajek `.net` untuk hubungan. Detail lossiness dan error ada di ADR-0027.
+
 Format teks lain (`gexf`, `graphml`, `gml`, `pajek`, `edge_csv`) mengikuti
 `docs/formats.md`. Kebalikannya, **graph JSON input** untuk FFI
 (`analyze_graph_json`/`export_graph_text`) adalah serialisasi `Graph`:
@@ -597,6 +617,11 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.9.0**: aditif penulis VOSviewer `.map` melalui renderer, facade, dan FFI,
+  termasuk layout/klaster opsional, cancellation, progress boundary Rust, dan
+  alias format `"vos_map"` pada `export_graph_text`. Format menyimpan item saja;
+  API dan enum export legacy tetap kompatibel. Detail:
+  [`docs/adr/0027-vosviewer-map-export-facade-ffi.md`](../adr/0027-vosviewer-map-export-facade-ffi.md).
 - **1.8.0**: aditif facade `bipartite_projection` /
   `bipartite_projection_with_progress` serta FFI
   `bipartite_projection_json` dan varian `*_cancellable` untuk Raw, Jaccard,

@@ -47,7 +47,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.8.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.9.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -99,7 +99,11 @@ melaporkan jumlah worker pool aktual untuk engine valid; desktop menerima
 tetap dipertahankan. Kontrak aditif `1.8.0` (ADR-0026) menambahkan proyeksi
 bipartit Raw/Jaccard/Cosine melalui facade dan FFI dengan Graph JSON,
 cancellation checkpoint, resource limits, dan boundary progress untuk pemanggil
-Rust; API legacy netgen tetap tersedia.
+Rust; API legacy netgen tetap tersedia. Kontrak aditif `1.9.0` (ADR-0027)
+menambahkan penulis VOSviewer `.map` melalui renderer/facade/FFI, dengan layout
+dan klaster opsional, cancellation, serta alias format `"vos_map"` pada
+`export_graph_text`. Enum `GraphExportFormat` lama tidak diubah supaya match
+exhaustif konsumen tetap kompatibel.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -123,7 +127,10 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `anonymized_papers_for_sharing_json(papers_json, anonymize_affiliations)` | lossy sharing export `{"papers": [...]}`, tanpa private map/raw metadata; varian `*_cancellable`; ADR-0024 |
 | `render_map_png_dpi(graph_json, positions_json, clusters_json, dpi)` | API aditif; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster JSON, default `PngOptions`, maksimal 64 MiB; ADR-0021 |
 | `render_map_png_dpi_cancellable(..., token: Arc<FfiCancellationToken>)` | varian cancellable; token diperiksa sebelum dan sesudah render, tanpa progress per tile |
-| `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
+| `export_graph_text(...)` | export graf legacy; format `"vos_map"` menambahkan ekspor item berbasis atribut tanpa mengubah signature |
+| `export_vosviewer_map_json(graph_json, positions_json?, clusters_json?)` | VOSviewer `.map` sebagai teks TSV; layout/klaster opsional; varian `*_cancellable`; ADR-0027 |
+| `export_vosviewer_map_json_cancellable(..., token: Arc<FfiCancellationToken>)` | ekspor `.map` dengan cancellation kooperatif |
+| `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | viewport nodes/flat buffer dan statistik |
 | `papers_json(papers_json)` | export aditif `PaperRecord[]` menjadi file netral `papers.json`; envelope import legacy tidak berubah |
 | `network_snapshot_json(graph_json, positions_json, clusters_json, parameters_json)` | build/validasi file netral `network_snapshot.json`; panjang array dan metadata diverifikasi |
 | `ego_network_json(graph_json, seed_id, max_hops)` dan `shortest_path_json(...)` | induced ego network dan shortest path sebagai JSON; varian `*_cancellable` menerima token |
@@ -139,7 +146,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`–`1.8.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`–`1.9.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Pada kontrak `1.7.0`, entry point engine menjalankan
 closure melalui pool instance yang dikonfigurasi; signature dan envelope JSON
 tidak berubah. Ego/path mengembalikan indeks dan ID node; statistik
@@ -164,6 +171,16 @@ non-finite weight, dan limit resource dipetakan sebagai `InvalidInput`;
 cancellation tetap `Cancelled`. Progress listener hanya tersedia pada facade
 Rust melalui `bipartite_projection_with_progress`, bukan listener UI yang
 ditetap pada boundary sinkron UniFFI.
+
+Pada kontrak `1.9.0`, `export_vosviewer_map_json` menerima graph JSON serta
+array posisi/klaster opsional yang selaras dengan urutan node. Output adalah
+teks UTF-8 TSV dengan header `id`, `label`, `x`, `y`, `cluster`, `weight`, lalu
+atribut custom terurut; `.map` hanya memuat item, bukan link. Varian cancellable
+memeriksa token sebelum/sesudah export dan pada stride node. Invalid JSON,
+layout tidak selaras, nilai non-finite, header ambigu, dan limit resource
+memetakan ke `InvalidInput`; cancellation tetap `Cancelled`. Alias
+`export_graph_text(..., "vos_map")` memakai atribut node tanpa mengubah format
+legacy lainnya. Detail ada di ADR-0027.
 
 Untuk `render_map_png_dpi` dan varian cancellable-nya, `clusters_json` bersifat
 nullable; `None` berarti semua node memakai cluster default renderer yang sama

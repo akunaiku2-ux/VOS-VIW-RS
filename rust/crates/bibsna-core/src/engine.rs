@@ -24,8 +24,9 @@ use bibsna_netgen::{
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
-    export_graph, render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat,
-    PdfOptions, PngOptions, SvgOptions,
+    export_graph, export_vosviewer_map_cancellable as render_vosviewer_map_cancellable,
+    render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat, PdfOptions,
+    PngOptions, SvgOptions,
 };
 use bibsna_stats::{
     callon_themes as compute_callon_themes, detect_bursts as compute_bursts,
@@ -1438,6 +1439,74 @@ impl BibSnaEngine {
     /// Export a graph in the requested format.
     pub fn export_graph(&self, graph: &Graph, format: GraphExportFormat) -> Result<String> {
         Ok(export_graph(graph, format)?)
+    }
+
+    /// Export VOSviewer `.map` node items using node attributes for layout and
+    /// clusters. This is additive; the existing `export_graph` enum and its
+    /// exhaustive downstream matches are intentionally unchanged.
+    pub fn export_vosviewer_map(&self, graph: &Graph) -> Result<String> {
+        self.export_vosviewer_map_with_layout(
+            graph,
+            None,
+            None,
+            &CancellationToken::new(),
+            &None,
+        )
+    }
+
+    /// Export VOSviewer `.map` node items with optional analysis layout and
+    /// cluster assignments. Positions and clusters, when supplied, must align
+    /// with `graph.nodes`; explicit values override the corresponding attrs.
+    /// The operation enforces engine resource limits and cooperative
+    /// cancellation and emits boundary progress for Rust callers.
+    pub fn export_vosviewer_map_with_layout(
+        &self,
+        graph: &Graph,
+        positions: Option<&[(f64, f64)]>,
+        clusters: Option<&[u32]>,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<String> {
+        token.check()?;
+        self.config
+            .limits
+            .ensure_graph_size(graph.nodes.len(), graph.edges.len())?;
+        for (index, node) in graph.nodes.iter().enumerate() {
+            if index % 256 == 0 {
+                token.check()?;
+            }
+            self.config
+                .limits
+                .ensure_field_len(&node.id, "node id")?;
+            self.config
+                .limits
+                .ensure_field_len(&node.label, "node label")?;
+            for (name, value) in &node.attributes {
+                self.config
+                    .limits
+                    .ensure_field_len(name, "attribute name")?;
+                self.config
+                    .limits
+                    .ensure_field_len(&value.as_text(), "attribute value")?;
+            }
+        }
+        emit_boundary_progress(
+            progress,
+            "export",
+            "vos-map",
+            0.0,
+            "VOSviewer map export started",
+        );
+        let text = render_vosviewer_map_cancellable(graph, positions, clusters, token)?;
+        token.check()?;
+        emit_boundary_progress(
+            progress,
+            "export",
+            "vos-map",
+            1.0,
+            "VOSviewer map export ready",
+        );
+        Ok(text)
     }
 
     /// Export a neutral `papers.json` array.

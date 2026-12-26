@@ -1,11 +1,11 @@
 //! Graph exporters: GEXF, GraphML, GML, Pajek `.net`, edge CSV, and
-//! VOSviewer JSON. See `docs/formats.md`. All output is deterministic
+//! VOSviewer JSON/`.map`. See `docs/formats.md`. All output is deterministic
 //! (graph order preserved).
 
-use crate::error::Result;
+use crate::error::{RenderError, Result};
 use crate::svg::escape_xml;
-use bibsna_model::Graph;
-use std::collections::BTreeMap;
+use bibsna_model::{AttrValue, CancellationToken, Graph, GraphNode};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Supported graph export formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,6 +233,213 @@ fn export_edge_csv(graph: &Graph) -> String {
     out
 }
 
+const VOS_MAP_STANDARD_COLUMNS: [&str; 6] = ["id", "label", "x", "y", "cluster", "weight"];
+
+fn validate_vos_map_text(value: &str, field: &str) -> Result<()> {
+    if value.contains('\t') || value.contains('\n') || value.contains('\r') {
+        return Err(RenderError::InvalidInput(format!(
+            "VOSviewer .map {field} contains a tab or newline"
+        )));
+    }
+    Ok(())
+}
+
+fn vos_map_number(value: f64, field: &str) -> Result<String> {
+    if !value.is_finite() {
+        return Err(RenderError::InvalidInput(format!(
+            "VOSviewer .map {field} must be finite"
+        )));
+    }
+    Ok(fmt_num(value))
+}
+
+fn vos_map_attribute_number(node: &GraphNode, key: &str) -> Result<Option<f64>> {
+    let Some(value) = node.attributes.get(key) else {
+        return Ok(None);
+    };
+    match value.as_number() {
+        Some(number) if number.is_finite() => Ok(Some(number)),
+        _ => Err(RenderError::InvalidInput(format!(
+            "VOSviewer .map attribute '{key}' must be a finite number"
+        ))),
+    }
+}
+
+fn check_vos_map_cancellation(token: &CancellationToken) -> Result<()> {
+    token.check().map_err(|error| match error {
+        bibsna_model::ModelError::Cancelled => RenderError::Cancelled,
+        other => RenderError::from(other),
+    })
+}
+
+fn collect_vos_map_columns(graph: &Graph) -> Result<Vec<String>> {
+    let mut columns = BTreeSet::new();
+    let mut normalized_columns: BTreeSet<String> = VOS_MAP_STANDARD_COLUMNS
+        .iter()
+        .map(|column| (*column).to_string())
+        .collect();
+    for node in &graph.nodes {
+        for column in node.attributes.keys() {
+            if VOS_MAP_STANDARD_COLUMNS.contains(&column.as_str())
+                || columns.contains(column)
+            {
+                continue;
+            }
+            validate_vos_map_text(column, "attribute name")?;
+            let normalized = column.trim().to_ascii_lowercase();
+            if normalized.is_empty()
+                || column.trim() != column
+                || !normalized_columns.insert(normalized.clone())
+            {
+                return Err(RenderError::InvalidInput(format!(
+                    "VOSviewer .map attribute name '{column}' is empty, ambiguous, or reserved"
+                )));
+            }
+            columns.insert(column.clone());
+        }
+    }
+    Ok(columns.into_iter().collect())
+}
+
+/// Export the node items of a graph as a VOSviewer `.map` document.
+///
+/// The writer uses numeric `x`, `y`, `cluster`, and `weight` node attributes
+/// when present. Missing weights are computed as incident edge strength. The
+/// format stores items only; edges remain available through VOSviewer JSON or
+/// Pajek `.net` export.
+pub fn export_vosviewer_map(graph: &Graph) -> Result<String> {
+    export_vosviewer_map_with_layout(graph, None, None)
+}
+
+/// Export VOSviewer `.map` items with optional analysis layout and clusters.
+/// Explicit positions/clusters override the corresponding node attributes and
+/// must be aligned with `graph.nodes`.
+pub fn export_vosviewer_map_with_layout(
+    graph: &Graph,
+    positions: Option<&[(f64, f64)]>,
+    clusters: Option<&[u32]>,
+) -> Result<String> {
+    export_vosviewer_map_cancellable(graph, positions, clusters, &CancellationToken::new())
+}
+
+/// Cancellable VOSviewer `.map` export. Cancellation is checked at the entry,
+/// at bounded node strides, and before returning the completed document.
+pub fn export_vosviewer_map_cancellable(
+    graph: &Graph,
+    positions: Option<&[(f64, f64)]>,
+    clusters: Option<&[u32]>,
+    token: &CancellationToken,
+) -> Result<String> {
+    check_vos_map_cancellation(token)?;
+    graph.validate()?;
+    if let Some(values) = positions {
+        if values.len() != graph.nodes.len() {
+            return Err(RenderError::InvalidInput(format!(
+                "VOSviewer .map positions length {} does not match graph node count {}",
+                values.len(),
+                graph.nodes.len()
+            )));
+        }
+        for (x, y) in values {
+            if !x.is_finite() || !y.is_finite() {
+                return Err(RenderError::InvalidInput(
+                    "VOSviewer .map positions must be finite".to_string(),
+                ));
+            }
+        }
+    }
+    if let Some(values) = clusters {
+        if values.len() != graph.nodes.len() {
+            return Err(RenderError::InvalidInput(format!(
+                "VOSviewer .map clusters length {} does not match graph node count {}",
+                values.len(),
+                graph.nodes.len()
+            )));
+        }
+    }
+    let custom_columns = collect_vos_map_columns(graph)?;
+    let mut out = String::from("id\tlabel\tx\ty\tcluster\tweight");
+    for column in &custom_columns {
+        out.push('\t');
+        out.push_str(column);
+    }
+    out.push('\n');
+
+    for (index, node) in graph.nodes.iter().enumerate() {
+        if index % 256 == 0 {
+            check_vos_map_cancellation(token)?;
+        }
+        if node.id.is_empty() {
+            return Err(RenderError::InvalidInput(
+                "VOSviewer .map node id must not be empty".to_string(),
+            ));
+        }
+        validate_vos_map_text(&node.id, "node id")?;
+        validate_vos_map_text(&node.label, "node label")?;
+        let label = if node.label.is_empty() {
+            node.id.as_str()
+        } else {
+            node.label.as_str()
+        };
+        let x = match positions {
+            Some(values) => Some(values[index].0),
+            None => vos_map_attribute_number(node, "x")?,
+        };
+        let y = match positions {
+            Some(values) => Some(values[index].1),
+            None => vos_map_attribute_number(node, "y")?,
+        };
+        let cluster = match clusters {
+            Some(values) => Some(f64::from(values[index])),
+            None => vos_map_attribute_number(node, "cluster")?,
+        };
+        let weight = match vos_map_attribute_number(node, "weight")? {
+            Some(value) => value,
+            None => {
+                let value = incident_strength(graph, &node.id);
+                if !value.is_finite() {
+                    return Err(RenderError::InvalidInput(
+                        "VOSviewer .map incident weight must be finite".to_string(),
+                    ));
+                }
+                value
+            }
+        };
+        let mut cells = Vec::with_capacity(VOS_MAP_STANDARD_COLUMNS.len() + custom_columns.len());
+        cells.push(node.id.clone());
+        cells.push(label.to_string());
+        cells.push(match x {
+            Some(value) => vos_map_number(value, "x")?,
+            None => String::new(),
+        });
+        cells.push(match y {
+            Some(value) => vos_map_number(value, "y")?,
+            None => String::new(),
+        });
+        cells.push(match cluster {
+            Some(value) => vos_map_number(value, "cluster")?,
+            None => String::new(),
+        });
+        cells.push(vos_map_number(weight, "weight")?);
+        for column in &custom_columns {
+            let value = match node.attributes.get(column) {
+                Some(AttrValue::Text(text)) => {
+                    validate_vos_map_text(text, &format!("attribute '{column}'"))?;
+                    text.clone()
+                }
+                Some(AttrValue::Bool(value)) => value.to_string(),
+                Some(AttrValue::Number(value)) => vos_map_number(*value, column)?,
+                None => String::new(),
+            };
+            cells.push(value);
+        }
+        out.push_str(&cells.join("\t"));
+        out.push('\n');
+    }
+    check_vos_map_cancellation(token)?;
+    Ok(out)
+}
+
 fn export_vos_json(graph: &Graph) -> Result<String> {
     let mut items: Vec<serde_json::Value> = Vec::with_capacity(graph.nodes.len());
     for n in &graph.nodes {
@@ -352,6 +559,57 @@ mod tests {
         assert_eq!(links[0]["source"], "a");
         assert_eq!(links[0]["target"], "b");
         assert_eq!(links[0]["weight"], 2.5);
+    }
+
+    #[test]
+    fn vos_map_export_supports_layout_and_shared_custom_columns() {
+        let mut graph = Graph::new(false);
+        let mut first = bibsna_model::GraphNode::new("a", "Alpha");
+        first.attributes.insert(
+            "note".to_string(),
+            bibsna_model::AttrValue::Text("hello".to_string()),
+        );
+        first.attributes.insert(
+            "occurrences".to_string(),
+            bibsna_model::AttrValue::Number(5.0),
+        );
+        graph.nodes.push(first);
+        let mut second = bibsna_model::GraphNode::new("b", "Beta");
+        second.attributes.insert(
+            "occurrences".to_string(),
+            bibsna_model::AttrValue::Number(2.0),
+        );
+        graph.nodes.push(second);
+        graph.edges.push(GraphEdge::new("a", "b", 2.5));
+        let positions = [(10.0, 20.0), (30.0, 40.0)];
+        let clusters = [1, 2];
+        let text = export_vosviewer_map_with_layout(
+            &graph,
+            Some(&positions),
+            Some(&clusters),
+        )
+        .expect("VOS map");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[0],
+            "id\tlabel\tx\ty\tcluster\tweight\tnote\toccurrences"
+        );
+        assert_eq!(lines[1], "a\tAlpha\t10\t20\t1\t2.5\thello\t5");
+        assert_eq!(lines[2], "b\tBeta\t30\t40\t2\t2.5\t\t2");
+    }
+
+    #[test]
+    fn vos_map_export_validates_layout_and_cancellation() {
+        let graph = sample();
+        let error = export_vosviewer_map_with_layout(&graph, Some(&[(0.0, 0.0)]), None)
+            .expect_err("short positions must fail");
+        assert!(error.to_string().contains("positions length"));
+
+        let token = bibsna_model::CancellationToken::new();
+        token.cancel();
+        let error = export_vosviewer_map_cancellable(&graph, None, None, &token)
+            .expect_err("pre-cancelled export must fail");
+        assert!(matches!(error, crate::error::RenderError::Cancelled));
     }
 
     #[test]

@@ -7,6 +7,16 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.9.0` untuk handoff UI #30: penulis VOSviewer `.map`
+  melalui `bibsna-render`, facade `BibSnaEngine::export_vosviewer_map` /
+  `export_vosviewer_map_with_layout`, dan FFI
+  `export_vosviewer_map_json` / `*_cancellable`. Format TSV deterministik
+  mendukung layout/klaster eksplisit dan atribut custom; `.map` menyimpan item,
+  bukan edge, sehingga hubungan tetap diekspor melalui VOS JSON atau Pajek
+  `.net`. API lama `GraphExportFormat` dan `export_graph_text` tetap
+  kompatibel, dengan alias format `"vos_map"` pada FFI. Tes mencakup
+  round-trip parser, limit, layout invalid, dan pre-cancellation. Konsumsi
+  kontrol UI dan verifikasi perangkat tetap pekerjaan UI; detail di ADR-0027.
 - Kontrak aditif `1.8.0` untuk handoff UI #30: facade
   `BibSnaEngine::bipartite_projection` dan varian `*_with_progress`, serta FFI
   `bipartite_projection_json` / `*_cancellable` untuk mode Raw, Jaccard, dan
