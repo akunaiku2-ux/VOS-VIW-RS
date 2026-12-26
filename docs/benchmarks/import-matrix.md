@@ -47,8 +47,10 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
 
 ## Batas klaim
 
-- Fixture hanya sintetis RIS; import format lain, deduplication, fixture nyata
-  berskala, dan performa lintas runner belum dibuktikan oleh matrix ini.
+- Fixture hanya sintetis RIS; deduplication, fixture nyata berskala, dan performa
+  lintas runner belum dibuktikan oleh matrix RIS ini. Matrix throughput sintetis
+  untuk ketujuh format import dicatat terpisah di
+  [`import-throughput-matrix.md`](import-throughput-matrix.md).
 - Satu dispatch/runner dan tiga sampel tidak membentuk interval kepercayaan,
   SLO, atau baseline regresi lintas runner.
 - Peak memory, CPU utilization, dan allocation count yang diisolasi per operasi

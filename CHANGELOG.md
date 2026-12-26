@@ -7,6 +7,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Benchmark opt-in `scale_import_throughput_matrix` untuk tujuh format import
+  sintetis (PubMed XML, EndNote XML, CSV, RIS, BibTeX, MEDLINE NBIB, dan EndNote
+  Tagged), dengan correctness/determinism checks, satu warm-up, dan tiga measured
+  samples per format. Dispatch aktual `52006080266` (head `88181ef`) lulus
+  **21 measured samples/7 formats**; detail dan batas satu-runner ada di
+  `docs/benchmarks/import-throughput-matrix.md`. Tidak ada public API, envelope,
+  atau `CONTRACT_VERSION` change.
 - Coverage cooperative cancellation untuk BibTeX, MEDLINE NBIB, dan EndNote
   Tagged: progress intermediate dengan processed/total, progress akhir `done`,
   checkpoint selama koleksi karakter BibTeX awal, pemeriksaan token
