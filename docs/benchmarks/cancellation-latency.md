@@ -73,8 +73,10 @@ bukan SLO atau bukti performance gate §26 penuh.
 - Cancellation latency untuk betweenness, KDE, dan export besar.
 - Cancellation latency untuk BibTeX, MEDLINE NBIB, EndNote Tagged, serta fixture
   import bibliographic nyata, tetap `not-started`.
-- Peak memory, CPU utilization, allocation count, dan variasi statistik lintas
-  beberapa run/runner.
+- Peak memory, CPU utilization, allocation count untuk cancellation, dan variasi
+  statistik lintas beberapa run/runner tetap `not-started`. Resource usage
+  process-level untuk import RIS non-cancellation dicatat di
+  [`resource-usage.md`](resource-usage.md).
 - Fixture nyata berskala tetap `not-started`. Import RIS sintetis 20.000 record
   telah diverifikasi pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan
   3 sampel/1 case; detail di `docs/benchmarks/import-matrix.md`. Ini bukan bukti

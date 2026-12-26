@@ -61,8 +61,10 @@ lebih banyak runner/dataset.
   diverifikasi pada dispatch `51631880946` dan `51632524346` (head `b23cb4b`)
   dengan 36 samples/12 cases; detail dan batas annotation ada di
   `docs/benchmarks/viewport-query-evidence.md`.
-- Peak memory, CPU utilization, allocation count, dan variance statistik yang
-  lebih luas: **not-started**.
+- Peak memory, CPU utilization, allocation count untuk ring 50k Louvain, dan
+  variance statistik yang lebih luas: **not-started**. Resource usage
+  process-level untuk RIS import tersedia secara terpisah di
+  [`resource-usage.md`](resource-usage.md).
 - Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain

@@ -87,9 +87,11 @@ ini. Matrix Louvain dan layout pada dispatch yang sama juga lulus gate masing-ma
 - Satu runner dan fixture sintetis tidak menjadi baseline, interval kepercayaan,
   atau SLO. Variasi scheduling dan beban runner dapat material; XML juga dapat
   menghabiskan waktu pada allocation/traversal awal sebelum checkpoint berikutnya.
-- Peak memory, CPU utilization, allocation count, fixture bibliographic nyata,
-  cancellation untuk BibTeX/MEDLINE NBIB/EndNote Tagged, serta variasi lintas
-  beberapa run/runner tetap `not-started`.
+- Peak memory, CPU utilization, dan allocation count yang diisolasi per
+  operasi/cancellation, fixture bibliographic nyata, cancellation untuk
+  BibTeX/MEDLINE NBIB/EndNote Tagged, serta variasi lintas beberapa run/runner
+  tetap `not-started`. Resource usage process-level untuk import RIS non-cancellation
+  tersedia di [`resource-usage.md`](resource-usage.md).
 - Cakupan penuh performance gate master §26 tetap `not-started`; matrix ini
   hanya menutup increment cooperative cancellation untuk empat format paper
   import yang disebut di atas.
