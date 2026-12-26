@@ -7,6 +7,18 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Checkpoint cooperative cancellation responsif untuk VOS, ForceAtlas2 (exact
+  all-pairs maupun Barnes–Hut), dan Fruchterman–Reingold tanpa mengubah signature
+  publik atau `CONTRACT_VERSION`. Setup dan loop utama memeriksa token pada
+  stride bounded; progress callback dapat memicu cancellation selama layout.
+  Test pre-cancelled dan mid-cancellation lulus pada CI workspace untuk commit
+  `7c3e99d`. Matrix opt-in ring sintetis 10.000 node/10.000 edge dengan tiga
+  algoritma, delay 1/5/20 ms, satu warm-up, dan tiga sampel diverifikasi pada
+  dispatch aktual `51924910164`: **27 sampel/9 cases**, semua `Cancelled`,
+  completeness lintas Louvain/layout/import lulus. Timing mencakup setup indeks
+  panggilan publik dan tetap bukti satu-runner, bukan SLO atau cakupan penuh
+  master §26. Reproduksi, angka aktual, artifact, dan batas ditulis di
+  `docs/benchmarks/layout-cancellation-matrix.md`.
 - Kontrak aditif `1.5.0`: FFI `build_network_json(papers_json, kind, config_json, cancel)`,
   `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)`,
   dan `relevant_terms_json(papers_json, nlp_config_json, cancel)` beserta alias

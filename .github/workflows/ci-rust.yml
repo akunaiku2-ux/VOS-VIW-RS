@@ -625,6 +625,10 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-cancellation.log"
+      - name: Run layout cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test layout_cancellation_matrix -- --ignored scale_layout_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-layout-cancellation.log"
       - name: Run paper-import cancellation latency matrix
         run: |
           set -o pipefail
@@ -632,7 +636,7 @@ jobs:
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Cancellation benchmark output (${log##*/})"
@@ -657,6 +661,18 @@ jobs:
           grep 'scale_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-cancellation.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record layout cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Layout cancellation latency matrix'
+            echo '```'
+            grep 'scale_layout_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-layout-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_layout_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-layout-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Record paper-import cancellation latency matrix
         if: success()
         run: |
@@ -679,6 +695,17 @@ jobs:
           test "$samples" -eq 9
           test "$summaries" -eq 3
           echo "::notice::cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check layout cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-layout-cancellation.log"
+          samples=$(grep -c 'scale_layout_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_layout_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 3 algorithms × 3 delays × 3 measured samples = 27 samples/9 cases.
+          test "$samples" -eq 27
+          test "$summaries" -eq 9
+          echo "::notice::layout cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check paper-import cancellation latency completeness
         if: success()
         run: |
@@ -696,6 +723,13 @@ jobs:
         with:
           name: benchmark-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload layout cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-layout-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-layout-cancellation.log
           if-no-files-found: ignore
       - name: Upload paper-import cancellation latency log
         if: always()

@@ -26,7 +26,8 @@ cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale
 ```
 
 Dispatch CI menggunakan input `cancellation=true`; job scale/viewport lama
-dilewati, sedangkan job cancellation menjalankan matrix Louvain dan paper-import.
+dilewati, sedangkan job cancellation menjalankan matrix Louvain, layout, dan
+paper-import.
 
 ## Hasil aktual
 
@@ -53,9 +54,21 @@ semua hasil berupa `Cancelled`. Definisi metrik, fixture, dan tabel angka ada di
 [`import-cancellation-matrix.md`](import-cancellation-matrix.md). Bukti ini
 masih satu runner dengan fixture sintetis, bukan SLO atau cakupan §26 penuh.
 
+## Layout increment
+
+Job dispatch aktual `51924910164` pada head `7c3e99d` lulus completeness gate
+**27 sampel/9 case-delay combinations** untuk VOS, ForceAtlas2 exact, dan
+Fruchterman–Reingold, dengan seluruh hasil `AlgoError::Cancelled`. Ring sintetis
+10.000 node/10.000 edge, satu warm-up dan tiga sampel per algorithm/delay.
+Definisi metrik, tabel angka, setup timing, reproduksi, artifact, dan batas
+satu-runner ada di
+[`layout-cancellation-matrix.md`](layout-cancellation-matrix.md). Setup indeks
+termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
+bukan SLO atau bukti performance gate §26 penuh.
+
 ## Yang masih belum diukur
 
-- Cancellation latency untuk layout, betweenness, KDE, dan export besar.
+- Cancellation latency untuk betweenness, KDE, dan export besar.
 - Cancellation latency untuk RIS dan format import lain, serta fixture import
   bibliographic nyata, tetap `not-started`.
 - Peak memory, CPU utilization, allocation count, dan variasi statistik lintas
@@ -69,6 +82,8 @@ masih satu runner dengan fixture sintetis, bukan SLO atau cakupan §26 penuh.
   Konsumsi API oleh UI tetap belum diverifikasi; boundary FFI DPI byte payload
   aditif ditambahkan melalui ADR-0021.
 
-Log mentah Louvain diunggah sebagai artifact `benchmark-cancellation-latency-log`;
-log import diunggah sebagai `benchmark-import-cancellation-latency-log`.
-Ringkasan juga tersedia sebagai annotation CI agar dapat diaudit melalui API.
+Log mentah Louvain, layout, dan import diunggah masing-masing sebagai artifact
+`benchmark-cancellation-latency-log`,
+`benchmark-layout-cancellation-latency-log`, dan
+`benchmark-import-cancellation-latency-log`. Ringkasan juga tersedia sebagai
+annotation CI agar dapat diaudit melalui API.
