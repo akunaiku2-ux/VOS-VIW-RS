@@ -54,7 +54,7 @@ fn tier1_pipeline_within_budget() {
     // 20 000 papers through the impact profiler.
     let impact: Vec<ImpactInput> = (0..20_000)
         .map(|i| ImpactInput {
-            year: 2000 + (i % 25) as i32,
+            year: 2000 + (i % 25),
             citations: (i * 7 % 500) as u64,
             authors: vec!["A. Author".into()],
         })
