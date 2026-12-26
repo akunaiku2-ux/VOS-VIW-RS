@@ -17,9 +17,10 @@ use bibsna_model::{
     ResourceLimits, Rng,
 };
 use bibsna_netgen::{
-    bibliographic_coupling, citation_network, coauthorship_network, cocitation_network,
-    cooccurrence_network, BuiltNetwork, CoauthorshipEntity, CocitationAspect, KeywordField,
-    NetworkBuildConfig,
+    bibliographic_coupling,
+    bipartite_projection_cancellable as project_bipartite, citation_network, coauthorship_network,
+    cocitation_network, cooccurrence_network, BipartiteEdge, BuiltNetwork, CoauthorshipEntity,
+    CocitationAspect, KeywordField, NetworkBuildConfig, ProjectionMode,
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
@@ -870,6 +871,76 @@ impl BibSnaEngine {
         let result = self.build_network(papers, kind, config, token);
         if result.is_ok() {
             emit_boundary_progress(progress, "network", "build", 1.0, "network ready");
+        }
+        result
+    }
+
+    /// Project weighted bipartite edges onto their left-mode entities.
+    ///
+    /// Input edges and unique left nodes are checked against the engine's
+    /// resource limits before projection. The returned graph is undirected and
+    /// contains only left-mode nodes; right-mode entities are represented by
+    /// each node's `bipartite_degree` attribute. Cancellation is checked during
+    /// aggregation and pairwise similarity computation.
+    pub fn bipartite_projection(
+        &self,
+        edges: &[BipartiteEdge],
+        mode: ProjectionMode,
+        token: &CancellationToken,
+    ) -> Result<Graph> {
+        token.check()?;
+        self.config.limits.ensure_record_count(edges.len())?;
+
+        let mut left_ids = BTreeSet::new();
+        for (index, edge) in edges.iter().enumerate() {
+            if index % 1024 == 0 {
+                token.check()?;
+            }
+            self.config
+                .limits
+                .ensure_field_len(&edge.left, "bipartite left")?;
+            self.config
+                .limits
+                .ensure_field_len(&edge.right, "bipartite right")?;
+            left_ids.insert(edge.left.as_str());
+        }
+        self.config
+            .limits
+            .ensure_graph_size(left_ids.len(), edges.len())?;
+
+        let graph = project_bipartite(edges, mode, token)?;
+        token.check()?;
+        Ok(graph)
+    }
+
+    /// Progress-aware counterpart of
+    /// [`BibSnaEngine::bipartite_projection`]. Progress is reported at the
+    /// operation boundaries; the synchronous primitive does not emit per-pair
+    /// UI events.
+    pub fn bipartite_projection_with_progress(
+        &self,
+        edges: &[BipartiteEdge],
+        mode: ProjectionMode,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<Graph> {
+        emit_boundary_progress(
+            progress,
+            "network",
+            "bipartite-projection",
+            0.0,
+            "projecting bipartite network",
+        );
+        let result = self.bipartite_projection(edges, mode, token);
+        if result.is_ok() {
+            emit_boundary_progress(
+                progress,
+                "network",
+                "bipartite-projection",
+                1.0,
+                "bipartite projection ready",
+            );
+            token.check()?;
         }
         result
     }

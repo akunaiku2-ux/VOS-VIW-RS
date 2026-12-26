@@ -687,10 +687,28 @@ pub enum ProjectionMode {
     Cosine,
 }
 
-/// Project a bipartite graph onto its left-mode entities.
+/// Project a bipartite graph onto its left-mode entities using a fresh token.
+///
+/// This legacy entry point retains its original signature and projection
+/// semantics. New callers that need cooperative cancellation should use
+/// [`bipartite_projection_cancellable`].
 pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Result<Graph> {
+    bipartite_projection_cancellable(edges, mode, &CancellationToken::new())
+}
+
+/// Project a bipartite graph onto its left-mode entities with cooperative
+/// cancellation during aggregation and pairwise similarity computation.
+pub fn bipartite_projection_cancellable(
+    edges: &[BipartiteEdge],
+    mode: ProjectionMode,
+    token: &CancellationToken,
+) -> Result<Graph> {
+    token.check()?;
     let mut by_left: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
-    for e in edges {
+    for (index, e) in edges.iter().enumerate() {
+        if index % 1024 == 0 {
+            token.check()?;
+        }
         if !e.weight.is_finite() {
             return Err(NetgenError::InvalidInput(
                 "non-finite bipartite edge weight".to_string(),
@@ -702,13 +720,25 @@ pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Re
             .entry(e.right.clone())
             .or_default() += e.weight;
     }
-    let lefts: Vec<String> = by_left.keys().cloned().collect();
+    let mut lefts = Vec::with_capacity(by_left.len());
+    for (index, left) in by_left.keys().enumerate() {
+        if index % 1024 == 0 {
+            token.check()?;
+        }
+        lefts.push(left.clone());
+    }
     let mut builder = GraphBuilder::new(false);
-    for left in &lefts {
+    for (index, left) in lefts.iter().enumerate() {
+        if index % 1024 == 0 {
+            token.check()?;
+        }
         builder.add_node(left.clone(), left.clone());
     }
     let mut graph = builder.build();
-    for node in &mut graph.nodes {
+    for (index, node) in graph.nodes.iter_mut().enumerate() {
+        if index % 1024 == 0 {
+            token.check()?;
+        }
         if let Some(map) = by_left.get(&node.id) {
             node.attributes.insert(
                 "bipartite_degree".to_string(),
@@ -717,14 +747,21 @@ pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Re
         }
     }
     for i in 0..lefts.len() {
-        for j in (i + 1)..lefts.len() {
+        token.check()?;
+        for (offset, j) in ((i + 1)..lefts.len()).enumerate() {
+            if offset % 256 == 0 {
+                token.check()?;
+            }
             let (a, b) = (&lefts[i], &lefts[j]);
             let ma = &by_left[a];
             let mb = &by_left[b];
             let weight = match mode {
                 ProjectionMode::Raw => {
                     let mut sum = 0.0;
-                    for (k, va) in ma {
+                    for (step, (k, va)) in ma.iter().enumerate() {
+                        if step % 1024 == 0 {
+                            token.check()?;
+                        }
                         if let Some(vb) = mb.get(k) {
                             sum += va * vb;
                         }
@@ -732,27 +769,47 @@ pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Re
                     sum
                 }
                 ProjectionMode::Jaccard => {
-                    let inter = ma.keys().filter(|k| mb.contains_key(*k)).count() as f64;
-                    let union = {
-                        let mut set: BTreeSet<&str> = ma.keys().map(|s| s.as_str()).collect();
-                        set.extend(mb.keys().map(|s| s.as_str()));
-                        set.len() as f64
-                    };
-                    if union > 0.0 {
-                        inter / union
+                    let mut inter = 0usize;
+                    for (step, k) in ma.keys().enumerate() {
+                        if step % 1024 == 0 {
+                            token.check()?;
+                        }
+                        if mb.contains_key(k) {
+                            inter += 1;
+                        }
+                    }
+                    // Both maps have unique keys, so their union size follows
+                    // directly from the intersection without another allocation.
+                    let union = ma.len() + mb.len() - inter;
+                    if union > 0 {
+                        inter as f64 / union as f64
                     } else {
                         0.0
                     }
                 }
                 ProjectionMode::Cosine => {
-                    let dot: f64 = ma
-                        .iter()
-                        .filter_map(|(k, va)| mb.get(k).map(|vb| va * vb))
-                        .sum();
-                    let na: f64 = ma.values().map(|v| v * v).sum::<f64>().sqrt();
-                    let nb: f64 = mb.values().map(|v| v * v).sum::<f64>().sqrt();
-                    if na > 0.0 && nb > 0.0 {
-                        dot / (na * nb)
+                    let mut dot = 0.0;
+                    let mut squared_norm_a = 0.0;
+                    for (step, (k, va)) in ma.iter().enumerate() {
+                        if step % 1024 == 0 {
+                            token.check()?;
+                        }
+                        squared_norm_a += va * va;
+                        if let Some(vb) = mb.get(k) {
+                            dot += va * vb;
+                        }
+                    }
+                    let mut squared_norm_b = 0.0;
+                    for (step, vb) in mb.values().enumerate() {
+                        if step % 1024 == 0 {
+                            token.check()?;
+                        }
+                        squared_norm_b += vb * vb;
+                    }
+                    let norm_a = squared_norm_a.sqrt();
+                    let norm_b = squared_norm_b.sqrt();
+                    if norm_a > 0.0 && norm_b > 0.0 {
+                        dot / (norm_a * norm_b)
                     } else {
                         0.0
                     }
@@ -765,7 +822,9 @@ pub fn bipartite_projection(edges: &[BipartiteEdge], mode: ProjectionMode) -> Re
             }
         }
     }
+    token.check()?;
     graph.validate()?;
+    token.check()?;
     Ok(graph)
 }
 
@@ -922,6 +981,23 @@ mod tests {
         assert!((cos.edges[0].weight - 0.5).abs() < 1e-12);
         let raw = bipartite_projection(&edges, ProjectionMode::Raw).expect("raw");
         assert_eq!(raw.edges[0].weight, 1.0);
+    }
+
+    #[test]
+    fn bipartite_projection_cancellation_precedes_empty_input() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = bipartite_projection_cancellable(&[], ProjectionMode::Raw, &token);
+        assert!(matches!(result, Err(NetgenError::Cancelled)));
+
+        let graph = bipartite_projection_cancellable(
+            &[],
+            ProjectionMode::Jaccard,
+            &CancellationToken::new(),
+        )
+        .expect("empty projection");
+        assert!(graph.nodes.is_empty());
+        assert!(graph.edges.is_empty());
     }
 
     #[test]
