@@ -59,7 +59,7 @@ Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
 | T1-06 | Topic bubble map | `res-discovery` | algoritma: tokenisasi, TF-IDF L2, cosine, radius gelembung; klasterisasi k-means cosine deterministik (`bubble::kmeans_cosine`, seed eksplisit, farthest-first init, ≤50 putaran); kata kunci teratas per klaster (`cluster_keywords`); circle packing deterministik tanpa tumpang tindih (`bubble::circle_pack`). **belum (di luar crate)**: pengambilan OpenAlex dengan rate limiter (caller); render SVG interaktif gelembung belum ada. |
 | T1-07 | Impact profiler | `res-discovery` | **algoritma lengkap**: h, g, m, e, hI,norm, hI,annual, AWCR, AW, dan statistik dasar; diuji dengan nilai hitung manual. |
 | T1-08 | Update tracker | `res-discovery`, `res-db` | diff lokal item baru (`new_watch_items`); persistensi `watched_seeds`/`watched_alerts` di `res-db::watch` (idempotent add, transaksi `record_check`, `record_error`, `unread_alerts`, UNIQUE per watch); event `ResearchEvent::NewAlertsDetected` via `watch_event`. **belum (di luar crate)**: panggilan OpenAlex untuk `check_watch_updates` (caller, RES-HC-11) dan penjadwal lokal. |
-| T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | scaffold (registry ID) — M2. |
+| T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | **terimplementasi** (lihat §5). |
 | T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | **terimplementasi dengan tes**: efek (MD, SMD, log OR/RR, Fisher z), fixed, Mantel-Haenszel, heterogenitas, DL, REML, prediction interval, forest/funnel (data + SVG), Egger, Begg, subgroup, leave-one-out, statistik deskriptif, Pearson/Spearman, chi-square, regresi. |
 | T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | **sebagian**: T3-01, T3-02 (poligon Natural Earth 110m tertanam, SCP/MCP), T3-03 (CA, Ward, PCA, MDS klasik dengan stress-1, MCA), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15 terimplementasi. Setiap SVG `res-viz-adv` memiliki legenda (helper `legend` di `lib.rs`); skala warna peta dunia memakai fungsi `shade` yang sama dengan legendanya. Batas metode: semua layout di `res-viz-adv` deterministik (tidak ada langkah acak, sehingga tidak ada seed yang perlu diteruskan); posisi legenda belum diverifikasi secara visual karena tidak ada kompilasi/render lokal. Aset `research/assets/world_110m_cc0.json` diambil dari paket npm `world-atlas@2.0.2` (Natural Earth 4.1.0, data domain publik; paket pembungkus ISC). Setiap geometri membawa `iso_a2` dan `iso_a3` (ADR-0204, dari `i18n-iso-countries@7.14.0`, MIT); pengecualian N. Cyprus, Somaliland, Kosovo bernilai `null` dan diuji. |
 | T3-11 | Topic model NMF, LDA (Gibbs), UMass | `res-corpus` | **algoritma terimplementasi**: NMF multiplicative update (objektif tidak naik), LDA Gibbs `alpha=50/K`, `beta=0.01`, seed eksplisit, koherensi UMass, proporsi per tahun. **belum**: SVG area bertumpuk. |
@@ -127,3 +127,23 @@ Bukti: CI `ci-research-ffi` (Android arm64 16 KB + bindgen Kotlin + `cargo check
 | Bindgen, Android artifact, Windows check | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` |
 
 Batas: tidak ada kompilasi lokal (cargo tidak tersedia di sandbox). Setiap perubahan Rust M4 divalidasi hanya oleh CI.
+
+## 7. Status M5 (Integrasi dan Audit)
+
+Diaudit di sandbox (tanpa kompilasi lokal; bukti = CI hijau pada head terbaru atau pemeriksaan berkas):
+
+| Audit | Status | Bukti / batas |
+| --- | --- | --- |
+| Stub | **lulus** | pencarian `todo!` / `unimplemented!` di `research/crates`: nihil |
+| Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat aset peta (Natural Earth CC0, world-atlas ISC, i18n-iso-countries MIT); ADR-0204 dipenuhi |
+| Migrasi database | **lulus (uji)** | `res-db` uji migrasi, checksum, dan pragma; `res-db::watch` menambah uji idempotensi |
+| Resource limits | **sebagian** | batas tertulis: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, ZIP 64 entri / 64 MiB, PNG 64 M piksel |
+| Reproducibility | **sebagian** | RNG bersegel (`SeededRng`) di seluruh algoritma stokastik; layout dan SVG deterministik |
+| Provenance | **sebagian** | sumber aset dicatat; data OpenAlex belum diambil langsung (lihat T3-14) |
+| Security | **belum diaudit penuh** | advisory `zip` ditangani (`zip` 9); audit `cargo deny` tidak dijalankan di sandbox |
+| Performance | **belum** | tidak ada benchmark terukur di sandbox |
+| End-to-end | **belum** | tidak ada skenario E2E lintas crate; hanya uji unit per crate |
+| Dokumentasi | **sebagian** | audit ini, ADR-0204, NOTICE; kontrak `docs/contracts/research-*.md` tidak diubah pada M5 |
+| Handoff | **sebagian** | Issue #7 (UI→research) tetap terbuka: butuh konfirmasi UI atas kelengkapan; Issue #9 (research→core) tetap terbuka: menunggu konfirmasi core |
+
+Blocker eksplisit: (1) `api.openalex.org` tidak ada di allowlist sandbox, sehingga T3-14 dan pengambilan OpenAlex untuk T1-01/T1-02/T1-06/T1-08 hanya tersedia sebagai fungsi murni; (2) konsumsi core atas `papers.json` (#9) belum dikonfirmasi.
