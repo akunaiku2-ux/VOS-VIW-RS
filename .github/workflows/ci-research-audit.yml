@@ -68,3 +68,4 @@ jobs:
         if: failure()
         working-directory: .
         run: grep -E "error|panicked|budget|elapsed" "$RUNNER_TEMP/perf.log" | head -40 | sed 's/^/::error::/' || true
+# Runs on research/** changes; see docs/research-audit.md section 8.
