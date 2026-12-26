@@ -115,6 +115,8 @@
     <string name="settings_export_empty">Import papers first to export a network.</string>
     <string name="settings_export_done">Exported.</string>
     <string name="settings_export_failed">Export failed: %1$s</string>
+    <string name="settings_threads">Worker threads: %1$d</string>
+    <string name="settings_threads_note">Applies to the next operation. Kept for this session only.</string>
     <string name="settings_anonymize">Anonymize authors before export</string>
     <string name="settings_anonymize_note">Authors are pseudonymized and direct identifiers removed. Pseudonym maps are never exported.</string>
     <string name="projects_title">Projects</string>
