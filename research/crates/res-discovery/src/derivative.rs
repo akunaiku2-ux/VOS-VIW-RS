@@ -62,7 +62,7 @@ pub fn derivative_works(
 /// OpenAlex `filter=cites:` values for the seed works, in batches of at most
 /// [`CITES_BATCH`]. Identifiers must look like OpenAlex work ids (`W` + digits).
 pub fn cites_filters(seed_work_ids: &[&str]) -> DiscoveryResult<Vec<String>> {
-    for id in seed_work_ids {
+    for &id in seed_work_ids {
         let valid = id.len() > 1
             && id.starts_with('W')
             && id[1..].bytes().all(|b| b.is_ascii_digit());
