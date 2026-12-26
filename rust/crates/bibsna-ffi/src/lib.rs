@@ -495,7 +495,7 @@ impl FfiEngine {
         Self::build(rayon_threads, false)
     }
 
-    fn ensure_initialized(&self) -> Result<()> {
+    fn ensure_initialized(&self) -> Result<(), FfiError> {
         match &self.engine {
             Ok(_) => Ok(()),
             Err(error) => Err(map_engine_config_error(error)),
