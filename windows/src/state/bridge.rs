@@ -315,6 +315,29 @@ pub fn layout_label(layout: LayoutKind) -> &'static str {
     }
 }
 
+/// Analisis ulang dengan komunitas Leiden sebagai pengganti Louvain bila
+/// `use_leiden` (W-06). Layout dan metrik tetap dari `reanalyze`.
+pub fn reanalyze_with_leiden(
+    graph: &Graph,
+    options: &AnalyzeOptions,
+    use_leiden: bool,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let (graph, mut analysis) = reanalyze(graph, options, token)?;
+    if use_leiden {
+        analysis.communities = BibSnaEngine::new()
+            .leiden(
+                &graph,
+                options.resolution,
+                options.seed,
+                token,
+                &None,
+            )
+            .map_err(|e| e.to_string())?;
+    }
+    Ok((graph, analysis))
+}
+
 /// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
 pub fn reanalyze(
     graph: &Graph,

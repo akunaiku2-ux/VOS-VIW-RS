@@ -93,6 +93,8 @@ pub struct App {
     inspector_seed: u64,
     inspector_resolution: f64,
     inspector_exact: bool,
+    /// Komunitas Leiden sebagai pengganti Louvain (W-06).
+    inspector_leiden: bool,
 }
 
 /// Jalankan jendela aplikasi.
@@ -147,6 +149,7 @@ impl App {
             inspector_seed: 42,
             inspector_resolution: 1.0,
             inspector_exact: true,
+            inspector_leiden: false,
         }
     }
 
@@ -540,6 +543,7 @@ impl App {
             ui.add(egui::Slider::new(&mut self.inspector_resolution, 0.1..=5.0));
         });
         ui.checkbox(&mut self.inspector_exact, t(lang, "inspector.exact"));
+        ui.checkbox(&mut self.inspector_leiden, t(lang, "inspector.leiden"));
         ui.add_space(8.0);
         let idle = self.job.is_none();
         if ui
@@ -552,10 +556,11 @@ impl App {
                 resolution: self.inspector_resolution,
                 betweenness_exact: self.inspector_exact,
             };
+            let use_leiden = self.inspector_leiden;
             if let Some(graph) = self.graph.clone() {
                 self.start_job(
                     "analysis".to_string(),
-                    move |token| match bridge::reanalyze(&graph, &options, &token) {
+                    move |token| match bridge::reanalyze_with_leiden(&graph, &options, use_leiden, &token) {
                         Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                         Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                         Err(e) => JobOutput::Failed(e),
