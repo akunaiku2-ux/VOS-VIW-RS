@@ -1,6 +1,8 @@
 name: format-agent-branch
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - arena/f131eab9-vos-viw-rs
 permissions:
   contents: write
 jobs:
