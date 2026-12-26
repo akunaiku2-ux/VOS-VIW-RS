@@ -85,8 +85,6 @@ pub struct App {
     builder_built: Option<BuilderSettings>,
     /// Pengaturan pekerjaan Builder yang sedang berjalan.
     builder_pending: Option<BuilderSettings>,
-    /// Ekspor dari makalah yang dianonimkan untuk berbagi (W-09).
-    export_anonymize: bool,
     lang: Lang,
     mode: ThemeMode,
     screen: Screen,
@@ -170,7 +168,6 @@ impl App {
             builder: BuilderSettings::default(),
             builder_built: None,
             builder_pending: None,
-            export_anonymize: false,
             import_review: None,
             wizard_step: 0,
             themes: Vec::new(),
