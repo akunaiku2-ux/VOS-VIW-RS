@@ -385,7 +385,12 @@ struct Fa2Node {
     mass: f64,
 }
 
-// Barnes–Hut quadtree cell.
+const BARNES_HUT_MAX_DEPTH: usize = 12;
+const MIN_DISTANCE_SQUARED: f64 = 1e-24;
+const MIN_FORCE_DISTANCE_SQUARED: f64 = 1e-12;
+
+// Barnes–Hut quadtree cell. Aggregate mass always describes every node in
+// the cell; leaf_nodes is used only while the cell has no children.
 struct Cell {
     cx: f64,
     cy: f64,
@@ -412,27 +417,64 @@ impl Cell {
             depth,
         }
     }
+
     fn quadrant(&self, x: f64, y: f64) -> usize {
         (if x >= self.cx { 1 } else { 0 }) + (if y >= self.cy { 2 } else { 0 })
     }
-    fn insert(&mut self, idx: usize, nodes: &[Fa2Node], max_depth: usize) {
-        if (self.mass == 0.0 && self.leaf_nodes.is_empty() && self.depth <= max_depth)
-            || self.depth >= max_depth
-        {
+
+    fn is_leaf(&self) -> bool {
+        self.children.iter().all(Option::is_none)
+    }
+
+    fn add_node(&mut self, idx: usize, nodes: &[Fa2Node]) {
+        let old_mass = self.mass;
+        let node_mass = nodes[idx].mass;
+        self.mass += node_mass;
+        if self.mass > 0.0 {
+            self.com_x = (self.com_x * old_mass + nodes[idx].x * node_mass) / self.mass;
+            self.com_y = (self.com_y * old_mass + nodes[idx].y * node_mass) / self.mass;
+        }
+    }
+
+    fn insert(
+        &mut self,
+        idx: usize,
+        nodes: &[Fa2Node],
+        max_depth: usize,
+        token: &CancellationToken,
+        work: &mut usize,
+    ) -> Result<()> {
+        check_layout_cancellation(token, *work)?;
+        *work += 1;
+
+        // A leaf with more than one distinct position must be subdivided so
+        // that a target node is never approximated together with itself.
+        if self.is_leaf() && !self.leaf_nodes.is_empty() && self.depth < max_depth {
+            let existing = std::mem::take(&mut self.leaf_nodes);
+            for old_idx in existing {
+                self.insert_child(old_idx, nodes, max_depth, token, work)?;
+            }
+        }
+
+        if self.is_leaf() && (self.leaf_nodes.is_empty() || self.depth >= max_depth) {
+            // Coincident nodes and nodes at the depth cap remain in an exact
+            // leaf; the traversal handles them pairwise below.
             self.leaf_nodes.push(idx);
         } else {
-            // Subdivide: redistribute existing leaf nodes.
-            if !self.leaf_nodes.is_empty() {
-                let existing = std::mem::take(&mut self.leaf_nodes);
-                for e in existing {
-                    self.insert_child(e, nodes, max_depth);
-                }
-            }
-            self.insert_child(idx, nodes, max_depth);
+            self.insert_child(idx, nodes, max_depth, token, work)?;
         }
-        self.recompute(nodes);
+        self.add_node(idx, nodes);
+        Ok(())
     }
-    fn insert_child(&mut self, idx: usize, nodes: &[Fa2Node], max_depth: usize) {
+
+    fn insert_child(
+        &mut self,
+        idx: usize,
+        nodes: &[Fa2Node],
+        max_depth: usize,
+        token: &CancellationToken,
+        work: &mut usize,
+    ) -> Result<()> {
         let (x, y) = (nodes[idx].x, nodes[idx].y);
         let q = self.quadrant(x, y);
         let half = self.half / 2.0;
@@ -440,36 +482,72 @@ impl Cell {
             self.cx + if q % 2 == 1 { half } else { -half },
             self.cy + if q / 2 == 1 { half } else { -half },
         );
-        if self.children[q].is_none() {
-            self.children[q] = Some(Box::new(Cell::new(ccx, ccy, half, self.depth + 1)));
-        }
-        self.children[q]
-            .as_mut()
-            .expect("child just created")
-            .insert(idx, nodes, max_depth);
+        let child_depth = self.depth + 1;
+        let child = self.children[q].get_or_insert_with(|| {
+            Box::new(Cell::new(ccx, ccy, half, child_depth))
+        });
+        child.insert(idx, nodes, max_depth, token, work)
     }
-    fn recompute(&mut self, nodes: &[Fa2Node]) {
-        let mut mass = 0.0f64;
-        let (mut sx, mut sy) = (0.0f64, 0.0f64);
-        for &i in &self.leaf_nodes {
-            let m = nodes[i].mass;
-            mass += m;
-            sx += m * nodes[i].x;
-            sy += m * nodes[i].y;
-        }
-        for child in self.children.iter().flatten() {
-            mass += child.mass;
-            sx += child.mass * child.com_x;
-            sy += child.mass * child.com_y;
-        }
-        self.mass = mass;
-        if mass > 0.0 {
-            self.com_x = sx / mass;
-            self.com_y = sy / mass;
-        }
+}
+
+// Give coincident nodes a deterministic, antisymmetric direction. This keeps
+// exact and Barnes–Hut leaf paths finite without introducing randomness.
+fn coincident_unit(i: usize, j: usize) -> (f64, f64) {
+    let (a, b) = if i < j { (i, j) } else { (j, i) };
+    let angle = (((a as f64 + 1.0) * 0.618_033_988_749_894_9
+        + (b as f64 + 1.0) * 0.414_213_562_373_095_05)
+        % 1.0)
+        * 2.0
+        * std::f64::consts::PI;
+    let (ux, uy) = (angle.cos(), angle.sin());
+    if i < j {
+        (ux, uy)
+    } else {
+        (-ux, -uy)
     }
-    fn is_leaf(&self) -> bool {
-        self.children.iter().all(Option::is_none)
+}
+
+/// Return a unit direction, squared distance, and distance. Coincident pairs
+/// use the deterministic fallback direction and a zero measured distance.
+fn pair_geometry(nodes: &[Fa2Node], i: usize, j: usize) -> (f64, f64, f64, f64) {
+    let dx = nodes[i].x - nodes[j].x;
+    let dy = nodes[i].y - nodes[j].y;
+    let dist2 = dx * dx + dy * dy;
+    if dist2 > MIN_DISTANCE_SQUARED {
+        let dist = dist2.sqrt();
+        (dx / dist, dy / dist, dist2, dist)
+    } else {
+        let (ux, uy) = coincident_unit(i, j);
+        (ux, uy, 0.0, 0.0)
+    }
+}
+
+fn add_pair_repulsion(
+    nodes: &[Fa2Node],
+    i: usize,
+    j: usize,
+    kr: f64,
+    out: &mut (f64, f64),
+) {
+    let (ux, uy, dist2, _) = pair_geometry(nodes, i, j);
+    let factor = kr * nodes[i].mass * nodes[j].mass / dist2.max(MIN_FORCE_DISTANCE_SQUARED);
+    out.0 += factor * ux;
+    out.1 += factor * uy;
+}
+
+fn add_overlap_repulsion(
+    nodes: &[Fa2Node],
+    node_radius: &[f64],
+    i: usize,
+    j: usize,
+    out: &mut (f64, f64),
+) {
+    let (ux, uy, _, dist) = pair_geometry(nodes, i, j);
+    let min_distance = node_radius[i] + node_radius[j];
+    if dist < min_distance {
+        let push = (min_distance - dist) * nodes[i].mass * nodes[j].mass;
+        out.0 += push * ux;
+        out.1 += push * uy;
     }
 }
 
@@ -479,60 +557,76 @@ fn apply_cell_repulsion(
     node_idx: usize,
     nodes: &[Fa2Node],
     kr: f64,
-    prevent_overlap: bool,
-    node_radius: &[f64],
     theta: f64,
+    target_in_cell: bool,
+    token: &CancellationToken,
+    work: &mut usize,
     out: &mut (f64, f64),
-) {
+) -> Result<()> {
+    check_layout_cancellation(token, *work)?;
+    *work += 1;
     if cell.mass <= 0.0 {
-        return;
+        return Ok(());
     }
+
     let dx = nodes[node_idx].x - cell.com_x;
     let dy = nodes[node_idx].y - cell.com_y;
     let dist2 = dx * dx + dy * dy;
-    let dist = dist2.sqrt().max(1e-9);
+    let dist = dist2.sqrt();
     let side = 2.0 * cell.half;
-    if cell.is_leaf() || (side / dist) < theta {
-        // Treat as a single pseudo-node at the center of mass.
-        let factor = kr * cell.mass * nodes[node_idx].mass / dist2;
+
+    // A cell containing the target must always be descended into. Otherwise
+    // its aggregate would include the target and could produce a self-force.
+    // Only cells known not to contain the target are eligible for approximation.
+    if !target_in_cell && dist2 > MIN_DISTANCE_SQUARED && side / dist < theta {
+        let factor =
+            kr * cell.mass * nodes[node_idx].mass / dist2.max(MIN_FORCE_DISTANCE_SQUARED);
         out.0 += factor * dx / dist;
         out.1 += factor * dy / dist;
-        if prevent_overlap && cell.is_leaf() {
-            // Overlap correction against every other node in this leaf:
-            // keep centers at least (r_i + r_j) apart.
-            for &j in &cell.leaf_nodes {
-                if j == node_idx {
-                    continue;
-                }
-                let odx = nodes[node_idx].x - nodes[j].x;
-                let ody = nodes[node_idx].y - nodes[j].y;
-                let od = (odx * odx + ody * ody).sqrt().max(1e-9);
-                let min_d = node_radius[node_idx] + node_radius[j];
-                if od < min_d {
-                    let push = (min_d - od) * cell.mass * nodes[node_idx].mass;
-                    out.0 += push * odx / od;
-                    out.1 += push * ody / od;
-                }
+        return Ok(());
+    }
+
+    if cell.is_leaf() {
+        // Exact pairwise interaction is required for a leaf containing the
+        // target, and is the safe fallback for an unresolved leaf otherwise.
+        for &other_idx in &cell.leaf_nodes {
+            check_layout_cancellation(token, *work)?;
+            *work += 1;
+            if other_idx != node_idx {
+                add_pair_repulsion(nodes, node_idx, other_idx, kr, out);
             }
         }
-        return;
+        return Ok(());
     }
-    for child in cell.children.iter().flatten() {
-        apply_cell_repulsion(
-            child,
-            node_idx,
-            nodes,
-            kr,
-            prevent_overlap,
-            node_radius,
-            theta,
-            out,
-        );
+
+    let target_quadrant = if target_in_cell {
+        Some(cell.quadrant(nodes[node_idx].x, nodes[node_idx].y))
+    } else {
+        None
+    };
+    for (quadrant, child) in cell.children.iter().enumerate() {
+        if let Some(child) = child {
+            let child_contains_target = target_in_cell && target_quadrant == Some(quadrant);
+            apply_cell_repulsion(
+                child,
+                node_idx,
+                nodes,
+                kr,
+                theta,
+                child_contains_target,
+                token,
+                work,
+                out,
+            )?;
+        }
     }
+    Ok(())
 }
 
-/// ForceAtlas2 layout. O(iterations * (E + N log N)) with Barnes–Hut
-/// (theta = 0 falls back to exact all-pairs repulsion).
+/// ForceAtlas2 layout. Exact repulsion is O(iterations * (E + N²)).
+/// Barnes–Hut typically reduces repulsion toward O(iterations * (E + N log N)),
+/// but its actual cost depends on spatial distribution and theta. The
+/// optional prevent-overlap pass is exact all-pairs and is therefore O(N²).
 pub fn force_atlas2(
     graph: &Graph,
     params: &ForceAtlas2Params,
@@ -540,6 +634,11 @@ pub fn force_atlas2(
     progress: &Option<ProgressCallback>,
 ) -> Result<Layout> {
     token.check()?;
+    if !params.theta.is_finite() || params.theta < 0.0 {
+        return Err(AlgoError::InvalidParameter(
+            "ForceAtlas2 theta must be finite and non-negative".to_string(),
+        ));
+    }
     let idx = crate::graph_idx::IndexedGraph::build(graph)?;
     let n = idx.n;
     if n == 0 {
@@ -639,9 +738,15 @@ pub fn force_atlas2(
             let half = ((max_x - min_x).max(max_y - min_y) / 2.0).max(1.0);
             let (cx, cy) = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
             let mut root = Cell::new(cx, cy, half, 0);
+            let mut tree_work = 0usize;
             for i in 0..n {
-                check_layout_cancellation(token, i)?;
-                root.insert(i, &nodes, 12);
+                root.insert(
+                    i,
+                    &nodes,
+                    BARNES_HUT_MAX_DEPTH,
+                    token,
+                    &mut tree_work,
+                )?;
             }
             for i in 0..n {
                 check_layout_cancellation(token, i)?;
@@ -651,34 +756,45 @@ pub fn force_atlas2(
                     i,
                     &nodes,
                     params.kr,
-                    params.prevent_overlap,
-                    &node_radius,
                     params.theta,
+                    true,
+                    token,
+                    &mut tree_work,
                     &mut force,
-                );
+                )?;
                 nodes[i].dx += force.0;
                 nodes[i].dy += force.1;
             }
         } else {
             for i in 0..n {
                 check_layout_cancellation(token, i)?;
-                let mut fx = 0.0f64;
-                let mut fy = 0.0f64;
+                let mut force = (0.0f64, 0.0f64);
                 for j in 0..n {
                     check_layout_cancellation(token, j)?;
-                    if i == j {
-                        continue;
+                    if i != j {
+                        add_pair_repulsion(&nodes, i, j, params.kr, &mut force);
                     }
-                    let dx = nodes[i].x - nodes[j].x;
-                    let dy = nodes[i].y - nodes[j].y;
-                    let d2 = (dx * dx + dy * dy).max(1e-12);
-                    let d = d2.sqrt();
-                    let f = params.kr * nodes[i].mass * nodes[j].mass / d2;
-                    fx += f * dx / d;
-                    fy += f * dy / d;
                 }
-                nodes[i].dx += fx;
-                nodes[i].dy += fy;
+                nodes[i].dx += force.0;
+                nodes[i].dy += force.1;
+            }
+        }
+
+        // Prevent-overlap is an exact pairwise constraint in both repulsion
+        // modes. Keeping it separate also avoids counting a leaf's mass more
+        // than once when Barnes–Hut aggregates other cells.
+        if params.prevent_overlap {
+            for i in 0..n {
+                check_layout_cancellation(token, i)?;
+                for j in (i + 1)..n {
+                    check_layout_cancellation(token, j)?;
+                    let mut pair = (0.0f64, 0.0f64);
+                    add_overlap_repulsion(&nodes, &node_radius, i, j, &mut pair);
+                    nodes[i].dx += pair.0;
+                    nodes[i].dy += pair.1;
+                    nodes[j].dx -= pair.0;
+                    nodes[j].dy -= pair.1;
+                }
             }
         }
         // --- Attraction ---
@@ -1001,6 +1117,176 @@ mod tests {
     }
 
     #[test]
+    fn force_atlas2_barnes_hut_is_deterministic() {
+        let graph = sample_graph();
+        let params = ForceAtlas2Params {
+            max_iterations: 25,
+            ..Default::default()
+        };
+        let first = force_atlas2(
+            &graph,
+            &params,
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("first Barnes-Hut layout");
+        let second = force_atlas2(
+            &graph,
+            &params,
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("second Barnes-Hut layout");
+        assert_eq!(first.positions, second.positions);
+        assert!(first
+            .positions
+            .iter()
+            .all(|position| position.0.is_finite() && position.1.is_finite()));
+    }
+
+    fn test_fa2_node(x: f64, y: f64, mass: f64) -> Fa2Node {
+        Fa2Node {
+            x,
+            y,
+            dx: 0.0,
+            dy: 0.0,
+            old_dx: 0.0,
+            old_dy: 0.0,
+            mass,
+        }
+    }
+
+    fn test_cell_tree(nodes: &[Fa2Node]) -> Cell {
+        let (min_x, max_x, min_y, max_y) = nodes.iter().fold(
+            (
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ),
+            |acc, node| {
+                (
+                    acc.0.min(node.x),
+                    acc.1.max(node.x),
+                    acc.2.min(node.y),
+                    acc.3.max(node.y),
+                )
+            },
+        );
+        let half = ((max_x - min_x).max(max_y - min_y) / 2.0).max(1.0);
+        let mut root = Cell::new((min_x + max_x) / 2.0, (min_y + max_y) / 2.0, half, 0);
+        let token = CancellationToken::new();
+        let mut work = 0usize;
+        for i in 0..nodes.len() {
+            root.insert(i, nodes, BARNES_HUT_MAX_DEPTH, &token, &mut work)
+                .expect("test quadtree insertion");
+        }
+        root
+    }
+
+    #[test]
+    fn barnes_hut_tiny_theta_matches_exact_pairs() {
+        let nodes = vec![
+            test_fa2_node(-0.80, -0.70, 1.0),
+            test_fa2_node(-0.79, -0.69, 2.0),
+            test_fa2_node(0.0, 0.0, 1.5),
+            test_fa2_node(0.80, 0.70, 1.0),
+            test_fa2_node(0.81, 0.71, 2.5),
+            test_fa2_node(0.0, 0.0, 1.25),
+        ];
+        let root = test_cell_tree(&nodes);
+        let token = CancellationToken::new();
+        for i in 0..nodes.len() {
+            let mut work = 0usize;
+            let mut actual = (0.0f64, 0.0f64);
+            apply_cell_repulsion(
+                &root,
+                i,
+                &nodes,
+                1.0,
+                1e-12,
+                true,
+                &token,
+                &mut work,
+                &mut actual,
+            )
+            .expect("Barnes-Hut traversal");
+
+            let mut expected = (0.0f64, 0.0f64);
+            for j in 0..nodes.len() {
+                if i != j {
+                    add_pair_repulsion(&nodes, i, j, 1.0, &mut expected);
+                }
+            }
+            assert!(
+                (actual.0 - expected.0).abs() < 1e-8,
+                "x force mismatch for node {i}: actual={actual:?} expected={expected:?}"
+            );
+            assert!(
+                (actual.1 - expected.1).abs() < 1e-8,
+                "y force mismatch for node {i}: actual={actual:?} expected={expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn barnes_hut_coincident_nodes_are_finite_and_deterministic() {
+        let nodes = vec![
+            test_fa2_node(0.0, 0.0, 1.0),
+            test_fa2_node(0.0, 0.0, 2.0),
+            test_fa2_node(0.0, 0.0, 1.5),
+            test_fa2_node(1.0, 0.0, 1.0),
+        ];
+        let root = test_cell_tree(&nodes);
+        let token = CancellationToken::new();
+        let mut first = Vec::new();
+        for _ in 0..2 {
+            let mut forces = Vec::new();
+            for i in 0..nodes.len() {
+                let mut work = 0usize;
+                let mut force = (0.0f64, 0.0f64);
+                apply_cell_repulsion(
+                    &root,
+                    i,
+                    &nodes,
+                    1.0,
+                    1.2,
+                    true,
+                    &token,
+                    &mut work,
+                    &mut force,
+                )
+                .expect("coincident Barnes-Hut traversal");
+                assert!(force.0.is_finite() && force.1.is_finite());
+                forces.push(force);
+            }
+            first.push(forces);
+        }
+        assert_eq!(first[0], first[1]);
+        assert!(first[0].iter().any(|force| force.0 != 0.0 || force.1 != 0.0));
+    }
+
+    #[test]
+    fn force_atlas2_rejects_invalid_theta() {
+        let graph = sample_graph();
+        for theta in [-0.1, f64::NAN, f64::INFINITY] {
+            let result = force_atlas2(
+                &graph,
+                &ForceAtlas2Params {
+                    theta,
+                    ..Default::default()
+                },
+                &CancellationToken::new(),
+                &None,
+            );
+            assert!(matches!(
+                result,
+                Err(crate::error::AlgoError::InvalidParameter(_))
+            ));
+        }
+    }
+
+    #[test]
     fn fr_runs_and_energy_reasonable() {
         let g = sample_graph();
         let lay = fruchterman_reingold(
@@ -1102,6 +1388,23 @@ mod tests {
                 },
                 &fa2_token,
                 &fa2_progress,
+            ),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+
+        let fa2_bh_token = CancellationToken::new();
+        let fa2_bh_progress = cancel_on_progress(&fa2_bh_token);
+        assert!(matches!(
+            force_atlas2(
+                &g,
+                &ForceAtlas2Params {
+                    max_iterations: 20,
+                    tolerance: 0.0,
+                    theta: 1.2,
+                    ..Default::default()
+                },
+                &fa2_bh_token,
+                &fa2_bh_progress,
             ),
             Err(crate::error::AlgoError::Cancelled)
         ));
