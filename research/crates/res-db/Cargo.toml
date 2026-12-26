@@ -1,0 +1,13 @@
+[package]
+name = "res-db"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "SQLite persistence for AGENT-RESEARCH (rusqlite bundled, SQLite >= 3.54.1)"
+publish = false
+
+[dependencies]
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
+sha2 = "0.10"
+thiserror = "2"

@@ -1,0 +1,149 @@
+# AGENT-RESEARCH — Audit M0 (Agent Skills, standar metodologis, status 36 modul)
+
+Dokumen ini adalah keluaran M0 (`research-contract-v0.1.0`) dan diperbarui pada M1. Setiap klaim status
+dibedakan secara jujur: **scaffold** (kompilabel, belum berfungsi),
+**implemented**, **tested**, **verified** (bukti CI), atau **not-started**.
+
+## 1. Agent Skills yang ditelaah
+
+| Sumber | Yang diadopsi (metodologi, bukan kode) | Dampak pada proyek |
+| --- | --- | --- |
+| `obra/superpowers` | Alur desain → rencana → implementasi; TDD merah-hijau; YAGNI; DRY; debugging sistematis | Setiap modul dimulai dari test matematis (lihat `docs/research-algorithms.md` §4). |
+| `addyosmani/agent-skills` | Gerbang kualitas (quality gates), review lima sumbu (*five-axis review*), verifikasi sebelum merge | CI wajib hijau sebelum tag; review PR mengikuti checklist `AGENTS-RESEARCH.md`. |
+
+Kedua repositori dibaca sebagai sumber metodologi. Tidak ada kode dari keduanya yang disalin.
+
+## 2. Standar metodologis ilmiah yang dijadikan acuan
+
+| Area | Standar | Dipakai di |
+| --- | --- | --- |
+| SLR | PRISMA 2020 (Page et al., *BMJ* 2021) — kotak & panah resmi | `T2-06` |
+| Risk of bias | RoB 2 (Sterne et al., 2019), ROBINS-I, CASP, JBI | `T2-09` |
+| Meta-analisis | Borenstein et al., Hedges' *g*, DerSimonian & Laird (1986), REML (Viechtbauer), Egger et al. (1997), Begg & Mazumdar (1994) | `T3-09`, `T3-10` |
+| Bibliometrik | Egghe *g*-index, Zhang *e*-index, Harzing *hI,norm*/*hI,annual*/*AWCR*, Cobo et al. (2011) Inclusion Index, Marx et al. (2014) RPYS, Chen & Leydesdorff (2014) Dual-Map, Garfield Historiograph | `T1-07`, `T3-04..T3-07` |
+| OpenAlex | API & OQL Des 2026; `api_key` opsional; batas 10 req/s tanpa key, 30 req/s dengan key | `T3-14`, `T1-08` |
+| Peta dunia | Natural Earth 110m (Public Domain / CC0) | `T3-02` (ADR-0204) |
+
+## 3. Keputusan M0 yang dicatat
+
+- Workspace mandiri `research/` (ADR-0200) dengan DTO netral dan tanpa `workspace = true`.
+- Toolchain: `research/rust-toolchain.toml` disalin byte-for-byte dari
+  `rust/rust-toolchain.toml` (channel `1.100.1`, komponen `rustfmt`, `clippy`).
+- Dependensi inti dikunci ke versi yang sudah lulus CI di core: `rusqlite 0.43.0`,
+  `uniffi 0.32.2`, `serde 1.0`, `serde_json 1.0`, `thiserror 2`.
+- Penyesuaian terhadap master prompt (dicatat, bukan diam-diam):
+  1. `dtolnay/rust-toolchain@master` mewajibkan input `toolchain`; ditambahkan `"1.100.1"`
+     pada `ci-research.yml` dan `ci-research-ffi.yml` (isi lain verbatim).
+  2. Lockfile `research/Cargo.lock` dibootstrap oleh workflow sementara
+     `ci-research-bootstrap.yml` dengan identitas `github-actions[bot]`. Workflow ini
+     **dihapus sebelum merge** sesuai master prompt §13.1.
+  3. Pada `ci-research-ffi.yml`, langkah `android-actions/setup-android@v3` + `sdkmanager`
+     digantikan `nttld/setup-ndk@v1` dengan `ndk-version: r27c` (= `ndk;27.2.12479018`),
+     pola yang sama dengan `ci-ffi-check` milik core yang sudah hijau. Alasan: langkah
+     setup-android gagal pada runner (log unduhan tidak tersedia dari sandbox).
+  4. Branch kerja memakai branch sesi Arena `arena/7f33a1df-vos-viw-rs`, bukan
+     `research/init-prompt`, karena aturan sesi tidak mengizinkan branch lain.
+
+## 4. Status 36 modul (per M1)
+
+Legenda: **algoritma** = rumus inti deterministik + uji nilai acuan (CI hijau);
+**belum** = tidak ada di M1 dan tidak diklaim.
+
+| ID | Modul | Crate | Status M1 |
+| --- | --- | --- | --- |
+| T1-01 | Seed-paper similarity | `res-discovery` | algoritma: BC/CC Salton, kombinasi α, ranking top-N (10..=150); layout force deterministik (`layout::force_layout`, seed eksplisit, 200 iterasi); palet Viridis; SVG (`svg::similarity_svg`: ukuran node = sitasi, warna = tahun, cincin oranye = seed). **belum (di luar crate)**: pengambilan kandidat OpenAlex (dilakukan caller, RES-HC-11). Uji: layout deterministik/terbatas, SVG. |
+| T1-02 | Prior & derivative works | `res-discovery` | algoritma prior works (frekuensi referensi dalam seed, urut lokal → global); derivative works (`derivative::derivative_works`: overlap ≥ min, urut overlap→sitasi→tahun→id); filter `cites:` dibatch 50 (`cites_filters`, validasi ID `W…`); flag `in_local_corpus`, `oa_url`, `is_retracted`, `seed_overlap_count` ada di `CitingCandidate`. **belum (di luar crate)**: panggilan HTTP OpenAlex (caller). |
+| T1-03 | Citation timeline | `res-discovery` | algoritma: normalisasi `log10(c+1)`, jitter deterministik; SVG (`svg::citation_timeline_svg`) dengan kurva Quadratic/Bezier dari karya lama ke baru, overlay kelompok warna. **belum (di luar crate)**: konversi PDF/PNG 300–600 DPI (caller). |
+| T1-04 | Bridge & shortest path | `res-discovery` | algoritma: rata-rata geometrik (`bridge_score`), BFS jalur terpendek hingga k=5 (`shortest_paths`, tak berbobot, terarah/tak terarah via `symmetric_closure`), Dijkstra berbobot invers-kemiripan (`shortest::weighted_shortest_path`, bobot wajib > 0). Jalur alternatif = k terpendek tak berbobot (opsional di §7.4). |
+| T1-05 | Citation DAG & core | `res-discovery` | algoritma: DAG (self-loop + anomali kronologi + pemutusan siklus, `cycle_broken_count`), k-core peeling, expand_neighbors; state drill-down/collapse (`tree::DrillState`, `visible_nodes`); SVG vertikal kronologis (`tree::vertical_svg`, batas 500 node dan rentang 300 tahun). Uji: tangan pada DAG A→B→C, A→D. |
+| T1-06 | Topic bubble map | `res-discovery` | algoritma: tokenisasi, TF-IDF L2, cosine, radius gelembung; klasterisasi k-means cosine deterministik (`bubble::kmeans_cosine`, seed eksplisit, farthest-first init, ≤50 putaran); kata kunci teratas per klaster (`cluster_keywords`); circle packing deterministik tanpa tumpang tindih (`bubble::circle_pack`). **belum (di luar crate)**: pengambilan OpenAlex dengan rate limiter (caller); render SVG interaktif gelembung belum ada. |
+| T1-07 | Impact profiler | `res-discovery` | **algoritma lengkap**: h, g, m, e, hI,norm, hI,annual, AWCR, AW, dan statistik dasar; diuji dengan nilai hitung manual. |
+| T1-08 | Update tracker | `res-discovery`, `res-db` | diff lokal item baru (`new_watch_items`); persistensi `watched_seeds`/`watched_alerts` di `res-db::watch` (idempotent add, transaksi `record_check`, `record_error`, `unread_alerts`, UNIQUE per watch); event `ResearchEvent::NewAlertsDetected` via `watch_event`. **belum (di luar crate)**: panggilan OpenAlex untuk `check_watch_updates` (caller, RES-HC-11) dan penjadwal lokal. |
+| T2-01..T2-10 | SLR / PRISMA / active learning | `res-slr` | **terimplementasi** (lihat §5). |
+| T3-09, T3-10, T3-17 | Meta-analysis & statistik | `res-meta` | **terimplementasi dengan tes**: efek (MD, SMD, log OR/RR, Fisher z), fixed, Mantel-Haenszel, heterogenitas, DL, REML, prediction interval, forest/funnel (data + SVG), Egger, Begg, subgroup, leave-one-out, statistik deskriptif, Pearson/Spearman, chi-square, regresi. |
+| T3-01..T3-08, T3-13, T3-15 | Visualisasi lanjut | `res-viz-adv` | **sebagian**: T3-01, T3-02 (poligon Natural Earth 110m tertanam, SCP/MCP), T3-03 (CA, Ward, PCA, MDS klasik dengan stress-1, MCA), T3-04, T3-05, T3-06, T3-07, T3-08, T3-13, T3-15 terimplementasi. Setiap SVG `res-viz-adv` memiliki legenda (helper `legend` di `lib.rs`); skala warna peta dunia memakai fungsi `shade` yang sama dengan legendanya. Batas metode: semua layout di `res-viz-adv` deterministik (tidak ada langkah acak, sehingga tidak ada seed yang perlu diteruskan); posisi legenda belum diverifikasi secara visual karena tidak ada kompilasi/render lokal. Aset `research/assets/world_110m_cc0.json` diambil dari paket npm `world-atlas@2.0.2` (Natural Earth 4.1.0, data domain publik; paket pembungkus ISC). Setiap geometri membawa `iso_a2` dan `iso_a3` (ADR-0204, dari `i18n-iso-countries@7.14.0`, MIT); pengecualian N. Cyprus, Somaliland, Kosovo bernilai `null` dan diuji. |
+| T3-11 | Topic model NMF, LDA (Gibbs), UMass | `res-corpus` | **algoritma terimplementasi**: NMF multiplicative update (objektif tidak naik), LDA Gibbs `alpha=50/K`, `beta=0.01`, seed eksplisit, koherensi UMass, proporsi per tahun. **belum**: SVG area bertumpuk. |
+| T3-12 | Coding kualitatif & memo | `res-corpus` | **terimplementasi**: rentang span dalam skalar Unicode (bukan byte), tabel frekuensi Kode × kolom, ko-okurensi, ekspor Markdown/CSV/JSON dengan escape formula. |
+| T3-16 | Disambiguasi penulis | `res-corpus` | **terimplementasi**: blocking (nama belakang, inisial), ORCID 1.0 (konflik ORCID tidak pernah kandidat), Jaccard & Jaro–Winkler; penggabungan hanya setelah `approve`. |
+| T3-14, T3-18 | Enrichment OA/retraksi, laporan | `res-corpus` | **sebagian**: T3-18 (laporan Markdown/HTML deterministik) terimplementasi. T3-14: perencanaan batch, URL OpenAlex, back-off 429, peringatan retraksi, dan parser respons (`enrich::parse_openalex_works`) terimplementasi; pengambilan HTTP belum (tidak ada jaringan di crate ini). |
+
+Infrastruktur M1 yang diuji:
+- `res-db`: skema **V001 verbatim** dari master prompt §6 (19 tabel termasuk
+  `schema_migrations` dan `res_cache_kv`; prompt menulis "16 tabel", dicatat sebagai
+  perbedaan wording), migrasi idempoten dengan checksum SHA-256, pragma
+  `foreign_keys`/`busy_timeout`/`secure_delete`/`synchronous`, WAL untuk file DB,
+  uji CASCADE dan CHECK.
+- `res-model`, `res-svg`, `res-core`, `res-ffi`: sama seperti M0.
+
+Bukti CI untuk M1: lihat PR #6 dan komentar Status Board. Modul yang berstatus
+"belum" **tidak** dinyatakan selesai.
+
+## 5. Status M2 (Tier 2, `res-slr`)
+
+Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions selesai.
+
+| Modul | Status | Catatan |
+|---|---|---|
+| T2-01 | diimplementasikan | State machine keputusan + audit transaksional (`set_screening_decision`), validasi alasan eksklusi. |
+| T2-02 | diimplementasikan | Highlight literal (word-boundary, case-insensitive) dan regex `regex` (linear-time), offset karakter Unicode. |
+| T2-03 | diimplementasikan | TF-IDF sublinear L2, Multinomial NB (Laplace α=1), regresi logistik balanced SGD, seed eksplisit, cancellation, progress, kurva recall dan stopping rule. |
+| T2-04 | diimplementasikan | Cohen's kappa (kasus P_e=1 tanpa NaN), Landis & Koch, confusion matrix, konflik Hard/Soft, gerbang blind reveal, antrean blind per reviewer. |
+| T2-05 | diimplementasikan | Tahap full-text: hanya untuk paper `include` di title/abstract, `not_retrieved` dan alasan khusus tahap. |
+| T2-06 | diimplementasikan | PRISMA 2020: invarian RES-HC-09 (ditegakkan saat `compute` dan diulang saat ekspor), mode `draft_incomplete`, layout SVG 1200×980, PDF vektor (`svg2pdf` 0.13), PNG (`resvg` 0.51, 72–600 DPI, metadata `pHYs`, latar putih, batas 64 M piksel). Ekspor menerima `CancellationToken` dan progres 0..=1. Font dimuat dari sistem; bila tidak ada font, teks tidak tampil. |
+| T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
+| T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
+| T2-09 | diimplementasikan | Template RoB 2 (5 domain), ROBINS-I (7 domain), CASP (10 item) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10). Traffic-light SVG dan ringkasan bar SVG. Aturan overall sederhana hanya untuk RoB; untuk CASP/JBI, overall ditetapkan reviewer. Label item CASP/JBI bersifat posisi (`Q1..Qn`) sampai reviewer memasukkan teks resmi. |
+| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. |
+
+Deviasi tercatat:
+- `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
+- Escape formula CSV menambahkan `'` di depan nilai negatif (trade-off yang disengaja, didokumentasikan di kode).
+- Pada T2-07, AST menyimpan `Term` (Phrase/Word/Wildcard) di dalam `Expr::Term` dan `Expr::FieldClause` (`field`, `term`), sesuai nama node spesifikasi §8.6.
+
+Catatan: setelah `d52aaad`, bot `github-actions[bot]` menerapkan rustfmt dan mengunci `Cargo.lock` (`dc1617f`). Commit ini memicu ulang CI pada HEAD.
+
+Catatan M2 terbaru: `zip` dinaikkan ke 9 karena advisory RUSTSEC-2026-0545..0548, 0367..0369, dan 0429 berlaku untuk seri 2.x (diperbaiki di >= 9.0.0). Status M2: T2-01..T2-10 terimplementasi. Tersisa untuk verifikasi reviewer: aturan overall RoB dan teks resmi CASP/JBI.
+
+Catatan M3 (`res-corpus`): T3-11 memakai `SeededRng` (RES-HC-08); tidak ada dependensi baru, sehingga `Cargo.lock` tidak berubah. T3-14 (pengambilan HTTP) tetap pekerjaan berikutnya.
+
+Catatan handoff core (Issue #9): `core_adapter` sekarang menyelesaikan referensi mentah **hanya** melalui DOI yang cocok dengan tepat satu paper dalam batch impor. Referensi lain (tanpa DOI, DOI tidak ditemukan, DOI ambigu) dihitung di `unresolved_references` dan tidak pernah menjadi ID lokal.
+
+
+## 6. Status M4 (Corpus, Core, FFI)
+
+Bukti: CI `ci-research-ffi` (Android arm64 16 KB + bindgen Kotlin + `cargo check` Windows x64 `res-core --locked`) hijau pada head M1–M4.
+
+| Butir | Status | Catatan |
+| --- | --- | --- |
+| Tokenizer, TF-IDF, NMF, LDA, UMass (T3-11) | **terimplementasi** (`res-corpus::topics`) | uji dengan nilai tangan; LDA dan NMF deterministik per seed |
+| Qualitative coding, memoing (T3-16) | **terimplementasi** (`res-corpus::qualcoding`) | memo per kode dan per kutipan |
+| Author disambiguation (T3-12), report (T3-18) | **terimplementasi** | `disambiguation.rs`, `report.rs` |
+| OA / retraction / funder enrichment (T3-14) | **sebagian** | parsing dan perencanaan batch tersedia; panggilan HTTP ke `api.openalex.org` belum (host tidak ada di allowlist sandbox; dilakukan caller) |
+| Affiliation normalization | **belum** | tidak diklaim di M4 |
+| ResearchEngine facade | **sebagian** | `res-core`: versi, SQLite, token root, job start/cancel/finish, self-check |
+| Job registry, cancellation | **terimplementasi** | `res-core::jobs` (`JobRegistry`, `ProgressThrottle` 150–250 ms) |
+| Self-check | **sebagian** | 8 item: SQLite ≥ 3.54.1, RNG seed, SVG smoke, versi kontrak, cancellation, job registry, `world_110m_load`, `prisma_balance`. **belum**: render resvg SVG→PNG dan sampel Hedges' g |
+| UniFFI interface | **sebagian** | `res-ffi` mengekspor versi, kontrak, dan self-check JSON; belum ada objek UniFFI untuk facade penuh |
+| Bindgen, Android artifact, Windows check | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` |
+
+Batas: tidak ada kompilasi lokal (cargo tidak tersedia di sandbox). Setiap perubahan Rust M4 divalidasi hanya oleh CI.
+
+## 7. Status M5 (Integrasi dan Audit)
+
+Diaudit di sandbox (tanpa kompilasi lokal; bukti = CI hijau pada head terbaru atau pemeriksaan berkas):
+
+| Audit | Status | Bukti / batas |
+| --- | --- | --- |
+| Stub | **lulus** | pencarian `todo!` / `unimplemented!` di `research/crates`: nihil |
+| Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat aset peta (Natural Earth CC0, world-atlas ISC, i18n-iso-countries MIT); ADR-0204 dipenuhi |
+| Migrasi database | **lulus (uji)** | `res-db` uji migrasi, checksum, dan pragma; `res-db::watch` menambah uji idempotensi |
+| Resource limits | **sebagian** | batas tertulis: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, ZIP 64 entri / 64 MiB, PNG 64 M piksel |
+| Reproducibility | **sebagian** | RNG bersegel (`SeededRng`) di seluruh algoritma stokastik; layout dan SVG deterministik |
+| Provenance | **sebagian** | sumber aset dicatat; data OpenAlex belum diambil langsung (lihat T3-14) |
+| Security | **belum diaudit penuh** | advisory `zip` ditangani (`zip` 9); audit `cargo deny` tidak dijalankan di sandbox |
+| Performance | **belum** | tidak ada benchmark terukur di sandbox |
+| End-to-end | **sebagian, dijalankan CI** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, dan watch (simpan alert, event `NewAlertsDetected`, dedup). Tidak ada pengambilan OpenAlex (batas host). |
+| Dokumentasi | **sebagian** | audit ini, ADR-0204, NOTICE; kontrak `docs/contracts/research-*.md` tidak diubah pada M5 |
+| Handoff | **sebagian** | Issue #7 (UI→research) tetap terbuka: butuh konfirmasi UI atas kelengkapan; Issue #9 (research→core) tetap terbuka: menunggu konfirmasi core |
+
+Blocker eksplisit: (1) `api.openalex.org` tidak ada di allowlist sandbox, sehingga T3-14 dan pengambilan OpenAlex untuk T1-01/T1-02/T1-06/T1-08 hanya tersedia sebagai fungsi murni; (2) konsumsi core atas `papers.json` (#9) belum dikonfirmasi.

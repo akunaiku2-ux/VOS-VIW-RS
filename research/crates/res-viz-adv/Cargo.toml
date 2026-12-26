@@ -1,0 +1,13 @@
+[package]
+name = "res-viz-adv"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH advanced visualisation family (T3-01..T3-08, T3-13, T3-15)"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
+res-svg = { path = "../res-svg", version = "1.0.0" }
+thiserror = "2"

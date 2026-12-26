@@ -1,0 +1,234 @@
+//! T2-10: reproducibility package (ZIP). Entries are stored without compression
+//! so the crate needs no C or deflate backend. Import is hardened: path
+//! traversal, absolute paths, duplicate names, entry-count and total-size
+//! limits, and per-file SHA-256 verification against `manifest.json`.
+
+use crate::{SlrError, SlrResult, invalid};
+use res_db::sha256_hex;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::io::{Cursor, Read, Write};
+
+/// Maximum number of entries (manifest included).
+pub const MAX_ENTRIES: usize = 64;
+/// Maximum total uncompressed size on import (64 MiB).
+pub const MAX_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximum length of an entry name.
+pub const MAX_NAME_LEN: usize = 128;
+/// Name of the manifest entry.
+pub const MANIFEST_NAME: &str = "manifest.json";
+
+/// Files the package is expected to carry (T2-10 list). Others are allowed but reported.
+pub const EXPECTED_FILES: [&str; 9] = [
+    "search_queries.json",
+    "papers.json",
+    "dedup_log.json",
+    "screening_decisions.json",
+    "screening_audit_log.json",
+    "prisma_summary.json",
+    "extraction_matrix.csv",
+    "appraisal.json",
+    "analysis_params_and_seeds.json",
+];
+
+/// Validate an entry name: relative, ASCII, no traversal, no backslashes.
+pub fn safe_entry_name(name: &str) -> SlrResult<()> {
+    if name.is_empty() || name.len() > MAX_NAME_LEN {
+        return invalid("entry name must be 1..=128 bytes");
+    }
+    if name.starts_with('/') || name.contains('\\') || name.contains(':') {
+        return invalid(format!("unsafe entry name '{name}'"));
+    }
+    for part in name.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return invalid(format!("unsafe path component in '{name}'"));
+        }
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/'))
+    {
+        return invalid(format!("entry name '{name}' has disallowed characters"));
+    }
+    Ok(())
+}
+
+fn stored_options() -> zip::write::SimpleFileOptions {
+    zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
+}
+
+/// Build the archive. `created_at_ms` is UTC Unix milliseconds supplied by the caller.
+pub fn build_package(
+    files: &[(String, Vec<u8>)],
+    engine_version: &str,
+    created_at_ms: i64,
+) -> SlrResult<Vec<u8>> {
+    if files.len() + 1 > MAX_ENTRIES {
+        return invalid(format!("package exceeds {MAX_ENTRIES} entries"));
+    }
+    let mut seen = BTreeSet::new();
+    let mut total: u64 = 0;
+    for (name, data) in files {
+        safe_entry_name(name)?;
+        if name == MANIFEST_NAME {
+            return invalid("manifest.json is reserved");
+        }
+        if !seen.insert(name.as_str()) {
+            return invalid(format!("duplicate entry '{name}'"));
+        }
+        total = total
+            .checked_add(data.len() as u64)
+            .ok_or_else(|| SlrError::InvalidInput("package size overflow".into()))?;
+    }
+    if total > MAX_TOTAL_BYTES {
+        return invalid("package exceeds the total size limit");
+    }
+    let entries: Vec<Value> = files
+        .iter()
+        .map(|(name, data)| json!({"name": name, "sha256": sha256_hex(data), "bytes": data.len()}))
+        .collect();
+    let manifest = json!({
+        "engine_version": engine_version,
+        "created_at_ms_utc": created_at_ms,
+        "files": entries,
+    });
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(|e| SlrError::InvalidInput(e.to_string()))?;
+
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    writer.start_file(MANIFEST_NAME, stored_options())?;
+    writer
+        .write_all(&manifest_bytes)
+        .map_err(|e| SlrError::InvalidInput(e.to_string()))?;
+    for (name, data) in files {
+        writer.start_file(name.as_str(), stored_options())?;
+        writer
+            .write_all(data)
+            .map_err(|e| SlrError::InvalidInput(e.to_string()))?;
+    }
+    Ok(writer.finish()?.into_inner())
+}
+
+/// Import an archive. Every file is checked against the manifest SHA-256.
+/// Returns the verified payload files (manifest excluded).
+pub fn read_package(bytes: &[u8]) -> SlrResult<Vec<(String, Vec<u8>)>> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
+    if archive.len() > MAX_ENTRIES {
+        return invalid(format!("archive has more than {MAX_ENTRIES} entries"));
+    }
+    let mut names = BTreeSet::new();
+    let mut declared_total: u64 = 0;
+    for i in 0..archive.len() {
+        let entry = archive.by_index(i)?;
+        let name = entry.name()?.to_string();
+        safe_entry_name(&name)?;
+        if !names.insert(name.clone()) {
+            return invalid(format!("duplicate entry '{name}'"));
+        }
+        declared_total = declared_total.saturating_add(entry.size());
+        if declared_total > MAX_TOTAL_BYTES {
+            return invalid("archive exceeds the total size limit");
+        }
+    }
+
+    let manifest_bytes = read_entry(&mut archive, MANIFEST_NAME)?;
+    let manifest: Value = serde_json::from_slice(&manifest_bytes)
+        .map_err(|e| SlrError::InvalidInput(format!("manifest.json: {e}")))?;
+    let listed = manifest
+        .get("files")
+        .and_then(Value::as_array)
+        .ok_or_else(|| SlrError::InvalidInput("manifest.json has no files list".into()))?;
+
+    let mut payload = Vec::new();
+    for name in names.iter().filter(|n| n.as_str() != MANIFEST_NAME) {
+        let data = read_entry(&mut archive, name)?;
+        let expected = listed
+            .iter()
+            .find(|f| f.get("name").and_then(Value::as_str) == Some(name.as_str()))
+            .and_then(|f| f.get("sha256").and_then(Value::as_str))
+            .ok_or_else(|| {
+                SlrError::InvalidInput(format!("'{name}' is not listed in the manifest"))
+            })?;
+        if sha256_hex(&data) != expected {
+            return invalid(format!("checksum mismatch for '{name}'"));
+        }
+        payload.push((name.clone(), data));
+    }
+    Ok(payload)
+}
+
+fn read_entry<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    name: &str,
+) -> SlrResult<Vec<u8>> {
+    let entry = archive.by_name(name)?;
+    let limit = MAX_TOTAL_BYTES;
+    let mut buffer = Vec::new();
+    // Read at most one byte past the limit so a lying size header cannot exhaust memory.
+    entry.take(limit + 1).read_to_end(&mut buffer)?;
+    if buffer.len() as u64 > limit {
+        return invalid(format!("'{name}' exceeds the size limit"));
+    }
+    Ok(buffer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Vec<(String, Vec<u8>)> {
+        vec![
+            ("papers.json".to_string(), b"[]".to_vec()),
+            ("extraction_matrix.csv".to_string(), b"a,b\n1,2\n".to_vec()),
+        ]
+    }
+
+    #[test]
+    fn round_trip_verifies_checksums() -> SlrResult<()> {
+        let bytes = build_package(&sample(), "res-slr 1.0.0", 1_700_000_000_000)?;
+        let back = read_package(&bytes)?;
+        // read_package returns entries in deterministic (sorted) name order.
+        let mut expected = sample();
+        expected.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(back, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn traversal_and_absolute_names_are_rejected() {
+        assert!(safe_entry_name("../evil.json").is_err());
+        assert!(safe_entry_name("/etc/passwd").is_err());
+        assert!(safe_entry_name("a\\b.json").is_err());
+        assert!(safe_entry_name("C:x.json").is_err());
+        assert!(safe_entry_name("ok/file.json").is_ok());
+    }
+
+    #[test]
+    fn duplicate_and_reserved_names_are_rejected() {
+        let dup = vec![
+            ("a.json".to_string(), vec![]),
+            ("a.json".to_string(), vec![]),
+        ];
+        assert!(build_package(&dup, "v", 0).is_err());
+        let reserved = vec![(MANIFEST_NAME.to_string(), vec![])];
+        assert!(build_package(&reserved, "v", 0).is_err());
+    }
+
+    #[test]
+    fn too_many_entries_are_rejected() {
+        let many: Vec<(String, Vec<u8>)> = (0..MAX_ENTRIES)
+            .map(|i| (format!("f{i}.json"), vec![]))
+            .collect();
+        assert!(build_package(&many, "v", 0).is_err());
+    }
+
+    #[test]
+    fn non_zip_input_is_rejected() {
+        assert!(read_package(b"not a zip").is_err());
+    }
+
+    #[test]
+    fn expected_file_list_is_complete() {
+        assert_eq!(EXPECTED_FILES.len(), 9);
+    }
+}

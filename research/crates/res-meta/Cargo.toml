@@ -1,0 +1,14 @@
+[package]
+name = "res-meta"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH meta-analysis and statistical utilities (T3-09, T3-10, T3-17)"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
+res-svg = { path = "../res-svg", version = "1.0.0" }
+statrs = "0.19.1"
+thiserror = "2"
