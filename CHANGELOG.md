@@ -14,6 +14,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   **21 measured samples/7 formats**; detail dan batas satu-runner ada di
   `docs/benchmarks/import-throughput-matrix.md`. Tidak ada public API, envelope,
   atau `CONTRACT_VERSION` change.
+- Parser fuzz coverage diperluas: `fuzz_biblio` kini mencakup CSV dan EndNote
+  Tagged, sedangkan `fuzz_xml` mencakup entry point PubMed XML dan EndNote XML,
+  dengan seed baru. Dispatch aktual `52008754175` (head `18c1b4e`, job
+  `160806329692`) lulus formatting, build, deny/audit, dan smoke 45 detik untuk
+  ketiga target; lockfile fuzz tetap tidak berubah. Tidak ada public API atau
+  dependency production change.
 - Coverage cooperative cancellation untuk BibTeX, MEDLINE NBIB, dan EndNote
   Tagged: progress intermediate dengan processed/total, progress akhir `done`,
   checkpoint selama koleksi karakter BibTeX awal, pemeriksaan token
