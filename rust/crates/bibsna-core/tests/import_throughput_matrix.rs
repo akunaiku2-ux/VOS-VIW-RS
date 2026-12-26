@@ -97,7 +97,10 @@ fn validate_outcome(outcome: &ImportOutcome, records: usize) {
     assert_eq!(outcome.report.records_valid, records);
     assert_eq!(outcome.report.records_rejected, 0);
     assert_eq!(
-        outcome.papers.first().and_then(|paper| paper.title.as_deref()),
+        outcome
+            .papers
+            .first()
+            .and_then(|paper| paper.title.as_deref()),
         Some("Benchmark paper 0")
     );
     let expected_last_title = format!("Benchmark paper {}", records - 1);
@@ -117,10 +120,7 @@ fn validate_outcome(outcome: &ImportOutcome, records: usize) {
     );
     let expected_last_doi = format!("10.1000/benchmark-{}", records - 1);
     assert_eq!(
-        outcome
-            .papers
-            .last()
-            .and_then(|paper| paper.doi.as_deref()),
+        outcome.papers.last().and_then(|paper| paper.doi.as_deref()),
         Some(expected_last_doi.as_str())
     );
 }
