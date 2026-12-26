@@ -689,6 +689,12 @@ jobs:
             echo 'GNU time and Valgrind measure the complete test process, including fixture generation and the test harness; they are not isolated per-import allocator measurements.'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::resource usage ${metrics}"
+          grep 'scale_import_matrix: records=' "${RUNNER_TEMP}/benchmark-resource.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+          grep 'scale_import_matrix_summary:' "${RUNNER_TEMP}/benchmark-resource.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Check resource benchmark completeness
         if: success()
         run: |
