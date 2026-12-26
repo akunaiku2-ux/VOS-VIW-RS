@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import uniffi.bibsna_ffi.FfiEngine
 
 /** Ukuran halaman satu permintaan OpenAlex (ringan; batas total dijaga core). */
 private val OA_PER_PAGE: UInt = 25u
@@ -120,7 +119,7 @@ internal fun OpenAlexScreen(apiKey: String, onApiKeyChange: (String) -> Unit) {
                     state = OaState.Busy
                     scope.launch {
                         state = try {
-                            withContext(Dispatchers.IO) { FfiEngine(4u).validateOqlJson(q, key) }
+                            withContext(Dispatchers.IO) { EngineConfig.engine().validateOqlJson(q, key) }
                             OaState.Valid
                         } catch (t: Throwable) {
                             OaState.Failed(t.message ?: t::class.java.simpleName)
@@ -136,7 +135,7 @@ internal fun OpenAlexScreen(apiKey: String, onApiKeyChange: (String) -> Unit) {
                     scope.launch {
                         state = try {
                             val json = withContext(Dispatchers.IO) {
-                                FfiEngine(4u).executeOqlJson(q, OA_PER_PAGE, null, key)
+                                EngineConfig.engine().executeOqlJson(q, OA_PER_PAGE, null, key)
                             }
                             OaState.Results(parseFetch(json))
                         } catch (t: Throwable) {

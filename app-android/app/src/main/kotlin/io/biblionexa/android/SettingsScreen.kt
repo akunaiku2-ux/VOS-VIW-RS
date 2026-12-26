@@ -1,24 +1,37 @@
 package io.biblionexa.android
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import uniffi.bibsna_ffi.FfiEngine
 
 /** Satu baris hasil self-check engine (master §18). */
 private data class CheckRow(val name: String, val passed: Boolean, val detail: String)
@@ -37,16 +50,20 @@ private sealed interface SettingsState {
 }
 
 /**
- * Layar Settings (A-05) yang sudah didukung engine: versi, hasil self-check,
- * dan informasi lisensi. Kontrol tema/bahasa/thread menyusul; belum ditampilkan
- * di sini agar tidak ada kontrol yang tidak berfungsi.
+ * Layar Settings (A-05): preferensi sesi (tema, bahasa, thread engine, kunci
+ * API di memori, ekspor jaringan), lalu versi engine, self-check, dan lisensi.
  */
 @Composable
-internal fun SettingsScreen() {
+internal fun SettingsScreen(
+    prefs: AppPrefs,
+    papersJson: String?,
+    apiKey: String,
+    onApiKeyChange: (String) -> Unit,
+) {
     val state by produceState<SettingsState>(initialValue = SettingsState.Loading) {
         value = withContext(Dispatchers.Default) {
             try {
-                val engine = FfiEngine(4u)
+                val engine = EngineConfig.engine()
                 val report = JSONObject(engine.selfCheckJson())
                 val list = report.getJSONArray("checks")
                 val rows = (0 until list.length()).map { i ->
@@ -87,6 +104,7 @@ internal fun SettingsScreen() {
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineSmall,
                 )
+                PreferencesSection(prefs, papersJson, apiKey, onApiKeyChange)
                 Text(
                     text = stringResource(R.string.settings_engine_heading),
                     style = MaterialTheme.typography.titleMedium,
@@ -141,5 +159,145 @@ internal fun SettingsScreen() {
                 )
             }
         }
+    }
+}
+
+/** Bagian preferensi: tema, bahasa, thread, kunci API, dan ekspor jaringan. */
+@Composable
+private fun PreferencesSection(
+    prefs: AppPrefs,
+    papersJson: String?,
+    apiKey: String,
+    onApiKeyChange: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var exportFormat by remember { mutableStateOf("gexf") }
+    var exportMsg by remember { mutableStateOf<String?>(null) }
+    val saveNetwork = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("*/*"),
+    ) { uri ->
+        if (uri != null && papersJson != null) {
+            val format = exportFormat
+            scope.launch {
+                exportMsg = try {
+                    withContext(Dispatchers.IO) {
+                        val engine = EngineConfig.engine()
+                        val built = JSONObject(engine.buildNetworkJsonSync(papersJson, "keyword", "{}"))
+                        val text = engine.exportGraphText(built.getJSONObject("graph").toString(), format)
+                        val out = context.contentResolver.openOutputStream(uri)
+                            ?: error("no output stream")
+                        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    }
+                    context.getString(R.string.settings_export_done)
+                } catch (t: Throwable) {
+                    context.getString(R.string.settings_export_failed, t.message ?: t::class.java.simpleName)
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_prefs_heading),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Text(text = stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                0 to R.string.theme_system,
+                1 to R.string.theme_light,
+                2 to R.string.theme_dark,
+            ).forEach { (mode, label) ->
+                FilterChip(
+                    selected = prefs.themeMode == mode,
+                    onClick = { prefs.themeMode = mode },
+                    label = { Text(stringResource(label)) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.settings_language),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "system" to R.string.lang_system,
+                "en" to R.string.lang_en,
+                "id" to R.string.lang_id,
+            ).forEach { (tag, label) ->
+                FilterChip(
+                    selected = prefs.language == tag,
+                    onClick = { prefs.language = tag },
+                    label = { Text(stringResource(label)) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.settings_threads),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1, 2, 4, 8).forEach { n ->
+                FilterChip(
+                    selected = prefs.threads == n,
+                    onClick = {
+                        prefs.threads = n
+                        EngineConfig.threads = n
+                    },
+                    label = { Text(n.toString()) },
+                )
+            }
+        }
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = onApiKeyChange,
+            label = { Text(stringResource(R.string.settings_api_key)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+        Text(
+            text = stringResource(R.string.settings_api_key_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        Text(
+            text = stringResource(R.string.settings_export_heading),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("gexf", "graphml", "vos_json").forEach { fmt ->
+                FilterChip(
+                    selected = exportFormat == fmt,
+                    onClick = { exportFormat = fmt },
+                    label = { Text(fmt) },
+                )
+            }
+        }
+        Button(
+            enabled = papersJson != null,
+            onClick = { saveNetwork.launch("biblionexa-network.$exportFormat") },
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Text(stringResource(R.string.settings_export_button))
+        }
+        Text(
+            text = if (papersJson == null) {
+                stringResource(R.string.settings_export_empty)
+            } else {
+                exportMsg ?: ""
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text = stringResource(R.string.settings_anonymize_pending),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }

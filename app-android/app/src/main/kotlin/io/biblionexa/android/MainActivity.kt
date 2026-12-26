@@ -1,5 +1,7 @@
 package io.biblionexa.android
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,10 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import uniffi.bibsna_ffi.FfiEngine
+import java.util.Locale
 
 /** Lima tab utama (master §6.2). Status engine ditampilkan dari binding FFI (M4). */
 private val TABS = listOf(
@@ -50,27 +54,54 @@ private const val STATS_TAB = 3
 /** Indeks tab Settings di [TABS]. */
 private const val SETTINGS_TAB = 4
 
+/**
+ * Preferensi sesi (A-05): tema (0 sistem, 1 terang, 2 gelap), bahasa
+ * ("system", "en", "id"), dan jumlah thread engine. Tidak disimpan ke disk.
+ */
+internal class AppPrefs {
+    var themeMode by mutableIntStateOf(0)
+    var language by mutableStateOf("system")
+    var threads by mutableIntStateOf(4)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BiblionexaTheme {
-                AppShell()
+            val prefs = remember { AppPrefs() }
+            BiblionexaTheme(prefs.themeMode, prefs.language) {
+                AppShell(prefs)
             }
         }
     }
 }
 
 @Composable
-private fun BiblionexaTheme(content: @Composable () -> Unit) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+private fun BiblionexaTheme(themeMode: Int, language: String, content: @Composable () -> Unit) {
+    val dark = when (themeMode) {
+        1 -> false
+        2 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = scheme, content = content)
+    val base = LocalContext.current
+    val localized = remember(base, language) { base.withAppLanguage(language) }
+    CompositionLocalProvider(LocalContext provides localized) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+/** Konteks dengan bahasa aplikasi; "system" memakai bahasa perangkat. */
+private fun Context.withAppLanguage(tag: String): Context {
+    if (tag == "system") return this
+    val config = Configuration(resources.configuration)
+    config.setLocale(Locale.forLanguageTag(tag))
+    return createConfigurationContext(config)
 }
 
 @Composable
-private fun AppShell() {
+private fun AppShell(prefs: AppPrefs) {
     var selected by remember { mutableIntStateOf(0) }
     /** Makalah hasil impor (JSON array); dibagikan ke layar Stats. */
     var papersJson by remember { mutableStateOf<String?>(null) }
@@ -105,7 +136,12 @@ private fun AppShell() {
                 )
                 MAP_TAB -> ExploreScreen(papersJson)
                 STATS_TAB -> StatsScreen(papersJson)
-                SETTINGS_TAB -> SettingsScreen()
+                SETTINGS_TAB -> SettingsScreen(
+                    prefs = prefs,
+                    papersJson = papersJson,
+                    apiKey = openAlexKey,
+                    onApiKeyChange = { openAlexKey = it },
+                )
                 else -> EngineStatus()
             }
         }
@@ -124,7 +160,7 @@ private fun EngineStatus() {
     val state by produceState<EngineState>(initialValue = EngineState.Loading) {
         value = withContext(Dispatchers.Default) {
             try {
-                val engine = FfiEngine(4u)
+                val engine = EngineConfig.engine()
                 val check = runCatching { engine.selfCheckJson() }
                 EngineState.Ready(
                     core = engine.coreVersion(),
