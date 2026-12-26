@@ -1,11 +1,11 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.7.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.8.0
 
-Versi kontrak pada branch ini: **1.7.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.8.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
 FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
-dan konfigurasi Rayon instance-local (ADR-0025) bersifat aditif dan belum
-merupakan tag rilis baru.
+konfigurasi Rayon instance-local (ADR-0025), dan proyeksi bipartit facade/FFI
+(ADR-0026) bersifat aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -174,6 +174,42 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   top-k, largest component only, remove isolated. Parameter tersimpan pada
   hasil (`BuiltNetwork { graph, parameters, diagnostics }`).
 
+### Proyeksi bipartit facade/FFI (kontrak 1.8.0)
+
+`BibSnaEngine::bipartite_projection(edges, mode, token)` menerima
+`&[BipartiteEdge]` dan `ProjectionMode::{Raw, Jaccard, Cosine}`, lalu
+mengembalikan `Graph` undirected. Varian
+`bipartite_projection_with_progress` menambahkan `&Option<ProgressCallback>`
+dan menerbitkan progress boundary `0.0`/`1.0` pada job `network`, stage
+`bipartite-projection`; tidak ada klaim event per pasangan node.
+
+Untuk setiap entity sisi-left `a`, input direduksi menjadi map `M_a` dari
+entity sisi-right ke bobot `w_a(r)`. Duplikat pasangan `(left,right)` dijumlahkan.
+Node output hanya entity left, diurutkan berdasarkan ID (`BTreeMap`), dan setiap
+node memiliki atribut numerik `bipartite_degree` berupa jumlah kunci right
+distinct. Untuk pasangan `a,b`:
+
+- `Raw`: \(w_{ab}=\sum_{r\in M_a\cap M_b} w_a(r)w_b(r)\).
+- `Jaccard`: \(w_{ab}=|M_a\cap M_b|/|M_a\cup M_b|\); bobot tidak ikut
+  menentukan similaritas, tetapi input tetap harus finite. Union kosong
+  menghasilkan `0`.
+- `Cosine`: \(w_{ab}=\frac{\sum_r w_a(r)w_b(r)}
+  {\sqrt{\sum_r w_a(r)^2}\sqrt{\sum_r w_b(r)^2}}\). Jika salah satu norm
+  nol, hasilnya `0`.
+
+Hanya pasangan dengan bobot akhir **lebih dari nol** yang menjadi edge output;
+edge dengan bobot nol/negatif tidak ditambahkan. Bobot input NaN/infinite
+ditolak sebagai error terstruktur. Graph kosong menghasilkan `Graph` tanpa
+node/edge; token yang sudah cancelled tetap menghasilkan `Cancelled`, termasuk
+untuk input kosong. `bipartite_projection` legacy di `bibsna-netgen` tetap ada
+sebagai wrapper fresh-token; varian cancellable menambahkan checkpoint selama
+agregasi dan perhitungan pasangan.
+
+Facade memeriksa `max_records` untuk jumlah edge input, `max_edges` secara
+konservatif untuk jumlah edge input, `max_nodes` untuk entity left unik, dan
+`max_field_chars` untuk setiap ID left/right. Batas ini diterapkan sebelum
+projection; hasil tidak dipotong atau di-trim secara diam-diam.
+
 ## 7. Algoritma (bibsna-algo) — ringkasan kontrak
 
 Layout: `vos_layout`, `force_atlas2` (Barnes-Hut opsional), `fruchterman_reingold`,
@@ -280,7 +316,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.7.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.8.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -560,6 +596,12 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.8.0**: aditif facade `bipartite_projection` /
+  `bipartite_projection_with_progress` serta FFI
+  `bipartite_projection_json` dan varian `*_cancellable` untuk Raw, Jaccard,
+  dan Cosine. Output FFI adalah serialisasi `Graph` langsung, bukan envelope
+  `BuiltNetwork`; API legacy netgen dan envelope method lama tetap ada. Detail:
+  [`docs/adr/0026-bipartite-projection-facade-ffi.md`](../adr/0026-bipartite-projection-facade-ffi.md).
 - **1.7.0**: aditif `EngineConfig`, dedicated instance-local Rayon pool,
   `with_config`, `job_pool_size`, dan `run_in_pool`; FFI menambahkan
   `new_with_mode` dan melaporkan worker aktual. Constructor UniFFI `new`
