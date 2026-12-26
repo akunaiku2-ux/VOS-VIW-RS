@@ -38,6 +38,18 @@ private val TABS = listOf(
     R.string.nav_settings,
 )
 
+/** Indeks tab Import di [TABS]. */
+private const val IMPORT_TAB = 1
+
+/** Indeks tab Map (Explore, A-03) di [TABS]. */
+private const val MAP_TAB = 2
+
+/** Indeks tab Stats di [TABS]. */
+private const val STATS_TAB = 3
+
+/** Indeks tab Settings di [TABS]. */
+private const val SETTINGS_TAB = 4
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +72,10 @@ private fun BiblionexaTheme(content: @Composable () -> Unit) {
 @Composable
 private fun AppShell() {
     var selected by remember { mutableIntStateOf(0) }
+    /** Makalah hasil impor (JSON array); dibagikan ke layar Stats. */
+    var papersJson by remember { mutableStateOf<String?>(null) }
+    // Kunci OpenAlex hanya di memori sesi (ADR-0104): sengaja bukan rememberSaveable.
+    var openAlexKey by remember { mutableStateOf("") }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -81,7 +97,17 @@ private fun AppShell() {
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            EngineStatus()
+            when (selected) {
+                IMPORT_TAB -> ImportHub(
+                    onImported = { papersJson = it },
+                    apiKey = openAlexKey,
+                    onApiKeyChange = { openAlexKey = it },
+                )
+                MAP_TAB -> ExploreScreen(papersJson)
+                STATS_TAB -> StatsScreen(papersJson)
+                SETTINGS_TAB -> SettingsScreen()
+                else -> EngineStatus()
+            }
         }
     }
 }

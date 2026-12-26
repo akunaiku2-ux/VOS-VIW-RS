@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Tanpa INTERNET: tidak ada telemetri; OpenAlex diaktifkan kelak secara eksplisit. -->
+    <!-- INTERNET hanya untuk OpenAlex saat pengguna menekan tombol (ADR-0104). Tidak ada telemetri. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"

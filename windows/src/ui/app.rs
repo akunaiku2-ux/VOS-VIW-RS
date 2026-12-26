@@ -11,8 +11,10 @@ use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
-use bibsna_core::engine::{AnalysisBundle, CorpusStatistics};
+use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
+use bibsna_core::MapFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
+use bibsna_stats::{Quadrant, ThemeMetrics};
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -23,6 +25,8 @@ enum Screen {
     Import,
     Canvas,
     Table,
+    Inspector,
+    Export,
     Stats,
     Settings,
 }
@@ -31,6 +35,7 @@ enum Screen {
 enum JobOutput {
     Imported(bridge::ImportSummary),
     Mapped(Box<(Graph, AnalysisBundle)>),
+    Exported(String),
     Cancelled,
     Failed(String),
 }
@@ -59,17 +64,35 @@ pub struct App {
     papers: Vec<PaperRecord>,
     import_log: Vec<String>,
     stats: Option<CorpusStatistics>,
+    /// Tema Callon dan burst kata kunci (W-07), dihitung saat impor selesai.
+    themes: Vec<ThemeMetrics>,
+    bursts: Vec<bridge::KeywordBurst>,
     graph: Option<Graph>,
     analysis: Option<AnalysisBundle>,
     scene: Option<Scene>,
     view: View,
     overlay: Overlay,
     selected: Option<usize>,
+    /// Sorotan ego/path per node (W-05); None = tanpa sorotan.
+    highlight: Option<Vec<bool>>,
+    /// Lompatan ego network (1–3).
+    ego_hops: usize,
+    /// Node awal jalur terpendek yang dipilih pengguna.
+    path_start: Option<usize>,
     job: Option<RunningJob>,
     status: String,
     self_check_lines: Vec<String>,
+    /// Kunci API OpenAlex: hanya di memori sesi, tidak pernah ditulis ke disk.
+    api_key: String,
     table_query: String,
     table_sort: SortState,
+    export_format: usize,
+    export_dpi: usize,
+    graph_format: usize,
+    inspector_layout: usize,
+    inspector_seed: u64,
+    inspector_resolution: f64,
+    inspector_exact: bool,
 }
 
 /// Jalankan jendela aplikasi.
@@ -100,17 +123,30 @@ impl App {
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
+            themes: Vec::new(),
+            bursts: Vec::new(),
             graph: None,
             analysis: None,
             scene: None,
             view: View::default(),
             overlay: Overlay::Clusters,
             selected: None,
+            highlight: None,
+            ego_hops: 1,
+            path_start: None,
             job: None,
             status: String::new(),
             self_check_lines: Vec::new(),
+            api_key: String::new(),
             table_query: String::new(),
             table_sort: SortState::default(),
+            export_format: 0,
+            export_dpi: 1,
+            graph_format: 0,
+            inspector_layout: 0,
+            inspector_seed: 42,
+            inspector_resolution: 1.0,
+            inspector_exact: true,
         }
     }
 
@@ -166,11 +202,25 @@ impl App {
                     ],
                 ));
                 self.stats = Some(bridge::corpus_stats(&summary.papers));
+                let token = CancellationToken::new();
+                match bridge::callon_and_bursts(&summary.papers, &token) {
+                    Ok((themes, bursts)) => {
+                        self.themes = themes;
+                        self.bursts = bursts;
+                    }
+                    Err(_) => {
+                        self.themes.clear();
+                        self.bursts.clear();
+                    }
+                }
                 self.papers = summary.papers;
                 self.graph = None;
                 self.analysis = None;
                 self.scene = None;
                 self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+            }
+            JobOutput::Exported(path) => {
+                self.status = fill(t(lang, "exp.done"), &[("path", &path)]);
             }
             JobOutput::Mapped(pair) => match Scene::from_analysis(&pair.0, &pair.1) {
                 Some(scene) => {
@@ -180,6 +230,8 @@ impl App {
                     self.analysis = Some(analysis);
                     self.view = View::default();
                     self.selected = None;
+                    self.highlight = None;
+                    self.path_start = None;
                     self.screen = Screen::Canvas;
                     self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
                 }
@@ -236,6 +288,8 @@ impl App {
             (Screen::Import, "nav.import"),
             (Screen::Canvas, "nav.canvas"),
             (Screen::Table, "nav.table"),
+            (Screen::Inspector, "nav.inspector"),
+            (Screen::Export, "nav.export"),
             (Screen::Stats, "nav.stats"),
             (Screen::Settings, "nav.settings"),
         ];
@@ -374,9 +428,47 @@ impl App {
 
     fn canvas_screen(&mut self, ui: &mut egui::Ui) {
         let pal = self.mode.palette();
+        let lang = self.lang;
+        if self.graph.is_some() && self.scene.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(t(lang, "canvas.hops"));
+                for h in 1..=3usize {
+                    ui.selectable_value(&mut self.ego_hops, h, h.to_string());
+                }
+                let has_sel = self.selected.is_some();
+                if ui
+                    .add_enabled(has_sel, egui::Button::new(t(lang, "canvas.ego")))
+                    .clicked()
+                {
+                    self.run_ego();
+                }
+                if ui
+                    .add_enabled(has_sel, egui::Button::new(t(lang, "canvas.path_start")))
+                    .clicked()
+                {
+                    self.path_start = self.selected;
+                    self.status = t(lang, "canvas.start_set").to_string();
+                }
+                let can_path = has_sel && self.path_start.is_some();
+                if ui
+                    .add_enabled(can_path, egui::Button::new(t(lang, "canvas.path_to")))
+                    .clicked()
+                {
+                    self.run_path();
+                }
+                let can_clear = self.highlight.is_some() || self.path_start.is_some();
+                if ui
+                    .add_enabled(can_clear, egui::Button::new(t(lang, "canvas.clear")))
+                    .clicked()
+                {
+                    self.highlight = None;
+                    self.path_start = None;
+                }
+            });
+        }
         match &self.scene {
             None => {
-                ui.label(t(self.lang, "canvas.empty"));
+                ui.label(t(lang, "canvas.empty"));
             }
             Some(scene) => {
                 canvas::draw(
@@ -386,7 +478,204 @@ impl App {
                     self.overlay,
                     &pal,
                     &mut self.selected,
+                    self.highlight.as_deref(),
                 );
+            }
+        }
+    }
+
+    /// Sorot ego network dari node terpilih (W-05).
+    fn run_ego(&mut self) {
+        let lang = self.lang;
+        let (Some(graph), Some(seed)) = (self.graph.as_ref(), self.selected) else {
+            return;
+        };
+        match bridge::ego_indices(graph, seed, self.ego_hops) {
+            Ok(indices) => {
+                self.highlight = Some(bridge::mark(graph.nodes.len(), &indices));
+                self.status = t(lang, "canvas.ego_done").to_string();
+            }
+            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+        }
+    }
+
+    /// Sorot jalur terpendek dari node awal ke node terpilih (W-05).
+    fn run_path(&mut self) {
+        let lang = self.lang;
+        let (Some(graph), Some(start), Some(target)) =
+            (self.graph.as_ref(), self.path_start, self.selected)
+        else {
+            return;
+        };
+        match bridge::path_indices(graph, start, target) {
+            Ok(Some(path)) => {
+                let hops = path.len().saturating_sub(1).to_string();
+                self.highlight = Some(bridge::mark(graph.nodes.len(), &path));
+                self.status = fill(t(lang, "canvas.path_done"), &[("hops", &hops)]);
+            }
+            Ok(None) => self.status = t(lang, "canvas.unreachable").to_string(),
+            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+        }
+    }
+
+    /// Inspector (W-06): layout, seed, resolusi komunitas, dan detail node.
+    fn inspector_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.inspector"));
+        if self.graph.is_none() || self.analysis.is_none() {
+            ui.label(t(lang, "inspector.empty"));
+            return;
+        }
+        ui.label(t(lang, "inspector.layout"));
+        for (i, layout) in bridge::LAYOUTS.iter().enumerate() {
+            ui.radio_value(&mut self.inspector_layout, i, bridge::layout_label(*layout));
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "inspector.seed"));
+            ui.add(egui::DragValue::new(&mut self.inspector_seed));
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "inspector.resolution"));
+            ui.add(egui::Slider::new(&mut self.inspector_resolution, 0.1..=5.0));
+        });
+        ui.checkbox(&mut self.inspector_exact, t(lang, "inspector.exact"));
+        ui.add_space(8.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "inspector.recompute")))
+            .clicked()
+        {
+            let options = AnalyzeOptions {
+                seed: self.inspector_seed,
+                layout: bridge::LAYOUTS[self.inspector_layout],
+                resolution: self.inspector_resolution,
+                betweenness_exact: self.inspector_exact,
+            };
+            if let Some(graph) = self.graph.clone() {
+                self.start_job(
+                    "analysis".to_string(),
+                    move |token| match bridge::reanalyze(&graph, &options, &token) {
+                        Ok(pair) => JobOutput::Mapped(Box::new(pair)),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    },
+                );
+            }
+        }
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "inspector.node")).strong());
+        match (self.selected, &self.scene) {
+            (Some(i), Some(scene)) if i < scene.labels.len() => {
+                egui::Grid::new("inspector_node")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(t(lang, "inspector.label_col"));
+                        ui.label(scene.labels[i].as_str());
+                        ui.end_row();
+                        ui.label(t(lang, "inspector.degree"));
+                        ui.label(scene.degree[i].to_string());
+                        ui.end_row();
+                        ui.label("PageRank");
+                        ui.label(format!("{:.5}", scene.pagerank[i]));
+                        ui.end_row();
+                        ui.label(t(lang, "inspector.cluster"));
+                        ui.label(scene.clusters[i].to_string());
+                        ui.end_row();
+                    });
+            }
+            _ => {
+                ui.label(t(lang, "inspector.no_selection"));
+            }
+        }
+    }
+
+    /// Export peta (W-09): SVG/PDF/PNG 150–600 DPI, simpan lewat dialog native.
+    fn export_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.export"));
+        if self.graph.is_none() || self.analysis.is_none() {
+            ui.label(t(lang, "exp.empty"));
+            return;
+        }
+        ui.label(t(lang, "export.format"));
+        for (i, format) in bridge::MAP_FORMATS.iter().enumerate() {
+            ui.radio_value(
+                &mut self.export_format,
+                i,
+                bridge::map_format_label(*format),
+            );
+        }
+        let is_png = bridge::MAP_FORMATS[self.export_format] == MapFormat::Png;
+        ui.add_space(8.0);
+        ui.label(t(lang, "export.dpi"));
+        ui.add_enabled_ui(is_png, |ui| {
+            for (i, dpi) in bridge::EXPORT_DPI.iter().enumerate() {
+                ui.radio_value(&mut self.export_dpi, i, format!("{dpi:.0} DPI"));
+            }
+        });
+        ui.add_space(12.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "exp.save")))
+            .clicked()
+        {
+            let format = bridge::MAP_FORMATS[self.export_format];
+            let dpi = bridge::EXPORT_DPI[self.export_dpi];
+            let ext = bridge::map_format_extension(format);
+            let picked = rfd::FileDialog::new()
+                .add_filter(bridge::map_format_label(format), &[ext])
+                .set_file_name(format!("map.{ext}"))
+                .save_file();
+            if let Some(path) = picked {
+                if let (Some(graph), Some(analysis)) = (self.graph.clone(), self.analysis.clone()) {
+                    let label = path.display().to_string();
+                    self.start_job(label, move |_| {
+                        match bridge::render_map_bytes(&graph, &analysis, format, dpi) {
+                            Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
+                                Ok(()) => JobOutput::Exported(path.display().to_string()),
+                                Err(e) => JobOutput::Failed(e),
+                            },
+                            Err(e) => JobOutput::Failed(e),
+                        }
+                    });
+                }
+            }
+        }
+        ui.add_space(16.0);
+        ui.label(egui::RichText::new(t(lang, "exp.graph")).strong());
+        for (i, format) in bridge::GRAPH_FORMATS.iter().enumerate() {
+            ui.radio_value(
+                &mut self.graph_format,
+                i,
+                bridge::graph_format_label(*format),
+            );
+        }
+        ui.add_space(8.0);
+        let idle = self.job.is_none();
+        if ui
+            .add_enabled(idle, egui::Button::new(t(lang, "exp.save")))
+            .clicked()
+        {
+            let format = bridge::GRAPH_FORMATS[self.graph_format];
+            let ext = format.extension();
+            let picked = rfd::FileDialog::new()
+                .add_filter(bridge::graph_format_label(format), &[ext])
+                .set_file_name(format!("graph.{ext}"))
+                .save_file();
+            if let Some(path) = picked {
+                if let Some(graph) = self.graph.clone() {
+                    let label = path.display().to_string();
+                    self.start_job(label, move |_| {
+                        match bridge::export_graph_bytes(&graph, format) {
+                            Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
+                                Ok(()) => JobOutput::Exported(path.display().to_string()),
+                                Err(e) => JobOutput::Failed(e),
+                            },
+                            Err(e) => JobOutput::Failed(e),
+                        }
+                    });
+                }
             }
         }
     }
@@ -473,26 +762,162 @@ impl App {
             ui.label(t(lang, "stats.empty"));
             return;
         };
+        let idx = &stats.indices;
+        let none = "—".to_string();
+        let years = match stats.year_range {
+            Some((a, b)) => format!("{a}–{b}"),
+            None => none.clone(),
+        };
+        let cpd = if idx.publications == 0 {
+            none.clone()
+        } else {
+            let value = idx.total_citations as f64 / idx.publications as f64;
+            format!("{value:.2}")
+        };
+        let m = match idx.m_index {
+            Some(v) => format!("{v:.2}"),
+            None => none.clone(),
+        };
+        let span = match (idx.first_year, idx.last_year) {
+            (Some(a), Some(b)) => format!("{a}–{b}"),
+            _ => none.clone(),
+        };
+        let rows = vec![
+            (t(lang, "stats.documents"), idx.publications.to_string()),
+            (t(lang, "stats.authors"), stats.author_count.to_string()),
+            (t(lang, "stats.sources"), stats.source_count.to_string()),
+            (t(lang, "stats.years"), years),
+            (
+                t(lang, "stats.total_citations"),
+                idx.total_citations.to_string(),
+            ),
+            (t(lang, "stats.citations_per_doc"), cpd),
+            ("h-index", idx.h_index.to_string()),
+            ("g-index", idx.g_index.to_string()),
+            ("m-index", m),
+            (t(lang, "stats.years_active"), idx.years_active.to_string()),
+            (t(lang, "stats.first_last_year"), span),
+        ];
+        ui.label(egui::RichText::new(t(lang, "stats.kpi")).strong());
         egui::Grid::new("stats_grid").striped(true).show(ui, |ui| {
-            ui.label(t(lang, "stats.documents"));
-            ui.label(stats.indices.publications.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.authors"));
-            ui.label(stats.author_count.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.sources"));
-            ui.label(stats.source_count.to_string());
-            ui.end_row();
-            ui.label(t(lang, "stats.years"));
-            ui.label(match stats.year_range {
-                Some((a, b)) => format!("{a}–{b}"),
-                None => "—".to_string(),
-            });
-            ui.end_row();
-            ui.label("h-index");
-            ui.label(stats.indices.h_index.to_string());
-            ui.end_row();
+            for (label, value) in rows {
+                ui.label(label);
+                ui.label(egui::RichText::new(value).monospace());
+                ui.end_row();
+            }
         });
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.bradford")).strong());
+        match &stats.bradford {
+            None => {
+                ui.label(t(lang, "stats.not_enough_data"));
+            }
+            Some(b) => {
+                let core = b.core_sources.len().to_string();
+                ui.label(fill(t(lang, "stats.core_sources"), &[("count", &core)]));
+                if let Some(mult) = b.multiplier {
+                    let value = format!("{mult:.2}");
+                    ui.label(fill(t(lang, "stats.multiplier"), &[("value", &value)]));
+                } else {
+                    ui.label(t(lang, "stats.not_enough_zones"));
+                }
+                egui::Grid::new("bradford_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(t(lang, "stats.zone"));
+                        ui.label(t(lang, "stats.sources"));
+                        ui.label(t(lang, "stats.articles"));
+                        ui.label(t(lang, "stats.cumulative"));
+                        ui.end_row();
+                        for z in &b.zones {
+                            ui.label(z.zone.to_string());
+                            ui.label(z.sources.len().to_string());
+                            ui.label(z.articles.to_string());
+                            ui.label(z.cumulative_articles.to_string());
+                            ui.end_row();
+                        }
+                    });
+                if b.unknown_source_articles > 0 {
+                    let count = b.unknown_source_articles.to_string();
+                    ui.label(fill(t(lang, "stats.unknown_source"), &[("count", &count)]));
+                }
+            }
+        }
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.lotka")).strong());
+        match &stats.lotka {
+            None => {
+                ui.label(t(lang, "stats.not_enough_data"));
+            }
+            Some(l) => {
+                let exponent = format!("{:.2}", l.exponent);
+                ui.label(fill(t(lang, "stats.exponent"), &[("value", &exponent)]));
+                egui::Grid::new("lotka_grid").striped(true).show(ui, |ui| {
+                    ui.label(t(lang, "stats.papers_per_author"));
+                    ui.label(t(lang, "stats.observed_authors"));
+                    ui.label(t(lang, "stats.expected_authors"));
+                    ui.end_row();
+                    for e in &l.entries {
+                        ui.label(e.papers_per_author.to_string());
+                        ui.label(e.authors.to_string());
+                        ui.label(format!("{:.1}", e.theoretical_authors));
+                        ui.end_row();
+                    }
+                });
+            }
+        }
+        self.theme_burst_sections(ui);
+    }
+
+    /// Tema Callon (peta tematik) dan burst kata kunci (W-07).
+    fn theme_burst_sections(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.thematic_map")).strong());
+        if self.themes.is_empty() {
+            ui.label(t(lang, "stats.not_enough_data"));
+        } else {
+            egui::Grid::new("callon_grid").striped(true).show(ui, |ui| {
+                ui.label(t(lang, "stats.cluster"));
+                ui.label(t(lang, "stats.quadrant"));
+                ui.label(t(lang, "stats.centrality"));
+                ui.label(t(lang, "stats.density"));
+                ui.label(t(lang, "stats.terms"));
+                ui.end_row();
+                for theme in &self.themes {
+                    ui.label(theme.cluster.to_string());
+                    ui.label(quadrant_label(lang, theme.quadrant));
+                    ui.label(format!("{:.2}", theme.centrality));
+                    ui.label(format!("{:.2}", theme.density));
+                    let shown: Vec<&str> = theme.terms.iter().take(6).map(|s| s.as_str()).collect();
+                    ui.label(shown.join(", "));
+                    ui.end_row();
+                }
+            });
+        }
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.burst")).strong());
+        if self.bursts.is_empty() {
+            ui.label(t(lang, "stats.not_enough_data"));
+        } else {
+            egui::Grid::new("burst_grid").striped(true).show(ui, |ui| {
+                ui.label(t(lang, "stats.keyword"));
+                ui.label(t(lang, "stats.years"));
+                ui.label(t(lang, "stats.docs"));
+                ui.label(t(lang, "stats.weight"));
+                ui.end_row();
+                for row in &self.bursts {
+                    ui.label(row.term.as_str());
+                    ui.label(format!("{}–{}", row.burst.start_year, row.burst.end_year));
+                    ui.label(row.burst.total_events.to_string());
+                    ui.label(format!("{:.2}", row.burst.weight));
+                    ui.end_row();
+                }
+            });
+        }
     }
 
     fn settings_screen(&mut self, ui: &mut egui::Ui) {
@@ -539,6 +964,15 @@ impl App {
         for line in &self.self_check_lines {
             ui.monospace(line.as_str());
         }
+        ui.add_space(12.0);
+        ui.label(t(lang, "settings.api_key"));
+        ui.add(egui::TextEdit::singleline(&mut self.api_key).password(true));
+        ui.label(egui::RichText::new(t(lang, "settings.api_key_note")).weak());
+        ui.add_space(12.0);
+        ui.collapsing(t(lang, "settings.about"), |ui| {
+            ui.label(format!("Biblionexa {}", env!("CARGO_PKG_VERSION")));
+            ui.label(t(lang, "settings.about_body"));
+        });
     }
 }
 
@@ -571,9 +1005,21 @@ impl eframe::App for App {
             Screen::Import => self.import_screen(ui),
             Screen::Canvas => self.canvas_screen(ui),
             Screen::Table => self.table_screen(ui),
+            Screen::Export => self.export_screen(ui),
+            Screen::Inspector => self.inspector_screen(ui),
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
         });
+    }
+}
+
+/// Label kuadran Callon dalam bahasa aktif.
+fn quadrant_label(lang: Lang, quadrant: Quadrant) -> &'static str {
+    match quadrant {
+        Quadrant::Motor => t(lang, "stats.q_motor"),
+        Quadrant::Basic => t(lang, "stats.q_basic"),
+        Quadrant::Niche => t(lang, "stats.q_niche"),
+        Quadrant::EmergingOrDeclining => t(lang, "stats.q_emerging"),
     }
 }
 

@@ -8,13 +8,34 @@
 //! ulang di UI.
 
 use bibsna_core::engine::{
-    AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, NetworkKind, PaperImportFormat,
-    SelfCheckReport,
+    AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, LayoutKind, MapFormat,
+    NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
+use bibsna_render::GraphExportFormat;
+use bibsna_stats::{Burst, ThemeMetrics};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::Write;
 use std::path::Path;
+
+/// Parameter Kleinberg untuk burst kata kunci (skala s, gamma), sama dengan default CORE.
+const BURST_SCALE: f64 = 2.0;
+const BURST_GAMMA: f64 = 1.0;
+/// Kata kunci dengan minimal sejumlah dokumen yang diuji burst.
+const BURST_MIN_DOCS: u64 = 3;
+const BURST_TOP_TERMS: usize = 10;
+const BURST_ROWS_MAX: usize = 20;
+/// Batas rentang tahun agar tahun salah ketik tidak membuat deret raksasa.
+const BURST_MAX_SPAN: i32 = 200;
+
+/// Satu interval burst milik sebuah kata kunci (W-07).
+pub struct KeywordBurst {
+    pub term: String,
+    pub burst: Burst,
+}
 
 /// Tahun referensi untuk indeks statistik. Diset pada rilis; tidak
 /// dibaca dari jam sistem agar hasil dapat direproduksi (HC-06).
@@ -128,7 +149,257 @@ pub fn build_keyword_map(
     Ok((built.graph, analysis))
 }
 
+/// Tema Callon dari graf kata kunci + komunitas Louvain, dan burst kata kunci.
+/// Dipanggil saat impor selesai; kegagalan dikembalikan sebagai teks.
+pub fn callon_and_bursts(
+    papers: &[PaperRecord],
+    token: &CancellationToken,
+) -> Result<(Vec<ThemeMetrics>, Vec<KeywordBurst>), String> {
+    let engine = BibSnaEngine::new();
+    let (graph, analysis) = build_keyword_map(papers, token)?;
+    let themes = engine
+        .callon_themes(&graph, &analysis.communities.assignment, token, &None)
+        .map_err(|e| e.to_string())?;
+    let bursts = keyword_bursts(papers, token)?;
+    Ok((themes, bursts))
+}
+
+/// Burst per kata kunci (author + index keywords, huruf kecil) dari jumlah
+/// dokumen per tahun publikasi.
+fn keyword_bursts(
+    papers: &[PaperRecord],
+    token: &CancellationToken,
+) -> Result<Vec<KeywordBurst>, String> {
+    let mut per_term: BTreeMap<String, BTreeMap<i32, u64>> = BTreeMap::new();
+    let mut min_year = i32::MAX;
+    let mut max_year = i32::MIN;
+    for paper in papers {
+        let Some(year) = paper.publication_year else {
+            continue;
+        };
+        min_year = min_year.min(year);
+        max_year = max_year.max(year);
+        let terms: BTreeSet<String> = paper
+            .author_keywords
+            .iter()
+            .chain(paper.index_keywords.iter())
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        for term in terms {
+            *per_term.entry(term).or_default().entry(year).or_insert(0) += 1;
+        }
+    }
+    if per_term.is_empty() || min_year >= max_year || max_year - min_year > BURST_MAX_SPAN {
+        return Ok(Vec::new());
+    }
+    let years: Vec<i32> = (min_year..=max_year).collect();
+    let mut ranked: Vec<(String, u64)> = per_term
+        .iter()
+        .map(|(term, by_year)| (term.clone(), by_year.values().sum::<u64>()))
+        .filter(|(_, docs)| *docs >= BURST_MIN_DOCS)
+        .collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranked.truncate(BURST_TOP_TERMS);
+
+    let engine = BibSnaEngine::new();
+    let mut out = Vec::new();
+    for (term, _) in ranked {
+        let by_year = &per_term[&term];
+        let counts: Vec<u64> = years
+            .iter()
+            .map(|y| by_year.get(y).copied().unwrap_or(0))
+            .collect();
+        let bursts = engine
+            .detect_bursts(&years, &counts, BURST_SCALE, BURST_GAMMA, token, &None)
+            .map_err(|e| e.to_string())?;
+        out.extend(bursts.into_iter().map(|burst| KeywordBurst {
+            term: term.clone(),
+            burst,
+        }));
+    }
+    out.sort_by(|a, b| b.burst.weight.total_cmp(&a.burst.weight));
+    out.truncate(BURST_ROWS_MAX);
+    Ok(out)
+}
+
 /// Statistik korpus (indeks h/g/m, Bradford, Lotka bila cocok).
 pub fn corpus_stats(papers: &[PaperRecord]) -> CorpusStatistics {
     BibSnaEngine::new().corpus_statistics(papers, CURRENT_YEAR)
+}
+
+/// Format peta yang ditawarkan layar Export (urutan = indeks radio).
+pub const MAP_FORMATS: [MapFormat; 3] = [MapFormat::Svg, MapFormat::Pdf, MapFormat::Png];
+
+/// Resolusi PNG yang ditawarkan (DPI); SVG dan PDF tetap vektor.
+pub const EXPORT_DPI: [f64; 3] = [150.0, 300.0, 600.0];
+
+/// Label tampilan format peta (nama produk).
+pub fn map_format_label(format: MapFormat) -> &'static str {
+    match format {
+        MapFormat::Svg => "SVG",
+        MapFormat::Pdf => "PDF",
+        MapFormat::Png => "PNG",
+    }
+}
+
+/// Ekstensi berkas untuk format peta.
+pub fn map_format_extension(format: MapFormat) -> &'static str {
+    match format {
+        MapFormat::Svg => "svg",
+        MapFormat::Pdf => "pdf",
+        MapFormat::Png => "png",
+    }
+}
+
+/// Render peta dari graf + hasil analisis. Posisi dan komunitas sejajar
+/// dengan urutan node graf. PNG memakai `dpi`; format lain mengabaikannya.
+pub fn render_map_bytes(
+    graph: &Graph,
+    analysis: &AnalysisBundle,
+    format: MapFormat,
+    dpi: f64,
+) -> Result<Vec<u8>, String> {
+    let engine = BibSnaEngine::new();
+    let positions = analysis.layout.positions.as_slice();
+    let clusters = Some(analysis.communities.assignment.as_slice());
+    let bytes = match format {
+        MapFormat::Png => engine.render_map_with_dpi(graph, positions, clusters, None, format, dpi),
+        _ => engine.render_map(graph, positions, clusters, None, format),
+    };
+    bytes.map_err(|e| e.to_string())
+}
+
+/// Tulis berkas secara atomik: data ke berkas sementara lalu ganti nama.
+/// Bila gagal (misalnya disk penuh), berkas tujuan lama tetap utuh.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "invalid file name".to_string())?;
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let tmp = dir.join(format!(".{name}.part"));
+    match write_then_rename(&tmp, path, bytes) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e.to_string())
+        }
+    }
+}
+
+fn write_then_rename(tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = File::create(tmp)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(tmp, path)
+}
+
+/// Layout yang ditawarkan Inspector (urutan = indeks radio).
+pub const LAYOUTS: [LayoutKind; 3] = [
+    LayoutKind::Vos,
+    LayoutKind::ForceAtlas2,
+    LayoutKind::FruchtermanReingold,
+];
+
+/// Nama layout untuk tampilan (nama algoritma, bukan terjemahan).
+pub fn layout_label(layout: LayoutKind) -> &'static str {
+    match layout {
+        LayoutKind::Vos => "VOS",
+        LayoutKind::ForceAtlas2 => "ForceAtlas2",
+        LayoutKind::FruchtermanReingold => "Fruchterman–Reingold",
+    }
+}
+
+/// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
+pub fn reanalyze(
+    graph: &Graph,
+    options: &AnalyzeOptions,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let analysis = BibSnaEngine::new()
+        .analyze_graph(graph, options, token, &None)
+        .map_err(|e| e.to_string())?;
+    Ok((graph.clone(), analysis))
+}
+
+/// Format ekspor graf (urutan = indeks radio).
+pub const GRAPH_FORMATS: [GraphExportFormat; 6] = [
+    GraphExportFormat::Gexf,
+    GraphExportFormat::Graphml,
+    GraphExportFormat::Gml,
+    GraphExportFormat::Pajek,
+    GraphExportFormat::EdgeCsv,
+    GraphExportFormat::VosJson,
+];
+
+/// Label tampilan format graf (nama format, bukan terjemahan).
+pub fn graph_format_label(format: GraphExportFormat) -> &'static str {
+    match format {
+        GraphExportFormat::Gexf => "GEXF",
+        GraphExportFormat::Graphml => "GraphML",
+        GraphExportFormat::Gml => "GML",
+        GraphExportFormat::Pajek => "Pajek (.net)",
+        GraphExportFormat::EdgeCsv => "Edge CSV",
+        GraphExportFormat::VosJson => "VOS JSON",
+    }
+}
+
+/// Ekspor graf lewat facade sebagai byte UTF-8.
+pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Vec<u8>, String> {
+    BibSnaEngine::new()
+        .export_graph(graph, format)
+        .map(String::into_bytes)
+        .map_err(|e| e.to_string())
+}
+
+/// Indeks node dalam ego network (W-05) dari node `seed` sampai `hops` lompatan.
+pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>, String> {
+    let seed_id = graph
+        .nodes
+        .get(seed)
+        .ok_or("seed out of range")?
+        .id
+        .as_str();
+    BibSnaEngine::new()
+        .ego_network(graph, seed_id, hops, &CancellationToken::new(), &None)
+        .map(|ego| ego.nodes.iter().map(|n| n.index).collect())
+        .map_err(|e| e.to_string())
+}
+
+/// Jalur terpendek tak berbobot (W-05). `Ok(None)` bila tidak terhubung.
+pub fn path_indices(
+    graph: &Graph,
+    source: usize,
+    target: usize,
+) -> Result<Option<Vec<usize>>, String> {
+    let (Some(src), Some(dst)) = (graph.nodes.get(source), graph.nodes.get(target)) else {
+        return Err("node out of range".to_string());
+    };
+    BibSnaEngine::new()
+        .shortest_path(
+            graph,
+            &src.id,
+            &dst.id,
+            false,
+            &CancellationToken::new(),
+            &None,
+        )
+        .map(|p| p.reachable.then_some(p.path))
+        .map_err(|e| e.to_string())
+}
+
+/// Penanda boolean per node dari daftar indeks (indeks di luar jangkauan diabaikan).
+pub fn mark(len: usize, indices: &[usize]) -> Vec<bool> {
+    let mut out = vec![false; len];
+    for &i in indices {
+        if let Some(slot) = out.get_mut(i) {
+            *slot = true;
+        }
+    }
+    out
 }
