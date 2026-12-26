@@ -37,6 +37,37 @@ pub struct KeywordBurst {
     pub burst: Burst,
 }
 
+/// Validasi OQL OpenAlex (gratis, W-03). Vonis server dikembalikan apa adanya.
+pub fn openalex_validate(
+    query: &str,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, String> {
+    BibSnaEngine::new()
+        .validate_oql(query, api_key, token)
+        .map_err(|e| e.to_string())
+}
+
+/// Ambil satu halaman OQL OpenAlex (W-03). Kunci API hanya untuk panggilan ini.
+pub fn openalex_fetch_page(
+    query: &str,
+    per_page: usize,
+    api_key: Option<&str>,
+    token: &CancellationToken,
+) -> Result<ImportSummary, String> {
+    let outcome = BibSnaEngine::new()
+        .execute_oql(query, per_page, None, api_key, token, &None)
+        .map_err(|e| e.to_string())?;
+    let parsed = outcome.records.len();
+    Ok(ImportSummary {
+        papers: outcome.records,
+        partial: outcome.partial,
+        rows_read: parsed,
+        rejected: 0,
+        parsed,
+    })
+}
+
 /// Tahun referensi untuk indeks statistik. Diset pada rilis; tidak
 /// dibaca dari jam sistem agar hasil dapat direproduksi (HC-06).
 pub const CURRENT_YEAR: i32 = 2026;
@@ -92,6 +123,8 @@ pub fn self_check() -> SelfCheckReport {
 /// Ringkasan hasil impor + deduplikasi.
 pub struct ImportSummary {
     pub papers: Vec<PaperRecord>,
+    /// True when an OpenAlex page was cut short by the server (W-03).
+    pub partial: bool,
     pub rows_read: usize,
     pub rejected: usize,
     pub parsed: usize,
@@ -118,6 +151,7 @@ pub fn import_and_dedup(
         .map_err(|e| e.to_string())?;
     Ok(ImportSummary {
         papers: deduped.papers,
+        partial: false,
         rows_read,
         rejected,
         parsed,
@@ -313,6 +347,23 @@ pub fn layout_label(layout: LayoutKind) -> &'static str {
         LayoutKind::ForceAtlas2 => "ForceAtlas2",
         LayoutKind::FruchtermanReingold => "Fruchterman–Reingold",
     }
+}
+
+/// Analisis ulang dengan komunitas Leiden sebagai pengganti Louvain bila
+/// `use_leiden` (W-06). Layout dan metrik tetap dari `reanalyze`.
+pub fn reanalyze_with_leiden(
+    graph: &Graph,
+    options: &AnalyzeOptions,
+    use_leiden: bool,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let (graph, mut analysis) = reanalyze(graph, options, token)?;
+    if use_leiden {
+        analysis.communities = BibSnaEngine::new()
+            .leiden(&graph, options.resolution, options.seed, token, &None)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok((graph, analysis))
 }
 
 /// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
