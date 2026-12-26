@@ -37,12 +37,12 @@ private val OA_PER_PAGE: UInt = 25u
 
 private const val OA_NONE = "—"
 
-private data class OaRecord(val title: String?, val year: Int?)
+internal data class OaRecord(val title: String?, val year: Int?)
 
 /** Batas node peta ringkas dari OpenAlex (A-02). */
 internal const val OA_MAX_NODES = 1000
 
-private data class OaFetch(
+internal data class OaFetch(
     val records: List<OaRecord>,
     val partial: Boolean,
     val pages: Int,
