@@ -51,6 +51,12 @@ Aturan:
   Facade Rust memiliki `*_with_progress` untuk anonymization, restoration, dan
   sharing yang menerbitkan progress boundary `0.0`/`1.0`; boundary FFI sinkron
   tidak men-retain UI progress listener.
+- Kontrak `1.8.0` menambahkan checkpoint pada agregasi, pembentukan node, dan
+  perbandingan pasangan proyeksi bipartit (stride 1.024 untuk agregasi/key dan
+  256 untuk pasangan). Facade memeriksa token sebelum/sesudah operasi, termasuk
+  input kosong; varian `*_with_progress` menerbitkan boundary `0.0`/`1.0` dan
+  memeriksa cancellation setelah callback akhir. Boundary FFI sinkron tidak
+  men-retain UI progress listener.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -94,6 +100,9 @@ Aturan keras:
   error tersebut sebelum engine digunakan. API Rust legacy yang infallible
   menyimpan error inisialisasi dan mengembalikannya pada operasi berikutnya,
   bukan panic. Tidak ada fallback ke global pool yang menyembunyikan error.
+- Kontrak `1.8.0` memetakan invalid bipartite JSON/mode/weight dan limit resource
+  ke `FfiError::InvalidInput`; cancellation tetap `FfiError::Cancelled`. Error
+  tidak mengembalikan Graph parsial sebagai hasil final.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.

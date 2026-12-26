@@ -12,10 +12,11 @@ pub mod error;
 pub mod reference;
 
 pub use build::{
-    bibliographic_coupling, bipartite_projection, citation_network, coauthorship_network,
-    cocitation_network, cooccurrence_network, normalize_edge_weights, term_cooccurrence_network,
-    BipartiteEdge, BuiltNetwork, CoauthorshipEntity, CocitationAspect, CountingMethod,
-    KeywordField, NetworkBuildConfig, ProjectionMode, WeightNormalization,
+    bibliographic_coupling, bipartite_projection, bipartite_projection_cancellable,
+    citation_network, coauthorship_network, cocitation_network, cooccurrence_network,
+    normalize_edge_weights, term_cooccurrence_network, BipartiteEdge, BuiltNetwork,
+    CoauthorshipEntity, CocitationAspect, CountingMethod, KeywordField, NetworkBuildConfig,
+    ProjectionMode, WeightNormalization,
 };
 pub use error::{NetgenError, Result};
 pub use reference::{

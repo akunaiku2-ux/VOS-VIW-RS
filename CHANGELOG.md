@@ -7,6 +7,18 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.8.0` untuk handoff UI #30: facade
+  `BibSnaEngine::bipartite_projection` dan varian `*_with_progress`, serta FFI
+  `bipartite_projection_json` / `*_cancellable` untuk mode Raw, Jaccard, dan
+  Cosine. Input berupa weighted bipartite edges; output FFI adalah JSON `Graph`
+  langsung, bukan envelope `BuiltNetwork`. Duplikat pasangan dijumlahkan, hanya
+  bobot akhir positif yang menjadi edge, dan rumus/limit didokumentasikan di
+  ADR-0026. Netgen legacy tetap tersedia sebagai wrapper fresh-token; varian
+  cancellable menambahkan checkpoint selama agregasi dan perbandingan pasangan.
+  Test mencakup ketiga rumus, envelope, limit, input kosong, non-finite weight,
+  progress, dan pre-cancellation. Konsumsi aktual oleh UI Android/Windows dan
+  verifikasi perangkat tetap pekerjaan UI; tidak ada file UI/research yang
+  diubah oleh increment CORE ini.
 - Kontrak aditif `1.7.0` untuk konfigurasi Rayon yang benar-benar diterapkan:
   `EngineConfig`, `BibSnaEngine::with_config`, dedicated instance-local pool,
   `job_pool_size`, dan `run_in_pool`. Desktop menerima 1â€“64 worker; Android

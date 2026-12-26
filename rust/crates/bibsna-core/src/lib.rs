@@ -13,7 +13,7 @@ pub mod viewport;
 pub use bibsna_ingest::{
     CsvColumnMapping, CsvImportPreview, OpenAlexFetchOutcome, MAX_CSV_PREVIEW_ROWS,
 };
-pub use bibsna_netgen::{CountingMethod, WeightNormalization};
+pub use bibsna_netgen::{BipartiteEdge, CountingMethod, ProjectionMode, WeightNormalization};
 pub use bibsna_stats::AnonymizationResult;
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
@@ -32,4 +32,4 @@ pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.7.0";
+pub const CONTRACT_VERSION: &str = "1.8.0";

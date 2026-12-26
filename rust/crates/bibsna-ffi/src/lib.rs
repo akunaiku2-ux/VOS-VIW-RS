@@ -13,7 +13,10 @@ use bibsna_core::{
     SnapshotParameters, ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
-use bibsna_netgen::{CoauthorshipEntity, CocitationAspect, KeywordField, NetworkBuildConfig};
+use bibsna_netgen::{
+    BipartiteEdge, CoauthorshipEntity, CocitationAspect, KeywordField, NetworkBuildConfig,
+    ProjectionMode,
+};
 use bibsna_nlp::relevance::TermCounting;
 use bibsna_nlp::{StopwordSet, TermExtractionConfig, Thesaurus, ThesaurusEntry};
 use bibsna_render::GraphExportFormat;
@@ -357,6 +360,17 @@ fn parse_network_kind(value: &str) -> Result<NetworkKind, FfiError> {
     Ok(kind)
 }
 
+fn parse_projection_mode(value: &str) -> Result<ProjectionMode, FfiError> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "raw" => Ok(ProjectionMode::Raw),
+        "jaccard" => Ok(ProjectionMode::Jaccard),
+        "cosine" => Ok(ProjectionMode::Cosine),
+        _ => Err(FfiError::InvalidInput(format!(
+            "unknown projection mode '{value}' (expected raw|jaccard|cosine)"
+        ))),
+    }
+}
+
 fn parse_thesaurus(value: Option<String>) -> Result<Option<Thesaurus>, FfiError> {
     let Some(json) = value else {
         return Ok(None);
@@ -685,6 +699,22 @@ fn build_network_json_impl(
         .map_err(map_network_core_error)?;
     check_cancellation(token)?;
     to_json(&built)
+}
+
+fn bipartite_projection_json_impl(
+    edges_json: &str,
+    mode: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let edges: Vec<BipartiteEdge> = serde_json::from_str(edges_json)
+        .map_err(|e| FfiError::InvalidInput(format!("bipartite edges JSON: {e}")))?;
+    let mode = parse_projection_mode(mode)?;
+    let graph = BibSnaEngine::new()
+        .bipartite_projection_with_progress(&edges, mode, token, &None)
+        .map_err(map_network_core_error)?;
+    check_cancellation(token)?;
+    to_json(&graph)
 }
 
 fn term_network_json_impl(
@@ -1071,6 +1101,33 @@ impl FfiEngine {
         self.guard(|| {
             build_network_json_impl(papers_json, kind, config_json, &CancellationToken::new())
         })
+    }
+
+    /// Project a JSON array of weighted bipartite edges onto left-mode nodes.
+    ///
+    /// `edges_json` contains `[{"left": string, "right": string, "weight":
+    /// number}, ...]`; duplicate left/right pairs are summed. `mode` is
+    /// case-insensitive `raw`, `jaccard`, or `cosine` (the serde spellings
+    /// `Raw`, `Jaccard`, and `Cosine` are therefore accepted too). The result
+    /// is a JSON `Graph`, not a `BuiltNetwork` envelope. This convenience
+    /// method uses a fresh token; use the cancellable variant to share one.
+    pub fn bipartite_projection_json(
+        &self,
+        edges_json: &str,
+        mode: &str,
+    ) -> Result<String, FfiError> {
+        self.guard(|| bipartite_projection_json_impl(edges_json, mode, &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of `bipartite_projection_json` with the same JSON
+    /// graph envelope and cooperative checkpoints inside the projection.
+    pub fn bipartite_projection_json_cancellable(
+        &self,
+        edges_json: &str,
+        mode: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| bipartite_projection_json_impl(edges_json, mode, &token.token))
     }
 
     /// Build a term co-occurrence network from paper titles and abstracts.
@@ -2059,6 +2116,70 @@ mod tests {
         let cancelled =
             engine.relevant_terms_json_cancellable(&papers, "{}", std::sync::Arc::clone(&token));
         assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn bipartite_projection_json_modes_envelopes_and_cancellation() {
+        let engine = FfiEngine::new(1);
+        let edges = serde_json::to_string(&vec![
+            BipartiteEdge {
+                left: "a".into(),
+                right: "x".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "a".into(),
+                right: "y".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "b".into(),
+                right: "x".into(),
+                weight: 1.0,
+            },
+            BipartiteEdge {
+                left: "b".into(),
+                right: "z".into(),
+                weight: 1.0,
+            },
+        ])
+        .expect("bipartite edges JSON");
+
+        for (mode, expected) in [("raw", 1.0), ("Jaccard", 1.0 / 3.0), ("Cosine", 0.5)] {
+            let text = engine
+                .bipartite_projection_json(&edges, mode)
+                .expect("bipartite projection JSON");
+            let graph: Graph = serde_json::from_str(&text).expect("projected Graph");
+            assert_eq!(graph.nodes.len(), 2);
+            assert_eq!(graph.edges.len(), 1);
+            assert!((graph.edges[0].weight - expected).abs() < 1e-12);
+            assert!(!graph.directed);
+
+            let cancellable = engine
+                .bipartite_projection_json_cancellable(&edges, mode, FfiCancellationToken::new())
+                .expect("cancellable bipartite projection");
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(&text).expect("projected JSON"),
+                serde_json::from_str::<serde_json::Value>(&cancellable)
+                    .expect("cancellable projected JSON")
+            );
+        }
+
+        assert!(matches!(
+            engine.bipartite_projection_json(&edges, "unknown"),
+            Err(FfiError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            engine.bipartite_projection_json("not JSON", "raw"),
+            Err(FfiError::InvalidInput(_))
+        ));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        assert!(matches!(
+            engine.bipartite_projection_json_cancellable("[]", "raw", token),
+            Err(FfiError::Cancelled)
+        ));
     }
 
     #[test]

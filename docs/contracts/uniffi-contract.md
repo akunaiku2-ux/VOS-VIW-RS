@@ -47,7 +47,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.7.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.8.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -96,7 +96,10 @@ pool, menambahkan `new_with_mode`, dan membuat constructor UniFFI `new`
 fallible tanpa mengubah nama atau argumen foreign-nya. `rayon_threads()` kini
 melaporkan jumlah worker pool aktual untuk engine valid; desktop menerima
 1–64, sedangkan Android mode dibatasi 1–4. Method legacy dan envelope-nya
-tetap dipertahankan.
+tetap dipertahankan. Kontrak aditif `1.8.0` (ADR-0026) menambahkan proyeksi
+bipartit Raw/Jaccard/Cosine melalui facade dan FFI dengan Graph JSON,
+cancellation checkpoint, resource limits, dan boundary progress untuk pemanggil
+Rust; API legacy netgen tetap tersedia.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -129,13 +132,14 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `trend_topics_json(term_years_json, corpus_end_year, top_n, min_total)` | array `TrendTopic`; input term years `[[term, [year, ...]], ...]`; varian `*_cancellable` tersedia |
 | `leiden_json(graph_json, resolution, seed)` | JSON `assignment`, `count`, `modularity`, `iterations`; varian `*_cancellable` tersedia |
 | `build_network_json(papers_json, kind, config_json, cancel)` | `PaperRecord[]` + `NetworkKind` friendly/JSON + config parsial; output `BuiltNetwork` (`graph`, `parameters`, `diagnostics`); alias `*_cancellable` dan convenience `*_sync` tersedia |
+| `bipartite_projection_json(edges_json, mode)` | array `{left,right,weight}` + mode case-insensitive `raw`/`jaccard`/`cosine`; output JSON `Graph` langsung; varian `*_cancellable` menerima `Arc<FfiCancellationToken>` |
 | `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)` | term co-occurrence dengan config NLP parsial dan thesaurus opsional; envelope `BuiltNetwork` yang sama; alias `*_cancellable` dan convenience `*_sync` tersedia |
 | `relevant_terms_json(papers_json, nlp_config_json, cancel)` | array `TermRelevance`; alias `*_cancellable` dan convenience `*_sync` tersedia |
 | `validate_oql_json(query, api_key)` | verdict OQL sebagai JSON string; varian `*_cancellable` tersedia |
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`, `1.4.0`, `1.5.0`, `1.6.0`, dan `1.7.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`–`1.8.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Pada kontrak `1.7.0`, entry point engine menjalankan
 closure melalui pool instance yang dikonfigurasi; signature dan envelope JSON
 tidak berubah. Ego/path mengembalikan indeks dan ID node; statistik
@@ -148,6 +152,18 @@ mapping error method legacy tidak diubah. Schema network/NLP 1.5.0, kind yang
 diterima, alias thesaurus, mapping Netgen error, dan batas progress didokumentasikan
 lengkap pada ADR-0022. Varian *with_progress* pada facade Rust tetap aditif; listener
 UI pada boundary UniFFI sinkron tidak diklaim ada.
+
+Pada kontrak `1.8.0`, `bipartite_projection_json` menerima array edge bipartit
+(`left`, `right`, `weight`) dan mode case-insensitive `raw`, `jaccard`, atau
+`cosine`; ejaan serde `Raw`/`Jaccard`/`Cosine` juga diterima. Output adalah
+serialisasi `Graph` langsung (`nodes`, `edges`, `directed`, metadata Graph),
+bukan `BuiltNetwork`. Duplikat pasangan dijumlahkan; hanya bobot akhir positif
+yang menjadi edge. Varian cancellable menggunakan envelope yang sama dan token
+yang sama sampai checkpoint agregasi/perbandingan. Invalid JSON, mode Unknown,
+non-finite weight, dan limit resource dipetakan sebagai `InvalidInput`;
+cancellation tetap `Cancelled`. Progress listener hanya tersedia pada facade
+Rust melalui `bipartite_projection_with_progress`, bukan listener UI yang
+ditetap pada boundary sinkron UniFFI.
 
 Untuk `render_map_png_dpi` dan varian cancellable-nya, `clusters_json` bersifat
 nullable; `None` berarti semua node memakai cluster default renderer yang sama
