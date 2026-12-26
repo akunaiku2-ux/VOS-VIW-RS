@@ -10,6 +10,15 @@ use crate::error::{AlgoError, Result};
 use bibsna_model::{emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent, Rng};
 use std::collections::BTreeMap;
 
+const CANCELLATION_CHECK_STRIDE: usize = 256;
+
+fn check_layout_cancellation(token: &CancellationToken, work_index: usize) -> Result<()> {
+    if work_index % CANCELLATION_CHECK_STRIDE == 0 {
+        token.check()?;
+    }
+    Ok(())
+}
+
 /// 2D layout result aligned with graph node order.
 #[derive(Debug, Clone)]
 pub struct Layout {
@@ -44,21 +53,30 @@ impl Default for LayoutParams {
     }
 }
 
-fn initial_positions(n: usize, params: &LayoutParams) -> Vec<(f64, f64)> {
+fn initial_positions(
+    n: usize,
+    params: &LayoutParams,
+    token: &CancellationToken,
+) -> Result<Vec<(f64, f64)>> {
     let mut rng = Rng::new(params.seed);
-    (0..n)
-        .map(|_| {
-            (
-                (-1.0 + 2.0 * rng.next_f64()) * params.initial_spread,
-                (-1.0 + 2.0 * rng.next_f64()) * params.initial_spread,
-            )
-        })
-        .collect()
+    let mut positions = Vec::with_capacity(n);
+    for i in 0..n {
+        check_layout_cancellation(token, i)?;
+        positions.push((
+            (-1.0 + 2.0 * rng.next_f64()) * params.initial_spread,
+            (-1.0 + 2.0 * rng.next_f64()) * params.initial_spread,
+        ));
+    }
+    Ok(positions)
 }
 
-fn weighted_edges(idx: &crate::graph_idx::IndexedGraph) -> Vec<BTreeMap<usize, f64>> {
+fn weighted_edges(
+    idx: &crate::graph_idx::IndexedGraph,
+    token: &CancellationToken,
+) -> Result<Vec<BTreeMap<usize, f64>>> {
     let mut adj: Vec<BTreeMap<usize, f64>> = vec![BTreeMap::new(); idx.n];
-    for &(u, v, w) in &idx.edges {
+    for (edge_index, &(u, v, w)) in idx.edges.iter().enumerate() {
+        check_layout_cancellation(token, edge_index)?;
         if !w.is_finite() || w < 0.0 {
             continue; // validated by caller where required
         }
@@ -68,7 +86,7 @@ fn weighted_edges(idx: &crate::graph_idx::IndexedGraph) -> Vec<BTreeMap<usize, f
         *adj[u].entry(v).or_default() += w;
         *adj[v].entry(u).or_default() += w;
     }
-    adj
+    Ok(adj)
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +127,7 @@ pub fn vos_mapping(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<Layout> {
+    token.check()?;
     let idx = crate::graph_idx::IndexedGraph::build(graph)?;
     let n = idx.n;
     if n == 0 {
@@ -134,7 +153,7 @@ pub fn vos_mapping(
             )));
         }
     }
-    let adj = weighted_edges(&idx);
+    let adj = weighted_edges(&idx, token)?;
     // Normalize similarities so mean(edge weight) = 1.
     let mut max_w = 0.0f64;
     let mut sum_w = 0.0f64;
@@ -171,7 +190,7 @@ pub fn vos_mapping(
         tolerance: params.tolerance,
         initial_spread: 1.0,
     };
-    let mut pos = initial_positions(n, &init);
+    let mut pos = initial_positions(n, &init, token)?;
     let mut prev_energy = f64::INFINITY;
     let mut converged = false;
     let mut iterations_run = 0usize;
@@ -190,6 +209,7 @@ pub fn vos_mapping(
         let mut grad = vec![(0.0f64, 0.0f64); n];
         let mut energy = 0.0f64;
         for i in 0..n {
+            check_layout_cancellation(token, i)?;
             for (&j, &s) in &sim[i] {
                 let dx = pos[i].0 - pos[j].0;
                 let dy = pos[i].1 - pos[j].1;
@@ -206,6 +226,7 @@ pub fn vos_mapping(
         let trial_step = step;
         let mut accepted = vec![(0.0f64, 0.0f64); n];
         for i in 0..n {
+            check_layout_cancellation(token, i)?;
             accepted[i] = (
                 before[i].0 - trial_step * grad[i].0,
                 before[i].1 - trial_step * grad[i].1,
@@ -214,6 +235,7 @@ pub fn vos_mapping(
         let trial_energy: f64 = {
             let mut e2 = 0.0f64;
             for i in 0..n {
+                check_layout_cancellation(token, i)?;
                 for (&j, &s) in &sim[i] {
                     if j > i {
                         let dx = accepted[i].0 - accepted[j].0;
@@ -234,9 +256,10 @@ pub fn vos_mapping(
         let _ = trial_step;
         // Normalize: center at origin, mean pairwise distance = 1.
         center(&mut pos);
-        let mean_dist = mean_pairwise_distance(&pos);
+        let mean_dist = mean_pairwise_distance(&pos, token)?;
         if mean_dist > 0.0 {
-            for p in pos.iter_mut() {
+            for (i, p) in pos.iter_mut().enumerate() {
+                check_layout_cancellation(token, i)?;
                 p.0 /= mean_dist;
                 p.1 /= mean_dist;
             }
@@ -285,22 +308,26 @@ fn center(pos: &mut [(f64, f64)]) {
     }
 }
 
-fn mean_pairwise_distance(pos: &[(f64, f64)]) -> f64 {
+fn mean_pairwise_distance(pos: &[(f64, f64)], token: &CancellationToken) -> Result<f64> {
     let n = pos.len();
     if n < 2 {
-        return 0.0;
+        return Ok(0.0);
     }
     let mut sum = 0.0f64;
     let mut count = 0u64;
     for i in 0..n {
+        if i % 16 == 0 {
+            token.check()?;
+        }
         for j in (i + 1)..n {
+            check_layout_cancellation(token, j)?;
             let dx = pos[i].0 - pos[j].0;
             let dy = pos[i].1 - pos[j].1;
             sum += (dx * dx + dy * dy).sqrt();
             count += 1;
         }
     }
-    sum / count as f64
+    Ok(sum / count as f64)
 }
 
 // ---------------------------------------------------------------------------
@@ -512,6 +539,7 @@ pub fn force_atlas2(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<Layout> {
+    token.check()?;
     let idx = crate::graph_idx::IndexedGraph::build(graph)?;
     let n = idx.n;
     if n == 0 {
@@ -537,10 +565,13 @@ pub fn force_atlas2(
             )));
         }
     }
-    let adj = weighted_edges(&idx);
+    let adj = weighted_edges(&idx, token)?;
     let mut edge_list: Vec<(usize, usize, f64)> = Vec::new();
+    let mut edge_work = 0usize;
     for (i, neighbors) in adj.iter().enumerate() {
         for (&j, &w) in neighbors {
+            check_layout_cancellation(token, edge_work)?;
+            edge_work += 1;
             if i < j {
                 edge_list.push((i, j, w));
             }
@@ -555,7 +586,7 @@ pub fn force_atlas2(
         tolerance: params.tolerance,
         initial_spread: params.initial_spread,
     };
-    let pos = initial_positions(n, &init);
+    let pos = initial_positions(n, &init, token)?;
     let mut nodes: Vec<Fa2Node> = (0..n)
         .map(|i| Fa2Node {
             x: pos[i].0,
@@ -580,7 +611,8 @@ pub fn force_atlas2(
     for iter in 0..params.max_iterations {
         token.check()?;
         iterations_run = iter + 1;
-        for nd in nodes.iter_mut() {
+        for (i, nd) in nodes.iter_mut().enumerate() {
+            check_layout_cancellation(token, i)?;
             nd.old_dx = nd.dx;
             nd.old_dy = nd.dy;
             nd.dx = 0.0;
@@ -608,9 +640,11 @@ pub fn force_atlas2(
             let (cx, cy) = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
             let mut root = Cell::new(cx, cy, half, 0);
             for i in 0..n {
+                check_layout_cancellation(token, i)?;
                 root.insert(i, &nodes, 12);
             }
             for i in 0..n {
+                check_layout_cancellation(token, i)?;
                 let mut force = (0.0f64, 0.0f64);
                 apply_cell_repulsion(
                     &root,
@@ -627,9 +661,11 @@ pub fn force_atlas2(
             }
         } else {
             for i in 0..n {
+                check_layout_cancellation(token, i)?;
                 let mut fx = 0.0f64;
                 let mut fy = 0.0f64;
                 for j in 0..n {
+                    check_layout_cancellation(token, j)?;
                     if i == j {
                         continue;
                     }
@@ -646,7 +682,8 @@ pub fn force_atlas2(
             }
         }
         // --- Attraction ---
-        for &(u, v, w) in &edge_list {
+        for (edge_index, &(u, v, w)) in edge_list.iter().enumerate() {
+            check_layout_cancellation(token, edge_index)?;
             let dx = nodes[v].x - nodes[u].x;
             let dy = nodes[v].y - nodes[u].y;
             let d = (dx * dx + dy * dy).sqrt().max(1e-9);
@@ -661,7 +698,8 @@ pub fn force_atlas2(
             nodes[v].dy -= f * dy;
         }
         // --- Gravity ---
-        for nd in nodes.iter_mut() {
+        for (i, nd) in nodes.iter_mut().enumerate() {
+            check_layout_cancellation(token, i)?;
             let d = (nd.x * nd.x + nd.y * nd.y).sqrt().max(1e-9);
             let f = params.gravity * nd.mass / d;
             nd.dx -= f * nd.x;
@@ -670,7 +708,8 @@ pub fn force_atlas2(
         // --- Speed adaptation (swing) and apply ---
         let mut swing = 0.0f64;
         let mut traction = 0.0f64;
-        for nd in &nodes {
+        for (i, nd) in nodes.iter().enumerate() {
+            check_layout_cancellation(token, i)?;
             swing += nd.mass * ((nd.dx - nd.old_dx).powi(2) + (nd.dy - nd.old_dy).powi(2)).sqrt();
             traction += nd.mass * (nd.dx * nd.dx + nd.dy * nd.dy).sqrt();
         }
@@ -687,7 +726,8 @@ pub fn force_atlas2(
         }
         prev_swing = swing;
         let mut max_move = 0.0f64;
-        for nd in nodes.iter_mut() {
+        for (i, nd) in nodes.iter_mut().enumerate() {
+            check_layout_cancellation(token, i)?;
             let f_mag = (nd.dx * nd.dx + nd.dy * nd.dy).sqrt();
             let factor = if f_mag > 0.0 {
                 (speed * 10.0 / (1.0 + speed * f_mag.sqrt())).min(f_mag)
@@ -749,6 +789,7 @@ pub fn fruchterman_reingold(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<Layout> {
+    token.check()?;
     let idx = crate::graph_idx::IndexedGraph::build(graph)?;
     let n = idx.n;
     if n == 0 {
@@ -774,16 +815,19 @@ pub fn fruchterman_reingold(
             )));
         }
     }
-    let adj = weighted_edges(&idx);
+    let adj = weighted_edges(&idx, token)?;
     let mut edge_list: Vec<(usize, usize, f64)> = Vec::new();
+    let mut edge_work = 0usize;
     for (i, neighbors) in adj.iter().enumerate() {
         for (&j, &w) in neighbors {
+            check_layout_cancellation(token, edge_work)?;
+            edge_work += 1;
             if i < j {
                 edge_list.push((i, j, w));
             }
         }
     }
-    let mut pos = initial_positions(n, params);
+    let mut pos = initial_positions(n, params, token)?;
     let area = 4.0 * params.initial_spread * params.initial_spread;
     let k = (area / n as f64).sqrt().max(1e-6);
     let mut temp = k;
@@ -797,7 +841,9 @@ pub fn fruchterman_reingold(
         let mut disp = vec![(0.0f64, 0.0f64); n];
         // Repulsion k^2/d.
         for i in 0..n {
+            check_layout_cancellation(token, i)?;
             for j in (i + 1)..n {
+                check_layout_cancellation(token, j)?;
                 let dx = pos[i].0 - pos[j].0;
                 let dy = pos[i].1 - pos[j].1;
                 let d = (dx * dx + dy * dy).sqrt().max(1e-9);
@@ -811,7 +857,8 @@ pub fn fruchterman_reingold(
             }
         }
         // Attraction d^2/k (weighted by edge weight when > 0).
-        for &(u, v, w) in &edge_list {
+        for (edge_index, &(u, v, w)) in edge_list.iter().enumerate() {
+            check_layout_cancellation(token, edge_index)?;
             let dx = pos[u].0 - pos[v].0;
             let dy = pos[u].1 - pos[v].1;
             let d = (dx * dx + dy * dy).sqrt().max(1e-9);
@@ -826,6 +873,7 @@ pub fn fruchterman_reingold(
         energy = 0.0;
         let mut max_move = 0.0f64;
         for i in 0..n {
+            check_layout_cancellation(token, i)?;
             let dl = (disp[i].0 * disp[i].0 + disp[i].1 * disp[i].1).sqrt();
             energy += dl;
             let scale = if dl > 1e-12 {
@@ -883,7 +931,7 @@ mod tests {
 
     fn energy_of(g: &Graph, pos: &[(f64, f64)]) -> f64 {
         let idx = crate::graph_idx::IndexedGraph::build(g).expect("idx");
-        let adj = weighted_edges(&idx);
+        let adj = weighted_edges(&idx, &CancellationToken::new()).expect("adj");
         let mut e = 0.0f64;
         for i in 0..pos.len() {
             for (&j, &w) in &adj[i] {
@@ -913,7 +961,8 @@ mod tests {
         assert_eq!(lay.positions.len(), 5);
         assert!(lay.iterations_run >= 1);
         // mean pairwise distance normalized to ~1
-        let md = mean_pairwise_distance(&lay.positions);
+        let md = mean_pairwise_distance(&lay.positions, &CancellationToken::new())
+            .expect("mean pairwise distance");
         assert!((md - 1.0).abs() < 0.05, "md={md}");
         assert!(lay
             .positions
@@ -992,6 +1041,86 @@ mod tests {
         )
         .expect("fa2");
         assert_eq!(lay1.positions, vec![(0.0, 0.0)]);
+    }
+
+    fn cancel_on_progress(token: &CancellationToken) -> Option<ProgressCallback> {
+        let canceller = token.clone();
+        let callback: ProgressCallback = std::sync::Arc::new(move |_| canceller.cancel());
+        Some(callback)
+    }
+
+    #[test]
+    fn layouts_reject_pre_cancelled_token() {
+        let g = sample_graph();
+        let token = CancellationToken::new();
+        token.cancel();
+
+        assert!(matches!(
+            vos_mapping(&g, &VosParams::default(), &token, &None),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+        assert!(matches!(
+            force_atlas2(&g, &ForceAtlas2Params::default(), &token, &None),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+        assert!(matches!(
+            fruchterman_reingold(&g, &LayoutParams::default(), &token, &None),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn layouts_honour_cancellation_from_progress() {
+        let g = sample_graph();
+
+        let vos_token = CancellationToken::new();
+        let vos_progress = cancel_on_progress(&vos_token);
+        assert!(matches!(
+            vos_mapping(
+                &g,
+                &VosParams {
+                    max_iterations: 20,
+                    tolerance: 0.0,
+                    ..Default::default()
+                },
+                &vos_token,
+                &vos_progress,
+            ),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+
+        let fa2_token = CancellationToken::new();
+        let fa2_progress = cancel_on_progress(&fa2_token);
+        assert!(matches!(
+            force_atlas2(
+                &g,
+                &ForceAtlas2Params {
+                    max_iterations: 20,
+                    tolerance: 0.0,
+                    theta: 0.0,
+                    ..Default::default()
+                },
+                &fa2_token,
+                &fa2_progress,
+            ),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
+
+        let fr_token = CancellationToken::new();
+        let fr_progress = cancel_on_progress(&fr_token);
+        assert!(matches!(
+            fruchterman_reingold(
+                &g,
+                &LayoutParams {
+                    max_iterations: 20,
+                    tolerance: 0.0,
+                    ..Default::default()
+                },
+                &fr_token,
+                &fr_progress,
+            ),
+            Err(crate::error::AlgoError::Cancelled)
+        ));
     }
 
     #[test]
