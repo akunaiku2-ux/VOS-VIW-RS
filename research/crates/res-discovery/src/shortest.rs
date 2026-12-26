@@ -128,9 +128,8 @@ mod tests {
     fn picks_the_cheaper_route_not_the_shorter_one() -> DiscoveryResult<()> {
         // Direct A→C costs 10; A→B→C costs 1 + 2 = 3.
         let (adj, w) = graph(&[("A", "C", 10.0), ("A", "B", 1.0), ("B", "C", 2.0)]);
-        let (path, cost) = weighted_shortest_path(&adj, &w, "A", "C")?.ok_or_else(|| {
-            DiscoveryError::InvalidInput("expected a path".into())
-        })?;
+        let (path, cost) = weighted_shortest_path(&adj, &w, "A", "C")?
+            .ok_or_else(|| DiscoveryError::InvalidInput("expected a path".into()))?;
         assert_eq!(path, ["A", "B", "C"]);
         assert!((cost - 3.0).abs() < 1e-12);
         Ok(())

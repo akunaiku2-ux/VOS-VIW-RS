@@ -45,7 +45,10 @@ pub fn similarity_svg(
             "positions must match nodes".into(),
         ));
     }
-    if edges.iter().any(|&(a, b, _)| a >= nodes.len() || b >= nodes.len()) {
+    if edges
+        .iter()
+        .any(|&(a, b, _)| a >= nodes.len() || b >= nodes.len())
+    {
         return Err(DiscoveryError::InvalidInput(
             "edge index out of range".into(),
         ));
@@ -87,7 +90,8 @@ pub fn similarity_svg(
         doc.circle(x, y, r, &viridis(year_t(node.year)))
             .map_err(svg_err)?;
         if node.is_seed {
-            doc.text(x + r + 6.0, y + 4.0, &node.label).map_err(svg_err)?;
+            doc.text(x + r + 6.0, y + 4.0, &node.label)
+                .map_err(svg_err)?;
         }
     }
 
@@ -98,7 +102,8 @@ pub fn similarity_svg(
     for i in 0..5 {
         let t = f64::from(i) / 4.0;
         let x = X0 + f64::from(i) * 70.0;
-        doc.rect(x, ly + 14.0, 60.0, 12.0, &viridis(t)).map_err(svg_err)?;
+        doc.rect(x, ly + 14.0, 60.0, 12.0, &viridis(t))
+            .map_err(svg_err)?;
         let year = ymin as f64 + t * (ymax - ymin) as f64;
         doc.text(x, ly + 40.0, &format!("{}", year.round() as i64))
             .map_err(svg_err)?;
@@ -149,9 +154,9 @@ pub fn citation_timeline_svg(
     const Y1: f64 = 540.0;
 
     let years = points.iter().map(|p| p.year);
-    let (ymin, ymax) = years.clone().fold((i32::MAX, i32::MIN), |(lo, hi), y| {
-        (lo.min(y), hi.max(y))
-    });
+    let (ymin, ymax) = years
+        .clone()
+        .fold((i32::MAX, i32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
     let span = f64::from((ymax - ymin).max(1));
     let max_c = points.iter().map(|p| p.citations).max().unwrap_or(0);
 
@@ -167,7 +172,8 @@ pub fn citation_timeline_svg(
     doc.rect(0.0, 0.0, W, H, "#ffffff").map_err(svg_err)?;
     doc.text(20.0, 40.0, title).map_err(svg_err)?;
     doc.line(X0, Y1, X1, Y1, "#333333").map_err(svg_err)?;
-    doc.text(X0, Y1 + 20.0, &ymin.to_string()).map_err(svg_err)?;
+    doc.text(X0, Y1 + 20.0, &ymin.to_string())
+        .map_err(svg_err)?;
     doc.text(X1 - 40.0, Y1 + 20.0, &ymax.to_string())
         .map_err(svg_err)?;
 
@@ -182,7 +188,10 @@ pub fn citation_timeline_svg(
         let (x2, y2) = coords[to];
         let (mx, my) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
         let bow = ((x2 - x1).powi(2) + (y2 - y1).powi(2)).sqrt() * 0.25;
-        let d = format!("M {x1:.2} {y1:.2} Q {mx:.2} {:.2} {x2:.2} {y2:.2}", my - bow);
+        let d = format!(
+            "M {x1:.2} {y1:.2} Q {mx:.2} {:.2} {x2:.2} {y2:.2}",
+            my - bow
+        );
         doc.path(&d, "none", "#999999", 0.6).map_err(svg_err)?;
     }
     for (p, &(x, y)) in points.iter().zip(&coords) {
@@ -225,7 +234,11 @@ mod tests {
 
     #[test]
     fn similarity_svg_draws_every_node_and_the_seed_ring() -> DiscoveryResult<()> {
-        let nodes = [node(2019, 10, true), node(2021, 100, false), node(2023, 0, false)];
+        let nodes = [
+            node(2019, 10, true),
+            node(2021, 100, false),
+            node(2023, 0, false),
+        ];
         let positions = [(0.1, 0.2), (0.5, 0.5), (0.9, 0.8)];
         let svg = similarity_svg(&nodes, &positions, &[(0, 1, 1.0)], "Graph")?;
         assert!(svg.starts_with("<svg"));
@@ -245,9 +258,24 @@ mod tests {
     #[test]
     fn timeline_draws_one_curve_per_arrow_and_is_deterministic() -> DiscoveryResult<()> {
         let points = vec![
-            TimelinePoint { id: "a".into(), year: 2010, citations: 50, group: 0 },
-            TimelinePoint { id: "b".into(), year: 2015, citations: 5, group: 1 },
-            TimelinePoint { id: "c".into(), year: 2015, citations: 500, group: 1 },
+            TimelinePoint {
+                id: "a".into(),
+                year: 2010,
+                citations: 50,
+                group: 0,
+            },
+            TimelinePoint {
+                id: "b".into(),
+                year: 2015,
+                citations: 5,
+                group: 1,
+            },
+            TimelinePoint {
+                id: "c".into(),
+                year: 2015,
+                citations: 500,
+                group: 1,
+            },
         ];
         let arrows = [(0, 1), (2, 0)];
         let svg1 = citation_timeline_svg(&points, &arrows, 7, "T")?;
@@ -261,7 +289,12 @@ mod tests {
     #[test]
     fn timeline_rejects_empty_input_and_bad_arrows() {
         assert!(citation_timeline_svg(&[], &[], 1, "t").is_err());
-        let p = vec![TimelinePoint { id: "a".into(), year: 2000, citations: 1, group: 0 }];
+        let p = vec![TimelinePoint {
+            id: "a".into(),
+            year: 2000,
+            citations: 1,
+            group: 0,
+        }];
         assert!(citation_timeline_svg(&p, &[(0, 4)], 1, "t").is_err());
     }
 }

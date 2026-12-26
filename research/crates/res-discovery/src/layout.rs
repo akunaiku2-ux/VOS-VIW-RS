@@ -19,7 +19,11 @@ const VIRIDIS: [(u8, u8, u8); 9] = [
 
 /// Viridis colour for `t` in `0..=1` as `#rrggbb`. Non-finite input maps to `t = 0`.
 pub fn viridis(t: f64) -> String {
-    let t = if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 };
+    let t = if t.is_finite() {
+        t.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let scaled = t * (VIRIDIS.len() - 1) as f64;
     let i = (scaled.floor() as usize).min(VIRIDIS.len() - 2);
     let f = scaled - i as f64;
@@ -143,7 +147,10 @@ mod tests {
         let b = force_layout(4, &edges, &[0], 42)?;
         assert_eq!(a, b);
         assert_eq!(a.len(), 4);
-        assert!(a.iter().all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)));
+        assert!(
+            a.iter()
+                .all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y))
+        );
         let c = force_layout(4, &edges, &[0], 43)?;
         assert_ne!(a, c);
         Ok(())
