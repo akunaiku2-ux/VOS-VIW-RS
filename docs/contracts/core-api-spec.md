@@ -93,7 +93,9 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   EndNote Tagged setiap 512 baris, sedangkan RIS setiap 256 baris. Progress
   intermediate memakai job `import-bibtex`, `import-medline`,
   `import-endnote-tagged`, atau `import-ris`, fraction `0.0..=1.0`, serta
-  processed/total input. Event akhir memakai fraction `1.0` dan pesan `done`.
+  processed/total input. Pemindaian blok MEDLINE memakai stage `scan`; parsing
+  record dan event akhir tetap stage `import`, sehingga fraction monoton dalam
+  setiap stage. Event akhir memakai fraction `1.0` dan pesan `done`.
   Token diperiksa sebelum dan sesudah progress callback, sehingga callback
   dapat meminta cancellation pada batas intermediate maupun akhir. Signature
   parser/facade/FFI dan envelope legacy tetap tidak berubah.

@@ -1273,9 +1273,9 @@ pub fn parse_medline_nbib(
                     progress,
                     ProgressEvent::new(
                         "import-medline",
-                        "import",
+                        "scan",
                         processed_bytes as f64 / total_bytes as f64,
-                        "parsing input",
+                        "scanning records",
                     )
                     .with_counts(processed_bytes as u64, total_bytes as u64),
                 );
@@ -1656,6 +1656,47 @@ mod tests {
             "%0 Journal Article\n%T Deep Nets\n%A Smith, Jane",
             "import-endnote-tagged",
         );
+    }
+
+    #[test]
+    fn medline_progress_is_monotonic_within_each_stage() {
+        use std::sync::{Arc, Mutex};
+
+        let mut medline = String::new();
+        for index in 0..600 {
+            medline.push_str(&format!("TI  - Benchmark paper {index}\n"));
+            if (index + 1) % 100 == 0 {
+                medline.push('\n');
+            }
+        }
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink = events.clone();
+        let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
+            sink.lock()
+                .expect("progress event mutex must remain alive")
+                .push((event.stage, event.fraction));
+        }));
+        parse_medline_nbib(
+            &medline,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &progress,
+        )
+        .expect("valid MEDLINE fixture");
+
+        let mut last_by_stage = BTreeMap::new();
+        for (stage, fraction) in events
+            .lock()
+            .expect("progress event mutex must remain alive")
+            .iter()
+        {
+            if let Some(previous) = last_by_stage.insert(stage.clone(), *fraction) {
+                assert!(
+                    *fraction >= previous,
+                    "progress moved backwards within stage {stage}: {previous} -> {fraction}"
+                );
+            }
+        }
     }
 
     #[test]
