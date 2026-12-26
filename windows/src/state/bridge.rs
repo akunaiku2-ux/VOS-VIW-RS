@@ -12,10 +12,10 @@ use bibsna_core::engine::{
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
-use bibsna_stats::{Burst, ThemeMetrics};
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
 use bibsna_render::GraphExportFormat;
+use bibsna_stats::{Burst, ThemeMetrics};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Write;
