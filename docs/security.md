@@ -31,6 +31,24 @@
 | Panic dari input | Tanpa `unwrap/expect` di jalur runtime; fuzz-smoke deterministik plus harness cargo-fuzz/libFuzzer coverage-guided pada workspace fuzz independen | ingest tests; `rust/fuzz` melalui job dispatch opt-in |
 | Supply chain | `cargo-deny` menolak GPL/AGPL & crate terlarang (forceatlas2/openssl-sys/iced/gpui/egui/slint); `cargo-audit` di CI; versi eksplisit + `--locked` | CI gates |
 
+## Paper pseudonymization and sharing boundary (kontrak 1.6.0)
+
+`anonymize_papers_json` hanya melakukan structural pseudonymization pada author,
+corresponding author, dan (opsional) affiliation. `author_map` serta
+`affiliation_map` adalah private restoration data dan tidak boleh dimasukkan ke
+export publik. `restore_papers_json` memakai map tersebut secara lokal; pseudonym
+unknown tetap dipertahankan agar tidak terjadi kehilangan data diam-diam.
+
+`anonymized_papers_for_sharing_json` adalah kebijakan lossy terpisah. Selain
+pseudonymisasi, ia mengganti ID record dan menghapus title, abstract, identifier
+sumber, raw metadata, URL, referensi, keyword, country, funding, dan metadata
+lain yang berpotensi mengidentifikasi. Affiliation dihapus bila pseudonymisasi
+affiliation tidak diminta. Year, language, citation count, dan source-database
+label dapat tetap. Tidak ada private map dalam response sharing. Struktur korpus
+dan metadata residual tetap dapat mengidentifikasi aktor, sehingga output tidak
+perlu disebut anonymization sempurna; field yang dihapus tidak dapat dipulihkan.
+Test FFI memeriksa absent-nya label asli dan map privat pada output sharing.
+
 ## RUSTSEC-2026-0459 (terverifikasi 2026-12-24)
 
 Advisory resmi: `libsqlite3-sys` via C SQLite CVE-2026-119375 — SQLite

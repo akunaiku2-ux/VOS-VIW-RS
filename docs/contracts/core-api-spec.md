@@ -1,9 +1,10 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.5.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.6.0
 
-Versi kontrak pada branch ini: **1.5.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.6.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
-export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), dan paper-network
-FFI (ADR-0022) bersifat aditif dan belum merupakan tag rilis baru.
+export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
+FFI (ADR-0022), manual CSV mapping (ADR-0023), dan paper anonymization (ADR-0024)
+bersifat aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -76,6 +77,23 @@ android_mode: bool }`. Android mode membatasi pool ≤ 4 thread.
   (`,` `;` `\t` `|`); UTF-8 + BOM; field dikutip/embedded newline. Kolom tak
   dikenal → `ColumnMappingSuggestion { raw_column, candidate_field, score }`,
   tidak dibuang diam-diam.
+- Kontrak aditif `1.6.0` (ADR-0023) menambahkan
+  `CsvColumnMapping { column, field }`,
+  `parse_csv_bibliographic_with_mapping`,
+  `BibSnaEngine::import_papers_with_mapping`, dan
+  `BibSnaEngine::preview_csv_import`. Kolom yang tidak disebut tetap memakai
+  alias otomatis; `field = null` sengaja mengabaikan kolom. Mapping JSON dapat
+  disimpan konsumen sebagai preset untuk impor berikutnya, tetapi penyimpanan
+  preset dalam project database belum diklaim.
+- FFI aditif `preview_csv_import_json` dan `import_papers_mapped_json` beserta
+  varian `*_cancellable` menerima array
+  `[{"column":"Raw","field":"title"}]` atau object `{"Raw":"title"}`.
+  `null`/mapping hilang pada preview berarti alias otomatis. Preview
+  mengembalikan `headers`, resolved `mapping`, `papers`, `report`, dan
+  `preview_count`; maksimal 1000 record preview, sedangkan `report`
+  mendeskripsikan impor lengkap. Import mapped memakai envelope legacy
+  `paper_count`/`papers`/`report`. Source/target unknown, duplikat, header
+  ambigu, dan target kanonik ganda ditolak dengan error terstruktur.
 - Normalisasi ID: DOI lowercase tanpa prefix URL; PMID digit; PMCID prefix;
   OpenAlex ID tanpa `https://openalex.org/`. Judul asli disimpan; kunci
   perbandingan ternormalisasi terpisah.
@@ -172,8 +190,32 @@ per node dan mengeluarkan progress melalui `ProgressCallback`.
 `top_entities`, `h_index/g_index/m_index` (dengan status bila tahun aktif
 tidak diketahui), `bradford_zones`, `lotka_law` (eksponen + KS diagnostic),
 `thematic_map` (centrality/density + kuadran), `time_slices`,
-`kleinberg_bursts` (model 2-state terdokumentasi), `Anonymizer`
-(`Actor_001…`, mapping privat opsional terpisah dari export publik).
+`kleinberg_bursts` (model 2-state terdokumentasi), dan structural
+pseudonymization untuk author/affiliation (`Author_001…`,
+`Affiliation_001…`). Mapping asli→pseudonim adalah data privat untuk restorasi
+dan tidak boleh ikut dalam export publik.
+
+Kontrak aditif `1.6.0` (ADR-0024) mengekspos
+`BibSnaEngine::anonymize_papers`, `restore_papers`, dan
+`anonymized_papers_for_sharing` beserta varian FFI JSON/cancellable. Facade
+Rust juga menyediakan `anonymize_papers_with_progress`,
+`restore_papers_with_progress`, dan
+`anonymized_papers_for_sharing_with_progress`; varian tersebut menerbitkan
+progress boundary `0.0`/`1.0`, sementara primitive memeriksa cancellation per
+record. Boundary FFI sinkron tidak men-retain UI progress listener.
+`anonymize_papers_json` mengembalikan `papers`, `author_map`, dan
+`affiliation_map`; dua map terakhir bersifat privat. `restore_papers_json`
+mengembalikan `{"papers": [...]}` dan hanya memulihkan field yang ditangani
+structural pseudonymizer. `anonymized_papers_for_sharing_json` adalah export
+lossy yang hanya mengembalikan `{"papers": [...]}` tanpa map privat; restorasi
+memeriksa token per record. ID menjadi
+`Paper_001…`, author/affiliation di-pseudonimkan (affiliation dihapus bila tidak
+diminta), sedangkan title, abstract, identifier sumber, raw metadata, URL,
+referensi, keyword, country, funding, dan metadata lain yang berpotensi
+mengidentifikasi dihapus. Year, language, citation count, dan source-database
+label dapat tetap untuk penggunaan bibliometrik. Struktur korpus dan metadata
+residual tetap dapat mengidentifikasi aktor; tidak ada klaim anonymization
+sempurna. Field yang dihapus oleh kebijakan sharing tidak dapat dipulihkan.
 
 Facade aditif kontrak `1.3.0` juga mengekspos `callon_themes`, `detect_bursts`,
 `trend_topics`, dan `leiden`. Ketiga operasi statistik memeriksa token sebelum
@@ -220,7 +262,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.5.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.6.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -424,6 +466,31 @@ engine, tidak menuliskannya ke URL/log/export, dan hanya memakainya sebagai
 header `Authorization: Bearer`. Boundary sinkron tidak memiliki retained UI
 progress listener; `ProgressCallback` tetap tersedia pada facade Rust.
 
+**Manual CSV mapping FFI (kontrak `1.6.0`)** —
+`preview_csv_import_json(content, source_database, mapping_json?, max_preview_rows)`
+mengembalikan objek `CsvImportPreview`:
+`{"headers": [string], "mapping": [{"column", "field"}], "papers": [paper],
+"report": {...}, "preview_count": int}`. `mapping_json` berbentuk array entry
+atau object source-column; `null` berarti alias otomatis. Field mapping `null`
+berarti kolom diabaikan. Preview maksimal 1000 record; `report.records_valid`
+mengacu pada impor lengkap. `import_papers_mapped_json(content, source_database,
+mapping_json)` mengembalikan envelope `paper_count`/`papers`/`report` yang sama
+dengan method impor legacy. Kedua method memiliki varian `*_cancellable` dengan
+token di akhir signature. Mapping preset adalah JSON yang dapat disimpan lokal;
+tidak ada klaim preset tersimpan otomatis di database.
+
+**Paper anonymization FFI (kontrak `1.6.0`)** —
+`anonymize_papers_json(papers_json, anonymize_affiliations)` mengembalikan
+`{"papers": [paper], "author_map": {original: pseudonym},
+"affiliation_map": {original: pseudonym}}`. Map tersebut privat dan tidak boleh
+dicantumkan pada export publik. `restore_papers_json(papers_json, author_map_json,
+affiliation_map_json)` mengembalikan `{"papers": [...]}`. Kebijakan sharing
+`anonymized_papers_for_sharing_json(papers_json, anonymize_affiliations)`
+mengembalikan hanya `{"papers": [...]}` tanpa map dan dengan metadata langsung
+yang dihapus sesuai ADR-0024. Ketiga method memiliki varian `*_cancellable`;
+token diperiksa pada boundary dan record structural pseudonymization. Pseudonym
+bukan jaminan anonymization sempurna.
+
 **VOSviewer JSON** — `export_graph_text(..., "vos_json")` /
 `GraphExportFormat::VosJson`:
 `{"network": {"items": [...], "links": [...]}}`.
@@ -475,6 +542,12 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.6.0**: aditif manual CSV mapping/preview dan paper anonymization melalui
+  facade serta FFI, termasuk cancellation, preset mapping JSON yang dapat
+  digunakan ulang, pemisahan mapping privat, restorasi label, dan export sharing
+  lossy. Signature dan envelope legacy tetap dipertahankan. Detail:
+  [`docs/adr/0023-manual-csv-column-mapping.md`](../adr/0023-manual-csv-column-mapping.md)
+  dan [`docs/adr/0024-paper-anonymization-ffi.md`](../adr/0024-paper-anonymization-ffi.md).
 - **1.5.0**: aditif JSON FFI `build_network_json(papers_json, kind, config_json, cancel)`,
   `term_network_json(papers_json, config_json, nlp_config_json, thesaurus_json?, cancel)`,
   dan `relevant_terms_json(papers_json, nlp_config_json, cancel)`, beserta alias

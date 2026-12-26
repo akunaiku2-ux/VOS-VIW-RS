@@ -45,6 +45,12 @@ Aturan:
   dikembalikan. Co-occurrence memiliki checkpoint setiap 1.024 dokumen dan
   1.024 pasangan; relevansi memiliki checkpoint setiap 256 dokumen/istilah dan
   1.024 pasangan. Pemeriksaan awal berlaku untuk input kosong.
+- Kontrak `1.6.0` menambahkan checkpoint per record untuk CSV mapped/preview
+  (melalui parser yang sama), structural paper pseudonymization, restoration,
+  dan sanitasi sharing. Varian FFI baru memeriksa token sebelum/sesudah operasi.
+  Facade Rust memiliki `*_with_progress` untuk anonymization, restoration, dan
+  sharing yang menerbitkan progress boundary `0.0`/`1.0`; boundary FFI sinkron
+  tidak men-retain UI progress listener.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -79,6 +85,9 @@ Aturan keras:
 - API network/NLP aditif 1.5.0 memetakan invalid input, thesaurus invalid, dan
   resource limit relevan ke `InvalidInput` di FFI. `NetgenError::Cancelled`
   dipetakan ke `Cancelled`; mapping error method legacy tidak diubah.
+- API CSV mapping/anonymization aditif 1.6.0 memetakan `InvalidInput` dan limit
+  input ke `InvalidInput`, sedangkan cancellation tetap `Cancelled`. Error
+  legacy `import_papers_summary_json` dan method lain tidak diubah.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.
