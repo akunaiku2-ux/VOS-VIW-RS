@@ -381,6 +381,8 @@ pub const EN: &[(&str, &str)] = &[
         "Click a node on the Canvas to see its details.",
     ),
     ("exp.graph", "Graph"),
+    ("exp.anonymize", "Anonymize authors before export"),
+    ("exp.anonymize_note", "Authors are pseudonymized and titles, abstracts, and other identifying fields are removed. The map is rebuilt from the shared papers. Pseudonym maps are never exported."),
     (
         "settings.api_key_note",
         "Kept in memory for this session only. Never written to disk.",
@@ -773,6 +775,8 @@ pub const ID: &[(&str, &str)] = &[
         "Klik node di Canvas untuk melihat detailnya.",
     ),
     ("exp.graph", "Graf"),
+    ("exp.anonymize", "Anonimkan penulis sebelum ekspor"),
+    ("exp.anonymize_note", "Penulis dipseudonimkan dan judul, abstrak, serta field pengenal lain dihapus. Peta dibangun ulang dari makalah bersama. Pemetaan pseudonim tidak pernah diekspor."),
     (
         "settings.api_key_note",
         "Hanya disimpan di memori selama sesi ini. Tidak pernah ditulis ke disk.",
