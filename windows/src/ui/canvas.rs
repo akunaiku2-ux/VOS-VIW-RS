@@ -212,6 +212,38 @@ pub fn draw(
         }
     }
 
+    // Hover (W-05): label dan derajat node terdekat di bawah kursor.
+    if let Some(pointer) = response.hover_pos() {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, s) in screen.iter().enumerate() {
+            let d = s.distance(pointer);
+            if d <= 8.0 && best.is_none_or(|(_, bd)| d < bd) {
+                best = Some((i, d));
+            }
+        }
+        if let Some((i, _)) = best {
+            let text = format!("{} · {}", scene.labels[i], scene.degree[i]);
+            let at = pointer + egui::vec2(12.0, 12.0);
+            let font = egui::FontId::proportional(12.0);
+            let painter = ui.painter();
+            // Bayangan tipis agar tetap terbaca di atas edge.
+            painter.text(
+                at + egui::vec2(1.0, 1.0),
+                egui::Align2::LEFT_TOP,
+                &text,
+                font.clone(),
+                egui::Color32::from_black_alpha(220),
+            );
+            painter.text(
+                at,
+                egui::Align2::LEFT_TOP,
+                &text,
+                font,
+                egui::Color32::from_white_alpha(245),
+            );
+        }
+    }
+
     let cull = rect.expand(8.0);
     let sel: Option<usize> = *selected;
 
