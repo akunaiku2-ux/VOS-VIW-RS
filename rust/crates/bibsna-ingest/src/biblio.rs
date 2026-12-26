@@ -1547,6 +1547,7 @@ mod tests {
         let canceller = token.clone();
         let intermediate_events = Arc::new(AtomicUsize::new(0));
         let events_seen = intermediate_events.clone();
+        let job_id = job_id.to_string();
         let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
             if event.fraction < 1.0 {
                 assert_eq!(event.job_id, job_id);
@@ -1577,6 +1578,7 @@ mod tests {
         let canceller = token.clone();
         let final_events = Arc::new(AtomicUsize::new(0));
         let events_seen = final_events.clone();
+        let job_id = job_id.to_string();
         let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
             if event.fraction == 1.0 {
                 assert_eq!(event.job_id, job_id);
