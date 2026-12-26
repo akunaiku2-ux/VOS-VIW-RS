@@ -1,7 +1,9 @@
 #![no_main]
 
-use bibsna_ingest::parse_xml_document;
-use bibsna_model::ResourceLimits;
+use bibsna_ingest::{
+    parse_endnote_xml_cancellable, parse_pubmed_xml_cancellable, parse_xml_document,
+};
+use bibsna_model::{CancellationToken, ResourceLimits};
 use libfuzzer_sys::fuzz_target;
 
 fn fuzz_limits() -> ResourceLimits {
@@ -15,5 +17,9 @@ fn fuzz_limits() -> ResourceLimits {
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
-    let _ = parse_xml_document(&text, &fuzz_limits());
+    let limits = fuzz_limits();
+    let token = CancellationToken::new();
+    let _ = parse_xml_document(&text, &limits);
+    let _ = parse_pubmed_xml_cancellable(&text, &limits, &token, &None);
+    let _ = parse_endnote_xml_cancellable(&text, &limits, &token, &None);
 });

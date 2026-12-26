@@ -6,8 +6,10 @@ test, clippy, atau audit stable untuk crate produksi.
 
 ## Target dan seed
 
-- `fuzz_biblio`: RIS, BibTeX/BibLaTeX, dan MEDLINE/NBIB.
-- `fuzz_xml`: parser XML umum dengan batas kedalaman dan jumlah elemen.
+- `fuzz_biblio`: RIS, BibTeX/BibLaTeX, MEDLINE/NBIB, CSV multi-database, dan
+  EndNote Tagged.
+- `fuzz_xml`: parser XML umum serta entry point PubMed XML dan EndNote XML dengan
+  batas kedalaman, jumlah elemen, dan cancellation token fresh.
 - `fuzz_sna`: GML, Pajek, GEXF, dan GraphML.
 
 Setiap target mempunyai seed di `corpus/<target>/*.seed`. File hasil fuzzing
