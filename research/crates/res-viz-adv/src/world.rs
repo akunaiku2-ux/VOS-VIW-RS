@@ -484,6 +484,23 @@ pub fn outlines() -> VizResult<Vec<Outline>> {
     Ok(out)
 }
 
+/// Map colour for a share `t` of the largest country total (0..=1).
+///
+/// Countries with any collaboration get at least 25% of the blue, so they
+/// stay visible against the grey base layer. The result is an opaque hex
+/// colour (blue mixed with white) so the legend and map agree exactly.
+fn shade(t: f64) -> String {
+    const BLUE: (f64, f64, f64) = (0.0, 114.0, 178.0); // #0072B2
+    let t = (0.25 + 0.75 * t.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+    let channel = |c: f64| (255.0 * (1.0 - t) + c * t).round() as u8;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        channel(BLUE.0),
+        channel(BLUE.1),
+        channel(BLUE.2)
+    )
+}
+
 /// Append one ring as SVG path commands. Jumps wider than half the frame
 /// (antimeridian crossings) start a new subpath instead of a long chord.
 fn push_ring(d: &mut String, ring: &[(f64, f64)]) {
@@ -539,17 +556,33 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
     let max_total = totals.values().copied().fold(1.0, f64::max);
     for outline in outlines()? {
         let code = normalise(&outline.name).map(|k| k.code);
-        let (fill, opacity) = match code.and_then(|k| totals.get(k)) {
-            Some(total) => ("#0072B2", 0.25 + 0.75 * total / max_total),
-            None => ("#d6dee6", 1.0),
+        let fill = match code.and_then(|k| totals.get(k)) {
+            Some(total) => shade(total / max_total),
+            None => "#d6dee6".to_string(),
         };
         let mut d = String::new();
         for ring in &outline.rings {
             push_ring(&mut d, ring);
         }
         if !d.is_empty() {
-            doc.path(d.trim_end(), fill, "#ffffff", opacity)?;
+            doc.path(d.trim_end(), &fill, "#ffffff", 1.0)?;
         }
+    }
+
+    // Legend: the same `shade` function as the map, so swatches match exactly.
+    doc.text(
+        60.0,
+        108.0,
+        "Shading: papers with the country (SCP + MCP). Circles: same count.",
+    )?;
+    doc.rect(60.0, 116.0, 56.0, 12.0, "#d6dee6")?;
+    doc.text(122.0, 126.0, "no data")?;
+    for i in 1..=4 {
+        let t = f64::from(i) / 4.0;
+        let x = 200.0 + f64::from(i - 1) * 90.0;
+        doc.rect(x, 116.0, 56.0, 12.0, &shade(t))?;
+        let value = (max_total * t).round() as u64;
+        doc.text(x + 62.0, 126.0, &format!("up to {value}"))?;
     }
 
     let max_pair = c.pairs.first().map_or(1, |p| p.count) as f64;
@@ -651,7 +684,24 @@ mod tests {
         let svg = to_svg(&c, "Test")?;
         assert!(svg.matches("<path").count() > 150);
         assert!(svg.contains("Natural Earth 110m"));
+        assert!(svg.contains("Shading: papers"));
+        assert!(svg.contains("up to "));
         Ok(())
+    }
+
+    #[test]
+    fn shade_is_opaque_hex_and_monotone() {
+        let lo = shade(0.0);
+        let hi = shade(1.0);
+        assert_eq!(hi, "#0072b2");
+        assert_eq!(lo.len(), 7);
+        assert!(lo.starts_with('#'));
+        // Stronger share means a darker (smaller) red channel.
+        let red = |c: &str| u8::from_str_radix(&c[1..3], 16).unwrap_or(255);
+        let mid = shade(0.5);
+        assert!(red(hi.as_str()) < red(lo.as_str()));
+        assert!(red(mid.as_str()) < red(lo.as_str()));
+        assert!(red(mid.as_str()) > red(hi.as_str()));
     }
 
     #[test]
