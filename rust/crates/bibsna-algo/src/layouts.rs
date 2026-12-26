@@ -494,11 +494,8 @@ impl Cell {
 // exact and Barnes–Hut leaf paths finite without introducing randomness.
 fn coincident_unit(i: usize, j: usize) -> (f64, f64) {
     let (a, b) = if i < j { (i, j) } else { (j, i) };
-    let angle = (((a as f64 + 1.0) * 0.618_033_988_749_894_9
-        + (b as f64 + 1.0) * 0.414_213_562_373_095_05)
-        % 1.0)
-        * 2.0
-        * std::f64::consts::PI;
+    let slot = a.wrapping_add(b).wrapping_add(1) % 64;
+    let angle = slot as f64 * (std::f64::consts::PI / 32.0);
     let (ux, uy) = (angle.cos(), angle.sin());
     if i < j {
         (ux, uy)
@@ -740,13 +737,7 @@ pub fn force_atlas2(
             let mut root = Cell::new(cx, cy, half, 0);
             let mut tree_work = 0usize;
             for i in 0..n {
-                root.insert(
-                    i,
-                    &nodes,
-                    BARNES_HUT_MAX_DEPTH,
-                    token,
-                    &mut tree_work,
-                )?;
+                root.insert(i, &nodes, BARNES_HUT_MAX_DEPTH, token, &mut tree_work)?;
             }
             for i in 0..n {
                 check_layout_cancellation(token, i)?;
@@ -1123,20 +1114,10 @@ mod tests {
             max_iterations: 25,
             ..Default::default()
         };
-        let first = force_atlas2(
-            &graph,
-            &params,
-            &CancellationToken::new(),
-            &None,
-        )
-        .expect("first Barnes-Hut layout");
-        let second = force_atlas2(
-            &graph,
-            &params,
-            &CancellationToken::new(),
-            &None,
-        )
-        .expect("second Barnes-Hut layout");
+        let first = force_atlas2(&graph, &params, &CancellationToken::new(), &None)
+            .expect("first Barnes-Hut layout");
+        let second = force_atlas2(&graph, &params, &CancellationToken::new(), &None)
+            .expect("second Barnes-Hut layout");
         assert_eq!(first.positions, second.positions);
         assert!(first
             .positions
