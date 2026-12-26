@@ -12,6 +12,38 @@ use bibsna_core::engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, LayoutKind, MapFormat,
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
+use bibsna_core::{EngineConfig, MAX_RAYON_THREADS, MIN_RAYON_THREADS};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Jumlah thread pekerja yang dipilih di Settings (W-10). 0 = pool global default.
+static THREADS: AtomicUsize = AtomicUsize::new(0);
+
+/// Jumlah thread default: inti CPU, dibatasi ke rentang yang diterima engine.
+pub fn default_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(MIN_RAYON_THREADS, MAX_RAYON_THREADS)
+}
+
+/// Menerapkan jumlah thread untuk operasi berikutnya; mengembalikan nilai terpasang.
+pub fn set_threads(n: usize) -> usize {
+    let n = n.clamp(MIN_RAYON_THREADS, MAX_RAYON_THREADS);
+    THREADS.store(n, Ordering::Relaxed);
+    n
+}
+
+/// Engine dengan pool khusus sesuai pilihan thread (sekali per operasi).
+fn engine() -> BibSnaEngine {
+    match THREADS.load(Ordering::Relaxed) {
+        0 => BibSnaEngine::new(),
+        n => BibSnaEngine::with_config(EngineConfig {
+            rayon_threads: Some(n),
+            ..EngineConfig::default()
+        })
+        .unwrap_or_else(|_| BibSnaEngine::new()),
+    }
+}
 use bibsna_ingest::DedupConfig;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
@@ -148,7 +180,7 @@ pub fn openalex_validate(
     api_key: Option<&str>,
     token: &CancellationToken,
 ) -> Result<String, String> {
-    BibSnaEngine::new()
+    engine()
         .validate_oql(query, api_key, token)
         .map_err(|e| e.to_string())
 }
@@ -160,7 +192,7 @@ pub fn openalex_fetch_page(
     api_key: Option<&str>,
     token: &CancellationToken,
 ) -> Result<ImportSummary, String> {
-    let outcome = BibSnaEngine::new()
+    let outcome = engine()
         .execute_oql(query, per_page, None, api_key, token, &None)
         .map_err(|e| e.to_string())?;
     let parsed = outcome.records.len();
@@ -219,12 +251,12 @@ pub fn format_index_for_path(path: &Path) -> Option<usize> {
 
 /// Versi engine (sumber kebenaran: `bibsna-core`).
 pub fn engine_version() -> &'static str {
-    BibSnaEngine::new().version()
+    engine().version()
 }
 
 /// Self-check deterministik engine (master §18).
 pub fn self_check() -> SelfCheckReport {
-    BibSnaEngine::new().self_check()
+    engine().self_check()
 }
 
 /// Ringkasan hasil impor + deduplikasi.
@@ -250,7 +282,7 @@ pub fn import_and_dedup(
     format: PaperImportFormat,
     token: &CancellationToken,
 ) -> Result<ImportSummary, String> {
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let imported = engine
         .import_papers(content, format, "scopus", token, &None)
         .map_err(|e| e.to_string())?;
@@ -278,7 +310,7 @@ pub fn build_keyword_map(
     papers: &[PaperRecord],
     token: &CancellationToken,
 ) -> Result<(Graph, AnalysisBundle), String> {
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let config = NetworkBuildConfig {
         min_occurrences: 2,
         ..NetworkBuildConfig::default()
@@ -303,7 +335,7 @@ pub fn callon_and_bursts(
     papers: &[PaperRecord],
     token: &CancellationToken,
 ) -> Result<(Vec<ThemeMetrics>, Vec<KeywordBurst>), String> {
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let (graph, analysis) = build_keyword_map(papers, token)?;
     let themes = engine
         .callon_themes(&graph, &analysis.communities.assignment, token, &None)
@@ -350,7 +382,7 @@ fn keyword_bursts(
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     ranked.truncate(BURST_TOP_TERMS);
 
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let mut out = Vec::new();
     for (term, _) in ranked {
         let by_year = &per_term[&term];
@@ -373,7 +405,7 @@ fn keyword_bursts(
 
 /// Statistik korpus (indeks h/g/m, Bradford, Lotka bila cocok).
 pub fn corpus_stats(papers: &[PaperRecord]) -> CorpusStatistics {
-    BibSnaEngine::new().corpus_statistics(papers, CURRENT_YEAR)
+    engine().corpus_statistics(papers, CURRENT_YEAR)
 }
 
 /// Format peta yang ditawarkan layar Export (urutan = indeks radio).
@@ -408,7 +440,7 @@ pub fn render_map_bytes(
     format: MapFormat,
     dpi: f64,
 ) -> Result<Vec<u8>, String> {
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let positions = analysis.layout.positions.as_slice();
     let clusters = Some(analysis.communities.assignment.as_slice());
     let bytes = match format {
@@ -473,7 +505,7 @@ pub fn reanalyze_with_leiden(
 ) -> Result<(Graph, AnalysisBundle), String> {
     let (graph, mut analysis) = reanalyze(graph, options, token)?;
     if use_leiden {
-        analysis.communities = BibSnaEngine::new()
+        analysis.communities = engine()
             .leiden(&graph, options.resolution, options.seed, token, &None)
             .map_err(|e| e.to_string())?;
     }
@@ -487,7 +519,7 @@ pub fn build_map(
     settings: &BuilderSettings,
     token: &CancellationToken,
 ) -> Result<(Graph, AnalysisBundle), String> {
-    let engine = BibSnaEngine::new();
+    let engine = engine();
     let config = settings.network_config();
     let built = match settings.unit.network_kind() {
         Some(kind) => engine.build_network(papers, kind, &config, token),
@@ -512,7 +544,7 @@ pub fn anonymized_map(
     settings: &BuilderSettings,
     token: &CancellationToken,
 ) -> Result<(Graph, AnalysisBundle), String> {
-    let shared = BibSnaEngine::new()
+    let shared = engine()
         .anonymized_papers_for_sharing(papers, false, token)
         .map_err(|e| e.to_string())?;
     build_map(&shared, settings, token)
@@ -524,7 +556,7 @@ pub fn reanalyze(
     options: &AnalyzeOptions,
     token: &CancellationToken,
 ) -> Result<(Graph, AnalysisBundle), String> {
-    let analysis = BibSnaEngine::new()
+    let analysis = engine()
         .analyze_graph(graph, options, token, &None)
         .map_err(|e| e.to_string())?;
     Ok((graph.clone(), analysis))
@@ -554,7 +586,7 @@ pub fn graph_format_label(format: GraphExportFormat) -> &'static str {
 
 /// Ekspor graf lewat facade sebagai byte UTF-8.
 pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Vec<u8>, String> {
-    BibSnaEngine::new()
+    engine()
         .export_graph(graph, format)
         .map(String::into_bytes)
         .map_err(|e| e.to_string())
@@ -568,7 +600,7 @@ pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>
         .ok_or("seed out of range")?
         .id
         .as_str();
-    BibSnaEngine::new()
+    engine()
         .ego_network(graph, seed_id, hops, &CancellationToken::new(), &None)
         .map(|ego| ego.nodes.iter().map(|n| n.index).collect())
         .map_err(|e| e.to_string())
@@ -583,7 +615,7 @@ pub fn path_indices(
     let (Some(src), Some(dst)) = (graph.nodes.get(source), graph.nodes.get(target)) else {
         return Err("node out of range".to_string());
     };
-    BibSnaEngine::new()
+    engine()
         .shortest_path(
             graph,
             &src.id,
@@ -605,4 +637,19 @@ pub fn mark(len: usize, indices: &[usize]) -> Vec<bool> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+
+    #[test]
+    fn set_threads_clamps_to_engine_range() {
+        assert_eq!(set_threads(0), MIN_RAYON_THREADS);
+        assert_eq!(set_threads(usize::MAX), MAX_RAYON_THREADS);
+        assert_eq!(set_threads(3), 3);
+        let d = default_threads();
+        assert!((MIN_RAYON_THREADS..=MAX_RAYON_THREADS).contains(&d));
+        set_threads(d);
+    }
 }

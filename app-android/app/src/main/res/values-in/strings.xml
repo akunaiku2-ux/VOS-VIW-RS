@@ -115,6 +115,8 @@
     <string name="settings_export_empty">Impor makalah dulu untuk mengekspor jaringan.</string>
     <string name="settings_export_done">Diekspor.</string>
     <string name="settings_export_failed">Ekspor gagal: %1$s</string>
+    <string name="settings_threads">Thread pekerja: %1$d</string>
+    <string name="settings_threads_note">Berlaku untuk operasi berikutnya. Hanya untuk sesi ini.</string>
     <string name="settings_anonymize">Anonimkan penulis sebelum ekspor</string>
     <string name="settings_anonymize_note">Penulis dipseudonimkan dan pengenal langsung dihapus. Pemetaan pseudonim tidak pernah diekspor.</string>
     <string name="projects_title">Proyek</string>
