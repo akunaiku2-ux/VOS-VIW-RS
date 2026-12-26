@@ -98,6 +98,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
+### Fixed
+
+- Hardening cancellation pada facade dan primitive network/NLP: token diperiksa
+  di awal/akhir operasi, pada loop co-occurrence/relevance, dan untuk input
+  kosong. Signature, envelope JSON, dan contract version tetap tidak berubah.
+
 ### Known limitations
 
 - Smoke fuzz bukan fuzzing kontinu atau bukti keamanan lengkap. Fuzzing

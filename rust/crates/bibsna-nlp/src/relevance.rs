@@ -175,31 +175,40 @@ pub fn relevance_scores(
     config: &TermExtractionConfig,
     token: &CancellationToken,
 ) -> Result<Vec<TermRelevance>> {
+    token.check()?;
     let n_docs = documents.len();
     if n_docs < config.min_docs_for_kl {
         // TF-IDF fallback for tiny corpora.
         let n = n_docs.max(1) as f64;
-        return Ok(terms
-            .iter()
-            .map(|t| {
-                let df = t.document_frequency.max(1) as f64;
-                let idf = ((n + 1.0) / (df + 1.0)).ln() + 1.0;
-                let score = (1.0 + t.frequency as f64).ln() * idf;
-                TermRelevance {
-                    term: t.term.clone(),
-                    score,
-                    method: RelevanceMethod::TfIdfFallback,
-                }
-            })
-            .collect());
+        let mut scores = Vec::with_capacity(terms.len());
+        for (index, t) in terms.iter().enumerate() {
+            if index % 256 == 0 {
+                token.check()?;
+            }
+            let df = t.document_frequency.max(1) as f64;
+            let idf = ((n + 1.0) / (df + 1.0)).ln() + 1.0;
+            let score = (1.0 + t.frequency as f64).ln() * idf;
+            scores.push(TermRelevance {
+                term: t.term.clone(),
+                score,
+                method: RelevanceMethod::TfIdfFallback,
+            });
+        }
+        token.check()?;
+        return Ok(scores);
     }
 
     let sequences = doc_term_sequences(documents, config, token)?;
+    token.check()?;
     let term_set: BTreeSet<&str> = terms.iter().map(|t| t.term.as_str()).collect();
     // Co-occurrence counts per document (set-based).
     let mut cooc: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
     let mut global: BTreeMap<String, f64> = BTreeMap::new();
-    for seq in &sequences {
+    let mut pair_steps = 0usize;
+    for (doc_index, seq) in sequences.iter().enumerate() {
+        if doc_index % 256 == 0 {
+            token.check()?;
+        }
         let present: BTreeSet<&str> = seq
             .iter()
             .map(|s| s.as_str())
@@ -214,10 +223,16 @@ pub fn relevance_scores(
                         .entry(b.to_string())
                         .or_insert(0.0) += 1.0;
                     *global.entry(b.to_string()).or_insert(0.0) += 1.0;
+                    pair_steps += 1;
+                    if pair_steps == 1024 {
+                        token.check()?;
+                        pair_steps = 0;
+                    }
                 }
             }
         }
     }
+    token.check()?;
     let global_total: f64 = global.values().sum();
     let df_map: BTreeMap<&str, usize> = terms
         .iter()
@@ -225,7 +240,10 @@ pub fn relevance_scores(
         .collect();
 
     let mut scores = Vec::with_capacity(terms.len());
-    for t in terms {
+    for (index, t) in terms.iter().enumerate() {
+        if index % 256 == 0 {
+            token.check()?;
+        }
         let score = match cooc.get(&t.term) {
             Some(dist) if global_total > 0.0 => {
                 let total_i: f64 = dist.values().sum();
@@ -258,6 +276,7 @@ pub fn relevance_scores(
             .unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| a.term.cmp(&b.term))
     });
+    token.check()?;
     Ok(scores)
 }
 
@@ -342,5 +361,13 @@ mod tests {
             .iter()
             .all(|s| s.method == RelevanceMethod::KlDivergence));
         assert!(scores.iter().any(|s| s.score > 0.0));
+    }
+
+    #[test]
+    fn relevance_scores_check_cancellation_for_empty_input() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = relevance_scores(&[], &[], &cfg(), &token);
+        assert!(matches!(result, Err(NlpError::Cancelled)));
     }
 }
