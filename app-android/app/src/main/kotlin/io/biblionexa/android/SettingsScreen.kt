@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -174,6 +176,7 @@ private fun PreferencesSection(
     val context = LocalContext.current
     var exportFormat by remember { mutableStateOf("gexf") }
     var exportMsg by remember { mutableStateOf<String?>(null) }
+    var anonymizeExport by remember { mutableStateOf(false) }
     val saveNetwork = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("*/*"),
     ) { uri ->
@@ -183,7 +186,13 @@ private fun PreferencesSection(
                 exportMsg = try {
                     withContext(Dispatchers.IO) {
                         val engine = EngineConfig.engine()
-                        val built = JSONObject(engine.buildNetworkJsonSync(papersJson, "keyword", "{}"))
+                        // Anonimisasi lewat FFI (kebijakan berbagi); pemetaan rahasia tidak diekspor.
+                        val source = if (anonymizeExport) {
+                            engine.anonymizedPapersForSharingJson(papersJson, false)
+                        } else {
+                            papersJson
+                        }
+                        val built = JSONObject(engine.buildNetworkJsonSync(source, "keyword", "{}"))
                         val text = engine.exportGraphText(built.getJSONObject("graph").toString(), format)
                         val out = context.contentResolver.openOutputStream(uri)
                             ?: error("no output stream")
@@ -262,6 +271,17 @@ private fun PreferencesSection(
                 )
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Checkbox(checked = anonymizeExport, onCheckedChange = { anonymizeExport = it })
+            Text(
+                text = stringResource(R.string.settings_anonymize),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_anonymize_note),
+            style = MaterialTheme.typography.bodySmall,
+        )
         Button(
             enabled = papersJson != null,
             onClick = { saveNetwork.launch("biblionexa-network.$exportFormat") },
@@ -276,11 +296,6 @@ private fun PreferencesSection(
                 exportMsg ?: ""
             },
             style = MaterialTheme.typography.bodySmall,
-        )
-        Text(
-            text = stringResource(R.string.settings_anonymize_pending),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

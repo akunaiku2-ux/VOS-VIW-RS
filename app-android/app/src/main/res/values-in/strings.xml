@@ -113,7 +113,8 @@
     <string name="settings_export_empty">Impor makalah dulu untuk mengekspor jaringan.</string>
     <string name="settings_export_done">Diekspor.</string>
     <string name="settings_export_failed">Ekspor gagal: %1$s</string>
-    <string name="settings_anonymize_pending">Anonimisasi belum tersedia di build ini: FFI engine belum mengeksposnya.</string>
+    <string name="settings_anonymize">Anonimkan penulis sebelum ekspor</string>
+    <string name="settings_anonymize_note">Penulis dipseudonimkan dan pengenal langsung dihapus. Pemetaan pseudonim tidak pernah diekspor.</string>
     <string name="projects_title">Proyek</string>
     <string name="projects_active">Proyek aktif: %1$s</string>
     <string name="projects_none_active">Belum ada proyek aktif. Impor makalah, lalu simpan sebagai proyek.</string>
