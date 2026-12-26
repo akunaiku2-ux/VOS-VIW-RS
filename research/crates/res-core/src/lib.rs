@@ -191,7 +191,10 @@ impl ResearchEngine {
             duplicates_removed: 30,
             excluded_ta: 80,
             not_retrieved: 10,
-            excluded_ft_reasons: vec![("wrong_outcome".into(), 12), ("wrong_study_design".into(), 3)],
+            excluded_ft_reasons: vec![
+                ("wrong_outcome".into(), 12),
+                ("wrong_study_design".into(), 3),
+            ],
             ..Default::default()
         };
         let prisma_ok = res_slr::prisma::PrismaFlow::compute(&prisma_input)
