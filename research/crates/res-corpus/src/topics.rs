@@ -175,6 +175,19 @@ pub fn nmf(
     seed: u64,
     cancel: &CancellationToken,
 ) -> ModelResult<Nmf> {
+    nmf_observed(v, k, iterations, seed, cancel, &mut |_| {})
+}
+
+/// NMF with a progress callback (`0.0..=1.0`, one call per iteration).
+/// Cancellation is checked before every iteration (RES-HC-10).
+pub fn nmf_observed(
+    v: &[Vec<f64>],
+    k: usize,
+    iterations: usize,
+    seed: u64,
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> ModelResult<Nmf> {
     let n = v.len();
     let m = v.first().map_or(0, Vec::len);
     if k == 0 || k > n.min(m) {
@@ -197,7 +210,7 @@ pub fn nmf(
     let mut h: Vec<Vec<f64>> = (0..k)
         .map(|_| (0..m).map(|_| 0.1 + rng.next_unit_f64()).collect())
         .collect();
-    for _ in 0..iterations {
+    for it in 0..iterations {
         cancel.checkpoint()?;
         // H ← H ⊙ (WᵀV) ⊘ (WᵀW H)
         let wt = transpose(&w);
@@ -217,6 +230,7 @@ pub fn nmf(
                 w[i][t] *= vht[i][t] / (whht[i][t] + EPS);
             }
         }
+        progress(res_model::clamp_progress((it + 1) as f64 / iterations as f64));
     }
     let approx = matmul(&w, &h);
     let mut sq = 0.0;
@@ -261,6 +275,18 @@ pub fn lda(
     seed: u64,
     cancel: &CancellationToken,
 ) -> ModelResult<Lda> {
+    lda_observed(corpus, k, iterations, seed, cancel, &mut |_| {})
+}
+
+/// LDA Gibbs sampler with a progress callback (`0.0..=1.0`, one call per sweep).
+pub fn lda_observed(
+    corpus: &Corpus,
+    k: usize,
+    iterations: usize,
+    seed: u64,
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> ModelResult<Lda> {
     let docs_n = corpus.counts.len();
     let v = corpus.vocab.len();
     if k == 0 || docs_n == 0 || v == 0 {
@@ -303,7 +329,7 @@ pub fn lda(
     }
     let v_beta = v as f64 * beta;
     let mut p = vec![0f64; k];
-    for _ in 0..iterations {
+    for it in 0..iterations {
         cancel.checkpoint()?;
         for (d, doc) in docs.iter().enumerate() {
             for (n, &w) in doc.iter().enumerate() {
@@ -324,6 +350,7 @@ pub fn lda(
                 nk[new] += 1.0;
             }
         }
+        progress(res_model::clamp_progress((it + 1) as f64 / iterations as f64));
     }
     let theta = (0..docs_n)
         .map(|d| {

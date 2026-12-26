@@ -5,6 +5,7 @@ use crate::dist::{t_two_sided_p, two_sided_p_normal};
 use crate::effect::Effect;
 use crate::pool::{RandomEffects, heterogeneity, random_effects_dl};
 use crate::{MetaError, MetaResult, Z_975};
+use res_model::CancellationToken;
 
 /// Minimum studies before Egger/Begg are considered adequately powered.
 pub const MIN_STUDIES_POWER: usize = 10;
@@ -297,6 +298,17 @@ pub struct LeaveOneOut {
 
 /// Leave-one-out sensitivity with DerSimonian-Laird pooling. Requires `k >= 3`.
 pub fn leave_one_out(labels: &[String], effects: &[Effect]) -> MetaResult<Vec<LeaveOneOut>> {
+    leave_one_out_observed(labels, effects, &CancellationToken::new(), &mut |_| {})
+}
+
+/// [`leave_one_out`] with cancellation (checked before each omitted study) and
+/// progress (`0.0..=1.0`, one call per study).
+pub fn leave_one_out_observed(
+    labels: &[String],
+    effects: &[Effect],
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> MetaResult<Vec<LeaveOneOut>> {
     if labels.len() != effects.len() {
         return Err(MetaError::InvalidInput(
             "labels and effects differ in length".into(),
@@ -307,25 +319,27 @@ pub fn leave_one_out(labels: &[String], effects: &[Effect]) -> MetaResult<Vec<Le
             "leave-one-out needs at least 3 studies".into(),
         ));
     }
-    (0..effects.len())
-        .map(|omit| -> MetaResult<LeaveOneOut> {
-            let rest: Vec<Effect> = effects
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| *i != omit)
-                .map(|(_, e)| *e)
-                .collect();
-            let re = random_effects_dl(&rest)?;
-            let i2 = heterogeneity(&rest)?.i2;
-            Ok(LeaveOneOut {
-                omitted: labels.get(omit).cloned().unwrap_or_default(),
-                estimate: re.pooled.estimate,
-                ci_low: re.pooled.ci_low,
-                ci_high: re.pooled.ci_high,
-                i2,
-            })
-        })
-        .collect()
+    let mut out = Vec::with_capacity(effects.len());
+    for omit in 0..effects.len() {
+        cancel.checkpoint()?;
+        let rest: Vec<Effect> = effects
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != omit)
+            .map(|(_, e)| *e)
+            .collect();
+        let re = random_effects_dl(&rest)?;
+        let i2 = heterogeneity(&rest)?.i2;
+        out.push(LeaveOneOut {
+            omitted: labels.get(omit).cloned().unwrap_or_default(),
+            estimate: re.pooled.estimate,
+            ci_low: re.pooled.ci_low,
+            ci_high: re.pooled.ci_high,
+            i2,
+        });
+        progress((omit + 1) as f64 / effects.len() as f64);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -378,5 +392,48 @@ mod tests {
     #[test]
     fn begg_needs_three_studies() {
         assert!(begg(&effects(&[1.0, 2.0], &[0.1, 0.2])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod cancel_tests {
+    use super::*;
+
+    fn three() -> (Vec<String>, Vec<Effect>) {
+        let labels = ["a", "b", "c"].iter().map(|s| s.to_string()).collect();
+        let effects = vec![
+            Effect { y: 0.5, v: 0.1 },
+            Effect { y: 0.2, v: 0.2 },
+            Effect { y: 0.9, v: 0.3 },
+        ];
+        (labels, effects)
+    }
+
+    #[test]
+    fn cancelled_leave_one_out_reports_cancelled() {
+        let (labels, effects) = three();
+        let token = CancellationToken::new();
+        token.cancel();
+        let err = leave_one_out_observed(&labels, &effects, &token, &mut |_| {})
+            .expect_err("cancelled");
+        assert!(matches!(
+            err,
+            MetaError::Model(res_model::ModelError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn leave_one_out_progress_reaches_one_and_matches_plain_call() {
+        let (labels, effects) = three();
+        let mut seen = Vec::new();
+        let observed = leave_one_out_observed(
+            &labels,
+            &effects,
+            &CancellationToken::new(),
+            &mut |p| seen.push(p),
+        )
+        .expect("observed");
+        assert_eq!(seen, vec![1.0 / 3.0, 2.0 / 3.0, 1.0]);
+        assert_eq!(observed, leave_one_out(&labels, &effects).expect("plain"));
     }
 }

@@ -33,6 +33,9 @@ pub enum MetaError {
     /// SVG construction failed.
     #[error(transparent)]
     Svg(#[from] res_svg::SvgError),
+    /// Shared model failure (cancellation).
+    #[error(transparent)]
+    Model(#[from] res_model::ModelError),
 }
 
 /// Result alias used across the crate.

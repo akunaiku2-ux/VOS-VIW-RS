@@ -7,7 +7,7 @@
 //! no new dependency. PCA, MDS and MCA live in `ordination`.
 #![allow(clippy::needless_range_loop)]
 
-use crate::linalg::{Merge, jacobi_eigen, ward};
+use crate::linalg::{Merge, jacobi_eigen_observed, ward};
 use crate::{VizError, VizResult, palette};
 use res_svg::SvgDoc;
 use std::collections::BTreeMap;
@@ -28,6 +28,16 @@ pub struct Ca {
 
 /// Correspondence analysis of a non-negative contingency matrix (rows × columns).
 pub fn correspondence(counts: &[Vec<f64>]) -> VizResult<Ca> {
+    correspondence_observed(counts, &res_model::CancellationToken::new(), &mut |_| {})
+}
+
+/// [`correspondence`] with cancellation (checked before every Jacobi sweep)
+/// and progress (`0.0..=1.0`).
+pub fn correspondence_observed(
+    counts: &[Vec<f64>],
+    cancel: &res_model::CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> VizResult<Ca> {
     let nr = counts.len();
     if !(2..=MAX_SIDE).contains(&nr) {
         return Err(VizError::InvalidInput(format!(
@@ -79,7 +89,7 @@ pub fn correspondence(counts: &[Vec<f64>]) -> VizResult<Ca> {
             }
         }
     }
-    let (lambdas, vecs) = jacobi_eigen(&m);
+    let (lambdas, vecs) = jacobi_eigen_observed(&m, cancel, progress)?;
     let lambdas: Vec<f64> = lambdas.iter().map(|l| l.max(0.0)).collect();
     let total_inertia: f64 = lambdas.iter().sum();
     if total_inertia <= 1e-12 {
@@ -372,5 +382,35 @@ mod tests {
         assert!(dendrogram_svg(&concept, "Dendrogram")?.contains("<line"));
         assert!(map_svg(&concept, "Map")?.contains("Dim 1"));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod cancel_tests {
+    use super::*;
+
+    fn table() -> Vec<Vec<f64>> {
+        vec![vec![1.0, 2.0], vec![3.0, 4.0]]
+    }
+
+    #[test]
+    fn cancelled_correspondence_reports_cancelled() {
+        let token = res_model::CancellationToken::new();
+        token.cancel();
+        let err = correspondence_observed(&table(), &token, &mut |_| {}).expect_err("cancelled");
+        assert!(matches!(
+            err,
+            VizError::Model(res_model::ModelError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn correspondence_progress_is_bounded_and_ends_at_one() {
+        let token = res_model::CancellationToken::new();
+        let mut seen = Vec::new();
+        correspondence_observed(&table(), &token, &mut |p| seen.push(p)).expect("ca");
+        assert_eq!(seen.last().copied(), Some(1.0));
+        assert!(seen.iter().all(|p| (0.0..=1.0).contains(p)));
+        assert!(seen.windows(2).all(|w| w[0] <= w[1]));
     }
 }

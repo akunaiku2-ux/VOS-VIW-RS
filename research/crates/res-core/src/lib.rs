@@ -8,10 +8,38 @@ pub mod jobs;
 
 pub use jobs::{JobId, JobRegistry, ProgressThrottle};
 
+use res_corpus::disambiguation::{AuthorRecord, MergeCandidate};
+use res_corpus::report::Report;
+use res_corpus::topics::Topic;
 use res_db::SqliteConnection;
-use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, SeededRng};
+use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, ModelResult, SeededRng};
 use serde::Serialize;
+use std::time::Instant;
 use thiserror::Error;
+
+/// Parameters shared by the topic-model facade calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TopicParams {
+    /// Number of topics `K` (`1..=min(documents, terms)`).
+    pub k: usize,
+    /// Number of multiplicative updates (NMF) or Gibbs sweeps (LDA).
+    pub iterations: usize,
+    /// Explicit RNG seed (RES-HC-08).
+    pub seed: u64,
+    /// Terms reported per topic.
+    pub n_terms: usize,
+}
+
+/// Output of a topic-model run through the facade.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TopicOutput {
+    /// Document identifiers in input order.
+    pub doc_ids: Vec<String>,
+    /// Top terms per topic.
+    pub topics: Vec<Topic>,
+    /// Document × topic proportions (rows sum to 1).
+    pub doc_topic: Vec<Vec<f64>>,
+}
 
 /// Engine-level errors (wrapping lower-layer errors without losing the cause).
 #[derive(Debug, Error)]
@@ -50,6 +78,11 @@ impl SelfCheckReport {
     pub fn all_ok(&self) -> bool {
         self.items.iter().all(|item| item.ok)
     }
+}
+
+/// Affiliation matching key without an engine instance (M4 item 8).
+pub fn normalise_affiliation(raw: &str) -> String {
+    res_corpus::affiliation::normalise_affiliation(raw)
 }
 
 /// Crate version reported by [`version`].
@@ -123,9 +156,123 @@ impl ResearchEngine {
         self.jobs.active()
     }
 
+    /// Run `work` as a registered job.
+    ///
+    /// The job uses the caller's `token`, so cancelling that token (from any
+    /// thread holding a clone) stops the work at its next checkpoint. Progress
+    /// is stored in the [`JobRegistry`] and forwarded to `on_progress` at most
+    /// once per 250 ms, plus a final `1.0` on success. The job is always
+    /// removed from the registry before returning.
+    fn run_job<T>(
+        &mut self,
+        token: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+        work: impl FnOnce(&mut dyn FnMut(f64)) -> ModelResult<T>,
+    ) -> Result<T, CoreError> {
+        let id = self.jobs.start_with(token.clone());
+        let started = Instant::now();
+        let jobs = &mut self.jobs;
+        let mut record = |fraction: f64, final_event: bool| {
+            let now_ms = started.elapsed().as_millis() as u64;
+            if jobs.record_progress(id, fraction, now_ms, final_event) {
+                on_progress(res_model::clamp_progress(fraction));
+            }
+        };
+        let outcome = work(&mut |fraction| record(fraction, false));
+        if outcome.is_ok() {
+            record(1.0, true);
+        }
+        self.jobs.finish(id);
+        outcome.map_err(CoreError::from)
+    }
+
+    /// Topic model NMF (T3-11) over `(doc_id, year, text)` triples.
+    pub fn topic_model_nmf(
+        &mut self,
+        docs: &[(String, Option<i32>, String)],
+        params: TopicParams,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<TopicOutput, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            let corpus = res_corpus::topics::build_corpus(docs)?;
+            let matrix = res_corpus::topics::tfidf(&corpus);
+            let model = res_corpus::topics::nmf_observed(
+                &matrix,
+                params.k,
+                params.iterations,
+                params.seed,
+                cancel,
+                progress,
+            )?;
+            Ok(TopicOutput {
+                doc_ids: corpus.doc_ids.clone(),
+                topics: res_corpus::topics::nmf_topics(&model, &corpus.vocab, params.n_terms),
+                doc_topic: res_corpus::topics::normalise_rows(&model.w),
+            })
+        })
+    }
+
+    /// Topic model LDA (T3-11, collapsed Gibbs) over `(doc_id, year, text)` triples.
+    pub fn topic_model_lda(
+        &mut self,
+        docs: &[(String, Option<i32>, String)],
+        params: TopicParams,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<TopicOutput, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            let corpus = res_corpus::topics::build_corpus(docs)?;
+            let model = res_corpus::topics::lda_observed(
+                &corpus,
+                params.k,
+                params.iterations,
+                params.seed,
+                cancel,
+                progress,
+            )?;
+            Ok(TopicOutput {
+                doc_ids: corpus.doc_ids.clone(),
+                topics: res_corpus::topics::lda_topics(&model, &corpus.vocab, params.n_terms),
+                doc_topic: model.theta.clone(),
+            })
+        })
+    }
+
+    /// Affiliation matching key (M4 item 8). Pure; no I/O.
+    pub fn normalise_affiliation(&self, raw: &str) -> String {
+        normalise_affiliation(raw)
+    }
+
+    /// Author merge candidates above `threshold` (T3-16). Nothing is merged
+    /// until a candidate is explicitly approved by the caller.
+    pub fn author_merge_candidates(
+        &self,
+        records: &[AuthorRecord],
+        threshold: f64,
+    ) -> Result<Vec<MergeCandidate>, CoreError> {
+        res_corpus::disambiguation::candidates(records, threshold).map_err(CoreError::from)
+    }
+
+    /// Deterministic report rendering to HTML (T3-18).
+    pub fn report_html(&self, report: &Report) -> Result<String, CoreError> {
+        res_corpus::report::to_html(report).map_err(CoreError::from)
+    }
+
+    /// OpenAlex request URLs for a DOI list (T3-14 planning; the HTTP fetch is
+    /// performed by the caller, see `docs/research-audit.md` §6).
+    pub fn openalex_request_plan(
+        &self,
+        dois: &[String],
+        batch_size: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, CoreError> {
+        res_corpus::enrich::plan_requests(dois, batch_size, cancel).map_err(CoreError::from)
+    }
+
     /// Run the offline self-check suite in a fixed order.
     pub fn self_check(&self) -> SelfCheckReport {
-        let mut items = Vec::with_capacity(8);
+        let mut items = Vec::with_capacity(10);
 
         items.push(match res_db::check_sqlite_version(&self.conn) {
             Ok(v) => SelfCheckItem {
@@ -206,6 +353,35 @@ impl ResearchEngine {
             detail: "reference PRISMA flow satisfies every RES-HC-09 identity".into(),
         });
 
+        let corpus_token = CancellationToken::new();
+        corpus_token.cancel();
+        let corpus_docs = vec![
+            ("a".to_string(), Some(2020), "alpha beta gamma".to_string()),
+            ("b".to_string(), Some(2021), "beta gamma delta".to_string()),
+        ];
+        let corpus_matrix = res_corpus::topics::build_corpus(&corpus_docs)
+            .map(|c| res_corpus::topics::tfidf(&c));
+        let corpus_cancel_ok = match corpus_matrix {
+            Ok(m) => matches!(
+                res_corpus::topics::nmf(&m, 1, 5, 7, &corpus_token),
+                Err(ModelError::Cancelled)
+            ),
+            Err(_) => false,
+        };
+        items.push(SelfCheckItem {
+            name: "corpus_cancel_propagates".into(),
+            ok: corpus_cancel_ok,
+            detail: "pre-cancelled NMF returns Cancelled before any iteration".into(),
+        });
+
+        let affiliation_ok = res_corpus::affiliation::normalise_affiliation("Univ. of Sumatera Utara")
+            == "university sumatera utara";
+        items.push(SelfCheckItem {
+            name: "affiliation_normalise".into(),
+            ok: affiliation_ok,
+            detail: "reference abbreviation expansion and stopword removal".into(),
+        });
+
         let mut registry = JobRegistry::new();
         let (job, job_token) = registry.start();
         let cancelled = registry.cancel(job);
@@ -233,7 +409,7 @@ mod tests {
         let engine = ResearchEngine::new().expect("engine");
         let report = engine.self_check();
         assert!(report.all_ok(), "{report:?}");
-        assert_eq!(report.items.len(), 8);
+        assert_eq!(report.items.len(), 10);
     }
 
     #[test]
@@ -253,6 +429,69 @@ mod tests {
         assert!(token.is_cancelled());
         assert!(engine.finish_job(job));
         assert_eq!(engine.active_jobs(), 0);
+    }
+
+    #[test]
+    fn topic_model_runs_as_job_with_progress_and_final_event() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let docs = vec![
+            ("a".to_string(), Some(2020), "solar panel energy grid".to_string()),
+            ("b".to_string(), Some(2021), "solar energy storage battery".to_string()),
+            ("c".to_string(), Some(2022), "protein folding enzyme structure".to_string()),
+            ("d".to_string(), Some(2023), "enzyme protein catalysis structure".to_string()),
+        ];
+        let token = CancellationToken::new();
+        let mut events: Vec<f64> = Vec::new();
+        let out = engine
+            .topic_model_nmf(
+                &docs,
+                TopicParams { k: 2, iterations: 30, seed: 42, n_terms: 3 },
+                &token,
+                &mut |p| events.push(p),
+            )
+            .expect("nmf");
+        assert_eq!(out.doc_ids.len(), 4);
+        assert_eq!(out.topics.len(), 2);
+        assert_eq!(out.doc_topic.len(), 4);
+        assert_eq!(events.last().copied(), Some(1.0));
+        assert!(events.windows(2).all(|w| w[0] <= w[1]), "progress is monotone");
+        assert_eq!(engine.active_jobs(), 0, "job removed after completion");
+    }
+
+    #[test]
+    fn cancelled_topic_model_leaves_no_job_behind() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let docs = vec![
+            ("a".to_string(), None, "one two".to_string()),
+            ("b".to_string(), None, "two three".to_string()),
+        ];
+        let token = CancellationToken::new();
+        token.cancel();
+        let err = engine
+            .topic_model_lda(
+                &docs,
+                TopicParams { k: 1, iterations: 10, seed: 1, n_terms: 2 },
+                &token,
+                &mut |_| {},
+            )
+            .expect_err("cancelled");
+        assert!(matches!(err, CoreError::Model(ModelError::Cancelled)));
+        assert_eq!(engine.active_jobs(), 0);
+    }
+
+    #[test]
+    fn affiliation_and_openalex_plan_are_pure_facade_calls() {
+        let engine = ResearchEngine::new().expect("engine");
+        assert_eq!(
+            engine.normalise_affiliation("Universitas Sumatera Utara"),
+            "university sumatera utara"
+        );
+        let token = CancellationToken::new();
+        let urls = engine
+            .openalex_request_plan(&["10.1000/a".to_string()], 50, &token)
+            .expect("plan");
+        assert_eq!(urls.len(), 1);
+        assert!(urls[0].starts_with("https://api.openalex.org/works"));
     }
 
     #[test]
