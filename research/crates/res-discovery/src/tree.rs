@@ -191,7 +191,9 @@ mod tests {
     /// A cites B and D; B cites C.
     fn dag() -> Adjacency {
         let mut adj: Adjacency = BTreeMap::new();
-        adj.entry("A".into()).or_default().extend(["B".to_string(), "D".to_string()]);
+        adj.entry("A".into())
+            .or_default()
+            .extend(["B".to_string(), "D".to_string()]);
         adj.entry("B".into()).or_default().insert("C".into());
         adj
     }

@@ -55,10 +55,8 @@ pub fn kmeans_cosine(
         chosen.push(pick);
     }
 
-    let mut centroids: Vec<SparseVector> = chosen
-        .iter()
-        .map(|&i| vectors[ids[i]].clone())
-        .collect();
+    let mut centroids: Vec<SparseVector> =
+        chosen.iter().map(|&i| vectors[ids[i]].clone()).collect();
     // `usize::MAX` marks "unassigned" so the first round always recomputes centroids.
     let mut assign: Vec<usize> = vec![usize::MAX; n];
     for _ in 0..MAX_ITERATIONS {
@@ -227,7 +225,10 @@ mod tests {
             assert_eq!(labels["b1"], labels["b2"]);
             assert_ne!(labels["a1"], labels["b1"]);
         }
-        assert_eq!(kmeans_cosine(&vectors, 2, 7)?, kmeans_cosine(&vectors, 2, 7)?);
+        assert_eq!(
+            kmeans_cosine(&vectors, 2, 7)?,
+            kmeans_cosine(&vectors, 2, 7)?
+        );
         assert!(kmeans_cosine(&vectors, 0, 1).is_err());
         assert!(kmeans_cosine(&vectors, 5, 1).is_err());
         Ok(())

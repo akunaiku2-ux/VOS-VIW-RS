@@ -226,8 +226,14 @@ mod tests {
     fn record_check_stores_only_new_items() -> Result<(), DbError> {
         let mut conn = db();
         let w = add_watch(&conn, "p", "author", "A123", "Author", 1)?;
-        assert_eq!(record_check(&mut conn, &w, &[item("W1"), item("W2")], 10)?, 2);
-        assert_eq!(record_check(&mut conn, &w, &[item("W2"), item("W3")], 20)?, 1);
+        assert_eq!(
+            record_check(&mut conn, &w, &[item("W1"), item("W2")], 10)?,
+            2
+        );
+        assert_eq!(
+            record_check(&mut conn, &w, &[item("W2"), item("W3")], 20)?,
+            1
+        );
         let alerts = unread_alerts(&conn, &w)?;
         let ids: Vec<&str> = alerts.iter().map(|a| a.openalex_id.as_str()).collect();
         assert_eq!(ids, ["W1", "W2", "W3"]);
@@ -242,7 +248,10 @@ mod tests {
         let mut conn = db();
         let w = add_watch(&conn, "p", "query_oql", "title.search:x", "Q", 1)?;
         record_error(&conn, &w, "timeout", 5)?;
-        assert_eq!(list_watches(&conn, "p")?[0].last_error.as_deref(), Some("timeout"));
+        assert_eq!(
+            list_watches(&conn, "p")?[0].last_error.as_deref(),
+            Some("timeout")
+        );
         record_check(&mut conn, &w, &[], 6)?;
         let rec = &list_watches(&conn, "p")?[0];
         assert_eq!(rec.last_error, None);
