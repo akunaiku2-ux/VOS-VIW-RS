@@ -87,4 +87,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:1.8.3")
     // M3 Expressive 1.5.0 (master §6.1). Tidak ada Material 2.
     implementation("androidx.compose.material3:material3:1.5.0")
+    // Tes unit JVM (ProjectStore, paritas i18n). org.json memakai implementasi nyata, bukan stub android.jar.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

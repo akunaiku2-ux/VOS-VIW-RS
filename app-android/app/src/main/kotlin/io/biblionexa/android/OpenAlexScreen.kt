@@ -199,11 +199,12 @@ private fun OaResults(d: OaFetch) {
 /** Tab Impor: pilihan "Berkas" (ImportScreen) atau "OpenAlex". */
 @Composable
 internal fun ImportHub(
+    initialSub: Int = 0,
     onImported: (String) -> Unit,
     apiKey: String,
     onApiKeyChange: (String) -> Unit,
 ) {
-    var sub by remember { mutableIntStateOf(0) }
+    var sub by remember { mutableIntStateOf(initialSub) }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
