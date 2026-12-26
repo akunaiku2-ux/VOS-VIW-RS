@@ -9,9 +9,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 - Benchmark opt-in `resource=true` untuk RIS import: GNU time mencatat wall-clock,
   peak RSS, dan CPU; Valgrind Memcheck mencatat allocation events/bytes dengan
-  gate error summary nol. Dispatch aktual `51935549116` (head `1744915`) lulus
-  **3 measured samples/1 deterministic case**, mean `0.190662910 s`, peak RSS
-  `54.008 KiB`, CPU `99%`, dan `2.750.387` allocation events untuk
+  gate error summary nol. Dispatch aktual `51936955870` (head `c52006e`) lulus
+  **3 measured samples/1 deterministic case**, mean `0.105234660 s`, peak RSS
+  `54.040 KiB`, CPU `99%`, dan `2.750.387` allocation events untuk
   `401.375.149` bytes. Metrik resource bersifat process-level termasuk fixture
   dan harness, bukan isolated per-import; detail di
   `docs/benchmarks/resource-usage.md`. Tidak ada public API atau contract-version

@@ -53,7 +53,7 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
   SLO, atau baseline regresi lintas runner.
 - Peak memory, CPU utilization, dan allocation count yang diisolasi per operasi
   tetap **not-started**. Resource usage process-level untuk benchmark RIS yang
-  sama telah diverifikasi pada dispatch `51935549116`; detail dan batas cakupannya
+  sama telah diverifikasi pada dispatch `51936955870`; detail dan batas cakupannya
   ada di [`resource-usage.md`](resource-usage.md). Cancellation latency untuk RIS
   telah diverifikasi bersama matrix sintetis
   PubMed XML, EndNote XML, CSV, dan RIS pada dispatch `51930122092` dengan

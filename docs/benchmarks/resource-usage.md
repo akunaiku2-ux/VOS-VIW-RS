@@ -27,9 +27,9 @@ region timing seperti pada `import_matrix.rs`.
 
 ## Actual evidence
 
-Dispatch [`51935549116`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51935549116)
-on head `1744915c2b37f331b93f0726694bc961e094807f`, job
-`160574592403` (`Resource usage benchmark (opt-in)`), berstatus **SUCCESS**.
+Dispatch [`51936955870`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51936955870)
+on head `c52006e0335631a90c9c972f559b885247dad287`, job
+`160578599436` (`Resource usage benchmark (opt-in)`), berstatus **SUCCESS**.
 
 ```text
 resource benchmark completeness passed: 3 measured samples, 1 deterministic case
@@ -41,31 +41,31 @@ Nilai dalam detik; satu warm-up tidak dihitung sebagai measured sample.
 
 | Repeat | Elapsed | Correctness | Determinism |
 |---|---:|---|---|
-| 1 | 0.196036538 | passed | passed |
-| 2 | 0.187624571 | passed | passed |
-| 3 | 0.188327620 | passed | passed |
+| 1 | 0.110372410 | passed | passed |
+| 2 | 0.104830784 | passed | passed |
+| 3 | 0.100500786 | passed | passed |
 
 ```text
-scale_import_matrix_summary: records=20000 input_bytes=2086670 runs=3 warmup_runs=1 min_secs=0.187624571 max_secs=0.196036538 mean_secs=0.190662910 range_secs=0.008411967 mean_records_per_sec=104897.172 deterministic=true correctness=passed
+scale_import_matrix_summary: records=20000 input_bytes=2086670 runs=3 warmup_runs=1 min_secs=0.100500786 max_secs=0.110372410 mean_secs=0.105234660 range_secs=0.009871624 mean_records_per_sec=190051.453 deterministic=true correctness=passed
 ```
 
 ### Process resource usage
 
 | Metric | Actual value | Source/scope |
 |---|---:|---|
-| Maximum resident set size | `54.008 KiB` (approximately `52.74 MiB`) | GNU time, complete test process |
-| User CPU time | `3.02 s` | GNU time, complete test process |
+| Maximum resident set size | `54.040 KiB` (approximately `52.77 MiB`) | GNU time, complete test process |
+| User CPU time | `1.64 s` | GNU time, complete test process |
 | System CPU time | `0.03 s` | GNU time, complete test process |
 | CPU utilization | `99%` | GNU time, complete test process |
 | Allocation events | `2.750.387` | Valgrind Memcheck, complete test process |
 | Bytes allocated | `401.375.149` (approximately `382.78 MiB`) | Valgrind Memcheck, complete test process |
 | Memcheck errors | `0` | CI completeness gate |
 
-Annotation mentah tersedia pada check-run job `160574592403`. Artifact
-`benchmark-resource-usage-log` ID `17907780462` aktif (`expired=false`, 3.983
-byte). Download ZIP artifact dari sandbox gagal dengan EOF pada blob storage;
-angka di atas diambil dari annotation GitHub yang diverifikasi, bukan dari
-klaim isi ZIP.
+Annotation mentah tersedia pada check-run job `160578599436`. Artifact
+`benchmark-resource-usage-log` ID `17908306087` aktif (`expired=false`, 3.975
+byte). Download ZIP artifact sebelumnya dari sandbox gagal dengan EOF pada
+blob storage; untuk run ini, angka di atas diambil dari annotation GitHub yang
+diverifikasi, bukan dari klaim isi ZIP.
 
 ## Reproduction
 
