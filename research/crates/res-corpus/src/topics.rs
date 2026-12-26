@@ -230,7 +230,9 @@ pub fn nmf_observed(
                 w[i][t] *= vht[i][t] / (whht[i][t] + EPS);
             }
         }
-        progress(res_model::clamp_progress((it + 1) as f64 / iterations as f64));
+        progress(res_model::clamp_progress(
+            (it + 1) as f64 / iterations as f64,
+        ));
     }
     let approx = matmul(&w, &h);
     let mut sq = 0.0;
@@ -350,7 +352,9 @@ pub fn lda_observed(
                 nk[new] += 1.0;
             }
         }
-        progress(res_model::clamp_progress((it + 1) as f64 / iterations as f64));
+        progress(res_model::clamp_progress(
+            (it + 1) as f64 / iterations as f64,
+        ));
     }
     let theta = (0..docs_n)
         .map(|d| {

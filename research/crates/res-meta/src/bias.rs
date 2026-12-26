@@ -414,8 +414,8 @@ mod cancel_tests {
         let (labels, effects) = three();
         let token = CancellationToken::new();
         token.cancel();
-        let err = leave_one_out_observed(&labels, &effects, &token, &mut |_| {})
-            .expect_err("cancelled");
+        let err =
+            leave_one_out_observed(&labels, &effects, &token, &mut |_| {}).expect_err("cancelled");
         assert!(matches!(
             err,
             MetaError::Model(res_model::ModelError::Cancelled)
@@ -426,13 +426,11 @@ mod cancel_tests {
     fn leave_one_out_progress_reaches_one_and_matches_plain_call() {
         let (labels, effects) = three();
         let mut seen = Vec::new();
-        let observed = leave_one_out_observed(
-            &labels,
-            &effects,
-            &CancellationToken::new(),
-            &mut |p| seen.push(p),
-        )
-        .expect("observed");
+        let observed =
+            leave_one_out_observed(&labels, &effects, &CancellationToken::new(), &mut |p| {
+                seen.push(p)
+            })
+            .expect("observed");
         assert_eq!(seen, vec![1.0 / 3.0, 2.0 / 3.0, 1.0]);
         assert_eq!(observed, leave_one_out(&labels, &effects).expect("plain"));
     }

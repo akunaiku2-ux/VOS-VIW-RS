@@ -10,8 +10,8 @@
 
 use crate::conceptual::{self, Ca, MAX_SIDE};
 use crate::linalg::jacobi_eigen_observed;
-use res_model::CancellationToken;
 use crate::{VizError, VizResult};
+use res_model::CancellationToken;
 use res_svg::SvgDoc;
 
 /// PCA result.

@@ -359,8 +359,8 @@ impl ResearchEngine {
             ("a".to_string(), Some(2020), "alpha beta gamma".to_string()),
             ("b".to_string(), Some(2021), "beta gamma delta".to_string()),
         ];
-        let corpus_matrix = res_corpus::topics::build_corpus(&corpus_docs)
-            .map(|c| res_corpus::topics::tfidf(&c));
+        let corpus_matrix =
+            res_corpus::topics::build_corpus(&corpus_docs).map(|c| res_corpus::topics::tfidf(&c));
         let corpus_cancel_ok = match corpus_matrix {
             Ok(m) => matches!(
                 res_corpus::topics::nmf(&m, 1, 5, 7, &corpus_token),
@@ -374,8 +374,9 @@ impl ResearchEngine {
             detail: "pre-cancelled NMF returns Cancelled before any iteration".into(),
         });
 
-        let affiliation_ok = res_corpus::affiliation::normalise_affiliation("Univ. of Sumatera Utara")
-            == "university sumatera utara";
+        let affiliation_ok =
+            res_corpus::affiliation::normalise_affiliation("Univ. of Sumatera Utara")
+                == "university sumatera utara";
         items.push(SelfCheckItem {
             name: "affiliation_normalise".into(),
             ok: affiliation_ok,
@@ -435,17 +436,38 @@ mod tests {
     fn topic_model_runs_as_job_with_progress_and_final_event() {
         let mut engine = ResearchEngine::new().expect("engine");
         let docs = vec![
-            ("a".to_string(), Some(2020), "solar panel energy grid".to_string()),
-            ("b".to_string(), Some(2021), "solar energy storage battery".to_string()),
-            ("c".to_string(), Some(2022), "protein folding enzyme structure".to_string()),
-            ("d".to_string(), Some(2023), "enzyme protein catalysis structure".to_string()),
+            (
+                "a".to_string(),
+                Some(2020),
+                "solar panel energy grid".to_string(),
+            ),
+            (
+                "b".to_string(),
+                Some(2021),
+                "solar energy storage battery".to_string(),
+            ),
+            (
+                "c".to_string(),
+                Some(2022),
+                "protein folding enzyme structure".to_string(),
+            ),
+            (
+                "d".to_string(),
+                Some(2023),
+                "enzyme protein catalysis structure".to_string(),
+            ),
         ];
         let token = CancellationToken::new();
         let mut events: Vec<f64> = Vec::new();
         let out = engine
             .topic_model_nmf(
                 &docs,
-                TopicParams { k: 2, iterations: 30, seed: 42, n_terms: 3 },
+                TopicParams {
+                    k: 2,
+                    iterations: 30,
+                    seed: 42,
+                    n_terms: 3,
+                },
                 &token,
                 &mut |p| events.push(p),
             )
@@ -454,7 +476,10 @@ mod tests {
         assert_eq!(out.topics.len(), 2);
         assert_eq!(out.doc_topic.len(), 4);
         assert_eq!(events.last().copied(), Some(1.0));
-        assert!(events.windows(2).all(|w| w[0] <= w[1]), "progress is monotone");
+        assert!(
+            events.windows(2).all(|w| w[0] <= w[1]),
+            "progress is monotone"
+        );
         assert_eq!(engine.active_jobs(), 0, "job removed after completion");
     }
 
@@ -470,7 +495,12 @@ mod tests {
         let err = engine
             .topic_model_lda(
                 &docs,
-                TopicParams { k: 1, iterations: 10, seed: 1, n_terms: 2 },
+                TopicParams {
+                    k: 1,
+                    iterations: 10,
+                    seed: 1,
+                    n_terms: 2,
+                },
                 &token,
                 &mut |_| {},
             )

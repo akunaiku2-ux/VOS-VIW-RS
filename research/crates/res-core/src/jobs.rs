@@ -82,7 +82,13 @@ impl JobRegistry {
     /// The latest value is always stored; the return value tells the caller
     /// whether an event should be emitted under the throttle. `final_event`
     /// bypasses the throttle. Unknown jobs return `false`.
-    pub fn record_progress(&mut self, id: JobId, fraction: f64, now_ms: u64, final_event: bool) -> bool {
+    pub fn record_progress(
+        &mut self,
+        id: JobId,
+        fraction: f64,
+        now_ms: u64,
+        final_event: bool,
+    ) -> bool {
         match self.jobs.get_mut(&id) {
             Some(entry) => {
                 entry.progress = res_model::clamp_progress(fraction);
