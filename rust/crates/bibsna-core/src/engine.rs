@@ -576,12 +576,8 @@ impl BibSnaEngine {
         token: &CancellationToken,
     ) -> Result<Vec<PaperRecord>> {
         token.check()?;
-        let restored = bibsna_stats::restore_papers_cancellable(
-            papers,
-            author_map,
-            affiliation_map,
-            token,
-        )?;
+        let restored =
+            bibsna_stats::restore_papers_cancellable(papers, author_map, affiliation_map, token)?;
         token.check()?;
         Ok(restored)
     }

@@ -190,7 +190,12 @@ fn restore_paper(
         out.affiliations = paper
             .affiliations
             .iter()
-            .map(|label| affiliations.get(label).cloned().unwrap_or_else(|| label.clone()))
+            .map(|label| {
+                affiliations
+                    .get(label)
+                    .cloned()
+                    .unwrap_or_else(|| label.clone())
+            })
             .collect();
     }
     out
