@@ -4,7 +4,7 @@
 //! blow-ups, not against small regressions.
 
 use res_discovery::{
-    Adjacency, ImpactInput, PaperId, impact_profile, k_core, kmeans_cosine, tfidf_vectors, tokenize,
+    Adjacency, ImpactInput, PaperId, impact_profile, k_core, tfidf_vectors, tokenize,
 };
 use res_model::SeededRng;
 use std::collections::BTreeMap;

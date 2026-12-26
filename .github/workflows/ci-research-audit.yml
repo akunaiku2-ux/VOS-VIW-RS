@@ -37,7 +37,7 @@ jobs:
         working-directory: research
         run: |
           set -o pipefail
-          cargo deny --locked check --config deny.toml 2>&1 | tee "$RUNNER_TEMP/deny.log"
+          cargo deny --locked check 2>&1 | tee "$RUNNER_TEMP/deny.log"
       - name: Publish deny findings as annotations
         if: failure()
         run: grep -E "error|warning|denied|rejected" "$RUNNER_TEMP/deny.log" | head -40 | sed 's/^/::error::/' || true
