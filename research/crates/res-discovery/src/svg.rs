@@ -243,7 +243,7 @@ mod tests {
         let svg = similarity_svg(&nodes, &positions, &[(0, 1, 1.0)], "Graph")?;
         assert!(svg.starts_with("<svg"));
         assert!(svg.contains(SEED_RING));
-        assert!(svg.matches("<circle").count() >= 3 + 1);
+        assert!(svg.matches("<circle").count() >= 4);
         assert!(svg.contains("Viridis"));
         Ok(())
     }
