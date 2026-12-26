@@ -44,7 +44,7 @@ pub(crate) fn legend(
     doc.text(x, y, title)?;
     for (i, (colour, label)) in entries.iter().enumerate() {
         let row = y + 16.0 + i as f64 * 16.0;
-        doc.rect(x, row - 10.0, 12.0, 12.0, *colour)?;
+        doc.rect(x, row - 10.0, 12.0, 12.0, colour)?;
         doc.text(x + 18.0, row, label)?;
     }
     Ok(())
