@@ -72,6 +72,8 @@ struct PendingFile {
 /// Keadaan utama aplikasi.
 pub struct App {
     location: DataLocation,
+    /// Diagnostik frame (W-10): tampilkan interval frame terakhir di status bar.
+    diagnostics: bool,
     lang: Lang,
     mode: ThemeMode,
     screen: Screen,
@@ -151,6 +153,7 @@ impl App {
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
+            diagnostics: false,
             import_review: None,
             wizard_step: 0,
             themes: Vec::new(),
@@ -401,6 +404,16 @@ impl App {
                 if ui.button(t(lang, "action.cancel")).clicked() {
                     job.token.cancel();
                 }
+            }
+            if self.diagnostics {
+                let dt = ui.ctx().input(|i| i.unstable_dt).max(1e-6);
+                ui.label(fill(
+                    t(lang, "diag.frame"),
+                    &[
+                        ("ms", &format!("{:.1}", dt * 1000.0)),
+                        ("fps", &format!("{:.0}", 1.0 / dt)),
+                    ],
+                ));
             }
             if let Some(g) = &self.graph {
                 ui.label(fill(
@@ -1372,6 +1385,8 @@ impl App {
         for line in &self.self_check_lines {
             ui.monospace(line.as_str());
         }
+        ui.add_space(12.0);
+        ui.checkbox(&mut self.diagnostics, t(lang, "settings.diagnostics"));
         ui.add_space(12.0);
         ui.label(t(lang, "settings.api_key"));
         ui.add(egui::TextEdit::singleline(&mut self.api_key).password(true));
