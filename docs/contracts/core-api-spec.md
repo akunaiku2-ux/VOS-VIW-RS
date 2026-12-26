@@ -1,11 +1,12 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.8.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.9.0
 
-Versi kontrak pada branch ini: **1.8.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.9.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
 FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
-konfigurasi Rayon instance-local (ADR-0025), dan proyeksi bipartit facade/FFI
-(ADR-0026) bersifat aditif dan belum merupakan tag rilis baru.
+konfigurasi Rayon instance-local (ADR-0025), proyeksi bipartit facade/FFI
+(ADR-0026), dan penulis VOSviewer `.map` facade/FFI (ADR-0027) bersifat aditif
+dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
