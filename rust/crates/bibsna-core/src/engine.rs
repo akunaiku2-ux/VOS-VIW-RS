@@ -414,14 +414,12 @@ impl BibSnaEngine {
             PaperImportFormat::PubMedXml => {
                 bibsna_ingest::parse_pubmed_xml_cancellable(content, &self.limits, token, progress)?
             }
-            PaperImportFormat::EndNoteXml => {
-                bibsna_ingest::parse_endnote_xml_cancellable(
-                    content,
-                    &self.limits,
-                    token,
-                    progress,
-                )?
-            }
+            PaperImportFormat::EndNoteXml => bibsna_ingest::parse_endnote_xml_cancellable(
+                content,
+                &self.limits,
+                token,
+                progress,
+            )?,
             PaperImportFormat::Csv => bibsna_ingest::parse_csv_bibliographic(
                 content,
                 source_database,
