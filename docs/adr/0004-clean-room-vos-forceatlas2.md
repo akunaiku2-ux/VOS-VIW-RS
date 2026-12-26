@@ -20,3 +20,11 @@ Kita menanggung beban correctness sendiri; sebagai gantinya lisensi bersih dan d
 
 ## Risks / Validation
 Risiko deviasi perilaku dibanding referensi; validasi melalui oracle di algorithms.md (energi, modularity, determinism tests) dan pencatatan parameter pada hasil.
+
+Validasi Barnes–Hut pada increment ini juga menegaskan bahwa cell yang
+mengandung target tidak diaproksimasi, leaf coincident/depth-cap memakai
+fallback pairwise exact, dan prevent-overlap tetap exact all-pairs pada kedua
+mode. Test determinisme, coincident-node, invalid-`theta`, serta matrix scale
+dan cancellation aktual dicatat di `docs/algorithms.md` dan
+`docs/benchmarks/forceatlas2-barnes-hut-matrix.md`; angka satu runner tidak
+dijadikan SLO atau bukti kompleksitas universal.

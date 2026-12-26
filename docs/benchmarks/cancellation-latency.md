@@ -58,12 +58,12 @@ masih satu runner dengan fixture sintetis, bukan SLO atau cakupan §26 penuh.
 
 ## Layout increment
 
-Job dispatch aktual `51924910164` pada head `7c3e99d` lulus completeness gate
-**27 sampel/9 case-delay combinations** untuk VOS, ForceAtlas2 exact, dan
-Fruchterman–Reingold, dengan seluruh hasil `AlgoError::Cancelled`. Ring sintetis
-10.000 node/10.000 edge, satu warm-up dan tiga sampel per algorithm/delay.
-Definisi metrik, tabel angka, setup timing, reproduksi, artifact, dan batas
-satu-runner ada di
+Job dispatch aktual `51942021308` pada head `ff83f28` lulus completeness gate
+**36 sampel/12 case-delay combinations** untuk VOS, ForceAtlas2 exact,
+ForceAtlas2 Barnes–Hut (`theta = 1.2`), dan Fruchterman–Reingold, dengan seluruh
+hasil `AlgoError::Cancelled`. Ring sintetis 10.000 node/10.000 edge, satu
+warm-up dan tiga sampel per algorithm/delay. Definisi metrik, tabel angka, setup
+timing, reproduksi, artifact, dan batas satu-runner ada di
 [`layout-cancellation-matrix.md`](layout-cancellation-matrix.md). Setup indeks
 termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
 bukan SLO atau bukti performance gate §26 penuh.
