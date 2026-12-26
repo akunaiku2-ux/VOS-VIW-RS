@@ -7,6 +7,7 @@
 //! `docs/ui-inventory.md`), operasi itu ditunda, bukan diimplementasikan
 //! ulang di UI.
 
+use crate::state::builder::BuilderSettings;
 use bibsna_core::engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CorpusStatistics, LayoutKind, MapFormat,
     NetworkKind, PaperImportFormat, SelfCheckReport,
@@ -477,6 +478,30 @@ pub fn reanalyze_with_leiden(
             .map_err(|e| e.to_string())?;
     }
     Ok((graph, analysis))
+}
+
+/// Bangun peta sesuai pengaturan Map Builder (W-04), lalu analisis dengan
+/// opsi default. Unit `Terms` memakai `term_network` (NLP + thesaurus).
+pub fn build_map(
+    papers: &[PaperRecord],
+    settings: &BuilderSettings,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let engine = BibSnaEngine::new();
+    let config = settings.network_config();
+    let built = match settings.unit.network_kind() {
+        Some(kind) => engine.build_network(papers, kind, &config, token),
+        None => {
+            let nlp = settings.term_config();
+            let thesaurus = settings.thesaurus()?;
+            engine.term_network(papers, &config, &nlp, thesaurus.as_ref(), token)
+        }
+    }
+    .map_err(|e| e.to_string())?;
+    let analysis = engine
+        .analyze_graph(&built.graph, &AnalyzeOptions::default(), token, &None)
+        .map_err(|e| e.to_string())?;
+    Ok((built.graph, analysis))
 }
 
 /// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
