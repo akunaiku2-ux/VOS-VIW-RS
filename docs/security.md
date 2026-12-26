@@ -79,9 +79,10 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
 - Anonimisasi label tidak menganonimkan struktur graf itu sendiri; aktor
   dapat teridentifikasi dari struktur (dinyatakan pada API anonymizer).
 - Harness coverage-guided di `rust/fuzz` telah lulus build dan smoke 45 detik
-  untuk ketiga target pada run `51621041221` (`1c311cf`), dengan lockfile
-  fuzz tidak berubah; job hanya berjalan pada dispatch opt-in. Fuzzing
-  berkelanjutan tetap di luar cakupan v1.
+  untuk ketiga target pada run `51621041221` (`1c311cf`). Ekspansi CSV,
+  EndNote Tagged, PubMed XML, dan EndNote XML lulus pada dispatch
+  `52008754175` (`18c1b4e`), dengan lockfile fuzz tidak berubah; job hanya
+  berjalan pada dispatch opt-in. Fuzzing berkelanjutan tetap di luar cakupan v1.
 - Benchmark ring 50k dan matrix enam dataset pada ADR-0015 mengukur wall-clock
   Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
   relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat

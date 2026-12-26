@@ -1,6 +1,8 @@
 #![no_main]
 
-use bibsna_ingest::{parse_bibtex, parse_medline_nbib, parse_ris};
+use bibsna_ingest::{
+    parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged, parse_medline_nbib, parse_ris,
+};
 use bibsna_model::{CancellationToken, ResourceLimits};
 use libfuzzer_sys::fuzz_target;
 
@@ -19,4 +21,6 @@ fuzz_target!(|data: &[u8]| {
     let _ = parse_ris(&text, &limits, &token, &None);
     let _ = parse_bibtex(&text, &limits, &token, &None);
     let _ = parse_medline_nbib(&text, &limits, &token, &None);
+    let _ = parse_endnote_tagged(&text, &limits, &token, &None);
+    let _ = parse_csv_bibliographic(&text, "scopus", &limits, &token, &None);
 });
