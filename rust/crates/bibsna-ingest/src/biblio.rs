@@ -1,7 +1,7 @@
 //! Bibliographic text formats: multi-database CSV (alias registry), RIS,
 //! BibTeX/BibLaTeX, MEDLINE `.nbib`, and EndNote Tagged (master §8).
 
-use crate::csv_parse::{normalize_header, parse_csv_table};
+use crate::csv_parse::{normalize_header, parse_csv_table_cancellable};
 use crate::error::{IngestError, Result};
 use crate::report::{ColumnMappingSuggestion, ImportReport};
 use bibsna_model::text::{normalize_doi, normalize_openalex_id, normalize_pmcid, normalize_pmid};
@@ -243,7 +243,7 @@ pub fn parse_csv_bibliographic(
     token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
-    let table = parse_csv_table(content, limits)?;
+    let table = parse_csv_table_cancellable(content, limits, token)?;
     token.check()?;
     report.delimiter = Some((table.delimiter as char).to_string());
 

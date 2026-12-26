@@ -412,12 +412,7 @@ impl BibSnaEngine {
                 bibsna_ingest::parse_endnote_tagged(content, &self.limits, token, progress)?
             }
             PaperImportFormat::PubMedXml => {
-                bibsna_ingest::parse_pubmed_xml_cancellable(
-                    content,
-                    &self.limits,
-                    token,
-                    progress,
-                )?
+                bibsna_ingest::parse_pubmed_xml_cancellable(content, &self.limits, token, progress)?
             }
             PaperImportFormat::EndNoteXml => {
                 bibsna_ingest::parse_endnote_xml_cancellable(
@@ -1470,13 +1465,8 @@ mod tests {
         let progress: Option<ProgressCallback> =
             Some(std::sync::Arc::new(move |_| canceller.cancel()));
         let xml = "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>";
-        let result = engine.import_papers(
-            xml,
-            PaperImportFormat::PubMedXml,
-            "",
-            &token,
-            &progress,
-        );
+        let kind = PaperImportFormat::PubMedXml;
+        let result = engine.import_papers(xml, kind, "", &token, &progress);
         assert!(matches!(
             result,
             Err(CoreError::Ingest(bibsna_ingest::IngestError::Cancelled))

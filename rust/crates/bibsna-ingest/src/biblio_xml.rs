@@ -382,12 +382,8 @@ mod tests {
         let progress: Option<bibsna_model::ProgressCallback> =
             Some(std::sync::Arc::new(move |_| canceller.cancel()));
         let xml = "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>";
-        let result = parse_pubmed_xml_cancellable(
-            xml,
-            &ResourceLimits::default(),
-            &token,
-            &progress,
-        );
+        let limits = ResourceLimits::default();
+        let result = parse_pubmed_xml_cancellable(xml, &limits, &token, &progress);
         assert!(matches!(result, Err(crate::error::IngestError::Cancelled)));
     }
 }
