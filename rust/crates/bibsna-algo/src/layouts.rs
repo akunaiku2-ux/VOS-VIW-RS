@@ -483,9 +483,8 @@ impl Cell {
             self.cy + if q / 2 == 1 { half } else { -half },
         );
         let child_depth = self.depth + 1;
-        let child = self.children[q].get_or_insert_with(|| {
-            Box::new(Cell::new(ccx, ccy, half, child_depth))
-        });
+        let child = self.children[q]
+            .get_or_insert_with(|| Box::new(Cell::new(ccx, ccy, half, child_depth)));
         child.insert(idx, nodes, max_depth, token, work)
     }
 }
@@ -519,13 +518,7 @@ fn pair_geometry(nodes: &[Fa2Node], i: usize, j: usize) -> (f64, f64, f64, f64) 
     }
 }
 
-fn add_pair_repulsion(
-    nodes: &[Fa2Node],
-    i: usize,
-    j: usize,
-    kr: f64,
-    out: &mut (f64, f64),
-) {
+fn add_pair_repulsion(nodes: &[Fa2Node], i: usize, j: usize, kr: f64, out: &mut (f64, f64)) {
     let (ux, uy, dist2, _) = pair_geometry(nodes, i, j);
     let factor = kr * nodes[i].mass * nodes[j].mass / dist2.max(MIN_FORCE_DISTANCE_SQUARED);
     out.0 += factor * ux;
@@ -576,8 +569,7 @@ fn apply_cell_repulsion(
     // its aggregate would include the target and could produce a self-force.
     // Only cells known not to contain the target are eligible for approximation.
     if !target_in_cell && dist2 > MIN_DISTANCE_SQUARED && side / dist < theta {
-        let factor =
-            kr * cell.mass * nodes[node_idx].mass / dist2.max(MIN_FORCE_DISTANCE_SQUARED);
+        let factor = kr * cell.mass * nodes[node_idx].mass / dist2.max(MIN_FORCE_DISTANCE_SQUARED);
         out.0 += factor * dx / dist;
         out.1 += factor * dy / dist;
         return Ok(());
@@ -1227,15 +1219,7 @@ mod tests {
                 let mut work = 0usize;
                 let mut force = (0.0f64, 0.0f64);
                 apply_cell_repulsion(
-                    &root,
-                    i,
-                    &nodes,
-                    1.0,
-                    1.2,
-                    true,
-                    &token,
-                    &mut work,
-                    &mut force,
+                    &root, i, &nodes, 1.0, 1.2, true, &token, &mut work, &mut force,
                 )
                 .expect("coincident Barnes-Hut traversal");
                 assert!(force.0.is_finite() && force.1.is_finite());
@@ -1244,7 +1228,9 @@ mod tests {
             first.push(forces);
         }
         assert_eq!(first[0], first[1]);
-        assert!(first[0].iter().any(|force| force.0 != 0.0 || force.1 != 0.0));
+        assert!(first[0]
+            .iter()
+            .any(|force| force.0 != 0.0 || force.1 != 0.0));
     }
 
     #[test]
