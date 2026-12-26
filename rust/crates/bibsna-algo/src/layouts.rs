@@ -1117,6 +1117,28 @@ mod tests {
             .all(|position| position.0.is_finite() && position.1.is_finite()));
     }
 
+    #[test]
+    fn force_atlas2_prevent_overlap_is_finite_in_both_modes() {
+        let graph = sample_graph();
+        for theta in [0.0, 1.2] {
+            let params = ForceAtlas2Params {
+                max_iterations: 5,
+                theta,
+                prevent_overlap: true,
+                ..Default::default()
+            };
+            let first = force_atlas2(&graph, &params, &CancellationToken::new(), &None)
+                .expect("first prevent-overlap layout");
+            let second = force_atlas2(&graph, &params, &CancellationToken::new(), &None)
+                .expect("second prevent-overlap layout");
+            assert_eq!(first.positions, second.positions);
+            assert!(first
+                .positions
+                .iter()
+                .all(|position| position.0.is_finite() && position.1.is_finite()));
+        }
+    }
+
     fn test_fa2_node(x: f64, y: f64, mass: f64) -> Fa2Node {
         Fa2Node {
             x,
