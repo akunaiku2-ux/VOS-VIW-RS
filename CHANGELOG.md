@@ -7,6 +7,16 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Coverage cooperative cancellation untuk BibTeX, MEDLINE NBIB, dan EndNote
+  Tagged: progress intermediate dengan processed/total, progress akhir `done`,
+  checkpoint selama koleksi karakter BibTeX awal, pemeriksaan token
+  sebelum/sesudah callback, serta test pre-cancelled,
+  intermediate-callback, dan final-callback cancellation. Matrix opt-in paper
+  import diperluas menjadi tujuh format dengan gate per format. Dispatch aktual
+  `52000771685` (head `e1f30e9`) lulus **63 sampel/21 case-delay combinations**,
+  dengan **9 sampel/3 case** per format dan seluruh hasil `Cancelled`; detail
+  dan batas satu-runner ada di `docs/benchmarks/import-cancellation-matrix.md`.
+  Signature publik, envelope JSON, dan `CONTRACT_VERSION` tetap tidak berubah.
 - Kontrak aditif `1.9.0` untuk handoff UI #30: penulis VOSviewer `.map`
   melalui `bibsna-render`, facade `BibSnaEngine::export_vosviewer_map` /
   `export_vosviewer_map_with_layout`, dan FFI
@@ -200,10 +210,11 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
   skala besar/fixture nyata, memory/CPU/allocation yang diisolasi per operasi
   dan untuk workload selain RIS import, cancellation untuk operasi
-  selain Louvain dan empat matrix import sintetis (PubMed XML/EndNote XML/CSV/RIS),
-  serta cancellation untuk BibTeX/MEDLINE NBIB/EndNote Tagged—tetap `not-started`.
-  Matrix import sintetis tersebut diverifikasi pada dispatch `51930122092` dengan
-  36 sampel/12 case-delay; fixture import nyata tetap terbuka. Import RIS sintetis 20.000 record
+  selain Louvain dan tujuh matrix import sintetis (PubMed XML, EndNote XML,
+  CSV, RIS, BibTeX, MEDLINE NBIB, dan EndNote Tagged), serta fixture import
+  nyata—tetap `not-started`. Matrix tujuh format tersebut diverifikasi pada
+  dispatch `52000771685` dengan 63 sampel/21 case-delay; fixture import nyata
+  tetap terbuka. Import RIS sintetis 20.000 record
   telah diverifikasi pada run `51658588958`. Benchmark renderer PNG DPI
   300/600 telah diverifikasi pada run `51653982372`; konsumsi FFI DPI oleh UI
   tetap terbuka. Render FFI tetap sinkron; varian cancellable memeriksa token

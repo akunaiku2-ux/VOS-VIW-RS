@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 const XML_RECORD_COUNT: usize = 20_000;
 const CSV_RECORD_COUNT: usize = 100_000;
 const RIS_RECORD_COUNT: usize = 20_000;
+const TEXT_RECORD_COUNT: usize = 50_000;
 const WARMUP_RUNS: usize = 1;
 const MEASURED_RUNS: usize = 3;
 
@@ -64,6 +65,36 @@ fn build_ris() -> String {
     for index in 0..RIS_RECORD_COUNT {
         content.push_str(&format!(
             "TY  - JOUR\nTI  - Benchmark paper {index}\nAU  - Author {index}\nPY  - 2020\nDO  - 10.1000/benchmark-{index}\nER  - \n"
+        ));
+    }
+    content
+}
+
+fn build_bibtex() -> String {
+    let mut content = String::with_capacity(TEXT_RECORD_COUNT * 180);
+    for index in 0..TEXT_RECORD_COUNT {
+        content.push_str(&format!(
+            "@article{{key{index}, title={{Benchmark paper {index}}}, author={{Author {index}}}, year={{2020}}, doi={{10.1000/benchmark-{index}}}}}\n"
+        ));
+    }
+    content
+}
+
+fn build_medline() -> String {
+    let mut content = String::with_capacity(TEXT_RECORD_COUNT * 180);
+    for index in 0..TEXT_RECORD_COUNT {
+        content.push_str(&format!(
+            "PMID- {index}\nTI  - Benchmark paper {index}\nFAU - Author {index}\nDP  - 2020\nLID - 10.1000/benchmark-{index} [doi]\n\n"
+        ));
+    }
+    content
+}
+
+fn build_endnote_tagged() -> String {
+    let mut content = String::with_capacity(TEXT_RECORD_COUNT * 140);
+    for index in 0..TEXT_RECORD_COUNT {
+        content.push_str(&format!(
+            "%0 Journal Article\n%T Benchmark paper {index}\n%A Author {index}\n%D 2020\n%R 10.1000/benchmark-{index}\n\n"
         ));
     }
     content
@@ -145,6 +176,24 @@ fn scale_import_cancellation_latency() {
             format: PaperImportFormat::Ris,
             content: build_ris(),
             records: RIS_RECORD_COUNT,
+        },
+        Case {
+            name: "bibtex",
+            format: PaperImportFormat::Bibtex,
+            content: build_bibtex(),
+            records: TEXT_RECORD_COUNT,
+        },
+        Case {
+            name: "medline",
+            format: PaperImportFormat::MedlineNbib,
+            content: build_medline(),
+            records: TEXT_RECORD_COUNT,
+        },
+        Case {
+            name: "endnote_tagged",
+            format: PaperImportFormat::EndNoteTagged,
+            content: build_endnote_tagged(),
+            records: TEXT_RECORD_COUNT,
         },
     ];
     let delays: [(&str, u64); 3] = [("delay_1ms", 1), ("delay_5ms", 5), ("delay_20ms", 20)];

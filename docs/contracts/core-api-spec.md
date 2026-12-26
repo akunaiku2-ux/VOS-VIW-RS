@@ -89,6 +89,17 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   `parse_endnote_tagged`, `parse_openalex_work` (JSON satu work),
   `parse_openalex_page` (halaman API). Semua mengembalikan
   `(Vec<PaperRecord>, ImportReport)` atau `IngestError` terstruktur.
+- Parser BibTeX memeriksa token setiap 4096 karakter, termasuk selama
+  koleksi karakter awal sebelum scanning; MEDLINE NBIB dan EndNote Tagged
+  setiap 512 baris, sedangkan RIS setiap 256 baris. Progress
+  intermediate memakai job `import-bibtex`, `import-medline`,
+  `import-endnote-tagged`, atau `import-ris`, fraction `0.0..=1.0`, serta
+  processed/total input. Pemindaian blok MEDLINE memakai stage `scan`; parsing
+  record dan event akhir tetap stage `import`, sehingga fraction monoton dalam
+  setiap stage. Event akhir memakai fraction `1.0` dan pesan `done`.
+  Token diperiksa sebelum dan sesudah progress callback, sehingga callback
+  dapat meminta cancellation pada batas intermediate maupun akhir. Signature
+  parser/facade/FFI dan envelope legacy tetap tidak berubah.
 - `ImportReport { rows_read, records_valid, records_rejected,
   records_with_warnings, unknown_fields (ColumnMappingSuggestion[]),
   failed_rows, encoding, delimiter, duration_ms, file_size_bytes, errors }`.
