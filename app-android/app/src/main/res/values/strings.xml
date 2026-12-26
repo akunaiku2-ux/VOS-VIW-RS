@@ -115,4 +115,24 @@
     <string name="settings_export_done">Exported.</string>
     <string name="settings_export_failed">Export failed: %1$s</string>
     <string name="settings_anonymize_pending">Anonymization is not available in this build: the engine FFI does not expose it yet.</string>
+    <string name="projects_title">Projects</string>
+    <string name="projects_active">Active project: %1$s</string>
+    <string name="projects_none_active">No active project. Import papers, then save them as a project.</string>
+    <string name="projects_name">Project name (optional)</string>
+    <string name="projects_save_current">Save project</string>
+    <string name="projects_need_papers">Import papers first to save a project.</string>
+    <string name="projects_empty">No projects yet. Import papers, then save them here.</string>
+    <string name="projects_loading">Loading projects…</string>
+    <string name="projects_quick_start">OpenAlex OQL quick start</string>
+    <string name="projects_refresh">Refresh list</string>
+    <string name="projects_open">Open</string>
+    <string name="projects_duplicate">Duplicate</string>
+    <string name="projects_delete">Delete</string>
+    <string name="projects_confirm_delete">Confirm delete</string>
+    <string name="projects_saved">Project saved: %1$s</string>
+    <string name="projects_opened">Project opened: %1$s</string>
+    <string name="projects_duplicated">Project duplicated: %1$s</string>
+    <string name="projects_deleted">Project deleted: %1$s</string>
+    <string name="projects_not_found">Not found — refresh the list or import again</string>
+    <string name="projects_failed">Project action failed: %1$s</string>
 </resources>

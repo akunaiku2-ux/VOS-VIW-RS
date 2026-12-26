@@ -54,6 +54,9 @@ private const val STATS_TAB = 3
 /** Indeks tab Settings di [TABS]. */
 private const val SETTINGS_TAB = 4
 
+/** Indeks tab Projects (A-01) di [TABS]. */
+private const val PROJECTS_TAB = 0
+
 /**
  * Preferensi sesi (A-05): tema (0 sistem, 1 terang, 2 gelap), bahasa
  * ("system", "en", "id"), dan jumlah thread engine. Tidak disimpan ke disk.
@@ -105,6 +108,10 @@ private fun AppShell(prefs: AppPrefs) {
     var selected by remember { mutableIntStateOf(0) }
     /** Makalah hasil impor (JSON array); dibagikan ke layar Stats. */
     var papersJson by remember { mutableStateOf<String?>(null) }
+    /** Nama proyek yang sedang aktif (A-01); null bila belum ada. */
+    var activeProject by remember { mutableStateOf<String?>(null) }
+    /** Sub-tab Import yang diminta (0 Berkas, 1 OpenAlex); di-reset saat tab diklik. */
+    var importSub by remember { mutableIntStateOf(0) }
     // Kunci OpenAlex hanya di memori sesi (ADR-0104): sengaja bukan rememberSaveable.
     var openAlexKey by remember { mutableStateOf("") }
     Scaffold(
@@ -113,7 +120,10 @@ private fun AppShell(prefs: AppPrefs) {
                 TABS.forEachIndexed { index, labelRes ->
                     NavigationBarItem(
                         selected = selected == index,
-                        onClick = { selected = index },
+                        onClick = {
+                            selected = index
+                            importSub = 0
+                        },
                         icon = { Box(Modifier.padding(4.dp)) { Text("•") } },
                         label = { Text(stringResource(labelRes)) },
                     )
@@ -129,7 +139,22 @@ private fun AppShell(prefs: AppPrefs) {
             contentAlignment = Alignment.Center,
         ) {
             when (selected) {
+                PROJECTS_TAB -> ProjectsScreen(
+                    papersJson = papersJson,
+                    activeName = activeProject,
+                    onActivate = { project ->
+                        papersJson = project.papersJson
+                        activeProject = project.name
+                    },
+                    onDeleted = { if (activeProject == it) activeProject = null },
+                    onQuickStart = {
+                        importSub = 1
+                        selected = IMPORT_TAB
+                    },
+                    footer = { EngineStatus() },
+                )
                 IMPORT_TAB -> ImportHub(
+                    initialSub = importSub,
                     onImported = { papersJson = it },
                     apiKey = openAlexKey,
                     onApiKeyChange = { openAlexKey = it },
@@ -142,7 +167,6 @@ private fun AppShell(prefs: AppPrefs) {
                     apiKey = openAlexKey,
                     onApiKeyChange = { openAlexKey = it },
                 )
-                else -> EngineStatus()
             }
         }
     }
@@ -156,7 +180,7 @@ private sealed interface EngineState {
 }
 
 @Composable
-private fun EngineStatus() {
+internal fun EngineStatus() {
     val state by produceState<EngineState>(initialValue = EngineState.Loading) {
         value = withContext(Dispatchers.Default) {
             try {

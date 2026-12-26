@@ -115,4 +115,24 @@
     <string name="settings_export_done">Diekspor.</string>
     <string name="settings_export_failed">Ekspor gagal: %1$s</string>
     <string name="settings_anonymize_pending">Anonimisasi belum tersedia di build ini: FFI engine belum mengeksposnya.</string>
+    <string name="projects_title">Proyek</string>
+    <string name="projects_active">Proyek aktif: %1$s</string>
+    <string name="projects_none_active">Belum ada proyek aktif. Impor makalah, lalu simpan sebagai proyek.</string>
+    <string name="projects_name">Nama proyek (opsional)</string>
+    <string name="projects_save_current">Simpan proyek</string>
+    <string name="projects_need_papers">Impor makalah dulu untuk menyimpan proyek.</string>
+    <string name="projects_empty">Belum ada proyek. Impor makalah, lalu simpan di sini.</string>
+    <string name="projects_loading">Memuat proyek…</string>
+    <string name="projects_quick_start">Mulai cepat OQL OpenAlex</string>
+    <string name="projects_refresh">Muat ulang daftar</string>
+    <string name="projects_open">Buka</string>
+    <string name="projects_duplicate">Duplikat</string>
+    <string name="projects_delete">Hapus</string>
+    <string name="projects_confirm_delete">Konfirmasi hapus</string>
+    <string name="projects_saved">Proyek tersimpan: %1$s</string>
+    <string name="projects_opened">Proyek dibuka: %1$s</string>
+    <string name="projects_duplicated">Proyek diduplikat: %1$s</string>
+    <string name="projects_deleted">Proyek dihapus: %1$s</string>
+    <string name="projects_not_found">Tidak ditemukan — muat ulang daftar atau impor lagi</string>
+    <string name="projects_failed">Aksi proyek gagal: %1$s</string>
 </resources>

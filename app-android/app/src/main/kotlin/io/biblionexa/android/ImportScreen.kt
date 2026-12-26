@@ -117,7 +117,8 @@ private fun parseSummary(json: String): ImportSummary {
 /**
  * Layar Import (A-01, bagian impor berkas). Berkas dipilih lewat SAF, dibaca
  * sebagai UTF-8 ketat, lalu diimpor lewat FFI dengan token pembatalan.
- * Penyimpanan proyek dan pemetaan kolom belum ada di layar ini.
+ * Menyimpan proyek dilakukan di tab Projects; pemetaan kolom kustom belum ada
+ * (menunggu API FFI, lihat handoff `ui-to-core`).
  */
 @Composable
 internal fun ImportScreen(onImported: (String) -> Unit) {
