@@ -152,7 +152,9 @@ mod tests {
         w.insert(("A".into(), "B".into()), 0.0);
         assert!(weighted_shortest_path(&adj, &w, "A", "C").is_err());
         let mut adj2: Adjacency = BTreeMap::new();
-        adj2.entry("A".to_string()).or_default().insert("B".to_string());
+        adj2.entry("A".to_string())
+            .or_default()
+            .insert("B".to_string());
         let w2: BTreeMap<(PaperId, PaperId), f64> = BTreeMap::new();
         assert!(weighted_shortest_path(&adj2, &w2, "A", "C").is_err());
     }
