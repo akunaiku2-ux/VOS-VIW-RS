@@ -2829,6 +2829,28 @@ mod tests {
     }
 
     #[test]
+    fn vos_map_export_enforces_fresh_engine_default_limits() {
+        let engine = FfiEngine::new(1);
+        let limits = ResourceLimits::default();
+        let mut builder = GraphBuilder::new(false);
+        builder.add_node("a", "x".repeat(limits.max_field_chars + 1));
+        let graph = serde_json::to_string(&builder.build()).expect("oversized graph json");
+
+        for result in [
+            engine.export_vosviewer_map_json(&graph, None, None),
+            engine.export_graph_text(&graph, "vos_map"),
+        ] {
+            let error = result.expect_err("default field limit must reject oversized label");
+            match error {
+                FfiError::InvalidInput(message) => {
+                    assert!(message.contains("limit"), "{message}");
+                }
+                other => panic!("unexpected error: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
     fn render_map_png_dpi_returns_byte_payload() {
         let engine = FfiEngine::new(1);
         let positions = serde_json::to_string(&vec![(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
