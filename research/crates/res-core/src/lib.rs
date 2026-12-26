@@ -27,6 +27,11 @@ pub struct CoreImportSummary {
     pub import: CoreImport,
 }
 
+fn json_array(items: &[String]) -> Result<String, CoreError> {
+    res_model::serde_json::to_string(items)
+        .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))
+}
+
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -161,10 +166,8 @@ impl ResearchEngine {
         let tx = self.conn.transaction().map_err(res_db::DbError::from)?;
         let mut stored = 0usize;
         for paper in &import.papers {
-            let authors = res_model::serde_json::to_string(&paper.authors)
-                .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))?;
-            let references = res_model::serde_json::to_string(&paper.references)
-                .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))?;
+            let authors = json_array(&paper.authors)?;
+            let references = json_array(&paper.references)?;
             res_db::papers::insert_paper(&tx, &res_db::papers::PaperRow {
                 id: &paper.id,
                 project_id,
@@ -186,7 +189,8 @@ impl ResearchEngine {
 
     /// Number of papers stored for `project_id`.
     pub fn paper_count(&self, project_id: &str) -> Result<i64, CoreError> {
-        res_db::papers::count_papers(&self.conn, project_id).map_err(CoreError::from)
+        res_db::papers::count_papers(&self.conn, project_id)
+            .map_err(CoreError::from)
     }
 
     /// Crate version.
