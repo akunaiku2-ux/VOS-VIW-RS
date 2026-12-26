@@ -2,21 +2,25 @@
 //! derivative works, topic clusters, circle packing, vertical SVG, and a watch
 //! whose alerts are persisted and reported as an event.
 
+use res_db::watch::{AlertItem, add_watch, record_check, unread_alerts};
 use res_discovery::bubble::{circle_pack, kmeans_cosine};
 use res_discovery::derivative::{CitingCandidate, derivative_works};
 use res_discovery::tree::{DrillState, vertical_svg};
 use res_discovery::{
     Adjacency, PaperId, shortest_paths, symmetric_closure, tfidf_vectors, tokenize, watch_event,
 };
-use res_db::watch::{AlertItem, add_watch, record_check, unread_alerts};
 use std::collections::BTreeMap;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn citation_dag() -> Adjacency {
     let mut dag: Adjacency = BTreeMap::new();
-    dag.entry("A".to_string()).or_default().insert("B".to_string());
-    dag.entry("B".to_string()).or_default().insert("C".to_string());
+    dag.entry("A".to_string())
+        .or_default()
+        .insert("B".to_string());
+    dag.entry("B".to_string())
+        .or_default()
+        .insert("C".to_string());
     dag
 }
 
@@ -99,7 +103,10 @@ fn watch_persists_alerts_and_emits_event() -> TestResult {
         })
     );
     // A second identical check stores nothing new and emits no event.
-    assert_eq!(record_check(&mut conn, &watch, std::slice::from_ref(&item), 20)?, 0);
+    assert_eq!(
+        record_check(&mut conn, &watch, std::slice::from_ref(&item), 20)?,
+        0
+    );
     assert_eq!(watch_event(&watch, 0), None);
     assert_eq!(unread_alerts(&conn, &watch)?.len(), 1);
     Ok(())
