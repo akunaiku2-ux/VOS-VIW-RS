@@ -686,8 +686,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-import-cancellation.log"
           samples=$(grep -c 'scale_import_cancellation_latency: case=' "$log" || true)
           summaries=$(grep -c 'scale_import_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
-          test "$samples" -eq 9
-          test "$summaries" -eq 3
+          # 3 formats × 3 delays × 3 measured samples = 27 samples/9 cases.
+          test "$samples" -eq 27
+          test "$summaries" -eq 9
           echo "::notice::paper-import cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Upload cancellation latency log
         if: always()
