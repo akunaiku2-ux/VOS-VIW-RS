@@ -4,6 +4,10 @@
 //! [`ResearchEngine::self_check`] runs fast, offline invariants: SQLite version
 //! gate, seeded RNG reproducibility, SVG smoke render and cancellation semantics.
 
+pub mod jobs;
+
+pub use jobs::{JobId, JobRegistry, ProgressThrottle};
+
 use res_db::SqliteConnection;
 use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, SeededRng};
 use serde::Serialize;
@@ -65,6 +69,7 @@ pub fn contract_version() -> &'static str {
 pub struct ResearchEngine {
     conn: SqliteConnection,
     cancel: CancellationToken,
+    jobs: JobRegistry,
 }
 
 impl ResearchEngine {
@@ -74,6 +79,7 @@ impl ResearchEngine {
         Ok(Self {
             conn,
             cancel: CancellationToken::new(),
+            jobs: JobRegistry::new(),
         })
     }
 
@@ -97,9 +103,29 @@ impl ResearchEngine {
         self.cancel.clone()
     }
 
+    /// Start a job with its own cancellation token.
+    pub fn start_job(&mut self) -> (JobId, CancellationToken) {
+        self.jobs.start()
+    }
+
+    /// Cancel a job by id; idempotent. `false` when the job is unknown or finished.
+    pub fn cancel_job(&self, id: JobId) -> bool {
+        self.jobs.cancel(id)
+    }
+
+    /// Mark a job as finished, removing it from the registry.
+    pub fn finish_job(&mut self, id: JobId) -> bool {
+        self.jobs.finish(id)
+    }
+
+    /// Number of jobs that are registered and not yet finished.
+    pub fn active_jobs(&self) -> usize {
+        self.jobs.active()
+    }
+
     /// Run the offline self-check suite in a fixed order.
     pub fn self_check(&self) -> SelfCheckReport {
-        let mut items = Vec::with_capacity(5);
+        let mut items = Vec::with_capacity(6);
 
         items.push(match res_db::check_sqlite_version(&self.conn) {
             Ok(v) => SelfCheckItem {
@@ -150,6 +176,20 @@ impl ResearchEngine {
             detail: "cancelled token reports Cancelled".into(),
         });
 
+        let mut registry = JobRegistry::new();
+        let (job, job_token) = registry.start();
+        let cancelled = registry.cancel(job);
+        let finished = registry.finish(job);
+        items.push(SelfCheckItem {
+            name: "job_registry".into(),
+            ok: cancelled
+                && job_token.is_cancelled()
+                && finished
+                && !registry.cancel(job)
+                && registry.active() == 0,
+            detail: "cancel is idempotent; finished jobs are removed".into(),
+        });
+
         SelfCheckReport { items }
     }
 }
@@ -163,7 +203,7 @@ mod tests {
         let engine = ResearchEngine::new().expect("engine");
         let report = engine.self_check();
         assert!(report.all_ok(), "{report:?}");
-        assert_eq!(report.items.len(), 5);
+        assert_eq!(report.items.len(), 6);
     }
 
     #[test]
@@ -172,6 +212,17 @@ mod tests {
         assert_eq!(engine.version(), version());
         assert_eq!(engine.contract_version(), "0.1.0");
         assert!(engine.sqlite_version().expect("sqlite").starts_with("3."));
+    }
+
+    #[test]
+    fn engine_jobs_are_cancellable_and_tracked() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let (job, token) = engine.start_job();
+        assert_eq!(engine.active_jobs(), 1);
+        assert!(engine.cancel_job(job));
+        assert!(token.is_cancelled());
+        assert!(engine.finish_job(job));
+        assert_eq!(engine.active_jobs(), 0);
     }
 
     #[test]
