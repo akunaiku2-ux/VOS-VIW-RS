@@ -6,6 +6,7 @@
 
 use crate::portable::DataLocation;
 use crate::state::bridge::{self, PAPER_FORMATS};
+use crate::state::builder::{BuilderSettings, Mode, Unit};
 use crate::state::i18n::{fill, t, Lang};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
@@ -24,6 +25,7 @@ use std::time::Duration;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Screen {
     Import,
+    Builder,
     Canvas,
     Table,
     Inspector,
@@ -32,6 +34,9 @@ enum Screen {
     Settings,
     Projects,
 }
+
+/// Peta dengan node lebih sedikit dari ini diberi peringatan (W-04).
+const FEW_NODES: usize = 10;
 
 /// Hasil pekerjaan latar.
 enum JobOutput {
@@ -74,6 +79,12 @@ pub struct App {
     location: DataLocation,
     /// Diagnostik frame (W-10): tampilkan interval frame terakhir di status bar.
     diagnostics: bool,
+    /// Pilihan Map Builder (W-04) yang sedang diedit.
+    builder: BuilderSettings,
+    /// Pengaturan yang menghasilkan peta aktif; `None` bila peta bukan dari Builder.
+    builder_built: Option<BuilderSettings>,
+    /// Pengaturan pekerjaan Builder yang sedang berjalan.
+    builder_pending: Option<BuilderSettings>,
     lang: Lang,
     mode: ThemeMode,
     screen: Screen,
@@ -154,6 +165,9 @@ impl App {
             import_log: Vec::new(),
             stats: None,
             diagnostics: false,
+            builder: BuilderSettings::default(),
+            builder_built: None,
+            builder_pending: None,
             import_review: None,
             wizard_step: 0,
             themes: Vec::new(),
@@ -277,30 +291,47 @@ impl App {
             JobOutput::Exported(path) => {
                 self.status = fill(t(lang, "exp.done"), &[("path", &path)]);
             }
-            JobOutput::Mapped(pair) => match Scene::from_analysis(&pair.0, &pair.1) {
-                Some(scene) => {
-                    let (graph, analysis) = *pair;
-                    self.scene = Some(scene);
-                    self.graph = Some(graph);
-                    self.analysis = Some(analysis);
-                    self.view = View::default();
-                    self.selected = None;
-                    self.highlight = None;
-                    self.path_start = None;
-                    self.screen = Screen::Canvas;
-                    self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+            JobOutput::Mapped(pair) => {
+                // Peta dari Builder dicatat; peta keyword dari Import menghapus catatan lama.
+                match self.builder_pending.take() {
+                    Some(settings) => self.builder_built = Some(settings),
+                    None if label == "keyword map" => self.builder_built = None,
+                    None => {}
                 }
-                None => {
-                    self.status = fill(
-                        t(lang, "status.job_failed"),
-                        &[("job", label), ("detail", "node index mismatch")],
-                    );
+                let node_count = pair.0.nodes.len();
+                match Scene::from_analysis(&pair.0, &pair.1) {
+                    Some(scene) => {
+                        let (graph, analysis) = *pair;
+                        self.scene = Some(scene);
+                        self.graph = Some(graph);
+                        self.analysis = Some(analysis);
+                        self.view = View::default();
+                        self.selected = None;
+                        self.highlight = None;
+                        self.path_start = None;
+                        self.screen = Screen::Canvas;
+                        self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+                        if node_count < FEW_NODES {
+                            self.status = fill(
+                                t(lang, "builder.few_nodes"),
+                                &[("n", &node_count.to_string())],
+                            );
+                        }
+                    }
+                    None => {
+                        self.status = fill(
+                            t(lang, "status.job_failed"),
+                            &[("job", label), ("detail", "node index mismatch")],
+                        );
+                    }
                 }
-            },
+            }
             JobOutput::Cancelled => {
+                self.builder_pending = None;
                 self.status = fill(t(lang, "status.job_cancelled"), &[("job", label)]);
             }
             JobOutput::Failed(detail) => {
+                self.builder_pending = None;
                 self.status = fill(
                     t(lang, "status.job_failed"),
                     &[("job", label), ("detail", &detail)],
@@ -341,6 +372,7 @@ impl App {
         ui.add_space(8.0);
         let items = [
             (Screen::Import, "nav.import"),
+            (Screen::Builder, "nav.build"),
             (Screen::Canvas, "nav.canvas"),
             (Screen::Table, "nav.table"),
             (Screen::Inspector, "nav.inspector"),
@@ -537,6 +569,106 @@ impl App {
         self.import_wizard(ui);
         if self.papers.is_empty() && self.pending.is_none() {
             ui.label(t(lang, "common.empty"));
+        }
+    }
+
+    /// Layar Map Builder (W-04): mode, unit, counting, ambang, NLP, thesaurus.
+    fn builder_screen(&mut self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.heading(t(lang, "nav.build"));
+        ui.add_space(8.0);
+        if self.papers.is_empty() {
+            ui.label(t(lang, "builder.no_papers"));
+            return;
+        }
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "builder.mode"));
+            ui.selectable_value(
+                &mut self.builder.mode,
+                Mode::Bibliometric,
+                t(lang, "builder.mode_bibliometric"),
+            );
+            ui.selectable_value(&mut self.builder.mode, Mode::Sna, t(lang, "builder.mode_sna"));
+        });
+        self.builder.normalize();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(t(lang, "builder.unit"));
+            for unit in Unit::available(self.builder.mode) {
+                ui.selectable_value(&mut self.builder.unit, *unit, t(lang, unit.label_key()));
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "builder.counting"));
+            ui.selectable_value(
+                &mut self.builder.fractional,
+                false,
+                t(lang, "builder.counting_full"),
+            );
+            ui.selectable_value(
+                &mut self.builder.fractional,
+                true,
+                t(lang, "builder.counting_fractional"),
+            );
+        });
+        ui.horizontal(|ui| {
+            ui.label(t(lang, "builder.threshold"));
+            ui.add(egui::Slider::new(&mut self.builder.min_occurrences, 1..=50));
+        });
+        let mut thesaurus_ok = true;
+        if self.builder.unit == Unit::Terms {
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(t(lang, "builder.nlp_title")).strong());
+            ui.horizontal(|ui| {
+                ui.label(t(lang, "builder.nlp_language"));
+                ui.selectable_value(&mut self.builder.indonesian, false, t(lang, "builder.nlp_en"));
+                ui.selectable_value(&mut self.builder.indonesian, true, t(lang, "builder.nlp_id"));
+            });
+            ui.add(
+                egui::Slider::new(&mut self.builder.max_ngram, 1..=3)
+                    .text(t(lang, "builder.ngram")),
+            );
+            ui.label(egui::RichText::new(t(lang, "builder.thesaurus")).strong());
+            ui.add(
+                egui::TextEdit::multiline(&mut self.builder.thesaurus_text)
+                    .desired_rows(4)
+                    .hint_text(t(lang, "builder.thesaurus_hint")),
+            );
+            match self.builder.thesaurus() {
+                Ok(Some(th)) => {
+                    ui.label(fill(
+                        t(lang, "builder.thesaurus_issues"),
+                        &[("n", &th.issues.len().to_string())],
+                    ));
+                }
+                Ok(None) => {}
+                Err(reason) => {
+                    thesaurus_ok = false;
+                    ui.label(fill(
+                        t(lang, "builder.thesaurus_error"),
+                        &[("reason", &reason)],
+                    ));
+                }
+            }
+        }
+        ui.add_space(8.0);
+        let can_build = self.job.is_none() && thesaurus_ok;
+        if ui
+            .add_enabled(can_build, egui::Button::new(t(lang, "action.build")))
+            .clicked()
+        {
+            let settings = self.builder.clone();
+            let papers = self.papers.clone();
+            self.builder_pending = Some(settings.clone());
+            self.start_job("map builder".to_string(), move |token| {
+                match bridge::build_map(&papers, &settings, &token) {
+                    Ok(pair) => JobOutput::Mapped(Box::new(pair)),
+                    Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                    Err(e) => JobOutput::Failed(e),
+                }
+            });
+        }
+        if self.graph.is_some() && self.builder_built.as_ref() != Some(&self.builder) {
+            ui.label(t(lang, "builder.rebuild_hint"));
         }
     }
 
@@ -1426,6 +1558,7 @@ impl eframe::App for App {
         }
         egui::CentralPanel::default().show(ui, |ui| match self.screen {
             Screen::Import => self.import_screen(ui),
+            Screen::Builder => self.builder_screen(ui),
             Screen::Canvas => self.canvas_screen(ui),
             Screen::Table => self.table_screen(ui),
             Screen::Export => self.export_screen(ui),
