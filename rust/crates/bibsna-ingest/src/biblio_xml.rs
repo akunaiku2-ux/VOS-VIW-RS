@@ -74,8 +74,8 @@ pub fn parse_pubmed_xml_cancellable(
     let article_count = articles.len();
     let mut records = Vec::new();
     for (article_index, article) in articles.into_iter().enumerate() {
+        token.check()?;
         if article_index % 256 == 0 {
-            token.check()?;
             emit_progress(
                 progress,
                 ProgressEvent::new(
@@ -237,8 +237,8 @@ pub fn parse_endnote_xml_cancellable(
     let record_count = record_nodes.len();
     let mut records = Vec::new();
     for (record_index, node) in record_nodes.into_iter().enumerate() {
+        token.check()?;
         if record_index % 256 == 0 {
-            token.check()?;
             emit_progress(
                 progress,
                 ProgressEvent::new(

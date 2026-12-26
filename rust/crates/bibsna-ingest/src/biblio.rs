@@ -283,6 +283,7 @@ pub fn parse_csv_bibliographic(
             )
             .with_counts(idx as u64, table.rows.len() as u64),
         );
+        token.check()?;
 
         let mut rec = PaperRecord {
             source_database: source_database.to_string(),
@@ -1006,6 +1007,7 @@ pub fn parse_medline_nbib(
                 "parsing records",
             ),
         );
+        token.check()?;
         report.rows_read += 1;
         let mut rec = PaperRecord {
             source_database: "pubmed".to_string(),

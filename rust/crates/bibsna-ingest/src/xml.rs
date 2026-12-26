@@ -286,6 +286,7 @@ pub fn parse_xml_document_cancellable(
         element_count: 0,
         token,
     };
+    token.check()?;
     let mut stack: Vec<XmlNode> = Vec::new();
     let mut root: Option<XmlNode> = None;
 

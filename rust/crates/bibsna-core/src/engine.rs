@@ -1456,20 +1456,33 @@ mod tests {
     }
 
     #[test]
-    fn paper_import_progress_can_cancel_xml_import() {
+    fn paper_import_progress_can_cancel_during_import() {
         let engine = BibSnaEngine::new();
-        let token = CancellationToken::new();
-        let canceller = token.clone();
-        let progress: Option<ProgressCallback> =
-            Some(std::sync::Arc::new(move |_| canceller.cancel()));
-        let xml = "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>";
-        let kind = PaperImportFormat::PubMedXml;
-        let result = engine.import_papers(xml, kind, "", &token, &progress);
-        assert!(matches!(
-            result,
-            Err(CoreError::Ingest(bibsna_ingest::IngestError::Cancelled))
-                | Err(CoreError::Model(bibsna_model::ModelError::Cancelled))
-        ));
+        for (kind, content) in [
+            (
+                PaperImportFormat::PubMedXml,
+                "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>",
+            ),
+            (
+                PaperImportFormat::EndNoteXml,
+                "<xml><records><Record><Titles><Title>Title</Title></Titles></Record></records></xml>",
+            ),
+            (PaperImportFormat::Csv, "Title,DOI\nTitle,10.1000/abc\n"),
+        ] {
+            let token = CancellationToken::new();
+            let canceller = token.clone();
+            let progress: Option<ProgressCallback> =
+                Some(std::sync::Arc::new(move |_| canceller.cancel()));
+            let result = engine.import_papers(content, kind, "scopus", &token, &progress);
+            assert!(
+                matches!(
+                    result,
+                    Err(CoreError::Ingest(bibsna_ingest::IngestError::Cancelled))
+                        | Err(CoreError::Model(bibsna_model::ModelError::Cancelled))
+                ),
+                "format {kind:?} must honour mid-import cancellation"
+            );
+        }
     }
 
     #[test]
