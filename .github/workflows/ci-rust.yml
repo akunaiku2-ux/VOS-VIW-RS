@@ -658,20 +658,27 @@ jobs:
           set -euo pipefail
           time_log="${RUNNER_TEMP}/benchmark-resource-time.log"
           valgrind_log="${RUNNER_TEMP}/benchmark-resource-valgrind.log"
-          max_rss=$(sed -n 's/^Maximum resident set size (kbytes): //p' "$time_log" | tail -n 1)
-          user_secs=$(sed -n 's/^User time (seconds): //p' "$time_log" | tail -n 1)
-          system_secs=$(sed -n 's/^System time (seconds): //p' "$time_log" | tail -n 1)
-          cpu_percent=$(sed -n 's/^Percent of CPU this job got: //p' "$time_log" | tail -n 1)
+          max_rss=$(sed -n 's/^[[:space:]]*Maximum resident set size (kbytes): //p' "$time_log" | tail -n 1)
+          user_secs=$(sed -n 's/^[[:space:]]*User time (seconds): //p' "$time_log" | tail -n 1)
+          system_secs=$(sed -n 's/^[[:space:]]*System time (seconds): //p' "$time_log" | tail -n 1)
+          cpu_percent=$(sed -n 's/^[[:space:]]*Percent of CPU this job got: //p' "$time_log" | tail -n 1)
           heap_line=$(grep 'total heap usage:' "$valgrind_log" | tail -n 1)
-          test -n "$max_rss"
-          test -n "$user_secs"
-          test -n "$system_secs"
-          test -n "$cpu_percent"
-          test -n "$heap_line"
+          if [ -z "$max_rss" ] || [ -z "$user_secs" ] || [ -z "$system_secs" ] || [ -z "$cpu_percent" ]; then
+            echo "Missing GNU time metrics; log tail:"
+            tail -n 80 "$time_log"
+            exit 1
+          fi
+          if [ -z "$heap_line" ]; then
+            echo "Missing Valgrind total heap usage; log tail:"
+            tail -n 80 "$valgrind_log"
+            exit 1
+          fi
           allocs=$(printf '%s\n' "$heap_line" | sed -E 's/.*total heap usage: ([0-9,]+) allocs,.*/\1/' | tr -d ',')
           bytes_allocated=$(printf '%s\n' "$heap_line" | sed -E 's/.*total heap usage: [0-9,]+ allocs, [0-9,]+ frees, ([0-9,]+) bytes allocated.*/\1/' | tr -d ',')
-          test -n "$allocs"
-          test -n "$bytes_allocated"
+          if [ -z "$allocs" ] || [ -z "$bytes_allocated" ]; then
+            echo "Could not parse Valgrind heap summary: $heap_line"
+            exit 1
+          fi
           metrics="max_rss_kib=${max_rss} user_secs=${user_secs} system_secs=${system_secs} cpu_percent=${cpu_percent} allocation_events=${allocs} bytes_allocated=${bytes_allocated}"
           printf 'resource_usage: %s scope=process_incl_fixture_and_harness\n' "$metrics" | tee -a "${RUNNER_TEMP}/benchmark-resource.log"
           {
