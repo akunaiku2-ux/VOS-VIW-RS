@@ -33,8 +33,8 @@ token, progress)` additionally enforces the engine's graph/field resource
 limits and emits `export`/`vos-map` boundary progress at `0.0` and `1.0`.
 Positions and clusters, when supplied, must have exactly `graph.nodes.len()`
 entries and override the corresponding node attributes. Cancellation is
-checked before validation, during bounded node strides, and before returning
-the completed document.
+checked before validation, during bounded node and edge strides, after the
+final facade progress callback, and before returning the completed document.
 
 ### `.map` schema and lossiness
 
@@ -81,9 +81,9 @@ failures map to `FfiError::InvalidInput`; cooperative cancellation maps to
 
 Tests cover standard/custom columns, repeated custom attributes across nodes,
 explicit layout and clusters, incident weights, import round-trip of supported
-fields, node-only edge semantics, invalid layout, limits, and pre-cancellation.
-Validation is through GitHub Actions on the actual PR head; no local Cargo result
-is claimed.
+fields, node-only edge semantics, invalid layout, limits, pre-cancellation,
+final-progress cancellation, and self-loop incident weights. Validation is
+through GitHub Actions on the actual PR head; no local Cargo result is claimed.
 
 Actual Windows/Android controls, file naming, and device/emulator verification
 remain UI-owned. This ADR does not modify UI or research trees and does not

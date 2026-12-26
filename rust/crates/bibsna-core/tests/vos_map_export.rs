@@ -1,6 +1,9 @@
 use bibsna_core::{BibSnaEngine, EngineConfig};
 use bibsna_ingest::parse_vosviewer_map;
-use bibsna_model::{AttrValue, CancellationToken, Graph, GraphEdge, GraphNode, ResourceLimits};
+use bibsna_model::{
+    AttrValue, CancellationToken, Graph, GraphEdge, GraphNode, ProgressCallback, ResourceLimits,
+};
+use std::sync::Arc;
 
 fn graph() -> Graph {
     let mut graph = Graph::new(false);
@@ -71,5 +74,20 @@ fn facade_vos_map_enforces_limits_and_pre_cancellation() {
     let error = BibSnaEngine::new()
         .export_vosviewer_map_with_layout(&graph, None, None, &token, &None)
         .expect_err("pre-cancelled export must fail");
+    assert!(error.to_string().contains("cancel"));
+}
+
+#[test]
+fn facade_vos_map_checks_cancellation_after_final_progress() {
+    let token = CancellationToken::new();
+    let callback_token = token.clone();
+    let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
+        if event.fraction == 1.0 {
+            callback_token.cancel();
+        }
+    }));
+    let error = BibSnaEngine::new()
+        .export_vosviewer_map_with_layout(&graph(), None, None, &token, &progress)
+        .expect_err("final progress cancellation must fail");
     assert!(error.to_string().contains("cancel"));
 }

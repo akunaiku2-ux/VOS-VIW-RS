@@ -1498,6 +1498,7 @@ impl BibSnaEngine {
             1.0,
             "VOSviewer map export ready",
         );
+        token.check()?;
         Ok(text)
     }
 

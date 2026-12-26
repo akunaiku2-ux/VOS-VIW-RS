@@ -58,9 +58,10 @@ Aturan:
   memeriksa cancellation setelah callback akhir. Boundary FFI sinkron tidak
   men-retain UI progress listener.
 - Kontrak `1.9.0` menambahkan checkpoint VOSviewer `.map` sebelum validasi,
-  setiap 256 node, dan sebelum hasil dikembalikan. Facade aditif juga memeriksa
-  limit engine dan menerbitkan progress boundary `export`/`vos-map`; varian FFI
-  meneruskan token dan memetakan `RenderError::Cancelled` ke `FfiError::Cancelled`.
+  setiap 256 node/edge, setelah callback progres akhir, dan sebelum hasil
+  dikembalikan. Facade aditif juga memeriksa limit engine dan menerbitkan
+  progress boundary `export`/`vos-map`; varian FFI meneruskan token dan memetakan
+  `RenderError::Cancelled` ke `FfiError::Cancelled`.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.

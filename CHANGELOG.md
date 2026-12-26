@@ -15,8 +15,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   bukan edge, sehingga hubungan tetap diekspor melalui VOS JSON atau Pajek
   `.net`. API lama `GraphExportFormat` dan `export_graph_text` tetap
   kompatibel, dengan alias format `"vos_map"` pada FFI. Tes mencakup
-  round-trip parser, limit, layout invalid, dan pre-cancellation. Konsumsi
-  kontrol UI dan verifikasi perangkat tetap pekerjaan UI; detail di ADR-0027.
+  round-trip parser, limit, layout invalid, pre-cancellation, cancellation
+  callback progres akhir, dan self-loop. Konsumsi kontrol UI dan verifikasi
+  perangkat tetap pekerjaan UI; detail di ADR-0027.
 - Kontrak aditif `1.8.0` untuk handoff UI #30: facade
   `BibSnaEngine::bipartite_projection` dan varian `*_with_progress`, serta FFI
   `bipartite_projection_json` / `*_cancellable` untuk mode Raw, Jaccard, dan

@@ -95,6 +95,25 @@ fn incident_strength(graph: &Graph, node_id: &str) -> f64 {
     sum
 }
 
+/// Compute incident strengths in one edge pass for the `.map` writer. The
+/// per-node addition order remains graph edge order, matching the legacy
+/// VOS JSON helper above.
+fn incident_strengths(graph: &Graph, token: &CancellationToken) -> Result<BTreeMap<String, f64>> {
+    check_vos_map_cancellation(token)?;
+    let mut strengths = BTreeMap::new();
+    for (index, edge) in graph.edges.iter().enumerate() {
+        if index % 256 == 0 {
+            check_vos_map_cancellation(token)?;
+        }
+        *strengths.entry(edge.source.clone()).or_insert(0.0) += edge.weight;
+        if edge.target != edge.source {
+            *strengths.entry(edge.target.clone()).or_insert(0.0) += edge.weight;
+        }
+    }
+    check_vos_map_cancellation(token)?;
+    Ok(strengths)
+}
+
 fn export_gexf(graph: &Graph) -> String {
     let edge_type = if graph.directed {
         "directed"
@@ -356,6 +375,7 @@ pub fn export_vosviewer_map_cancellable(
         }
     }
     let custom_columns = collect_vos_map_columns(graph)?;
+    let incident_strength_by_node = incident_strengths(graph, token)?;
     let mut out = String::from("id\tlabel\tx\ty\tcluster\tweight");
     for column in &custom_columns {
         out.push('\t');
@@ -394,7 +414,7 @@ pub fn export_vosviewer_map_cancellable(
         let weight = match vos_map_attribute_number(node, "weight")? {
             Some(value) => value,
             None => {
-                let value = incident_strength(graph, &node.id);
+                let value = incident_strength_by_node.get(&node.id).copied().unwrap_or(0.0);
                 if !value.is_finite() {
                     return Err(RenderError::InvalidInput(
                         "VOSviewer .map incident weight must be finite".to_string(),
@@ -593,6 +613,19 @@ mod tests {
     }
 
     #[test]
+    fn vos_map_export_counts_self_loops_once_in_incident_weight() {
+        let mut graph = Graph::new(false);
+        graph.nodes.push(GraphNode::new("a", "A"));
+        graph.nodes.push(GraphNode::new("b", "B"));
+        graph.edges.push(GraphEdge::new("a", "b", 2.5));
+        graph.edges.push(GraphEdge::new("a", "a", 1.0));
+        let text = export_vosviewer_map(&graph).expect("VOS map");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[1], "a\tA\t\t\t\t3.5");
+        assert_eq!(lines[2], "b\tB\t\t\t\t2.5");
+    }
+
+    #[test]
     fn vos_map_export_validates_layout_and_cancellation() {
         let graph = sample();
         let error = export_vosviewer_map_with_layout(&graph, Some(&[(0.0, 0.0)]), None)
@@ -604,6 +637,8 @@ mod tests {
         let error = export_vosviewer_map_cancellable(&graph, None, None, &token)
             .expect_err("pre-cancelled export must fail");
         assert!(matches!(error, crate::error::RenderError::Cancelled));
+        let converted = crate::error::RenderError::from(bibsna_model::ModelError::Cancelled);
+        assert!(matches!(converted, crate::error::RenderError::Cancelled));
     }
 
     #[test]

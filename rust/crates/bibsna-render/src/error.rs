@@ -20,7 +20,7 @@ pub type Result<T> = std::result::Result<T, RenderError>;
 impl From<ModelError> for RenderError {
     fn from(err: ModelError) -> Self {
         match err {
-            ModelError::Cancelled => RenderError::InvalidInput("operation cancelled".to_string()),
+            ModelError::Cancelled => RenderError::Cancelled,
             ModelError::InvalidInput(m) => RenderError::InvalidInput(m),
             ModelError::LimitExceeded(m) => RenderError::ExportFailed(m),
             ModelError::Serialization(m) => RenderError::ExportFailed(m),
