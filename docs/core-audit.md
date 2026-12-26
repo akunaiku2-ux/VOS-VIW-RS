@@ -99,14 +99,22 @@ CI hijau yang dapat ditautkan.
   pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan satu warm-up dan
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput
   mean `102936.282 records/s`; correctness dan determinism lulus. Fixture nyata,
-  benchmark deduplication dan import format lain pada skala ini, serta
-  memory/CPU/allocation yang diisolasi per operasi tetap `not-started`.
+  benchmark deduplication, serta memory/CPU/allocation yang diisolasi per operasi
+  tetap `not-started`.
   Resource usage process-level untuk RIS import telah diverifikasi pada dispatch
   `51936955870` (`c52006e`); detail dan batas cakupannya ada di
   `docs/benchmarks/resource-usage.md`. Cancellation latency RIS kini dicakup
   matrix sintetis tujuh format pada dispatch `52000771685`; detail di
   `docs/benchmarks/import-matrix.md` dan
   `docs/benchmarks/import-cancellation-matrix.md`.
+- Matrix throughput sintetis tujuh format (`scale_import_throughput_matrix`) telah
+  diverifikasi pada dispatch aktual `52006080266` (head `88181ef`) dengan
+  **21 measured samples/7 formats**, satu warm-up dan tiga measured samples per
+  format. Correctness dan determinism lulus untuk PubMed XML, EndNote XML, CSV,
+  RIS, BibTeX, MEDLINE NBIB, dan EndNote Tagged; detail, fixture ukuran, dan batas
+  satu-runner ada di `docs/benchmarks/import-throughput-matrix.md`. Fixture nyata,
+  benchmark deduplication, resource measurement untuk format selain RIS, dan
+  memory/CPU/allocation yang diisolasi per operasi tetap `not-started`.
 - Cooperative cancellation untuk paper import di luar Louvain telah ditambahkan
   melalui varian aditif untuk parser PubMed XML/EndNote XML dan checkpoint CSV,
   RIS, BibTeX, MEDLINE NBIB, serta EndNote Tagged; signature legacy, envelope
