@@ -5,6 +5,10 @@
 //! (the squared singular values and right singular vectors of the standardised
 //! residual matrix `S`) instead of `nalgebra::DMatrix::svd`, so the crate needs
 //! no new dependency. PCA, MDS and MCA live in `ordination`.
+//!
+//! `correspondence_observed` checks a cancellation token before each Jacobi
+//! sweep and reports progress per sweep; `correspondence` is the same call
+//! without a token.
 #![allow(clippy::needless_range_loop)]
 
 use crate::linalg::{Merge, jacobi_eigen_observed, ward};

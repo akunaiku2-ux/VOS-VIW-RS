@@ -16,7 +16,7 @@ wajib memiliki test dengan nilai acuan yang dihitung manual (toleransi `1e-6` s.
 | T2-06 | Keseimbangan PRISMA 2020 | `identified − removed = screened`; `screened − excluded_ta = sought`; `sought − not_retrieved = assessed`; `assessed − excluded_ft = included` — tidak seimbang → error |
 | T3-09 | Hedges' *g*, OR/RR (koreksi nol-sel +0.5), Fisher's *z*, DL & REML (τ², Q, I², CI, p_Q) | cocok dengan dataset buku teks (Borenstein et al.) |
 | T3-10 | Egger intercept & p, Begg–Mazumdar τ, leave-one-out | konsisten dengan hitungan manual |
-| T3-03 | SVD/CA/MCA/PCA/MDS; inersia kumulatif | jumlah inersia = 100 % |
+| T3-03 | CA (eigen-dekomposisi Jacobi pada matriks residu standar), MCA, PCA, MDS klasik (stress-1); inersia kumulatif | jumlah inersia = 100 %; CA/MCA/PCA/MDS dapat dibatalkan per sweep Jacobi |
 | T3-06 | RPYS: median deviasi 5 tahun | menangkap puncak sintetis |
 | T3-11 | LDA/NMF deterministik dengan `seed` | Σ_k θ_{d,k} ≈ 1.0 |
 | T3-13 | Word cloud | 0 tumpang-tindih label |
