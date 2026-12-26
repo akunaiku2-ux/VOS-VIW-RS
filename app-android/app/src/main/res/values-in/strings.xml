@@ -77,4 +77,12 @@
     <string name="explore_save">Simpan PNG</string>
     <string name="explore_saved">PNG tersimpan.</string>
     <string name="explore_save_failed">Ekspor PNG gagal: %1$s</string>
+    <string name="stats_callon">Tema Callon (jaringan kata kunci)</string>
+    <string name="stats_callon_row">Klaster %1$d · %2$s · sentralitas %3$s · kepadatan %4$s · %5$s</string>
+    <string name="stats_q_motor">Motor</string>
+    <string name="stats_q_basic">Dasar</string>
+    <string name="stats_q_niche">Niche</string>
+    <string name="stats_q_emerging">Muncul atau menurun</string>
+    <string name="stats_burst">Lonjakan kata kunci (burst)</string>
+    <string name="stats_burst_row">%1$s: %2$d–%3$d · %4$d dokumen · bobot %5$s</string>
 </resources>

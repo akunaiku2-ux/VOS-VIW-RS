@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.bibsna_ffi.FfiEngine
 import java.util.Locale
@@ -27,7 +28,38 @@ private const val STATS_CURRENT_YEAR = 2026
 
 private const val NONE = "—"
 
+/** Seed tetap untuk tata letak VOS yang dipakai Callon (HC-06). */
+private const val STATS_LAYOUT_SEED = 42UL
+
+/** Parameter Kleinberg untuk Burst (skala s dan gamma), sama dengan default CORE. */
+private const val BURST_SCALE = 2.0
+private const val BURST_GAMMA = 1.0
+
+/** Hanya kata kunci dengan minimal sejumlah dokumen yang diuji burst. */
+private const val BURST_MIN_DOCS = 3
+private const val BURST_TOP_TERMS = 10
+private const val BURST_ROWS_MAX = 20
+private const val CALLON_TERMS_SHOWN = 6
+
 private data class ZoneRow(val zone: Int, val sources: Int, val articles: Int, val cumulative: Int)
+
+/** Satu tema Callon: kuadran tetap berupa nama varian CORE (Motor, Basic, Niche, EmergingOrDeclining). */
+private data class ThemeRow(
+    val cluster: Int,
+    val quadrant: String,
+    val centrality: Double,
+    val density: Double,
+    val terms: List<String>,
+)
+
+/** Satu interval burst kata kunci dari `detect_bursts_json`. */
+private data class BurstRow(
+    val term: String,
+    val start: Int,
+    val end: Int,
+    val events: Long,
+    val weight: Double,
+)
 
 private data class StatsData(
     val publications: Int,
@@ -44,6 +76,8 @@ private data class StatsData(
     val multiplier: Double?,
     val zones: List<ZoneRow>,
     val lotkaExponent: Double?,
+    val themes: List<ThemeRow> = emptyList(),
+    val bursts: List<BurstRow> = emptyList(),
 )
 
 private sealed interface StatsState {
@@ -93,8 +127,101 @@ private fun parseStats(json: String): StatsData {
 }
 
 /**
- * Layar Stats (A-04): KPI, Bradford, dan eksponen Lotka dari makalah hasil
- * impor. Callon dan Burst belum tersedia di FFI (handoff ui-to-core).
+ * Tema Callon dari graf kata kunci (`build_network_json` + `analyze_graph_json`
+ * + `callon_themes_json`). Kegagalan bagian ini tidak menjatuhkan KPI: hasilnya kosong.
+ */
+private fun parseCallon(engine: FfiEngine, papersJson: String): List<ThemeRow> = try {
+    val built = JSONObject(engine.buildNetworkJsonSync(papersJson, "keyword", "{}"))
+    val graphJson = built.getJSONObject("graph").toString()
+    val analysis = JSONObject(engine.analyzeGraphJson(graphJson, STATS_LAYOUT_SEED, "vos", false))
+    val assignment = analysis.getJSONObject("communities").getJSONArray("assignment").toString()
+    val arr = JSONArray(engine.callonThemesJson(graphJson, assignment))
+    (0 until arr.length()).map { i ->
+        val t = arr.getJSONObject(i)
+        val terms = t.getJSONArray("terms")
+        ThemeRow(
+            cluster = t.getInt("cluster"),
+            quadrant = t.getString("quadrant"),
+            centrality = t.getDouble("centrality"),
+            density = t.getDouble("density"),
+            terms = (0 until terms.length()).map { terms.getString(it) },
+        )
+    }
+} catch (e: Exception) {
+    emptyList()
+}
+
+/**
+ * Burst per kata kunci (author + index keywords, huruf kecil) dari jumlah
+ * dokumen per tahun publikasi, diuji dengan `detect_bursts_json`.
+ */
+private fun parseBursts(engine: FfiEngine, papersJson: String): List<BurstRow> = try {
+    val papers = JSONArray(papersJson)
+    val docsPerTerm = HashMap<String, HashMap<Int, Int>>()
+    var minYear = Int.MAX_VALUE
+    var maxYear = Int.MIN_VALUE
+    for (i in 0 until papers.length()) {
+        val p = papers.getJSONObject(i)
+        if (p.isNull("publication_year")) continue
+        val year = p.getInt("publication_year")
+        if (year < minYear) minYear = year
+        if (year > maxYear) maxYear = year
+        val terms = HashSet<String>()
+        for (key in listOf("author_keywords", "index_keywords")) {
+            val arr = p.optJSONArray(key) ?: continue
+            for (j in 0 until arr.length()) {
+                val t = arr.optString(j).trim().lowercase(Locale.ROOT)
+                if (t.isNotEmpty()) terms.add(t)
+            }
+        }
+        for (t in terms) {
+            val byYear = docsPerTerm.getOrPut(t) { HashMap() }
+            byYear[year] = (byYear[year] ?: 0) + 1
+        }
+    }
+    if (docsPerTerm.isEmpty() || minYear >= maxYear) {
+        emptyList()
+    } else {
+        val years = (minYear..maxYear).toList()
+        val yearsJson = JSONArray(years).toString()
+        val top = docsPerTerm
+            .map { (term, byYear) -> Triple(term, byYear, byYear.values.sum()) }
+            .filter { it.third >= BURST_MIN_DOCS }
+            .sortedWith(compareByDescending<Triple<String, Map<Int, Int>, Int>> { it.third }.thenBy { it.first })
+            .take(BURST_TOP_TERMS)
+        val rows = ArrayList<BurstRow>()
+        for ((term, byYear, _) in top) {
+            val counts = years.map { y -> byYear[y] ?: 0 }
+            val arr = JSONArray(engine.detectBurstsJson(yearsJson, JSONArray(counts).toString(), BURST_SCALE, BURST_GAMMA))
+            for (k in 0 until arr.length()) {
+                val b = arr.getJSONObject(k)
+                rows.add(
+                    BurstRow(
+                        term = term,
+                        start = b.getInt("start_year"),
+                        end = b.getInt("end_year"),
+                        events = b.getLong("total_events"),
+                        weight = b.getDouble("weight"),
+                    ),
+                )
+            }
+        }
+        rows.sortedByDescending { it.weight }.take(BURST_ROWS_MAX)
+    }
+} catch (e: Exception) {
+    emptyList()
+}
+
+private fun quadrantRes(q: String): Int = when (q) {
+    "Motor" -> R.string.stats_q_motor
+    "Basic" -> R.string.stats_q_basic
+    "Niche" -> R.string.stats_q_niche
+    else -> R.string.stats_q_emerging
+}
+
+/**
+ * Layar Stats (A-04): KPI, Bradford, eksponen Lotka, tema Callon, dan Burst
+ * kata kunci dari makalah hasil impor.
  */
 @Composable
 internal fun StatsScreen(papersJson: String?) {
@@ -104,8 +231,14 @@ internal fun StatsScreen(papersJson: String?) {
         } else {
             withContext(Dispatchers.Default) {
                 try {
-                    val json = FfiEngine(4u).corpusStatisticsJson(papersJson, STATS_CURRENT_YEAR)
-                    StatsState.Ready(parseStats(json))
+                    val engine = FfiEngine(4u)
+                    val base = parseStats(engine.corpusStatisticsJson(papersJson, STATS_CURRENT_YEAR))
+                    StatsState.Ready(
+                        base.copy(
+                            themes = parseCallon(engine, papersJson),
+                            bursts = parseBursts(engine, papersJson),
+                        ),
+                    )
                 } catch (t: Throwable) {
                     StatsState.Failed(t.message ?: t::class.java.simpleName)
                 }
@@ -192,6 +325,52 @@ private fun StatsContent(d: StatsData) {
                 stringResource(R.string.stats_lotka_exponent, String.format(Locale.ROOT, "%.2f", exponent))
             },
         )
+
+        Text(
+            text = stringResource(R.string.stats_callon),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        if (d.themes.isEmpty()) {
+            Text(text = stringResource(R.string.stats_not_enough))
+        } else {
+            d.themes.forEach { t ->
+                Text(
+                    text = stringResource(
+                        R.string.stats_callon_row,
+                        t.cluster,
+                        stringResource(quadrantRes(t.quadrant)),
+                        String.format(Locale.ROOT, "%.2f", t.centrality),
+                        String.format(Locale.ROOT, "%.2f", t.density),
+                        t.terms.take(CALLON_TERMS_SHOWN).joinToString(", "),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.stats_burst),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        if (d.bursts.isEmpty()) {
+            Text(text = stringResource(R.string.stats_not_enough))
+        } else {
+            d.bursts.forEach { b ->
+                Text(
+                    text = stringResource(
+                        R.string.stats_burst_row,
+                        b.term,
+                        b.start,
+                        b.end,
+                        b.events.toInt(),
+                        String.format(Locale.ROOT, "%.2f", b.weight),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
     }
 }
 

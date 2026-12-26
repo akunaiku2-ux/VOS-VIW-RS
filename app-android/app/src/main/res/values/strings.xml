@@ -77,4 +77,12 @@
     <string name="explore_save">Save PNG</string>
     <string name="explore_saved">PNG saved.</string>
     <string name="explore_save_failed">PNG export failed: %1$s</string>
+    <string name="stats_callon">Callon themes (keyword network)</string>
+    <string name="stats_callon_row">Cluster %1$d · %2$s · centrality %3$s · density %4$s · %5$s</string>
+    <string name="stats_q_motor">Motor</string>
+    <string name="stats_q_basic">Basic</string>
+    <string name="stats_q_niche">Niche</string>
+    <string name="stats_q_emerging">Emerging or declining</string>
+    <string name="stats_burst">Keyword bursts</string>
+    <string name="stats_burst_row">%1$s: %2$d–%3$d · %4$d docs · weight %5$s</string>
 </resources>
