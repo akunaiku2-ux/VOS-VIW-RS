@@ -24,6 +24,15 @@ dinyatakan, bukan tebakan. Delimiter CSV dideteksi dari skor baris header
 (`,` `;` `\t` `|`); bila ambigu, delimiter pertama dengan skor tertinggi
 dipakai **dan dilaporkan** pada `ImportReport.delimiter`.
 
+Kontrak `1.6.0` menambahkan override manual melalui
+`parse_csv_bibliographic_with_mapping` / `import_papers_mapped_json` dan preview
+melalui `preview_csv_import_json`. Kolom yang tidak disebut tetap memakai alias;
+`field: null` mengabaikan kolom secara eksplisit. Mapping ambigu dan target
+kanonik ganda ditolak. Preview membatasi record yang dikembalikan hingga 1000,
+namun report tetap mendeskripsikan impor lengkap. JSON mapping dapat disimpan
+konsumen sebagai preset lokal; penyimpanan preset di project database belum
+merupakan bagian dari increment ini.
+
 ## Dedup & fusion
 
 Strategi berurutan (master §8.7): DOI persis → PMID/PMCID/OpenAlex persis →

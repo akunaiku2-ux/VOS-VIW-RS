@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.6.0` untuk handoff UI #30: manual CSV column mapping dengan
+  preview terbatas 1000 record, impor mapped, preset mapping JSON yang dapat
+  digunakan ulang, validasi source/target/duplikat, serta varian FFI cancellable.
+  Method `preview_csv_import_json`, `import_papers_mapped_json`, dan facade Rust
+  terkait tidak mengubah signature/envelope `import_papers_summary_json` legacy.
+  Mapping ambigu ditolak daripada menimpa data; preset tetap dapat disimpan
+  konsumen secara lokal, bukan klaim database preset baru. Detail ADR-0023.
+- Kontrak aditif `1.6.0` untuk structural paper pseudonymization melalui
+  `BibSnaEngine` dan FFI: `anonymize_papers_json`, `restore_papers_json`, dan
+  `anonymized_papers_for_sharing_json` beserta varian cancellable. Author dan
+  affiliation dipetakan deterministik; private map dipisahkan dari export
+  sharing. Opsi sharing bersifat lossy dan menghapus title, abstract, identifier,
+  raw metadata, URL, referensi, serta metadata berpotensi identifikasi lainnya,
+  tanpa mengklaim anonymization sempurna. Detail ADR-0024. Konsumsi aktual oleh
+  UI dan verifikasi perangkat/emulator tetap pekerjaan UI.
 - Benchmark opt-in `resource=true` untuk RIS import: GNU time mencatat wall-clock,
   peak RSS, dan CPU; Valgrind Memcheck mencatat allocation events/bytes dengan
   gate error summary nol. Dispatch aktual `51936955870` (head `c52006e`) lulus

@@ -19,8 +19,10 @@ pub mod sna;
 pub mod xml;
 
 pub use biblio::{
-    extract_year, parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged, parse_medline_nbib,
-    parse_ris, split_semicolon, stable_paper_id,
+    extract_year, parse_bibtex, parse_csv_bibliographic, parse_csv_bibliographic_with_mapping,
+    parse_endnote_tagged, parse_medline_nbib, parse_ris, preview_csv_bibliographic,
+    split_semicolon, stable_paper_id, CsvColumnMapping, CsvImportPreview,
+    MAX_CSV_PREVIEW_ROWS,
 };
 pub use biblio_xml::{
     parse_endnote_xml, parse_endnote_xml_cancellable, parse_pubmed_xml,

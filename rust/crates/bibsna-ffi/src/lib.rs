@@ -8,14 +8,16 @@
 //! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, GraphImportFormat, LayoutKind, MapFormat, NetworkKind,
-    NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, GraphImportFormat, LayoutKind,
+    MapFormat, NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds,
+    ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
 use bibsna_netgen::{CoauthorshipEntity, CocitationAspect, KeywordField, NetworkBuildConfig};
 use bibsna_nlp::relevance::TermCounting;
 use bibsna_nlp::{StopwordSet, TermExtractionConfig, Thesaurus, ThesaurusEntry};
 use bibsna_render::GraphExportFormat;
+use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
@@ -55,6 +57,18 @@ fn map_additive_core_error(err: CoreError) -> FfiError {
             FfiError::InvalidInput(message.clone())
         }
         _ => map_core_error(err),
+    }
+}
+
+fn map_csv_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Ingest(bibsna_ingest::IngestError::InvalidInput(message))
+        | CoreError::Ingest(bibsna_ingest::IngestError::LimitExceeded(message))
+        | CoreError::Model(bibsna_model::ModelError::InvalidInput(message))
+        | CoreError::Model(bibsna_model::ModelError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_additive_core_error(other),
     }
 }
 
@@ -230,6 +244,43 @@ enum ThesaurusInput {
 
 fn parse_papers(json: &str) -> Result<Vec<PaperRecord>, FfiError> {
     serde_json::from_str(json).map_err(|e| FfiError::InvalidInput(format!("papers JSON: {e}")))
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum CsvMappingInput {
+    Entries(Vec<CsvColumnMapping>),
+    Object(BTreeMap<String, Option<String>>),
+}
+
+/// Parse either `[{"column":"Raw","field":"title"}]` or
+/// `{"Raw":"title"}`. `null` and an omitted mapping request automatic aliases;
+/// a null field in an entry/object deliberately ignores that column.
+fn parse_csv_mapping_json(
+    value: Option<&str>,
+) -> Result<Option<Vec<CsvColumnMapping>>, FfiError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed == "null" {
+        return Ok(None);
+    }
+    let input: CsvMappingInput = serde_json::from_str(trimmed)
+        .map_err(|e| FfiError::InvalidInput(format!("CSV mapping JSON: {e}")))?;
+    let entries = match input {
+        CsvMappingInput::Entries(entries) => entries,
+        CsvMappingInput::Object(object) => object
+            .into_iter()
+            .map(|(column, field)| CsvColumnMapping { column, field })
+            .collect(),
+    };
+    Ok(Some(entries))
+}
+
+fn parse_string_map(json: &str, field: &str) -> Result<BTreeMap<String, String>, FfiError> {
+    serde_json::from_str(json)
+        .map_err(|e| FfiError::InvalidInput(format!("{field} JSON: {e}")))
 }
 
 fn parse_network_config(json: &str) -> Result<NetworkBuildConfig, FfiError> {
@@ -740,6 +791,99 @@ fn import_papers_summary_json_impl(
     let json = to_json(&doc)?;
     check_cancellation(token)?;
     Ok(json)
+}
+
+fn preview_csv_import_json_impl(
+    content: &str,
+    source_database: &str,
+    mapping_json: Option<&str>,
+    max_preview_rows: u32,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let mapping = parse_csv_mapping_json(mapping_json)?;
+    let preview = BibSnaEngine::new()
+        .preview_csv_import(
+            content,
+            source_database,
+            mapping.as_deref(),
+            max_preview_rows as usize,
+            token,
+            &None,
+        )
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    to_json(&preview)
+}
+
+fn import_papers_mapped_json_impl(
+    content: &str,
+    source_database: &str,
+    mapping_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let mapping = parse_csv_mapping_json(Some(mapping_json))?.unwrap_or_default();
+    let outcome = BibSnaEngine::new()
+        .import_papers_with_mapping(content, source_database, &mapping, token, &None)
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    let doc = serde_json::json!({
+        "paper_count": outcome.papers.len(),
+        "papers": outcome.papers,
+        "report": outcome.report,
+    });
+    let json = to_json(&doc)?;
+    check_cancellation(token)?;
+    Ok(json)
+}
+
+fn anonymize_papers_json_impl(
+    papers_json: &str,
+    anonymize_affiliations: bool,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let result = BibSnaEngine::new()
+        .anonymize_papers(&papers, anonymize_affiliations, token)
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    // author_map and affiliation_map are private restoration data. They are
+    // deliberately not part of the sharing-specific envelope below.
+    to_json(&result)
+}
+
+fn restore_papers_json_impl(
+    papers_json: &str,
+    author_map_json: &str,
+    affiliation_map_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let author_map = parse_string_map(author_map_json, "author map")?;
+    let affiliation_map = parse_string_map(affiliation_map_json, "affiliation map")?;
+    let restored = BibSnaEngine::new()
+        .restore_papers(&papers, &author_map, &affiliation_map, token)
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    to_json(&serde_json::json!({ "papers": restored }))
+}
+
+fn anonymized_papers_for_sharing_json_impl(
+    papers_json: &str,
+    anonymize_affiliations: bool,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let shared = BibSnaEngine::new()
+        .anonymized_papers_for_sharing(&papers, anonymize_affiliations, token)
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    // No pseudonym map or raw source metadata is included in this envelope.
+    to_json(&serde_json::json!({ "papers": shared }))
 }
 
 #[uniffi::export]
@@ -1301,6 +1445,182 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         guard(|| import_papers_summary_json_impl(content, format, source_database, &token.token))
+    }
+
+    /// Preview CSV headers, resolved column mapping, and up to 1000 parsed
+    /// records. `mapping_json` accepts an entry array or a source-column object;
+    /// `None`/`null` uses automatic aliases. The report describes the full input.
+    pub fn preview_csv_import_json(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping_json: Option<String>,
+        max_preview_rows: u32,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            preview_csv_import_json_impl(
+                content,
+                source_database,
+                mapping_json.as_deref(),
+                max_preview_rows,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `preview_csv_import_json`.
+    pub fn preview_csv_import_json_cancellable(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping_json: Option<String>,
+        max_preview_rows: u32,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            preview_csv_import_json_impl(
+                content,
+                source_database,
+                mapping_json.as_deref(),
+                max_preview_rows,
+                &token.token,
+            )
+        })
+    }
+
+    /// Import CSV using an explicit mapping preset. The output uses the same
+    /// `paper_count`/`papers`/`report` envelope as the legacy import method;
+    /// that legacy method and its signature are unchanged.
+    pub fn import_papers_mapped_json(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            import_papers_mapped_json_impl(
+                content,
+                source_database,
+                mapping_json,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `import_papers_mapped_json`.
+    pub fn import_papers_mapped_json_cancellable(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            import_papers_mapped_json_impl(
+                content,
+                source_database,
+                mapping_json,
+                &token.token,
+            )
+        })
+    }
+
+    /// Structurally pseudonymize paper authors and optionally affiliations.
+    /// The response contains `papers`, `author_map`, and `affiliation_map`.
+    /// The maps are private restoration data and must not be publicly exported.
+    pub fn anonymize_papers_json(
+        &self,
+        papers_json: &str,
+        anonymize_affiliations: bool,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            anonymize_papers_json_impl(
+                papers_json,
+                anonymize_affiliations,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `anonymize_papers_json`.
+    pub fn anonymize_papers_json_cancellable(
+        &self,
+        papers_json: &str,
+        anonymize_affiliations: bool,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            anonymize_papers_json_impl(papers_json, anonymize_affiliations, &token.token)
+        })
+    }
+
+    /// Restore author/affiliation labels with private mapping JSON objects.
+    /// Unknown pseudonyms are preserved rather than discarded.
+    pub fn restore_papers_json(
+        &self,
+        papers_json: &str,
+        author_map_json: &str,
+        affiliation_map_json: &str,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            restore_papers_json_impl(
+                papers_json,
+                author_map_json,
+                affiliation_map_json,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `restore_papers_json`.
+    pub fn restore_papers_json_cancellable(
+        &self,
+        papers_json: &str,
+        author_map_json: &str,
+        affiliation_map_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            restore_papers_json_impl(
+                papers_json,
+                author_map_json,
+                affiliation_map_json,
+                &token.token,
+            )
+        })
+    }
+
+    /// Lossy sharing export: pseudonymized identities plus removal of direct
+    /// identifiers, titles, abstracts, raw metadata, URLs, references, and
+    /// other potentially identifying fields. No private mapping is returned.
+    pub fn anonymized_papers_for_sharing_json(
+        &self,
+        papers_json: &str,
+        anonymize_affiliations: bool,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            anonymized_papers_for_sharing_json_impl(
+                papers_json,
+                anonymize_affiliations,
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `anonymized_papers_for_sharing_json`.
+    pub fn anonymized_papers_for_sharing_json_cancellable(
+        &self,
+        papers_json: &str,
+        anonymize_affiliations: bool,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        guard(|| {
+            anonymized_papers_for_sharing_json_impl(
+                papers_json,
+                anonymize_affiliations,
+                &token.token,
+            )
+        })
     }
 
     /// Export a graph (JSON input) to a text format.
@@ -1872,6 +2192,135 @@ mod tests {
             ris,
             "ris",
             "",
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn csv_mapping_preview_import_and_cancellation() {
+        let engine = FfiEngine::new(1);
+        let csv = "My Title,Writer,IgnoreMe\nDeep Nets,Ada;Ben,x\nSecond,Cy,y";
+        let mapping = r#"[{"column":"My Title","field":"title"},{"column":"Writer","field":"authors"},{"column":"IgnoreMe","field":null}]"#;
+        let preview = engine
+            .preview_csv_import_json(csv, "custom", Some(mapping.to_string()), 1)
+            .expect("mapped CSV preview");
+        let preview: serde_json::Value =
+            serde_json::from_str(&preview).expect("preview JSON");
+        assert_eq!(preview["preview_count"], 1);
+        assert_eq!(preview["papers"].as_array().map(Vec::len), Some(1));
+        assert_eq!(preview["report"]["records_valid"], 2);
+        assert_eq!(preview["papers"][0]["title"], "Deep Nets");
+        assert_eq!(preview["papers"][0]["authors"].as_array().map(Vec::len), Some(2));
+        assert_eq!(preview["mapping"][2]["field"], serde_json::Value::Null);
+
+        let imported = engine
+            .import_papers_mapped_json(
+                csv,
+                "custom",
+                r#"{"My Title":"title","Writer":"authors","IgnoreMe":null}"#,
+            )
+            .expect("mapped CSV import");
+        let imported: serde_json::Value =
+            serde_json::from_str(&imported).expect("import JSON");
+        assert_eq!(imported["paper_count"], 2);
+        assert_eq!(imported["papers"][1]["title"], "Second");
+        assert!(imported.get("report").is_some());
+
+        let automatic = engine
+            .preview_csv_import_json("Title,Unknown\nDeep Nets,x", "custom", None, 10)
+            .expect("automatic CSV preview");
+        let automatic: serde_json::Value =
+            serde_json::from_str(&automatic).expect("automatic preview JSON");
+        assert_eq!(automatic["report"]["unknown_fields"].as_array().map(Vec::len), Some(1));
+
+        let invalid = engine
+            .import_papers_mapped_json(csv, "custom", r#"[{"column":"missing","field":"title"}]"#)
+            .expect_err("unknown mapping column");
+        assert!(matches!(invalid, FfiError::InvalidInput(_)));
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.preview_csv_import_json_cancellable(
+            csv,
+            "custom",
+            Some(mapping.to_string()),
+            1,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.import_papers_mapped_json_cancellable(
+            csv,
+            "custom",
+            mapping,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+    }
+
+    #[test]
+    fn anonymization_restore_sharing_and_cancellation() {
+        let engine = FfiEngine::new(1);
+        let mut paper = PaperRecord::new("p1");
+        paper.title = Some("Sensitive title".to_string());
+        paper.authors = vec!["Ada Lovelace".to_string()];
+        paper.corresponding_author = Some("Ada Lovelace".to_string());
+        paper.affiliations = vec!["Example University".to_string()];
+        paper.doi = Some("10.1000/sensitive".to_string());
+        paper.url = Some("https://example.test/private".to_string());
+        paper.raw_metadata = Some(serde_json::json!({"author": "Ada Lovelace"}));
+        let input = serde_json::to_string(&vec![paper]).expect("papers JSON");
+
+        let anonymized = engine
+            .anonymize_papers_json(&input, true)
+            .expect("anonymized papers");
+        let anonymized: serde_json::Value =
+            serde_json::from_str(&anonymized).expect("anonymized JSON");
+        assert_eq!(anonymized["papers"][0]["authors"][0], "Author_001");
+        assert_eq!(anonymized["papers"][0]["affiliations"][0], "Affiliation_001");
+        assert!(anonymized["author_map"]["Ada Lovelace"].is_string());
+        assert!(anonymized["affiliation_map"]["Example University"].is_string());
+
+        let restored = engine
+            .restore_papers_json(
+                &anonymized["papers"].to_string(),
+                &anonymized["author_map"].to_string(),
+                &anonymized["affiliation_map"].to_string(),
+            )
+            .expect("restored papers");
+        let restored: serde_json::Value = serde_json::from_str(&restored).expect("restored JSON");
+        assert_eq!(restored["papers"][0]["authors"][0], "Ada Lovelace");
+        assert_eq!(
+            restored["papers"][0]["affiliations"][0],
+            "Example University"
+        );
+
+        let shared_text = engine
+            .anonymized_papers_for_sharing_json(&input, true)
+            .expect("sharing papers");
+        assert!(!shared_text.contains("Ada Lovelace"));
+        assert!(!shared_text.contains("Sensitive title"));
+        assert!(!shared_text.contains("Example University"));
+        let shared: serde_json::Value = serde_json::from_str(&shared_text).expect("shared JSON");
+        assert!(shared.get("author_map").is_none());
+        assert!(shared.get("affiliation_map").is_none());
+        assert_eq!(shared["papers"][0]["id"], "Paper_001");
+        assert!(shared["papers"][0]["title"].is_null());
+        assert!(shared["papers"][0]["doi"].is_null());
+        assert!(shared["papers"][0]["raw_metadata"].is_null());
+        assert_eq!(shared["papers"][0]["authors"][0], "Author_001");
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.anonymize_papers_json_cancellable(
+            &input,
+            true,
+            std::sync::Arc::clone(&token),
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
+        let cancelled = engine.anonymized_papers_for_sharing_json_cancellable(
+            &input,
+            true,
             std::sync::Arc::clone(&token),
         );
         assert!(matches!(cancelled, Err(FfiError::Cancelled)));

@@ -9,8 +9,8 @@ use bibsna_algo::{
     ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{
-    DedupAuditEntry, DedupConfig, ImportReport, OpenAlexClient, OpenAlexConfig,
-    OpenAlexFetchOutcome,
+    CsvColumnMapping, CsvImportPreview, DedupAuditEntry, DedupConfig, ImportReport, OpenAlexClient,
+    OpenAlexConfig, OpenAlexFetchOutcome,
 };
 use bibsna_model::{
     CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord, ProgressCallback,
@@ -32,7 +32,7 @@ use bibsna_stats::{
     ThemeMetrics, TrendTopic,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Minimum bundled SQLite version (RUSTSEC-2026-0459 remediation).
 pub const MIN_SQLITE: (u32, u32, u32) = (3, 54, 1);
@@ -178,6 +178,41 @@ fn emit_boundary_progress(
         progress,
         bibsna_model::ProgressEvent::new(job_id, stage, fraction, message),
     );
+}
+
+/// Apply the lossy sharing policy after structural pseudonymization. This is
+/// deliberately separate from the general anonymizer so analytical imports
+/// do not silently lose their bibliographic metadata.
+fn clear_sharing_identifiers(paper: &mut PaperRecord, index: usize) {
+    paper.id = format!("Paper_{:03}", index + 1);
+    paper.title = None;
+    paper.abstract_text = None;
+    paper.publication_date = None;
+    paper.document_type = None;
+    paper.source = None;
+    paper.publisher = None;
+    paper.volume = None;
+    paper.issue = None;
+    paper.pages = None;
+    paper.doi = None;
+    paper.issn = None;
+    paper.isbn = None;
+    paper.pmid = None;
+    paper.pmcid = None;
+    paper.openalex_id = None;
+    paper.scopus_eid = None;
+    paper.wos_id = None;
+    paper.dimensions_id = None;
+    paper.lens_id = None;
+    paper.extra_identifiers.clear();
+    paper.author_keywords.clear();
+    paper.index_keywords.clear();
+    paper.references.clear();
+    paper.countries.clear();
+    paper.funding.clear();
+    paper.url = None;
+    paper.import_timestamp = None;
+    paper.raw_metadata = None;
 }
 
 /// Options for [`BibSnaEngine::analyze_graph`].
@@ -430,6 +465,115 @@ impl BibSnaEngine {
         };
         token.check()?;
         Ok(ImportOutcome { papers, report })
+    }
+
+    /// Import CSV with explicit source-column overrides. This is additive to
+    /// [`BibSnaEngine::import_papers`], whose signature and alias behavior are
+    /// unchanged. Unlisted columns use alias detection; `field = None` ignores
+    /// a column. The returned report uses the established import schema.
+    pub fn import_papers_with_mapping(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping: &[CsvColumnMapping],
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<ImportOutcome> {
+        token.check()?;
+        let (papers, report) = bibsna_ingest::parse_csv_bibliographic_with_mapping(
+            content,
+            source_database,
+            mapping,
+            &self.limits,
+            token,
+            progress,
+        )?;
+        token.check()?;
+        Ok(ImportOutcome { papers, report })
+    }
+
+    /// Parse CSV and return a bounded preview with the resolved mapping. A
+    /// `None` mapping requests automatic alias detection. The full input is
+    /// resource-checked, while `papers` contains at most the requested number
+    /// of records (maximum 1000).
+    pub fn preview_csv_import(
+        &self,
+        content: &str,
+        source_database: &str,
+        mapping: Option<&[CsvColumnMapping]>,
+        max_preview_rows: usize,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<CsvImportPreview> {
+        token.check()?;
+        let preview = bibsna_ingest::preview_csv_bibliographic(
+            content,
+            source_database,
+            mapping,
+            max_preview_rows,
+            &self.limits,
+            token,
+            progress,
+        )?;
+        token.check()?;
+        Ok(preview)
+    }
+
+    /// Structurally pseudonymize paper authors and, optionally, affiliations.
+    /// The returned maps are private restoration data and must not be included
+    /// in a public export. Other metadata can still identify an actor.
+    pub fn anonymize_papers(
+        &self,
+        papers: &[PaperRecord],
+        anonymize_affiliations: bool,
+        token: &CancellationToken,
+    ) -> Result<bibsna_stats::AnonymizationResult> {
+        token.check()?;
+        let result =
+            bibsna_stats::anonymize_papers_cancellable(papers, anonymize_affiliations, token)?;
+        token.check()?;
+        Ok(result)
+    }
+
+    /// Restore labels with a private original-to-pseudonym map. This operation
+    /// is only reversible for fields handled by the structural pseudonymizer.
+    pub fn restore_papers(
+        &self,
+        papers: &[PaperRecord],
+        author_map: &BTreeMap<String, String>,
+        affiliation_map: &BTreeMap<String, String>,
+        token: &CancellationToken,
+    ) -> Result<Vec<PaperRecord>> {
+        token.check()?;
+        let restored = bibsna_stats::restore_papers(papers, author_map, affiliation_map);
+        token.check()?;
+        Ok(restored)
+    }
+
+    /// Produce a lossy, sharing-oriented paper export. Authors (and optionally
+    /// affiliations) are pseudonymized; direct identifiers, titles, abstracts,
+    /// raw metadata, URLs, references, and other potentially identifying
+    /// fields are removed. Non-identifying bibliometric values such as year,
+    /// language, and citation count are retained. This is not a claim of
+    /// perfect anonymization: corpus structure and residual metadata can still
+    /// identify actors. Private pseudonym maps are not returned.
+    pub fn anonymized_papers_for_sharing(
+        &self,
+        papers: &[PaperRecord],
+        anonymize_affiliations: bool,
+        token: &CancellationToken,
+    ) -> Result<Vec<PaperRecord>> {
+        let result = self.anonymize_papers(papers, anonymize_affiliations, token)?;
+        let mut output = result.papers;
+        for (index, paper) in output.iter_mut().enumerate() {
+            token.check()?;
+            clear_sharing_identifiers(paper, index);
+            if !anonymize_affiliations {
+                paper.affiliations.clear();
+            }
+        }
+        token.check()?;
+        Ok(output)
     }
 
     /// Import a graph from `content` in the given format.

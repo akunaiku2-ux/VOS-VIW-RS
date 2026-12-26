@@ -9,6 +9,8 @@ use bibsna_model::{
     emit_progress, stable_id, CancellationToken, PaperRecord, ProgressCallback, ProgressEvent,
     ResourceLimits,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 /// Extract a plausible 4-digit publication year from a date-ish string.
@@ -232,14 +234,168 @@ fn suggest_mapping(raw_column: &str) -> ColumnMappingSuggestion {
     }
 }
 
-/// Parse a multi-database bibliographic CSV/TSV export.
-pub fn parse_csv_bibliographic(
+/// One explicit source-column to canonical-field assignment.
+///
+/// `field = null` (or an omitted field) deliberately ignores that column.
+/// Unlisted columns retain the normal alias-registry behavior. The JSON form
+/// is also a reusable import preset; callers may persist this value locally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CsvColumnMapping {
+    #[serde(alias = "source_column", alias = "source")]
+    pub column: String,
+    pub field: Option<String>,
+}
+
+/// A CSV preview with the resolved mapping and at most `max_preview_rows`
+/// parsed records. `report.records_valid` still describes the complete import,
+/// while `papers` and `preview_count` describe only the preview.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CsvImportPreview {
+    pub headers: Vec<String>,
+    pub mapping: Vec<CsvColumnMapping>,
+    pub papers: Vec<PaperRecord>,
+    pub report: ImportReport,
+    pub preview_count: usize,
+}
+
+struct ResolvedCsvMapping {
+    fields: Vec<Option<Canon>>,
+    entries: Vec<CsvColumnMapping>,
+}
+
+struct CsvParseOutcome {
+    papers: Vec<PaperRecord>,
+    report: ImportReport,
+    headers: Vec<String>,
+    mapping: Vec<CsvColumnMapping>,
+}
+
+fn canonical_field_from_name(value: &str) -> Option<Canon> {
+    let normalized = normalize_header(value);
+    // PaperRecord calls this field abstract_text; the established CSV alias
+    // registry and suggestions call it abstract. Accept both at the new
+    // explicit-mapping boundary without changing the legacy registry.
+    if normalized == "abstracttext" {
+        return Some(Canon::Abstract);
+    }
+    let canon = canonical_for(&normalized)?;
+    (normalize_header(canon.field_name()) == normalized).then_some(canon)
+}
+
+fn resolved_mapping_entries(
+    headers: &[String],
+    fields: &[Option<Canon>],
+) -> Vec<CsvColumnMapping> {
+    headers
+        .iter()
+        .zip(fields.iter())
+        .map(|(column, field)| CsvColumnMapping {
+            column: column.clone(),
+            field: (*field).map(|canon| canon.field_name().to_string()),
+        })
+        .collect()
+}
+
+fn resolve_csv_mapping(
+    headers: &[String],
+    overrides: Option<&[CsvColumnMapping]>,
+    report: &mut ImportReport,
+) -> Result<ResolvedCsvMapping> {
+    let automatic = overrides.is_none_or(|entries| entries.is_empty());
+    let mut fields: Vec<Option<Canon>> = headers
+        .iter()
+        .map(|raw| canonical_for(&normalize_header(raw)))
+        .collect();
+
+    if automatic {
+        for (raw, field) in headers.iter().zip(fields.iter()) {
+            if field.is_none() {
+                report.unknown_fields.push(suggest_mapping(raw));
+            }
+        }
+        let entries = resolved_mapping_entries(headers, &fields);
+        return Ok(ResolvedCsvMapping { fields, entries });
+    }
+
+    let overrides = overrides.unwrap_or(&[]);
+    let mut header_indices = BTreeMap::new();
+    for (index, raw) in headers.iter().enumerate() {
+        if header_indices.insert(raw.clone(), index).is_some() {
+            return Err(IngestError::InvalidInput(format!(
+                "duplicate CSV header '{raw}' makes manual mapping ambiguous"
+            )));
+        }
+    }
+
+    let mut explicit_sources = BTreeSet::new();
+    let mut explicitly_ignored = BTreeSet::new();
+    for entry in overrides {
+        if entry.column.is_empty() {
+            return Err(IngestError::InvalidInput(
+                "manual CSV mapping contains an empty source column".to_string(),
+            ));
+        }
+        let Some(&index) = header_indices.get(&entry.column) else {
+            return Err(IngestError::InvalidInput(format!(
+                "manual CSV mapping references unknown column '{}'",
+                entry.column
+            )));
+        };
+        if !explicit_sources.insert(entry.column.clone()) {
+            return Err(IngestError::InvalidInput(format!(
+                "manual CSV mapping contains duplicate source column '{}'",
+                entry.column
+            )));
+        }
+        let field = match entry.field.as_deref() {
+            None => None,
+            Some(value) => Some(canonical_field_from_name(value).ok_or_else(|| {
+                IngestError::InvalidInput(format!(
+                    "unknown canonical field '{}' for column '{}'",
+                    value, entry.column
+                ))
+            })?),
+        };
+        fields[index] = field;
+        if field.is_none() {
+            explicitly_ignored.insert(index);
+        } else {
+            explicitly_ignored.remove(&index);
+        }
+    }
+
+    // A canonical field has one unambiguous destination. This check also
+    // covers collisions between an override and an automatic alias.
+    let mut targets: BTreeMap<&'static str, String> = BTreeMap::new();
+    for (index, field) in fields.iter().enumerate() {
+        if let Some(canon) = field {
+            if let Some(previous) = targets.insert(canon.field_name(), headers[index].clone()) {
+                return Err(IngestError::InvalidInput(format!(
+                    "CSV columns '{previous}' and '{}' both map to '{}'",
+                    headers[index],
+                    canon.field_name()
+                )));
+            }
+        }
+    }
+
+    for (index, raw) in headers.iter().enumerate() {
+        if fields[index].is_none() && !explicitly_ignored.contains(&index) {
+            report.unknown_fields.push(suggest_mapping(raw));
+        }
+    }
+    let entries = resolved_mapping_entries(headers, &fields);
+    Ok(ResolvedCsvMapping { fields, entries })
+}
+
+fn parse_csv_bibliographic_impl(
     content: &str,
     source_database: &str,
+    mapping_overrides: Option<&[CsvColumnMapping]>,
     limits: &ResourceLimits,
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
-) -> Result<(Vec<PaperRecord>, ImportReport)> {
+) -> Result<CsvParseOutcome> {
     token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
@@ -247,17 +403,9 @@ pub fn parse_csv_bibliographic(
     token.check()?;
     report.delimiter = Some((table.delimiter as char).to_string());
 
-    let mut mapping: Vec<Option<Canon>> = Vec::with_capacity(table.headers.len());
-    for raw in &table.headers {
-        let norm = normalize_header(raw);
-        match canonical_for(&norm) {
-            Some(c) => mapping.push(Some(c)),
-            None => {
-                mapping.push(None);
-                report.unknown_fields.push(suggest_mapping(raw));
-            }
-        }
-    }
+    let resolved = resolve_csv_mapping(&table.headers, mapping_overrides, &mut report)?;
+    let mapping = resolved.fields;
+    let resolved_entries = resolved.entries;
 
     let mut records = Vec::new();
     let mut begin_page_tmp = String::new();
@@ -387,7 +535,100 @@ pub fn parse_csv_bibliographic(
     }
     finish_report(&mut report, started);
     token.check()?;
-    Ok((records, report))
+    Ok(CsvParseOutcome {
+        papers: records,
+        report,
+        headers: table.headers.clone(),
+        mapping: resolved_entries,
+    })
+}
+
+/// Parse a multi-database bibliographic CSV/TSV export using the original
+/// alias-registry behavior. This signature and its diagnostics remain legacy.
+pub fn parse_csv_bibliographic(
+    content: &str,
+    source_database: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let outcome = parse_csv_bibliographic_impl(
+        content,
+        source_database,
+        None,
+        limits,
+        token,
+        progress,
+    )?;
+    Ok((outcome.papers, outcome.report))
+}
+
+/// Parse CSV with explicit source-column overrides. Unlisted columns retain
+/// alias detection; `field = None` ignores a column. Invalid or ambiguous
+/// mappings are rejected before any records are returned.
+pub fn parse_csv_bibliographic_with_mapping(
+    content: &str,
+    source_database: &str,
+    mapping: &[CsvColumnMapping],
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    let outcome = parse_csv_bibliographic_impl(
+        content,
+        source_database,
+        Some(mapping),
+        limits,
+        token,
+        progress,
+    )?;
+    Ok((outcome.papers, outcome.report))
+}
+
+/// Maximum number of records returned by one CSV preview. The complete input
+/// is still parsed and resource-checked; only the returned preview is capped.
+pub const MAX_CSV_PREVIEW_ROWS: usize = 1000;
+
+/// Parse CSV and return a bounded, mapped preview. `mapping = None` requests
+/// automatic alias detection. The report describes the complete import;
+/// `papers` contains at most `max_preview_rows` records.
+pub fn preview_csv_bibliographic(
+    content: &str,
+    source_database: &str,
+    mapping: Option<&[CsvColumnMapping]>,
+    max_preview_rows: usize,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<CsvImportPreview> {
+    if max_preview_rows > MAX_CSV_PREVIEW_ROWS {
+        return Err(IngestError::InvalidInput(format!(
+            "CSV preview limit {max_preview_rows} exceeds {MAX_CSV_PREVIEW_ROWS} rows"
+        )));
+    }
+    let outcome = parse_csv_bibliographic_impl(
+        content,
+        source_database,
+        mapping,
+        limits,
+        token,
+        progress,
+    )?;
+    let CsvParseOutcome {
+        papers,
+        report,
+        headers,
+        mapping,
+    } = outcome;
+    let preview_count = papers.len().min(max_preview_rows);
+    let papers = papers.into_iter().take(preview_count).collect();
+    Ok(CsvImportPreview {
+        headers,
+        mapping,
+        papers,
+        report,
+        preview_count,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1246,6 +1487,149 @@ mod tests {
         assert_eq!(r.author_keywords, vec!["graph", "nets"]);
         assert_eq!(report.unknown_fields.len(), 1);
         assert_eq!(report.records_valid, 1);
+    }
+
+    #[test]
+    fn manual_csv_mapping_and_bounded_preview() {
+        let csv = "My Title,Writer,Year,IgnoreMe\nDeep Nets,Ada;Ben,2024,x\nSecond,Cy,2023,y";
+        let mapping = vec![
+            CsvColumnMapping {
+                column: "My Title".to_string(),
+                field: Some("title".to_string()),
+            },
+            CsvColumnMapping {
+                column: "Writer".to_string(),
+                field: Some("authors".to_string()),
+            },
+            CsvColumnMapping {
+                column: "Year".to_string(),
+                field: Some("publication_year".to_string()),
+            },
+            CsvColumnMapping {
+                column: "IgnoreMe".to_string(),
+                field: None,
+            },
+        ];
+        let preview = preview_csv_bibliographic(
+            csv,
+            "custom",
+            Some(&mapping),
+            1,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("mapped preview");
+        assert_eq!(preview.headers.len(), 4);
+        assert_eq!(preview.mapping.len(), 4);
+        assert_eq!(preview.mapping[3].field, None);
+        assert_eq!(preview.preview_count, 1);
+        assert_eq!(preview.papers.len(), 1);
+        assert_eq!(preview.report.records_valid, 2);
+        assert_eq!(preview.papers[0].title.as_deref(), Some("Deep Nets"));
+        assert_eq!(preview.papers[0].authors.len(), 2);
+        assert_eq!(preview.papers[0].publication_year, Some(2024));
+        assert!(preview.report.unknown_fields.is_empty());
+
+        let (records, _) = parse_csv_bibliographic_with_mapping(
+            csv,
+            "custom",
+            &mapping,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("mapped import");
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[1].title.as_deref(), Some("Second"));
+    }
+
+    #[test]
+    fn manual_csv_mapping_rejects_ambiguous_input() {
+        let csv = "A,B\nTitle,Other";
+        let duplicate_target = vec![
+            CsvColumnMapping {
+                column: "A".to_string(),
+                field: Some("title".to_string()),
+            },
+            CsvColumnMapping {
+                column: "B".to_string(),
+                field: Some("title".to_string()),
+            },
+        ];
+        let error = parse_csv_bibliographic_with_mapping(
+            csv,
+            "custom",
+            &duplicate_target,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("duplicate target must fail");
+        assert!(matches!(error, IngestError::InvalidInput(_)));
+
+        let unknown_column = vec![CsvColumnMapping {
+            column: "missing".to_string(),
+            field: Some("title".to_string()),
+        }];
+        let error = parse_csv_bibliographic_with_mapping(
+            csv,
+            "custom",
+            &unknown_column,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("unknown source column must fail");
+        assert!(matches!(error, IngestError::InvalidInput(_)));
+
+        let unknown_field = vec![CsvColumnMapping {
+            column: "A".to_string(),
+            field: Some("not_a_field".to_string()),
+        }];
+        let error = parse_csv_bibliographic_with_mapping(
+            csv,
+            "custom",
+            &unknown_field,
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("unknown target field must fail");
+        assert!(matches!(error, IngestError::InvalidInput(_)));
+    }
+
+    #[test]
+    fn mapped_csv_honors_pre_cancelled_token() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let mapping = [CsvColumnMapping {
+            column: "Title".to_string(),
+            field: Some("title".to_string()),
+        }];
+        assert!(matches!(
+            parse_csv_bibliographic_with_mapping(
+                "Title\nDeep Nets",
+                "custom",
+                &mapping,
+                &ResourceLimits::default(),
+                &token,
+                &None,
+            ),
+            Err(IngestError::Cancelled)
+        ));
+        assert!(matches!(
+            preview_csv_bibliographic(
+                "Title\nDeep Nets",
+                "custom",
+                Some(&mapping),
+                1,
+                &ResourceLimits::default(),
+                &token,
+                &None,
+            ),
+            Err(IngestError::Cancelled)
+        ));
     }
 
     #[test]

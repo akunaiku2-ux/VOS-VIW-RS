@@ -42,7 +42,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.5.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.6.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -83,7 +83,9 @@ batas 64 MiB; kontrak saat ADR-0021 tetap `1.2.0`. Increment ego/path dan
 statistik/Leiden berikutnya menaikkan kontrak aditif ke `1.3.0`; eksposur
 OpenAlex facade/FFI dengan API key eksplisit per panggilan menaikkannya ke
 `1.4.0`. Exposur paper-to-network JSON dengan cancellation dan boundary progress
-pada kontrak `1.5.0` dijelaskan di ADR-0022.
+pada kontrak `1.5.0` dijelaskan di ADR-0022. Kontrak aditif `1.6.0` menambahkan
+manual CSV mapping/preview serta paper anonymization, restoration, dan sharing
+export melalui ADR-0023/ADR-0024; method legacy dan envelope-nya tidak berubah.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -99,6 +101,11 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
+| `preview_csv_import_json(content, source_database, mapping_json?, max_preview_rows)` | preview header, resolved mapping, dan maksimal 1000 record; varian `*_cancellable`; ADR-0023 |
+| `import_papers_mapped_json(content, source_database, mapping_json)` | impor CSV dengan preset mapping; envelope legacy `paper_count`/`papers`/`report`; varian `*_cancellable`; ADR-0023 |
+| `anonymize_papers_json(papers_json, anonymize_affiliations)` | structural pseudonymization; response memuat `papers` plus private `author_map`/`affiliation_map`; varian `*_cancellable`; ADR-0024 |
+| `restore_papers_json(papers_json, author_map_json, affiliation_map_json)` | restorasi label dengan private map; varian `*_cancellable`; ADR-0024 |
+| `anonymized_papers_for_sharing_json(papers_json, anonymize_affiliations)` | lossy sharing export `{"papers": [...]}`, tanpa private map/raw metadata; varian `*_cancellable`; ADR-0024 |
 | `render_map_png_dpi(graph_json, positions_json, clusters_json, dpi)` | API aditif; output `Vec<u8>` PNG (Kotlin `ByteArray`), optional cluster JSON, default `PngOptions`, maksimal 64 MiB; ADR-0021 |
 | `render_map_png_dpi_cancellable(..., token: Arc<FfiCancellationToken>)` | varian cancellable; token diperiksa sebelum dan sesudah render, tanpa progress per tile |
 | `export_graph_text(...)`, `viewport_nodes_json(...)`, `viewport_query_json(...)`, `corpus_statistics_json(...)` | export, viewport nodes/flat buffer, statistik |
@@ -116,7 +123,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`, `1.4.0`, dan `1.5.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`, `1.4.0`, `1.5.0`, dan `1.6.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Ego/path mengembalikan indeks dan ID node; statistik
 mengembalikan array serializable result; Leiden mengembalikan assignment dan
 metrik komunitas. Varian cancellable memeriksa token sebelum/sesudah operasi
@@ -141,6 +148,24 @@ Input `papers_json` adalah array `PaperRecord[]`, bukan envelope paper-list.
 Input snapshot positions/clusters mengikuti urutan `graph.nodes`; skema output
 lengkap dan aturan error terdapat pada `core-api-spec.md` §9.1. Method aditif
 tersebut memakai panic boundary yang sama dengan method FFI lainnya.
+
+Mapping CSV pada kontrak `1.6.0` menerima array
+`[{"column":"Raw","field":"title"}]` atau object `{"Raw":"title"}`; `field:
+null` mengabaikan kolom, sedangkan kolom yang tidak disebut tetap memakai alias
+otomatis. Preview mengembalikan resolved mapping dan maksimal 1000 record,
+sedangkan report tetap mendeskripsikan impor lengkap. Mapping JSON dapat
+disimpan konsumen sebagai preset lokal; penyimpanan otomatis di project database
+belum diklaim. Mapping yang ambigu ditolak, bukan menimpa nilai secara diam-diam.
+
+`anonymize_papers_json` mengembalikan structural pseudonymization beserta private
+`author_map` dan `affiliation_map`; map tersebut harus disimpan lokal dan tidak
+boleh diekspor publik. `restore_papers_json` memulihkan label tersebut.
+`anonymized_papers_for_sharing_json` adalah operasi lossy terpisah yang hanya
+mengembalikan `{"papers": [...]}` tanpa map/raw metadata, dengan identifier,
+title, abstract, URL, referensi, dan metadata berpotensi identifikasi lainnya
+dihapus. Pseudonymisasi bukan jaminan anonymization sempurna; struktur korpus dan
+metadata residual tetap dapat mengidentifikasi aktor. Semua varian baru memiliki
+`*_cancellable` dan menggunakan panic boundary yang sama.
 
 `FfiCancellationToken` diekspor dengan constructor `new()`, `cancel()`, dan
 `is_cancelled()`. Token memakai `CancellationToken` inti yang thread-safe dan
