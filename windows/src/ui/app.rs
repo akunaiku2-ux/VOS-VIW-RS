@@ -34,6 +34,8 @@ enum Screen {
 /// Hasil pekerjaan latar.
 enum JobOutput {
     Imported(bridge::ImportSummary),
+    /// Pesan singkat tanpa data (mis. vonis validasi OpenAlex).
+    Notice(String),
     Mapped(Box<(Graph, AnalysisBundle)>),
     Exported(String),
     Cancelled,
@@ -84,6 +86,8 @@ pub struct App {
     self_check_lines: Vec<String>,
     /// Kunci API OpenAlex: hanya di memori sesi, tidak pernah ditulis ke disk.
     api_key: String,
+    /// Kueri OQL OpenAlex (W-03).
+    oa_query: String,
     table_query: String,
     table_sort: SortState,
     export_format: usize,
@@ -140,6 +144,7 @@ impl App {
             status: String::new(),
             self_check_lines: Vec::new(),
             api_key: String::new(),
+            oa_query: String::new(),
             table_query: String::new(),
             table_sort: SortState::default(),
             export_format: 0,
@@ -195,6 +200,9 @@ impl App {
         match out {
             JobOutput::Imported(summary) => {
                 let merged = summary.parsed.saturating_sub(summary.papers.len());
+                if summary.partial {
+                    self.import_log.push(t(lang, "oa.partial").to_string());
+                }
                 self.import_log.push(fill(
                     t(lang, "import.summary_flow"),
                     &[
@@ -221,6 +229,9 @@ impl App {
                 self.analysis = None;
                 self.scene = None;
                 self.status = fill(t(lang, "status.job_done"), &[("job", label)]);
+            }
+            JobOutput::Notice(message) => {
+                self.status = fill(t(lang, "oa.validated"), &[("verdict", &message)]);
             }
             JobOutput::Exported(path) => {
                 self.status = fill(t(lang, "exp.done"), &[("path", &path)]);
@@ -421,6 +432,53 @@ impl App {
                 });
             }
         }
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "oa.title")).strong());
+        ui.add(
+            egui::TextEdit::multiline(&mut self.oa_query)
+                .desired_rows(2)
+                .hint_text(t(lang, "oa.hint")),
+        );
+        let query = self.oa_query.trim().to_string();
+        let key = {
+            let k = self.api_key.trim();
+            if k.is_empty() {
+                None
+            } else {
+                Some(k.to_string())
+            }
+        };
+        let ready = self.job.is_none() && !query.is_empty();
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(ready, egui::Button::new(t(lang, "oa.validate")))
+                .clicked()
+            {
+                let q = query.clone();
+                let k = key.clone();
+                self.start_job("OpenAlex validate".to_string(), move |token| {
+                    match bridge::openalex_validate(&q, k.as_deref(), &token) {
+                        Ok(verdict) => JobOutput::Notice(verdict),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    }
+                });
+            }
+            if ui
+                .add_enabled(ready, egui::Button::new(t(lang, "oa.fetch")))
+                .clicked()
+            {
+                let q = query.clone();
+                let k = key.clone();
+                self.start_job("OpenAlex fetch".to_string(), move |token| {
+                    match bridge::openalex_fetch_page(&q, 25, k.as_deref(), &token) {
+                        Ok(summary) => JobOutput::Imported(summary),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    }
+                });
+            }
+        });
         for line in &self.import_log {
             ui.label(line.as_str());
         }
