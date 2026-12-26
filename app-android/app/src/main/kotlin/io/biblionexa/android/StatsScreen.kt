@@ -39,6 +39,9 @@ private const val BURST_GAMMA = 1.0
 private const val BURST_MIN_DOCS = 3
 private const val BURST_TOP_TERMS = 10
 private const val BURST_ROWS_MAX = 20
+
+/** Batas rentang tahun agar tahun salah ketik tidak membuat deret raksasa. */
+private const val BURST_MAX_SPAN = 200
 private const val CALLON_TERMS_SHOWN = 6
 
 private data class ZoneRow(val zone: Int, val sources: Int, val articles: Int, val cumulative: Int)
@@ -179,7 +182,7 @@ private fun parseBursts(engine: FfiEngine, papersJson: String): List<BurstRow> =
             byYear[year] = (byYear[year] ?: 0) + 1
         }
     }
-    if (docsPerTerm.isEmpty() || minYear >= maxYear) {
+    if (docsPerTerm.isEmpty() || minYear >= maxYear || maxYear - minYear > BURST_MAX_SPAN) {
         emptyList()
     } else {
         val years = (minYear..maxYear).toList()

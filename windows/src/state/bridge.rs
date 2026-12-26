@@ -12,12 +12,30 @@ use bibsna_core::engine::{
     NetworkKind, PaperImportFormat, SelfCheckReport,
 };
 use bibsna_ingest::DedupConfig;
+use bibsna_stats::{Burst, ThemeMetrics};
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_netgen::{KeywordField, NetworkBuildConfig};
 use bibsna_render::GraphExportFormat;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
+
+/// Parameter Kleinberg untuk burst kata kunci (skala s, gamma), sama dengan default CORE.
+const BURST_SCALE: f64 = 2.0;
+const BURST_GAMMA: f64 = 1.0;
+/// Kata kunci dengan minimal sejumlah dokumen yang diuji burst.
+const BURST_MIN_DOCS: u64 = 3;
+const BURST_TOP_TERMS: usize = 10;
+const BURST_ROWS_MAX: usize = 20;
+/// Batas rentang tahun agar tahun salah ketik tidak membuat deret raksasa.
+const BURST_MAX_SPAN: i32 = 200;
+
+/// Satu interval burst milik sebuah kata kunci (W-07).
+pub struct KeywordBurst {
+    pub term: String,
+    pub burst: Burst,
+}
 
 /// Tahun referensi untuk indeks statistik. Diset pada rilis; tidak
 /// dibaca dari jam sistem agar hasil dapat direproduksi (HC-06).
@@ -129,6 +147,80 @@ pub fn build_keyword_map(
         .analyze_graph(&built.graph, &AnalyzeOptions::default(), token, &None)
         .map_err(|e| e.to_string())?;
     Ok((built.graph, analysis))
+}
+
+/// Tema Callon dari graf kata kunci + komunitas Louvain, dan burst kata kunci.
+/// Dipanggil saat impor selesai; kegagalan dikembalikan sebagai teks.
+pub fn callon_and_bursts(
+    papers: &[PaperRecord],
+    token: &CancellationToken,
+) -> Result<(Vec<ThemeMetrics>, Vec<KeywordBurst>), String> {
+    let engine = BibSnaEngine::new();
+    let (graph, analysis) = build_keyword_map(papers, token)?;
+    let themes = engine
+        .callon_themes(&graph, &analysis.communities.assignment, token, &None)
+        .map_err(|e| e.to_string())?;
+    let bursts = keyword_bursts(papers, token)?;
+    Ok((themes, bursts))
+}
+
+/// Burst per kata kunci (author + index keywords, huruf kecil) dari jumlah
+/// dokumen per tahun publikasi.
+fn keyword_bursts(
+    papers: &[PaperRecord],
+    token: &CancellationToken,
+) -> Result<Vec<KeywordBurst>, String> {
+    let mut per_term: BTreeMap<String, BTreeMap<i32, u64>> = BTreeMap::new();
+    let mut min_year = i32::MAX;
+    let mut max_year = i32::MIN;
+    for paper in papers {
+        let Some(year) = paper.publication_year else {
+            continue;
+        };
+        min_year = min_year.min(year);
+        max_year = max_year.max(year);
+        let terms: BTreeSet<String> = paper
+            .author_keywords
+            .iter()
+            .chain(paper.index_keywords.iter())
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        for term in terms {
+            *per_term.entry(term).or_default().entry(year).or_insert(0) += 1;
+        }
+    }
+    if per_term.is_empty() || min_year >= max_year || max_year - min_year > BURST_MAX_SPAN {
+        return Ok(Vec::new());
+    }
+    let years: Vec<i32> = (min_year..=max_year).collect();
+    let mut ranked: Vec<(String, u64)> = per_term
+        .iter()
+        .map(|(term, by_year)| (term.clone(), by_year.values().sum::<u64>()))
+        .filter(|(_, docs)| *docs >= BURST_MIN_DOCS)
+        .collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranked.truncate(BURST_TOP_TERMS);
+
+    let engine = BibSnaEngine::new();
+    let mut out = Vec::new();
+    for (term, _) in ranked {
+        let by_year = &per_term[&term];
+        let counts: Vec<u64> = years
+            .iter()
+            .map(|y| by_year.get(y).copied().unwrap_or(0))
+            .collect();
+        let bursts = engine
+            .detect_bursts(&years, &counts, BURST_SCALE, BURST_GAMMA, token, &None)
+            .map_err(|e| e.to_string())?;
+        out.extend(bursts.into_iter().map(|burst| KeywordBurst {
+            term: term.clone(),
+            burst,
+        }));
+    }
+    out.sort_by(|a, b| b.burst.weight.total_cmp(&a.burst.weight));
+    out.truncate(BURST_ROWS_MAX);
+    Ok(out)
 }
 
 /// Statistik korpus (indeks h/g/m, Bradford, Lotka bila cocok).

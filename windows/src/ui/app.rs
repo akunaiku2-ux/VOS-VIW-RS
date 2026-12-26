@@ -14,6 +14,7 @@ use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
 use bibsna_core::MapFormat;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
+use bibsna_stats::{Quadrant, ThemeMetrics};
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -63,6 +64,9 @@ pub struct App {
     papers: Vec<PaperRecord>,
     import_log: Vec<String>,
     stats: Option<CorpusStatistics>,
+    /// Tema Callon dan burst kata kunci (W-07), dihitung saat impor selesai.
+    themes: Vec<ThemeMetrics>,
+    bursts: Vec<bridge::KeywordBurst>,
     graph: Option<Graph>,
     analysis: Option<AnalysisBundle>,
     scene: Option<Scene>,
@@ -119,6 +123,8 @@ impl App {
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
+            themes: Vec::new(),
+            bursts: Vec::new(),
             graph: None,
             analysis: None,
             scene: None,
@@ -196,6 +202,17 @@ impl App {
                     ],
                 ));
                 self.stats = Some(bridge::corpus_stats(&summary.papers));
+                let token = CancellationToken::new();
+                match bridge::callon_and_bursts(&summary.papers, &token) {
+                    Ok((themes, bursts)) => {
+                        self.themes = themes;
+                        self.bursts = bursts;
+                    }
+                    Err(_) => {
+                        self.themes.clear();
+                        self.bursts.clear();
+                    }
+                }
                 self.papers = summary.papers;
                 self.graph = None;
                 self.analysis = None;
@@ -851,6 +868,56 @@ impl App {
                 });
             }
         }
+        self.theme_burst_sections(ui);
+    }
+
+    /// Tema Callon (peta tematik) dan burst kata kunci (W-07).
+    fn theme_burst_sections(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.thematic_map")).strong());
+        if self.themes.is_empty() {
+            ui.label(t(lang, "stats.not_enough_data"));
+        } else {
+            egui::Grid::new("callon_grid").striped(true).show(ui, |ui| {
+                ui.label(t(lang, "stats.cluster"));
+                ui.label(t(lang, "stats.quadrant"));
+                ui.label(t(lang, "stats.centrality"));
+                ui.label(t(lang, "stats.density"));
+                ui.label(t(lang, "stats.terms"));
+                ui.end_row();
+                for theme in &self.themes {
+                    ui.label(theme.cluster.to_string());
+                    ui.label(quadrant_label(lang, theme.quadrant));
+                    ui.label(format!("{:.2}", theme.centrality));
+                    ui.label(format!("{:.2}", theme.density));
+                    let shown: Vec<&str> = theme.terms.iter().take(6).map(|s| s.as_str()).collect();
+                    ui.label(shown.join(", "));
+                    ui.end_row();
+                }
+            });
+        }
+
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new(t(lang, "stats.burst")).strong());
+        if self.bursts.is_empty() {
+            ui.label(t(lang, "stats.not_enough_data"));
+        } else {
+            egui::Grid::new("burst_grid").striped(true).show(ui, |ui| {
+                ui.label(t(lang, "stats.keyword"));
+                ui.label(t(lang, "stats.years"));
+                ui.label(t(lang, "stats.docs"));
+                ui.label(t(lang, "stats.weight"));
+                ui.end_row();
+                for row in &self.bursts {
+                    ui.label(row.term.as_str());
+                    ui.label(format!("{}–{}", row.burst.start_year, row.burst.end_year));
+                    ui.label(row.burst.total_events.to_string());
+                    ui.label(format!("{:.2}", row.burst.weight));
+                    ui.end_row();
+                }
+            });
+        }
     }
 
     fn settings_screen(&mut self, ui: &mut egui::Ui) {
@@ -943,6 +1010,16 @@ impl eframe::App for App {
             Screen::Stats => self.stats_screen(ui),
             Screen::Settings => self.settings_screen(ui),
         });
+    }
+}
+
+/// Label kuadran Callon dalam bahasa aktif.
+fn quadrant_label(lang: Lang, quadrant: Quadrant) -> &'static str {
+    match quadrant {
+        Quadrant::Motor => t(lang, "stats.q_motor"),
+        Quadrant::Basic => t(lang, "stats.q_basic"),
+        Quadrant::Niche => t(lang, "stats.q_niche"),
+        Quadrant::EmergingOrDeclining => t(lang, "stats.q_emerging"),
     }
 }
 
