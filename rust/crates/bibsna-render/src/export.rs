@@ -280,9 +280,7 @@ fn collect_vos_map_columns(graph: &Graph) -> Result<Vec<String>> {
         .collect();
     for node in &graph.nodes {
         for column in node.attributes.keys() {
-            if VOS_MAP_STANDARD_COLUMNS.contains(&column.as_str())
-                || columns.contains(column)
-            {
+            if VOS_MAP_STANDARD_COLUMNS.contains(&column.as_str()) || columns.contains(column) {
                 continue;
             }
             validate_vos_map_text(column, "attribute name")?;
@@ -583,12 +581,8 @@ mod tests {
         graph.edges.push(GraphEdge::new("a", "b", 2.5));
         let positions = [(10.0, 20.0), (30.0, 40.0)];
         let clusters = [1, 2];
-        let text = export_vosviewer_map_with_layout(
-            &graph,
-            Some(&positions),
-            Some(&clusters),
-        )
-        .expect("VOS map");
+        let text = export_vosviewer_map_with_layout(&graph, Some(&positions), Some(&clusters))
+            .expect("VOS map");
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             lines[0],

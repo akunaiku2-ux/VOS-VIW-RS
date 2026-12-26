@@ -24,9 +24,9 @@ use bibsna_netgen::{
 };
 use bibsna_nlp::Thesaurus;
 use bibsna_render::{
-    export_graph, export_vosviewer_map_cancellable as render_vosviewer_map_cancellable,
-    render_pdf, render_png, render_png_with_dpi, render_svg, GraphExportFormat, PdfOptions,
-    PngOptions, SvgOptions,
+    export_graph, export_vosviewer_map_cancellable as render_vosviewer_map_cancellable, render_pdf,
+    render_png, render_png_with_dpi, render_svg, GraphExportFormat, PdfOptions, PngOptions,
+    SvgOptions,
 };
 use bibsna_stats::{
     callon_themes as compute_callon_themes, detect_bursts as compute_bursts,
@@ -1445,13 +1445,7 @@ impl BibSnaEngine {
     /// clusters. This is additive; the existing `export_graph` enum and its
     /// exhaustive downstream matches are intentionally unchanged.
     pub fn export_vosviewer_map(&self, graph: &Graph) -> Result<String> {
-        self.export_vosviewer_map_with_layout(
-            graph,
-            None,
-            None,
-            &CancellationToken::new(),
-            &None,
-        )
+        self.export_vosviewer_map_with_layout(graph, None, None, &CancellationToken::new(), &None)
     }
 
     /// Export VOSviewer `.map` node items with optional analysis layout and
@@ -1475,9 +1469,7 @@ impl BibSnaEngine {
             if index % 256 == 0 {
                 token.check()?;
             }
-            self.config
-                .limits
-                .ensure_field_len(&node.id, "node id")?;
+            self.config.limits.ensure_field_len(&node.id, "node id")?;
             self.config
                 .limits
                 .ensure_field_len(&node.label, "node label")?;

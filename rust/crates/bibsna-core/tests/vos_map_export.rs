@@ -1,26 +1,21 @@
 use bibsna_core::{BibSnaEngine, EngineConfig};
 use bibsna_ingest::parse_vosviewer_map;
-use bibsna_model::{
-    AttrValue, CancellationToken, Graph, GraphEdge, GraphNode, ResourceLimits,
-};
+use bibsna_model::{AttrValue, CancellationToken, Graph, GraphEdge, GraphNode, ResourceLimits};
 
 fn graph() -> Graph {
     let mut graph = Graph::new(false);
     let mut first = GraphNode::new("a", "Alpha");
-    first.attributes.insert(
-        "note".to_string(),
-        AttrValue::Text("hello".to_string()),
-    );
-    first.attributes.insert(
-        "occurrences".to_string(),
-        AttrValue::Number(5.0),
-    );
+    first
+        .attributes
+        .insert("note".to_string(), AttrValue::Text("hello".to_string()));
+    first
+        .attributes
+        .insert("occurrences".to_string(), AttrValue::Number(5.0));
     graph.nodes.push(first);
     let mut second = GraphNode::new("b", "Beta");
-    second.attributes.insert(
-        "occurrences".to_string(),
-        AttrValue::Number(2.0),
-    );
+    second
+        .attributes
+        .insert("occurrences".to_string(), AttrValue::Number(2.0));
     graph.nodes.push(second);
     graph.edges.push(GraphEdge::new("a", "b", 2.5));
     graph
