@@ -394,6 +394,8 @@ pub fn parse_csv_bibliographic(
 // Shared tagged-line handling (RIS / MEDLINE / EndNote Tagged)
 // ---------------------------------------------------------------------------
 
+const RIS_CHECKPOINT_STRIDE: usize = 256;
+
 /// Split a `TAG  - value` style line into (tag, value).
 fn split_tag_line(line: &str) -> Option<(String, String)> {
     // The tag is the leading run of alphanumeric characters (2 chars for
@@ -445,6 +447,8 @@ pub fn parse_ris(
     let mut page_start = String::new();
     let mut page_end = String::new();
     let mut unknown_tags = 0usize;
+    let total_bytes = content.len();
+    let mut processed_bytes = 0usize;
 
     let flush = |rec: &mut PaperRecord,
                  ps: &str,
@@ -469,10 +473,31 @@ pub fn parse_ris(
         records.push(rec.clone());
     };
 
-    for (i, raw_line) in content.lines().enumerate() {
-        if i % 512 == 0 {
+    for (i, raw_line) in content.split_inclusive('\n').enumerate() {
+        if i.is_multiple_of(RIS_CHECKPOINT_STRIDE) {
             token.check()?;
+            if i > 0 {
+                emit_progress(
+                    progress,
+                    ProgressEvent::new(
+                        "import-ris",
+                        "import",
+                        if total_bytes == 0 {
+                            1.0
+                        } else {
+                            processed_bytes as f64 / total_bytes as f64
+                        },
+                        "parsing input",
+                    )
+                    .with_counts(processed_bytes as u64, total_bytes as u64),
+                );
+                // A progress callback may request cancellation. Check again
+                // before doing more work so deterministic mid-stream tests and
+                // UI cancellation have the same boundary behavior.
+                token.check()?;
+            }
         }
+        processed_bytes = processed_bytes.saturating_add(raw_line.len());
         let line = raw_line.trim_end();
         if line.is_empty() {
             continue;
@@ -533,10 +558,12 @@ pub fn parse_ris(
         ));
     }
     report.records_valid = records.len();
+    token.check()?;
     emit_progress(
         progress,
         ProgressEvent::new("import-ris", "import", 1.0, "done"),
     );
+    token.check()?;
     finish_report(&mut report, started);
     token.check()?;
     Ok((records, report))
@@ -1236,6 +1263,58 @@ mod tests {
         assert_eq!(records[0].doi.as_deref(), Some("10.1000/xyz"));
         assert_eq!(records[0].publication_year, Some(2020));
         run(());
+    }
+
+    #[test]
+    fn ris_rejects_pre_cancelled_token() {
+        let token = CancellationToken::new();
+        token.cancel();
+        assert!(matches!(
+            parse_ris(
+                "",
+                &ResourceLimits::default(),
+                &token,
+                &None,
+            ),
+            Err(IngestError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn ris_progress_can_request_cancellation() {
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        let token = CancellationToken::new();
+        let canceller = token.clone();
+        let intermediate_events = Arc::new(AtomicUsize::new(0));
+        let events_seen = intermediate_events.clone();
+        let progress: Option<ProgressCallback> = Some(Arc::new(move |event| {
+            if event.fraction < 1.0 {
+                events_seen.fetch_add(1, Ordering::SeqCst);
+                canceller.cancel();
+            }
+        }));
+        let mut ris = String::new();
+        for index in 0..50 {
+            ris.push_str(&format!(
+                "TY  - JOUR\nTI  - Benchmark paper {index}\nAU  - Author {index}\nPY  - 2020\nDO  - 10.1000/benchmark-{index}\nER  - \n"
+            ));
+        }
+
+        let result = parse_ris(
+            &ris,
+            &ResourceLimits::default(),
+            &token,
+            &progress,
+        );
+        assert!(matches!(result, Err(IngestError::Cancelled)));
+        assert!(
+            intermediate_events.load(Ordering::SeqCst) > 0,
+            "the cancellation must be requested by an intermediate progress event"
+        );
     }
 
     #[test]

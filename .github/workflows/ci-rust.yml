@@ -713,9 +713,16 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-import-cancellation.log"
           samples=$(grep -c 'scale_import_cancellation_latency: case=' "$log" || true)
           summaries=$(grep -c 'scale_import_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
-          # 3 formats × 3 delays × 3 measured samples = 27 samples/9 cases.
-          test "$samples" -eq 27
-          test "$summaries" -eq 9
+          # 4 formats × 3 delays × 3 measured samples = 36 samples/12 cases.
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
+          for format in pubmed_xml endnote_xml csv ris; do
+            format_samples=$(grep -c "scale_import_cancellation_latency: case=${format} " "$log" || true)
+            format_summaries=$(grep -c "scale_import_cancellation_latency_summary: case=${format} .*correctness=passed cancelled=true" "$log" || true)
+            test "$format_samples" -eq 9
+            test "$format_summaries" -eq 3
+            echo "::notice::paper-import ${format} completeness passed: ${format_samples} samples, ${format_summaries} cases"
+          done
           echo "::notice::paper-import cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Upload cancellation latency log
         if: always()
