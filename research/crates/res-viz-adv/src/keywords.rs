@@ -303,7 +303,10 @@ pub fn trend_svg(trend_rows: &[Trend], title: &str) -> VizResult<String> {
         "Trend marks",
         &[
             (palette(0), "Interquartile range (Q1 to Q3)".to_string()),
-            (palette(1), "Median circle (radius = sqrt of frequency)".to_string()),
+            (
+                palette(1),
+                "Median circle (radius = sqrt of frequency)".to_string(),
+            ),
             ("#000000", "Median tick".to_string()),
         ],
     )?;
