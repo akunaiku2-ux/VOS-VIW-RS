@@ -136,6 +136,11 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$KEY_PASS"
           } >> "$GITHUB_ENV"
 
+      - name: Unit tests (ProjectStore, i18n parity EN/ID)
+        shell: bash -o pipefail {0}
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee gradle-test.log
+        working-directory: app-android
+
       - name: Build release APK (arm64-v8a only)
         shell: bash -o pipefail {0}
         run: gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle.log
