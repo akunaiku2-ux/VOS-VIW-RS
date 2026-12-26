@@ -1,0 +1,58 @@
+name: CI — Research audits (cargo-deny & performance budget)
+
+on:
+  push:
+    branches: [arena/7f33a1df-vos-viw-rs]
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-audit.yml"
+  pull_request:
+    paths:
+      - "research/**"
+      - ".github/workflows/ci-research-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-research-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install cargo-deny (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo deny check (licenses, advisories, bans, sources)
+        working-directory: research
+        run: cargo deny --locked check
+
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: research
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain (pinned by research/rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: research
+      - name: Tier 1 performance budget (release)
+        run: cargo test --release -p res-discovery --test perf_budget -- --ignored --nocapture

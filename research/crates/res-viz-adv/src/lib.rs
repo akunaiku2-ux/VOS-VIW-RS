@@ -70,6 +70,9 @@ pub enum VizError {
     /// SVG construction failed.
     #[error(transparent)]
     Svg(#[from] SvgError),
+    /// Shared model failure (cancellation).
+    #[error(transparent)]
+    Model(#[from] res_model::ModelError),
 }
 
 /// Result alias for this crate.

@@ -9,8 +9,9 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::conceptual::{self, Ca, MAX_SIDE};
-use crate::linalg::jacobi_eigen;
+use crate::linalg::jacobi_eigen_observed;
 use crate::{VizError, VizResult};
+use res_model::CancellationToken;
 use res_svg::SvgDoc;
 
 /// PCA result.
@@ -58,6 +59,16 @@ fn check_rows(data: &[Vec<f64>], what: &str) -> VizResult<usize> {
 
 /// Principal component analysis of an observation × variable matrix.
 pub fn pca(data: &[Vec<f64>], k: usize) -> VizResult<Pca> {
+    pca_observed(data, k, &CancellationToken::new(), &mut |_| {})
+}
+
+/// [`pca`] with cancellation and progress (`0.0..=1.0`).
+pub fn pca_observed(
+    data: &[Vec<f64>],
+    k: usize,
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> VizResult<Pca> {
     let n = data.len();
     let p = check_rows(data, "pca")?;
     if p > MAX_SIDE {
@@ -90,7 +101,7 @@ pub fn pca(data: &[Vec<f64>], k: usize) -> VizResult<Pca> {
             cov[a][b] /= (n - 1) as f64;
         }
     }
-    let (values, vectors) = jacobi_eigen(&cov);
+    let (values, vectors) = jacobi_eigen_observed(&cov, cancel, progress)?;
     let total: f64 = values.iter().map(|v| v.max(0.0)).sum();
     if total <= 0.0 {
         return Err(VizError::Numeric("pca: total variance is zero".into()));
@@ -118,6 +129,16 @@ pub fn pca(data: &[Vec<f64>], k: usize) -> VizResult<Pca> {
 
 /// Classical MDS of a symmetric, non-negative distance matrix with zero diagonal.
 pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
+    mds_observed(dist, k, &CancellationToken::new(), &mut |_| {})
+}
+
+/// [`mds`] with cancellation and progress (`0.0..=1.0`).
+pub fn mds_observed(
+    dist: &[Vec<f64>],
+    k: usize,
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> VizResult<Mds> {
     let n = dist.len();
     if !(2..=MAX_SIDE).contains(&n) {
         return Err(VizError::InvalidInput(format!(
@@ -168,7 +189,7 @@ pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
                 .collect()
         })
         .collect();
-    let (values, vectors) = jacobi_eigen(&b);
+    let (values, vectors) = jacobi_eigen_observed(&b, cancel, progress)?;
     let positive: f64 = values.iter().map(|v| v.max(0.0)).sum();
     if positive <= 0.0 {
         return Err(VizError::Numeric("mds: no positive eigenvalue".into()));
@@ -210,13 +231,22 @@ pub fn mds(dist: &[Vec<f64>], k: usize) -> VizResult<Mds> {
 /// Multiple correspondence analysis of a 0/1 indicator matrix (individuals × categories).
 /// Returns the two principal dimensions, as [`conceptual::correspondence`] does.
 pub fn mca(indicator: &[Vec<f64>]) -> VizResult<Ca> {
+    mca_observed(indicator, &CancellationToken::new(), &mut |_| {})
+}
+
+/// [`mca`] with cancellation and progress (`0.0..=1.0`).
+pub fn mca_observed(
+    indicator: &[Vec<f64>],
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> VizResult<Ca> {
     check_rows(indicator, "mca")?;
     if indicator.iter().flatten().any(|x| *x != 0.0 && *x != 1.0) {
         return Err(VizError::InvalidInput(
             "mca: indicator must contain only 0 and 1".into(),
         ));
     }
-    conceptual::correspondence(indicator)
+    conceptual::correspondence_observed(indicator, cancel, progress)
 }
 
 /// Scatter plot of 2-D points with text labels, as a standalone SVG string.

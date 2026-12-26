@@ -79,9 +79,11 @@ Status: **Rancangan.**
 | PRISMA 2020 flow | T2-06 | viewBox 1200×980 | 72–600 DPI | vektor | **Terimplementasi** (`res-slr::prisma::export_png` / `export_pdf`, `res-svg::render`) |
 | RoB traffic-light | T2-09 | ya | — | — | **Terimplementasi** SVG (`res-slr::appraisal::traffic_light_svg`) |
 | RoB summary bar | T2-09 | ya | — | — | **Terimplementasi** SVG (`res-slr::appraisal::summary_bar_svg`) |
-| Forest plot | T3-10 | — | — | — | **Data terimplementasi** (`res-meta::bias::forest_rows`); **SVG belum** |
-| Funnel plot | T3-10 | — | — | — | **Data terimplementasi** (`res-meta::bias::funnel`); **SVG belum** |
-| Sankey, World Map, MCA, Dendrogram, Thematic Evolution, Historiograph, RPYS, Dual-Map, Timeline, Word Cloud | T3-01..T3-15 | rancangan | rancangan | rancangan | **Belum** |
+| Forest plot | T3-10 | ya | — | — | **Terimplementasi** SVG (`res-meta::plot::forest_svg`, data dari `res-meta::bias::forest_rows`) |
+| Funnel plot | T3-10 | ya | — | — | **Terimplementasi** SVG (`res-meta::plot::funnel_svg`, data dari `res-meta::bias::funnel`) |
+| MCA, Dendrogram, World Map (T3-02), dan modul T3-01..T3-08, T3-13, T3-15 lainnya | T3-01..T3-15 | ya (lihat `docs/research-audit.md` §4) | — | — | **Terimplementasi** di `res-viz-adv` (SVG). Catatan: legenda belum diverifikasi secara visual. |
+| Sankey, Thematic Evolution, Historiograph, RPYS, Dual-Map, Timeline | T3-01..T3-15 | ya | — | — | **Modul ada di `res-viz-adv`**; status per modul di `docs/research-audit.md` §4 |
+| Word Cloud | T3-15 | — | — | — | **Lihat `docs/research-audit.md` §4** |
 
 - **SVG** adalah format utama.
 - **PNG** hanya pada DPI tetap: `72..=600`. Piksel = viewBox × DPI / 96. Metadata `pHYs` ditulis dari DPI.
@@ -110,9 +112,15 @@ Model yang berlaku: `res_model::CancellationToken` (bendera bersama, `checkpoint
 Operasi yang **sudah** menerima token dan progres:
 - `res-slr::prisma::export_pdf`, `export_png`
 - `res-svg::render::svg_to_pdf`, `svg_to_png` (cek pembatalan sebelum dan sesudah tiap tahap)
+- Active learning (T2-03, `res-slr::active`): token dan progres.
+- LDA dan NMF (T3-11): `res-corpus::topics::{lda_observed, nmf_observed}` dan facade `ResearchEngine::topic_model_*` (progres per iterasi/sweep, token per iterasi).
+- CA, MCA, PCA, MDS (T3-03): `*_observed` di `res-viz-adv` (token dan progres per sweep Jacobi; belum diekspos ke facade).
+- Leave-one-out (T3-10): `res-meta::bias::leave_one_out_observed` (token dan progres per studi).
 
-Operasi yang **wajib** menerima token dan progres dan **belum** memilikinya:
-- Active learning retrain (T2-03), bootstrap dan leave-one-out (T3-10 — `leave_one_out` saat ini belum menerima token), SVD/MCA (T3-03), LDA/NMF (T3-11), enrichment OpenAlex (T3-14), ZIP export (T2-10).
+Operasi yang **belum** memiliki token dan progres:
+- Bootstrap (T3-10): belum diimplementasi.
+- ZIP export (T2-10, `res-slr::package::build_package`): belum menerima token.
+- Enrichment OpenAlex (T3-14): pengambilan HTTP dilakukan caller; crate hanya menyediakan perencanaan (`openalex_request_plan`).
 
 Event progres ke UI (throttle 150–250 ms) termasuk di rancangan `v0.2.0`.
 
@@ -148,10 +156,10 @@ Status: **Terimplementasi sebagian.**
 Sesuai Issue #7, blok pertama adalah form T2-06 (PRISMA) dan T3 Forest/Funnel.
 
 - **PRISMA (T2-06):** artefak SVG/PDF/PNG sudah ada. Skema parameter dan tabel input belum.
-- **Forest/Funnel (T3-10):** data sudah ada. SVG belum. Keduanya akan dikerjakan berikutnya.
+- **Forest/Funnel (T3-10):** data dan SVG sudah ada (`res-meta::plot`).
 
 Batas yang harus diketahui UI:
-- Tidak ada `ResearchEngine` facade sampai M4. Sampai `research-ready-v1.0.0`, UI tidak memiliki dependensi ke `research/**`.
+- `ResearchEngine` facade tersedia sejak M4 (`res-core`). Sampai `research-ready-v1.0.0` (belum dibuat, menunggu konfirmasi kontrak), UI tidak memiliki dependensi ke `research/**`.
 - Teks di PDF/PNG bergantung pada font sistem.
 - PNG 600 DPI pada kanvas 1200×980 sekitar 46 juta piksel (sekitar 184 MB RGBA). Ini di bawah batas `64 M` piksel, tetapi wajib lewat jalur file (§3.2).
 

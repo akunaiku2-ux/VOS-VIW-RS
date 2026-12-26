@@ -19,11 +19,20 @@ pub const PROGRESS_MAX_MS: u64 = 250;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct JobId(pub u64);
 
-/// Registry of active jobs, each with its own cancellation token.
+/// Per-job state kept by the registry.
+#[derive(Debug)]
+struct JobEntry {
+    token: CancellationToken,
+    progress: f64,
+    throttle: ProgressThrottle,
+}
+
+/// Registry of active jobs, each with its own cancellation token and last
+/// reported progress.
 #[derive(Debug, Default)]
 pub struct JobRegistry {
     next: u64,
-    jobs: BTreeMap<JobId, CancellationToken>,
+    jobs: BTreeMap<JobId, JobEntry>,
 }
 
 impl JobRegistry {
@@ -32,13 +41,28 @@ impl JobRegistry {
         Self::default()
     }
 
-    /// Register a new job and return its id together with its token.
+    /// Register a new job with a fresh token and return its id and token.
     pub fn start(&mut self) -> (JobId, CancellationToken) {
+        let token = CancellationToken::new();
+        let id = self.start_with(token.clone());
+        (id, token)
+    }
+
+    /// Register a job that uses a token owned by the caller. Cancelling the
+    /// job through the registry or through any clone of `token` has the same
+    /// effect.
+    pub fn start_with(&mut self, token: CancellationToken) -> JobId {
         self.next += 1;
         let id = JobId(self.next);
-        let token = CancellationToken::new();
-        self.jobs.insert(id, token.clone());
-        (id, token)
+        self.jobs.insert(
+            id,
+            JobEntry {
+                token,
+                progress: 0.0,
+                throttle: ProgressThrottle::new(PROGRESS_MAX_MS),
+            },
+        );
+        id
     }
 
     /// Request cancellation of an active job. Idempotent: repeated calls keep
@@ -46,12 +70,37 @@ impl JobRegistry {
     /// unknown or already finished job.
     pub fn cancel(&self, id: JobId) -> bool {
         match self.jobs.get(&id) {
-            Some(token) => {
-                token.cancel();
+            Some(entry) => {
+                entry.token.cancel();
                 true
             }
             None => false,
         }
+    }
+
+    /// Record a progress fraction (clamped to `0.0..=1.0`) at `now_ms`.
+    /// The latest value is always stored; the return value tells the caller
+    /// whether an event should be emitted under the throttle. `final_event`
+    /// bypasses the throttle. Unknown jobs return `false`.
+    pub fn record_progress(
+        &mut self,
+        id: JobId,
+        fraction: f64,
+        now_ms: u64,
+        final_event: bool,
+    ) -> bool {
+        match self.jobs.get_mut(&id) {
+            Some(entry) => {
+                entry.progress = res_model::clamp_progress(fraction);
+                entry.throttle.admit(now_ms, final_event)
+            }
+            None => false,
+        }
+    }
+
+    /// Last recorded progress of a registered job.
+    pub fn progress(&self, id: JobId) -> Option<f64> {
+        self.jobs.get(&id).map(|entry| entry.progress)
     }
 
     /// Remove a job after it has completed, failed or been cancelled.
@@ -157,5 +206,31 @@ mod tests {
         assert!(t.admit(1_010, true));
         // The final event also resets the window.
         assert!(!t.admit(1_100, false));
+    }
+
+    #[test]
+    fn progress_is_clamped_stored_and_throttled() {
+        let mut jobs = JobRegistry::new();
+        let (id, _token) = jobs.start();
+        assert!(jobs.record_progress(id, 0.25, 1_000, false));
+        assert!(!jobs.record_progress(id, 0.5, 1_100, false));
+        assert_eq!(jobs.progress(id), Some(0.5));
+        assert!(jobs.record_progress(id, f64::NAN, 1_300, false));
+        assert_eq!(jobs.progress(id), Some(0.0));
+        assert!(jobs.record_progress(id, 7.0, 1_310, true));
+        assert_eq!(jobs.progress(id), Some(1.0));
+        assert!(jobs.finish(id));
+        assert_eq!(jobs.progress(id), None);
+        assert!(!jobs.record_progress(id, 0.5, 2_000, true));
+    }
+
+    #[test]
+    fn caller_token_cancels_the_registered_job() {
+        let mut jobs = JobRegistry::new();
+        let token = CancellationToken::new();
+        let id = jobs.start_with(token.clone());
+        token.cancel();
+        assert!(jobs.cancel(id));
+        assert!(jobs.finish(id));
     }
 }
