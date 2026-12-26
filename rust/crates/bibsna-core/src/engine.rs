@@ -2,7 +2,7 @@
 //! network construction, graph analysis, viewport queries, export,
 //! rendering, corpus statistics, and `self_check()`.
 
-use crate::error::{CoreError, Result};
+use crate::error::{CoreError, EngineConfigError, Result};
 use bibsna_algo::{
     betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics,
     leiden_with_progress, louvain, vos_mapping, BetweennessParams, Communities, DegreeKind,
@@ -31,11 +31,43 @@ use bibsna_stats::{
     trend_topics as rank_trend_topics, BradfordResult, Burst, LotkaResult, PublicationIndices,
     ThemeMetrics, TrendTopic,
 };
+use rayon::{ThreadPool, ThreadPoolBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Minimum bundled SQLite version (RUSTSEC-2026-0459 remediation).
 pub const MIN_SQLITE: (u32, u32, u32) = (3, 54, 1);
+
+/// Smallest supported Rayon worker count.
+pub const MIN_RAYON_THREADS: usize = 1;
+/// Largest explicitly requested worker count outside Android mode.
+pub const MAX_RAYON_THREADS: usize = 64;
+/// Android-mode worker ceiling from the core contract.
+pub const ANDROID_MAX_RAYON_THREADS: usize = 4;
+
+/// Engine configuration, including an optional dedicated Rayon pool.
+///
+/// `None` preserves the legacy global-pool behavior unless `android_mode`
+/// is enabled. Android mode always has a dedicated pool capped at four
+/// workers; an explicit request above that ceiling is capped rather than
+/// silently changing the global Rayon pool.
+#[derive(Debug, Clone)]
+pub struct EngineConfig {
+    pub rayon_threads: Option<usize>,
+    pub limits: ResourceLimits,
+    pub android_mode: bool,
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        Self {
+            rayon_threads: None,
+            limits: ResourceLimits::default(),
+            android_mode: false,
+        }
+    }
+}
 
 /// Bibliographic paper import formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -314,7 +346,8 @@ pub struct MemoryEstimate {
 /// given seed (master HC-06).
 #[derive(Debug, Clone)]
 pub struct BibSnaEngine {
-    limits: ResourceLimits,
+    config: EngineConfig,
+    pool: Option<Arc<ThreadPool>>,
 }
 
 impl Default for BibSnaEngine {
@@ -324,21 +357,99 @@ impl Default for BibSnaEngine {
 }
 
 impl BibSnaEngine {
-    /// Engine with default resource limits.
+    /// Engine with default resource limits and legacy global Rayon behavior.
     pub fn new() -> Self {
         Self {
-            limits: ResourceLimits::default(),
+            config: EngineConfig::default(),
+            pool: None,
         }
     }
 
-    /// Engine with explicit resource limits.
+    /// Engine with explicit resource limits and legacy global Rayon behavior.
     pub fn with_limits(limits: ResourceLimits) -> Self {
-        Self { limits }
+        Self {
+            config: EngineConfig {
+                limits,
+                ..EngineConfig::default()
+            },
+            pool: None,
+        }
+    }
+
+    /// Construct an engine with explicit Rayon and resource configuration.
+    ///
+    /// A dedicated pool is created for an explicit `rayon_threads` value or
+    /// for Android mode. The pool is instance-local, so constructing another
+    /// engine never mutates Rayon's process-global pool.
+    pub fn with_config(config: EngineConfig) -> std::result::Result<Self, EngineConfigError> {
+        let requested = config.rayon_threads;
+        let effective = match requested {
+            Some(0) => return Err(EngineConfigError::InvalidThreadCount),
+            Some(requested) if config.android_mode => {
+                Some(requested.min(ANDROID_MAX_RAYON_THREADS))
+            }
+            Some(requested) if requested > MAX_RAYON_THREADS => {
+                return Err(EngineConfigError::ThreadCountExceeded(requested));
+            }
+            Some(requested) => Some(requested),
+            None if config.android_mode => {
+                let available = std::thread::available_parallelism()
+                    .map(|value| value.get())
+                    .unwrap_or(MIN_RAYON_THREADS);
+                Some(available.min(ANDROID_MAX_RAYON_THREADS))
+            }
+            None => None,
+        };
+        let pool = effective
+            .map(|threads| {
+                ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map(Arc::new)
+                    .map_err(|error| EngineConfigError::PoolBuild(error.to_string()))
+            })
+            .transpose()?;
+        Ok(Self {
+            config: EngineConfig {
+                rayon_threads: effective,
+                ..config
+            },
+            pool,
+        })
+    }
+
+    /// Engine configuration. `rayon_threads` is the effective dedicated-pool
+    /// size, or `None` when legacy global Rayon behavior is in use.
+    pub fn config(&self) -> &EngineConfig {
+        &self.config
     }
 
     /// Engine resource limits.
     pub fn limits(&self) -> &ResourceLimits {
-        &self.limits
+        &self.config.limits
+    }
+
+    /// Number of workers in the configured pool, or the current global pool
+    /// size when using legacy behavior.
+    pub fn job_pool_size(&self) -> usize {
+        match &self.pool {
+            Some(pool) => pool.current_num_threads(),
+            None => rayon::current_num_threads(),
+        }
+    }
+
+    /// Run a closure in this engine's dedicated pool when one is configured.
+    /// Nested Rayon operations therefore use the same pool. With no dedicated
+    /// pool this is exactly the legacy direct invocation.
+    pub fn run_in_pool<F, T>(&self, f: F) -> T
+    where
+        F: FnOnce() -> T + Send,
+        T: Send,
+    {
+        match &self.pool {
+            Some(pool) => pool.install(f),
+            None => f(),
+        }
     }
 
     /// Build a short-lived OpenAlex client without retaining the UI-provided
@@ -348,9 +459,9 @@ impl BibSnaEngine {
             api_key: api_key
                 .filter(|key| !key.trim().is_empty())
                 .map(str::to_owned),
-            max_response_bytes: usize::try_from(self.limits.max_http_response_bytes)
+            max_response_bytes: usize::try_from(self.config.limits.max_http_response_bytes)
                 .unwrap_or(usize::MAX),
-            max_pages: self.limits.max_pagination_pages,
+            max_pages: self.config.limits.max_pagination_pages,
             ..OpenAlexConfig::default()
         };
         OpenAlexClient::new(config)
@@ -435,30 +546,30 @@ impl BibSnaEngine {
         token.check()?;
         let (papers, report) = match format {
             PaperImportFormat::Ris => {
-                bibsna_ingest::parse_ris(content, &self.limits, token, progress)?
+                bibsna_ingest::parse_ris(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::Bibtex => {
-                bibsna_ingest::parse_bibtex(content, &self.limits, token, progress)?
+                bibsna_ingest::parse_bibtex(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::MedlineNbib => {
-                bibsna_ingest::parse_medline_nbib(content, &self.limits, token, progress)?
+                bibsna_ingest::parse_medline_nbib(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::EndNoteTagged => {
-                bibsna_ingest::parse_endnote_tagged(content, &self.limits, token, progress)?
+                bibsna_ingest::parse_endnote_tagged(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::PubMedXml => {
-                bibsna_ingest::parse_pubmed_xml_cancellable(content, &self.limits, token, progress)?
+                bibsna_ingest::parse_pubmed_xml_cancellable(content, &self.config.limits, token, progress)?
             }
             PaperImportFormat::EndNoteXml => bibsna_ingest::parse_endnote_xml_cancellable(
                 content,
-                &self.limits,
+                &self.config.limits,
                 token,
                 progress,
             )?,
             PaperImportFormat::Csv => bibsna_ingest::parse_csv_bibliographic(
                 content,
                 source_database,
-                &self.limits,
+                &self.config.limits,
                 token,
                 progress,
             )?,
@@ -484,7 +595,7 @@ impl BibSnaEngine {
             content,
             source_database,
             mapping,
-            &self.limits,
+            &self.config.limits,
             token,
             progress,
         )?;
@@ -511,7 +622,7 @@ impl BibSnaEngine {
             source_database,
             mapping,
             max_preview_rows,
-            &self.limits,
+            &self.config.limits,
             token,
             progress,
         )?;
@@ -677,22 +788,22 @@ impl BibSnaEngine {
         format: GraphImportFormat,
     ) -> Result<GraphImportOutcome> {
         let (graph, warnings) = match format {
-            GraphImportFormat::Gexf => bibsna_ingest::parse_gexf(content, &self.limits)?,
-            GraphImportFormat::Graphml => bibsna_ingest::parse_graphml(content, &self.limits)?,
-            GraphImportFormat::Gml => bibsna_ingest::parse_gml(content, &self.limits)?,
-            GraphImportFormat::Pajek => bibsna_ingest::parse_pajek_net(content, &self.limits)?,
+            GraphImportFormat::Gexf => bibsna_ingest::parse_gexf(content, &self.config.limits)?,
+            GraphImportFormat::Graphml => bibsna_ingest::parse_graphml(content, &self.config.limits)?,
+            GraphImportFormat::Gml => bibsna_ingest::parse_gml(content, &self.config.limits)?,
+            GraphImportFormat::Pajek => bibsna_ingest::parse_pajek_net(content, &self.config.limits)?,
             GraphImportFormat::VosJson => {
-                bibsna_ingest::parse_vosviewer_json(content, &self.limits)?
+                bibsna_ingest::parse_vosviewer_json(content, &self.config.limits)?
             }
-            GraphImportFormat::VosMap => bibsna_ingest::parse_vosviewer_map(content, &self.limits)?,
+            GraphImportFormat::VosMap => bibsna_ingest::parse_vosviewer_map(content, &self.config.limits)?,
             GraphImportFormat::EdgeListCsv => {
-                bibsna_ingest::parse_edge_list_csv(content, None, &self.limits)?
+                bibsna_ingest::parse_edge_list_csv(content, None, &self.config.limits)?
             }
             GraphImportFormat::NodeListCsv => {
                 // Node lists carry attributes, not edges: import as an
                 // edgeless graph, preserving file order.
                 let (entries, warnings) =
-                    bibsna_ingest::parse_node_list_csv(content, &self.limits)?;
+                    bibsna_ingest::parse_node_list_csv(content, &self.config.limits)?;
                 let mut builder = GraphBuilder::new(false);
                 for e in &entries {
                     builder.add_node(e.id.clone(), e.label.clone());
@@ -718,7 +829,7 @@ impl BibSnaEngine {
         progress: &Option<ProgressCallback>,
     ) -> Result<DedupOutcome> {
         let (papers, audit) =
-            bibsna_ingest::deduplicate(papers, config, &self.limits, token, progress)?;
+            bibsna_ingest::deduplicate(papers, config, &self.config.limits, token, progress)?;
         Ok(DedupOutcome { papers, audit })
     }
 
@@ -926,20 +1037,22 @@ impl BibSnaEngine {
         let degree = degree(graph, DegreeKind::Total)?;
         let pagerank =
             bibsna_algo::pagerank(graph, &bibsna_algo::PageRankParams::default(), token)?;
-        let betweenness = betweenness(
-            graph,
-            &BetweennessParams {
-                sample_sources: if options.betweenness_exact {
-                    None
-                } else {
-                    Some(512)
+        let betweenness = self.run_in_pool(|| {
+            betweenness(
+                graph,
+                &BetweennessParams {
+                    sample_sources: if options.betweenness_exact {
+                        None
+                    } else {
+                        Some(512)
+                    },
+                    seed: options.seed,
+                    ..BetweennessParams::default()
                 },
-                seed: options.seed,
-                ..BetweennessParams::default()
-            },
-            token,
-            progress,
-        )?;
+                token,
+                progress,
+            )
+        })?;
         let closeness = closeness(graph)?;
         Ok(AnalysisBundle {
             metrics,
@@ -1187,7 +1300,7 @@ impl BibSnaEngine {
             query,
             per_page,
             cursor,
-            &self.limits,
+            &self.config.limits,
             token,
         )?;
         token.check()?;
@@ -1210,13 +1323,13 @@ impl BibSnaEngine {
         progress: &Option<ProgressCallback>,
     ) -> Result<OpenAlexFetchOutcome> {
         token.check()?;
-        self.limits.ensure_record_count(max_records)?;
+        self.config.limits.ensure_record_count(max_records)?;
         let outcome = self.openalex_client(api_key).search_works(
             search,
             filter,
             per_page,
             max_records,
-            &self.limits,
+            &self.config.limits,
             token,
             progress,
         )?;

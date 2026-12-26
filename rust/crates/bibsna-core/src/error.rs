@@ -2,6 +2,17 @@
 
 use thiserror::Error;
 
+/// Errors while validating or constructing an engine's Rayon pool.
+#[derive(Debug, Error)]
+pub enum EngineConfigError {
+    #[error("rayon_threads must be at least 1")]
+    InvalidThreadCount,
+    #[error("rayon_threads {0} exceeds the maximum of 64")]
+    ThreadCountExceeded(usize),
+    #[error("failed to build Rayon thread pool: {0}")]
+    PoolBuild(String),
+}
+
 /// Errors surfaced by [`crate::BibSnaEngine`].
 #[derive(Debug, Error)]
 pub enum CoreError {
