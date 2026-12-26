@@ -113,7 +113,8 @@
     <string name="settings_export_empty">Import papers first to export a network.</string>
     <string name="settings_export_done">Exported.</string>
     <string name="settings_export_failed">Export failed: %1$s</string>
-    <string name="settings_anonymize_pending">Anonymization is not available in this build: the engine FFI does not expose it yet.</string>
+    <string name="settings_anonymize">Anonymize authors before export</string>
+    <string name="settings_anonymize_note">Authors are pseudonymized and direct identifiers removed. Pseudonym maps are never exported.</string>
     <string name="projects_title">Projects</string>
     <string name="projects_active">Active project: %1$s</string>
     <string name="projects_none_active">No active project. Import papers, then save them as a project.</string>
