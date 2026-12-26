@@ -11,4 +11,7 @@
    pada `res-viz-adv`, dengan tabel alias yang diuji.
 
 ## Status
-Belum ada asset pada M0. Perubahan asset memerlukan ADR baru atau revisi ADR ini.
+Asset dibuat di M4: `research/assets/world_110m_cc0.json` (112.890 byte, Natural Earth 4.1.0 via
+`world-atlas@2.0.2`). Kode ISO alpha-2 dan alpha-3 diisi dari `i18n-iso-countries@7.14.0` (MIT).
+Pengecualian: N. Cyprus, Somaliland, Kosovo tidak memiliki kode ISO 3166-1 (`null`), diuji di
+`res-viz-adv::world::iso_tests`. Perubahan asset memerlukan ADR baru atau revisi ADR ini.

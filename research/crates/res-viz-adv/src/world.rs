@@ -744,3 +744,28 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod iso_tests {
+    use super::WORLD_TOPOJSON;
+
+    /// ADR-0204: every country is keyed by ISO 3166-1 alpha-2 and alpha-3.
+    /// Three geometries have no ISO code (N. Cyprus, Somaliland, Kosovo) and
+    /// are documented exceptions in `NOTICE-RESEARCH.md`.
+    #[test]
+    fn iso_codes_cover_every_geometry_except_three_documented_areas() {
+        let root: res_model::serde_json::Value =
+            res_model::serde_json::from_str(WORLD_TOPOJSON).expect("valid JSON");
+        let geoms = root["objects"]["countries"]["geometries"]
+            .as_array()
+            .expect("geometries");
+        assert_eq!(geoms.len(), 177);
+        let missing = geoms
+            .iter()
+            .filter(|g| g["properties"]["iso_a3"].is_null())
+            .count();
+        assert_eq!(missing, 3);
+        assert!(geoms.iter().any(|g| g["properties"]["iso_a3"] == "USA"));
+        assert!(geoms.iter().any(|g| g["properties"]["iso_a2"] == "ID"));
+    }
+}

@@ -14,11 +14,17 @@ Seluruh dependensi memakai lisensi permisif yang di-allow oleh `research/deny.to
 (MIT, Apache-2.0, BSD, ISC, MPL-2.0, Zlib, Unicode-3.0, CC0-1.0, CDLA-Permissive-2.0).
 Versi dikunci di `research/Cargo.lock`.
 
-## Data pihak ketiga (rencana M4, `T3-02`)
+## Data pihak ketiga
 
-- **Natural Earth 110m countries** — Public Domain / CC0-1.0 (wajib, RES-HC-06).
-  Akan disederhanakan menjadi `research/assets/world_110m_cc0.json` (< 150 KB) dengan kode
-  ISO 3166-1 alpha-2/alpha-3. Keputusan: ADR-0204. *Belum ditambahkan pada M0.*
+- **Natural Earth 110m countries** (Natural Earth 4.1.0) — Public Domain / CC0-1.0 (wajib, RES-HC-06).
+  Diambil dari paket npm `world-atlas@2.0.2` (berkas `countries-110m.json`, pembungkus ISC; lisensi
+  teks di `research/assets/world_110m_cc0.LICENSE.txt`). Disimpan sebagai
+  `research/assets/world_110m_cc0.json` (112.890 byte, < 150 KB) dan di-embed ke biner melalui
+  `include_str!` pada `res-viz-adv`. Keputusan: ADR-0204.
+- **Kode ISO 3166-1 alpha-2 dan alpha-3** setiap geometri (`properties.iso_a2`, `properties.iso_a3`)
+  dipetakan dari ID numerik memakai tabel `codes.json` paket npm `i18n-iso-countries@7.14.0`
+  (lisensi MIT). Pengecualian yang didokumentasikan: **N. Cyprus**, **Somaliland**, dan **Kosovo**
+  tidak memiliki kode ISO 3166-1 dan diberi nilai `null`.
 
 ## Data layanan eksternal (rencana M4, `T3-14`/`T3-16`)
 
