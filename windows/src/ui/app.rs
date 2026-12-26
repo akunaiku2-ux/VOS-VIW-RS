@@ -85,6 +85,8 @@ pub struct App {
     builder_built: Option<BuilderSettings>,
     /// Pengaturan pekerjaan Builder yang sedang berjalan.
     builder_pending: Option<BuilderSettings>,
+    /// Ekspor dari makalah yang dianonimkan untuk berbagi (W-09).
+    export_anonymize: bool,
     lang: Lang,
     mode: ThemeMode,
     screen: Screen,
@@ -168,6 +170,7 @@ impl App {
             builder: BuilderSettings::default(),
             builder_built: None,
             builder_pending: None,
+            export_anonymize: false,
             import_review: None,
             wizard_step: 0,
             themes: Vec::new(),
@@ -858,6 +861,9 @@ impl App {
             ui.label(t(lang, "exp.empty"));
             return;
         }
+        ui.checkbox(&mut self.export_anonymize, t(lang, "exp.anonymize"));
+        ui.label(egui::RichText::new(t(lang, "exp.anonymize_note")).weak());
+        ui.add_space(8.0);
         ui.label(t(lang, "export.format"));
         for (i, format) in bridge::MAP_FORMATS.iter().enumerate() {
             ui.radio_value(
@@ -890,12 +896,21 @@ impl App {
             if let Some(path) = picked {
                 if let (Some(graph), Some(analysis)) = (self.graph.clone(), self.analysis.clone()) {
                     let label = path.display().to_string();
-                    self.start_job(label, move |_| {
-                        match bridge::render_map_bytes(&graph, &analysis, format, dpi) {
+                    let anonymize = self.export_anonymize;
+                    let papers = self.papers.clone();
+                    let settings = self.builder_built.clone().unwrap_or_else(|| self.builder.clone());
+                    self.start_job(label, move |token| {
+                        let built = if anonymize {
+                            bridge::anonymized_map(&papers, &settings, &token)
+                        } else {
+                            Ok((graph, analysis))
+                        };
+                        match built.and_then(|(g, a)| bridge::render_map_bytes(&g, &a, format, dpi)) {
                             Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
                                 Ok(()) => JobOutput::Exported(path.display().to_string()),
                                 Err(e) => JobOutput::Failed(e),
                             },
+                            Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                             Err(e) => JobOutput::Failed(e),
                         }
                     });
@@ -926,12 +941,21 @@ impl App {
             if let Some(path) = picked {
                 if let Some(graph) = self.graph.clone() {
                     let label = path.display().to_string();
-                    self.start_job(label, move |_| {
-                        match bridge::export_graph_bytes(&graph, format) {
+                    let anonymize = self.export_anonymize;
+                    let papers = self.papers.clone();
+                    let settings = self.builder_built.clone().unwrap_or_else(|| self.builder.clone());
+                    self.start_job(label, move |token| {
+                        let graph = if anonymize {
+                            bridge::anonymized_map(&papers, &settings, &token).map(|(g, _)| g)
+                        } else {
+                            Ok(graph)
+                        };
+                        match graph.and_then(|g| bridge::export_graph_bytes(&g, format)) {
                             Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
                                 Ok(()) => JobOutput::Exported(path.display().to_string()),
                                 Err(e) => JobOutput::Failed(e),
                             },
+                            Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                             Err(e) => JobOutput::Failed(e),
                         }
                     });
