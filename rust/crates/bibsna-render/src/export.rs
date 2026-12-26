@@ -414,7 +414,10 @@ pub fn export_vosviewer_map_cancellable(
         let weight = match vos_map_attribute_number(node, "weight")? {
             Some(value) => value,
             None => {
-                let value = incident_strength_by_node.get(&node.id).copied().unwrap_or(0.0);
+                let value = incident_strength_by_node
+                    .get(&node.id)
+                    .copied()
+                    .unwrap_or(0.0);
                 if !value.is_finite() {
                     return Err(RenderError::InvalidInput(
                         "VOSviewer .map incident weight must be finite".to_string(),
