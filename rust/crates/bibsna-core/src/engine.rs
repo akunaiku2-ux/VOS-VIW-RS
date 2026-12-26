@@ -52,21 +52,11 @@ pub const ANDROID_MAX_RAYON_THREADS: usize = 4;
 /// is enabled. Android mode always has a dedicated pool capped at four
 /// workers; an explicit request above that ceiling is capped rather than
 /// silently changing the global Rayon pool.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct EngineConfig {
     pub rayon_threads: Option<usize>,
     pub limits: ResourceLimits,
     pub android_mode: bool,
-}
-
-impl Default for EngineConfig {
-    fn default() -> Self {
-        Self {
-            rayon_threads: None,
-            limits: ResourceLimits::default(),
-            android_mode: false,
-        }
-    }
 }
 
 /// Bibliographic paper import formats.
