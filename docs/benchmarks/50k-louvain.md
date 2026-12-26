@@ -66,7 +66,9 @@ lebih banyak runner/dataset.
 - Cancellation latency Louvain pada ring 50k telah diverifikasi pada satu run
   aktual `51629036032` (commit `5503d67`) dengan 9 sampel/3 cases; detail di
   `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain
-  tetap **not-started**.
+  tetap **not-started**, kecuali matrix import sintetis PubMed XML/EndNote XML/CSV
+  pada dispatch `51920601025` yang didokumentasikan di
+  `docs/benchmarks/import-cancellation-matrix.md`.
 - Import RIS sintetis 20.000 record telah diverifikasi pada dispatch aktual
   `51658588958` (head `0d0e5a9`) dengan 3 sampel/1 case; detail di
   `docs/benchmarks/import-matrix.md`. Fixture nyata berskala dan benchmark import

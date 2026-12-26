@@ -51,7 +51,7 @@ CI hijau yang dapat ditautkan.
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
 | M4 handoff UI | Core-side `FfiCancellationToken` + varian cancellable analisis/impor, `viewport_query_json`, dan FFI PNG DPI byte payload sudah diimplementasikan di PR #13; konsumsi kontrak oleh AGENT-UI belum terjadi; handoff kontrak dicatat di issue #4 | test token/cancellation/viewport/DPI + CI FFI pada head final PR #13 | implementasi core-side; CI head final dicatat di PR #13; verifikasi UI not-started (issue #4 tetap terbuka) |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + PNG DPI 300/600 matrix + import RIS 20k matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, dan satu run matrix cancellation serta run PNG DPI dan import RIS aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case, cakupan penuh master §26 **not-started** |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + paper-import cancellation matrix (PubMed XML/EndNote XML/CSV) + PNG DPI 300/600 matrix + import RIS 20k matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, dan satu run matrix cancellation serta run PNG DPI dan import RIS aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case, cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Keterbatasan yang dinyatakan (bukan stub)
@@ -96,7 +96,15 @@ CI hijau yang dapat ditautkan.
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput
   mean `102936.282 records/s`; correctness dan determinism lulus. Fixture nyata,
   benchmark deduplication dan import format lain pada skala ini, memory/CPU/allocation,
-  serta cancellation latency import tetap `not-started`. Detail di `docs/benchmarks/import-matrix.md`.
+  serta cancellation latency RIS tetap `not-started`. Detail di `docs/benchmarks/import-matrix.md`.
+- Cooperative cancellation untuk paper import di luar Louvain telah ditambahkan
+  melalui varian aditif untuk parser PubMed XML/EndNote XML dan checkpoint CSV
+  serta format teks; signature legacy, envelope JSON, dan `CONTRACT_VERSION`
+  tetap `1.5.0`. Matrix sintetis PubMed XML/EndNote XML/CSV diverifikasi pada
+  dispatch aktual `51920601025` (head `f28a583`) dengan **27 sampel/9
+  case-delay combinations** dan seluruh hasil `Cancelled`. Bukti satu runner
+  ini bukan SLO atau cakupan penuh master §26; detail di
+  `docs/benchmarks/import-cancellation-matrix.md`.
 - Export JSON netral aditif `papers.json` dan `network_snapshot.json` telah
   diimplementasikan dengan dokumentasi ADR-0020 serta test unit/FFI untuk
   preservasi envelope legacy, mapping, parameter/seed, dan validasi error.
@@ -111,8 +119,9 @@ CI hijau yang dapat ditautkan.
   run aktual `51629036032` (commit `5503d67`) untuk ring 50k dengan delay 1/5/20 ms;
   completeness 9 sampel/3 cases dan hasil `AlgoError::Cancelled` lulus. Angka latency
   informasional untuk satu runner, bukan SLO atau baseline regresi; detail di
-  `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain tetap
-  `not-started`.
+  `docs/benchmarks/cancellation-latency.md`. Cancellation untuk operasi lain
+  tetap `not-started`, kecuali matrix import sintetis PubMed XML/EndNote XML/CSV
+  yang dicatat di atas.
 - Cargo-fuzz/libFuzzer coverage-guided: harness untuk parser biblio/XML/SNA
   di `rust/fuzz` telah diverifikasi melalui build dan smoke 45 detik untuk ketiga
   target pada run `51621041221` (`1c311cf`); lockfile fuzz tidak berubah.
