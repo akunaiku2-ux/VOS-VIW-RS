@@ -93,6 +93,14 @@
     <string name="explore_set_start">Set path start</string>
     <string name="explore_path_to">Path to selected</string>
     <string name="explore_clear">Clear</string>
+    <string name="explore_mode_network">Network</string>
+    <string name="explore_mode_overlay">Overlay (PageRank)</string>
+    <string name="explore_mode_density">Density</string>
+    <string name="explore_sheet_id">ID: %1$s</string>
+    <string name="explore_sheet_cluster">Cluster: %1$d</string>
+    <string name="explore_sheet_degree">Degree: %1$d</string>
+    <string name="explore_sheet_pagerank">PageRank: %1$s</string>
+    <string name="explore_sheet_close">Close</string>
     <string name="explore_detail">Selected: %1$s · cluster %2$d</string>
     <string name="explore_ego_done">Ego network: %1$d nodes</string>
     <string name="explore_path_done">Shortest path: %1$d hops</string>
