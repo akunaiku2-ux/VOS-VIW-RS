@@ -1537,11 +1537,7 @@ mod tests {
         ));
     }
 
-    fn assert_intermediate_cancellation(
-        parse: BibliographicParser,
-        input: &str,
-        job_id: &str,
-    ) {
+    fn assert_intermediate_cancellation(parse: BibliographicParser, input: &str, job_id: &str) {
         use std::sync::{
             atomic::{AtomicUsize, Ordering},
             Arc,
@@ -1571,11 +1567,7 @@ mod tests {
         );
     }
 
-    fn assert_final_callback_cancellation(
-        parse: BibliographicParser,
-        input: &str,
-        job_id: &str,
-    ) {
+    fn assert_final_callback_cancellation(parse: BibliographicParser, input: &str, job_id: &str) {
         use std::sync::{
             atomic::{AtomicUsize, Ordering},
             Arc,
@@ -1602,11 +1594,8 @@ mod tests {
 
     #[test]
     fn bibtex_medline_and_endnote_reject_pre_cancelled_tokens() {
-        let parsers: [BibliographicParser; 3] = [
-            parse_bibtex,
-            parse_medline_nbib,
-            parse_endnote_tagged,
-        ];
+        let parsers: [BibliographicParser; 3] =
+            [parse_bibtex, parse_medline_nbib, parse_endnote_tagged];
         for parse in parsers {
             assert_pre_cancelled(parse);
         }
@@ -1632,11 +1621,7 @@ mod tests {
         for index in 0..600 {
             endnote.push_str(&format!("%T Benchmark paper {index}\n"));
         }
-        assert_intermediate_cancellation(
-            parse_endnote_tagged,
-            &endnote,
-            "import-endnote-tagged",
-        );
+        assert_intermediate_cancellation(parse_endnote_tagged, &endnote, "import-endnote-tagged");
     }
 
     #[test]
