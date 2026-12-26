@@ -240,9 +240,11 @@ pub fn parse_csv_bibliographic(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
     let table = parse_csv_table(content, limits)?;
+    token.check()?;
     report.delimiter = Some((table.delimiter as char).to_string());
 
     let mut mapping: Vec<Option<Canon>> = Vec::with_capacity(table.headers.len());
@@ -383,6 +385,7 @@ pub fn parse_csv_bibliographic(
         )));
     }
     finish_report(&mut report, started);
+    token.check()?;
     Ok((records, report))
 }
 
@@ -432,6 +435,7 @@ pub fn parse_ris(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
     let mut records = Vec::new();
@@ -533,6 +537,7 @@ pub fn parse_ris(
         ProgressEvent::new("import-ris", "import", 1.0, "done"),
     );
     finish_report(&mut report, started);
+    token.check()?;
     Ok((records, report))
 }
 
@@ -669,6 +674,7 @@ pub fn parse_bibtex(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
     let mut scanner = BibScanner {
@@ -712,6 +718,9 @@ pub fn parse_bibtex(
         let mut in_quote = false;
         let mut terminated = false;
         while let Some(c) = scanner.bump() {
+            if scanner.pos.is_multiple_of(4096) {
+                token.check()?;
+            }
             if in_quote {
                 body.push(c);
                 if c == '"' && depth == 1 {
@@ -781,6 +790,7 @@ pub fn parse_bibtex(
         ProgressEvent::new("import-bibtex", "import", 1.0, "done"),
     );
     finish_report(&mut report, started);
+    token.check()?;
     Ok((records, report))
 }
 
@@ -961,6 +971,7 @@ pub fn parse_medline_nbib(
     token: &CancellationToken,
     progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
     let mut records = Vec::new();
@@ -968,7 +979,10 @@ pub fn parse_medline_nbib(
     // Records are separated by blank lines.
     let mut blocks: Vec<Vec<&str>> = Vec::new();
     let mut current_block: Vec<&str> = Vec::new();
-    for line in content.lines() {
+    for (line_index, line) in content.lines().enumerate() {
+        if line_index % 512 == 0 {
+            token.check()?;
+        }
         if line.trim().is_empty() {
             if !current_block.is_empty() {
                 blocks.push(std::mem::take(&mut current_block));
@@ -1070,6 +1084,7 @@ pub fn parse_medline_nbib(
     let _ = &blocks;
     report.records_valid = records.len();
     finish_report(&mut report, started);
+    token.check()?;
     Ok((records, report))
 }
 
@@ -1084,6 +1099,7 @@ pub fn parse_endnote_tagged(
     token: &CancellationToken,
     _progress: &Option<ProgressCallback>,
 ) -> Result<(Vec<PaperRecord>, ImportReport)> {
+    token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
     let mut records = Vec::new();
@@ -1159,6 +1175,7 @@ pub fn parse_endnote_tagged(
     flush(&mut current, &mut records, &mut report);
     report.records_valid = records.len();
     finish_report(&mut report, started);
+    token.check()?;
     Ok((records, report))
 }
 

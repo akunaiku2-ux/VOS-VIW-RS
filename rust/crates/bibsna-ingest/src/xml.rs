@@ -13,7 +13,7 @@
 //! overflow the call stack.
 
 use crate::error::{IngestError, Result};
-use bibsna_model::ResourceLimits;
+use bibsna_model::{CancellationToken, ResourceLimits};
 
 /// One parsed XML element.
 #[derive(Debug, Clone, Default)]
@@ -153,14 +153,22 @@ fn decode_entities(input: &str) -> String {
     out
 }
 
-struct Parser<'a> {
+struct Parser<'a, 't> {
     chars: Vec<char>,
     pos: usize,
     source: &'a str,
     element_count: usize,
+    token: &'t CancellationToken,
 }
 
-impl<'a> Parser<'a> {
+impl<'a, 't> Parser<'a, 't> {
+    fn checkpoint(&self) -> Result<()> {
+        if self.pos.is_multiple_of(4096) {
+            self.token.check()?;
+        }
+        Ok(())
+    }
+
     fn line_at(&self, pos: usize) -> usize {
         self.source[..self
             .source
@@ -197,6 +205,7 @@ impl<'a> Parser<'a> {
 
     fn skip_until(&mut self, terminator: &str) -> Result<()> {
         while self.pos < self.chars.len() {
+            self.checkpoint()?;
             if self.starts_with(terminator) {
                 self.pos += terminator.chars().count();
                 return Ok(());
@@ -206,10 +215,12 @@ impl<'a> Parser<'a> {
         Err(self.err("unterminated markup declaration"))
     }
 
-    fn skip_ws(&mut self) {
+    fn skip_ws(&mut self) -> Result<()> {
         while matches!(self.peek(), Some(c) if c.is_whitespace()) {
             self.pos += 1;
+            self.checkpoint()?;
         }
+        Ok(())
     }
 
     fn read_name(&mut self) -> Result<String> {
@@ -217,6 +228,7 @@ impl<'a> Parser<'a> {
         while let Some(c) = self.peek() {
             if c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ':') {
                 self.pos += 1;
+                self.checkpoint()?;
             } else {
                 break;
             }
@@ -243,6 +255,7 @@ impl<'a> Parser<'a> {
                 return Err(self.err("'<' is not allowed in attribute values"));
             }
             self.pos += 1;
+            self.checkpoint()?;
         }
         if self.peek().is_none() {
             return Err(self.err("unterminated attribute value"));
@@ -256,16 +269,28 @@ impl<'a> Parser<'a> {
 /// Parse a complete XML document. Limits are enforced before allocation of
 /// large structures per node where practical.
 pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlNode> {
+    parse_xml_document_cancellable(content, limits, &CancellationToken::new())
+}
+
+/// Parse a complete XML document with cooperative cancellation checkpoints.
+pub fn parse_xml_document_cancellable(
+    content: &str,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+) -> Result<XmlNode> {
+    token.check()?;
     let mut parser = Parser {
         chars: content.chars().collect(),
         pos: 0,
         source: content,
         element_count: 0,
+        token,
     };
     let mut stack: Vec<XmlNode> = Vec::new();
     let mut root: Option<XmlNode> = None;
 
     while parser.pos < parser.chars.len() {
+        parser.checkpoint()?;
         if parser.starts_with("<!--") {
             parser.pos += 4;
             parser.skip_until("-->")?;
@@ -274,6 +299,7 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
             let start = parser.pos;
             let mut found = false;
             while parser.pos < parser.chars.len() {
+                parser.checkpoint()?;
                 if parser.starts_with("]]>") {
                     found = true;
                     break;
@@ -297,7 +323,7 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
         } else if parser.starts_with("</") {
             parser.pos += 2;
             let name = parser.read_name()?;
-            parser.skip_ws();
+            parser.skip_ws()?;
             if parser.bump() != Some('>') {
                 return Err(parser.err("expected '>' after closing tag"));
             }
@@ -334,7 +360,7 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
             };
             let mut self_closing = false;
             loop {
-                parser.skip_ws();
+                parser.skip_ws()?;
                 match parser.peek() {
                     Some('>') => {
                         parser.pos += 1;
@@ -350,10 +376,10 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
                     }
                     Some(_) => {
                         let attr_name = parser.read_name()?;
-                        parser.skip_ws();
+                        parser.skip_ws()?;
                         let value = if parser.peek() == Some('=') {
                             parser.pos += 1;
-                            parser.skip_ws();
+                            parser.skip_ws()?;
                             parser.read_quoted()?
                         } else {
                             String::new()
@@ -378,6 +404,7 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
             let start = parser.pos;
             while parser.pos < parser.chars.len() && parser.peek() != Some('<') {
                 parser.pos += 1;
+                parser.checkpoint()?;
             }
             let raw: String = parser.chars[start..parser.pos].iter().collect();
             push_text(&mut stack, &root, &decode_entities(&raw));
@@ -389,6 +416,7 @@ pub fn parse_xml_document(content: &str, limits: &ResourceLimits) -> Result<XmlN
             stack.last().map(|n| n.name.as_str()).unwrap_or("")
         )));
     }
+    token.check()?;
     root.ok_or_else(|| parser.err("empty XML document"))
 }
 
@@ -435,6 +463,14 @@ mod tests {
     fn rejects_mismatched_tags() {
         assert!(parse_xml_document("<a><b></a></b>", &limits()).is_err());
         assert!(parse_xml_document("<a>", &limits()).is_err());
+    }
+
+    #[test]
+    fn cancellable_parser_checks_token_before_empty_input() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = parse_xml_document_cancellable("", &limits(), &token);
+        assert!(matches!(result, Err(IngestError::Cancelled)));
     }
 
     #[test]

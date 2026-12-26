@@ -22,7 +22,9 @@ pub use biblio::{
     extract_year, parse_bibtex, parse_csv_bibliographic, parse_endnote_tagged, parse_medline_nbib,
     parse_ris, split_semicolon, stable_paper_id,
 };
-pub use biblio_xml::{parse_endnote_xml, parse_pubmed_xml};
+pub use biblio_xml::{
+    parse_endnote_xml, parse_endnote_xml_cancellable, parse_pubmed_xml, parse_pubmed_xml_cancellable,
+};
 pub use dedup::{dedup_audit_to_csv, deduplicate, DedupAuditEntry, DedupConfig};
 pub use error::{IngestError, Result};
 pub use openalex_client::{

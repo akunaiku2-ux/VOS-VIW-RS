@@ -411,9 +411,21 @@ impl BibSnaEngine {
             PaperImportFormat::EndNoteTagged => {
                 bibsna_ingest::parse_endnote_tagged(content, &self.limits, token, progress)?
             }
-            PaperImportFormat::PubMedXml => bibsna_ingest::parse_pubmed_xml(content, &self.limits)?,
+            PaperImportFormat::PubMedXml => {
+                bibsna_ingest::parse_pubmed_xml_cancellable(
+                    content,
+                    &self.limits,
+                    token,
+                    progress,
+                )?
+            }
             PaperImportFormat::EndNoteXml => {
-                bibsna_ingest::parse_endnote_xml(content, &self.limits)?
+                bibsna_ingest::parse_endnote_xml_cancellable(
+                    content,
+                    &self.limits,
+                    token,
+                    progress,
+                )?
             }
             PaperImportFormat::Csv => bibsna_ingest::parse_csv_bibliographic(
                 content,
@@ -423,6 +435,7 @@ impl BibSnaEngine {
                 progress,
             )?,
         };
+        token.check()?;
         Ok(ImportOutcome { papers, report })
     }
 
@@ -1422,6 +1435,53 @@ mod tests {
             .expect("dedup");
         assert_eq!(deduped.papers.len(), 1);
         assert_eq!(deduped.audit.len(), 1);
+    }
+
+    #[test]
+    fn paper_import_rejects_pre_cancelled_token_for_every_format() {
+        let engine = BibSnaEngine::new();
+        let token = CancellationToken::new();
+        token.cancel();
+        for format in [
+            PaperImportFormat::Ris,
+            PaperImportFormat::Bibtex,
+            PaperImportFormat::MedlineNbib,
+            PaperImportFormat::EndNoteTagged,
+            PaperImportFormat::PubMedXml,
+            PaperImportFormat::EndNoteXml,
+            PaperImportFormat::Csv,
+        ] {
+            let result = engine.import_papers("", format, "", &token, &None);
+            assert!(
+                matches!(
+                    result,
+                    Err(CoreError::Model(bibsna_model::ModelError::Cancelled))
+                ),
+                "format {format:?} must honour pre-cancellation"
+            );
+        }
+    }
+
+    #[test]
+    fn paper_import_progress_can_cancel_xml_import() {
+        let engine = BibSnaEngine::new();
+        let token = CancellationToken::new();
+        let canceller = token.clone();
+        let progress: Option<ProgressCallback> =
+            Some(std::sync::Arc::new(move |_| canceller.cancel()));
+        let xml = "<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><ArticleTitle>Title</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>";
+        let result = engine.import_papers(
+            xml,
+            PaperImportFormat::PubMedXml,
+            "",
+            &token,
+            &progress,
+        );
+        assert!(matches!(
+            result,
+            Err(CoreError::Ingest(bibsna_ingest::IngestError::Cancelled))
+                | Err(CoreError::Model(bibsna_model::ModelError::Cancelled))
+        ));
     }
 
     #[test]
