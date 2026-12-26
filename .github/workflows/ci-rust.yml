@@ -134,7 +134,15 @@ jobs:
           fi
 
       - name: cargo fmt --check
-        run: cargo fmt --all -- --check
+        run: |
+          set +e
+          output="$(cargo fmt --all -- --check 2>&1)"
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            encoded="$(printf '%s' "$output" | base64 | tr -d '\n')"
+            printf '%s' "$encoded" | fold -w 3000 | awk '{printf "::error::FMT_BASE64_CHUNK:%d:%s\n", NR, $0}'
+          fi
+          exit "$status"
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
