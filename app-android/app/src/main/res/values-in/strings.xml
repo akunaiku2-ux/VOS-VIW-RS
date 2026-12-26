@@ -68,6 +68,8 @@
     <string name="openalex_partial">Hasil sebagian: server kehabisan waktu pada setidaknya satu halaman.</string>
     <string name="openalex_no_title">(tanpa judul)</string>
     <string name="openalex_empty">Tidak ada rekaman di halaman ini.</string>
+    <string name="openalex_use">Gunakan untuk peta &amp; statistik</string>
+    <string name="openalex_used">Dijadikan data aktif. Buka tab Map atau Stats.</string>
     <string name="explore_empty">Impor makalah dahulu di tab Impor.</string>
     <string name="explore_loading">Membangun jaringan kata kunci…</string>
     <string name="explore_failed">Explore tidak tersedia: %1$s</string>
