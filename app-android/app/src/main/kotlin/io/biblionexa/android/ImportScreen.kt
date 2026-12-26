@@ -35,7 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import uniffi.bibsna_ffi.FfiCancellationToken
-import uniffi.bibsna_ffi.FfiEngine
 import uniffi.bibsna_ffi.FfiException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -209,7 +208,7 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
                     scope.launch {
                         val result = withContext(Dispatchers.Default) {
                             runCatching {
-                                FfiEngine(4u).importPapersSummaryJsonCancellable(
+                                EngineConfig.engine().importPapersSummaryJsonCancellable(
                                     input,
                                     key,
                                     "scopus",

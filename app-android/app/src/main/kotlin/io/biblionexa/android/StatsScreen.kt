@@ -234,7 +234,7 @@ internal fun StatsScreen(papersJson: String?) {
         } else {
             withContext(Dispatchers.Default) {
                 try {
-                    val engine = FfiEngine(4u)
+                    val engine = EngineConfig.engine()
                     val base = parseStats(engine.corpusStatisticsJson(papersJson, STATS_CURRENT_YEAR))
                     StatsState.Ready(
                         base.copy(

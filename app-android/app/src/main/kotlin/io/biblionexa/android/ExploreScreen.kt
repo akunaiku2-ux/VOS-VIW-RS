@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import uniffi.bibsna_ffi.FfiEngine
 
 /** Radius sentuh (px) untuk memilih node. */
 private const val TAP_RADIUS_PX = 40f
@@ -92,7 +91,7 @@ private sealed interface ExploreState {
  * VOS (`build_network_json` + `analyze_graph_json`, A-03).
  */
 private fun parseExplore(papersJson: String): ExploreGraph {
-    val engine = FfiEngine(4u)
+    val engine = EngineConfig.engine()
     val built = JSONObject(engine.buildNetworkJsonSync(papersJson, "keyword", "{}"))
     val graph = built.getJSONObject("graph")
     val nodes = graph.getJSONArray("nodes")
@@ -230,7 +229,7 @@ private fun nearestNode(d: ExploreGraph, w: Float, h: Float, scale: Float, offse
 
 /** Ego network (1–3 lompatan) sebagai penanda node; mengembalikan jumlah node. */
 private fun egoHighlight(d: ExploreGraph, seed: Int, hops: Int): Pair<BooleanArray, Int> {
-    val doc = JSONObject(FfiEngine(4u).egoNetworkJson(d.graphJson, d.nodeIds[seed], hops.toUInt()))
+    val doc = JSONObject(EngineConfig.engine().egoNetworkJson(d.graphJson, d.nodeIds[seed], hops.toUInt()))
     val nodes = doc.getJSONArray("nodes")
     val mark = BooleanArray(d.xs.size)
     for (i in 0 until nodes.length()) {
@@ -241,7 +240,7 @@ private fun egoHighlight(d: ExploreGraph, seed: Int, hops: Int): Pair<BooleanArr
 
 /** Jalur terpendek (hop) sebagai penanda; null bila tidak terhubung. */
 private fun pathHighlight(d: ExploreGraph, src: Int, dst: Int): Pair<BooleanArray, Int>? {
-    val doc = JSONObject(FfiEngine(4u).shortestPathJson(d.graphJson, d.nodeIds[src], d.nodeIds[dst], false))
+    val doc = JSONObject(EngineConfig.engine().shortestPathJson(d.graphJson, d.nodeIds[src], d.nodeIds[dst], false))
     if (!doc.getBoolean("reachable")) return null
     val path = doc.getJSONArray("path")
     val mark = BooleanArray(d.xs.size)
@@ -275,7 +274,7 @@ private fun ExploreContent(d: ExploreGraph) {
             scope.launch {
                 exportMsg = try {
                     withContext(Dispatchers.IO) {
-                        val bytes = FfiEngine(4u).renderMapPngDpi(
+                        val bytes = EngineConfig.engine().renderMapPngDpi(
                             d.graphJson,
                             d.positionsJson,
                             d.clustersJson,
