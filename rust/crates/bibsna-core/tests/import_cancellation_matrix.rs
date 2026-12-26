@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 const XML_RECORD_COUNT: usize = 20_000;
 const CSV_RECORD_COUNT: usize = 100_000;
+const RIS_RECORD_COUNT: usize = 20_000;
 const WARMUP_RUNS: usize = 1;
 const MEASURED_RUNS: usize = 3;
 
@@ -53,6 +54,16 @@ fn build_csv() -> String {
     for index in 0..CSV_RECORD_COUNT {
         content.push_str(&format!(
             "Benchmark paper {index},Author {index},2020,10.1000/benchmark-{index}\n"
+        ));
+    }
+    content
+}
+
+fn build_ris() -> String {
+    let mut content = String::with_capacity(RIS_RECORD_COUNT * 160);
+    for index in 0..RIS_RECORD_COUNT {
+        content.push_str(&format!(
+            "TY  - JOUR\nTI  - Benchmark paper {index}\nAU  - Author {index}\nPY  - 2020\nDO  - 10.1000/benchmark-{index}\nER  - \n"
         ));
     }
     content
@@ -128,6 +139,12 @@ fn scale_import_cancellation_latency() {
             format: PaperImportFormat::Csv,
             content: build_csv(),
             records: CSV_RECORD_COUNT,
+        },
+        Case {
+            name: "ris",
+            format: PaperImportFormat::Ris,
+            content: build_ris(),
+            records: RIS_RECORD_COUNT,
         },
     ];
     let delays: [(&str, u64); 3] = [("delay_1ms", 1), ("delay_5ms", 5), ("delay_20ms", 20)];

@@ -7,6 +7,14 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Coverage cooperative cancellation RIS: checkpoint setiap 256 baris, progress
+  berbasis byte, pemeriksaan setelah callback, serta test pre-cancelled dan
+  intermediate-progress cancellation. Matrix opt-in paper import kini mencakup
+  PubMed XML, EndNote XML, CSV, dan RIS dengan gate per format. Dispatch aktual
+  `51930122092` (head `f2fb601`) lulus **36 sampel/12 case-delay combinations**
+  (**9 sampel/3 case** per format), seluruh hasil `Cancelled`; artifact dan
+  angka aktual ada di `docs/benchmarks/import-cancellation-matrix.md`. Signature
+  publik dan `CONTRACT_VERSION` tetap tidak berubah.
 - Checkpoint cooperative cancellation responsif untuk VOS, ForceAtlas2 (exact
   all-pairs maupun Barnes–Hut), dan Fruchterman–Reingold tanpa mengubah signature
   publik atau `CONTRACT_VERSION`. Setup dan loop utama memeriksa token pada
@@ -108,12 +116,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   (commit `5503d67`) lulus 9 sampel/3 cases dan seluruh hasil berupa
   `AlgoError::Cancelled`; bukti satu runner di `docs/benchmarks/cancellation-latency.md`.
 - Cooperative cancellation untuk paper import di luar Louvain: varian aditif
-  untuk parser PubMed XML/EndNote XML, checkpoint XML/CSV serta format teks,
-  dan propagasi token di boundary FFI. Signature legacy, envelope JSON, dan
-  `CONTRACT_VERSION` tetap `1.5.0`; test pre-cancelled dan mid-import ditambahkan.
-  Matrix opt-in sintetis PubMed XML/EndNote XML/CSV diverifikasi pada dispatch
-  `51920601025` (head `f28a583`) dengan 27 sampel/9 case-delay dan seluruh hasil
-  `Cancelled`; bukti satu runner ada di `docs/benchmarks/import-cancellation-matrix.md`.
+  untuk parser PubMed XML/EndNote XML, checkpoint XML/CSV/RIS serta format teks,
+  progress byte RIS, dan propagasi token di boundary FFI. Signature legacy,
+  envelope JSON, dan `CONTRACT_VERSION` tetap `1.5.0`; test pre-cancelled dan
+  mid-import ditambahkan. Matrix opt-in sintetis PubMed XML/EndNote XML/CSV/RIS
+  diverifikasi pada dispatch `51930122092` (head `f2fb601`) dengan 36 sampel/12
+  case-delay dan seluruh hasil `Cancelled`; bukti satu runner ada di
+  `docs/benchmarks/import-cancellation-matrix.md`.
 - `FfiCancellationToken` serta varian cancellable untuk analisis graf dan
   impor paper. Signature dan envelope JSON method lama dipertahankan.
 
@@ -131,10 +140,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   Viewport node-filter 50k/200k dan visible-edge/LOD telah diverifikasi pada run
   aktual yang dicatat di atas; konsumsi buffer UI dan cakupan penuh master §26—
   skala besar/fixture nyata, memory/CPU/allocation, cancellation untuk operasi
-  selain Louvain (kecuali matrix import sintetis PubMed XML/EndNote XML/CSV),
-  serta cancellation RIS dan import format lain—tetap `not-started`. Matrix import sintetis tersebut
-  diverifikasi pada run `51920601025` dengan 27 sampel/9 case-delay; cancellation
-  RIS dan fixture import nyata tetap terbuka. Import RIS sintetis 20.000 record
+  selain Louvain dan empat matrix import sintetis (PubMed XML/EndNote XML/CSV/RIS),
+  serta cancellation untuk BibTeX/MEDLINE NBIB/EndNote Tagged—tetap `not-started`.
+  Matrix import sintetis tersebut diverifikasi pada dispatch `51930122092` dengan
+  36 sampel/12 case-delay; fixture import nyata tetap terbuka. Import RIS sintetis 20.000 record
   telah diverifikasi pada run `51658588958`. Benchmark renderer PNG DPI
   300/600 telah diverifikasi pada run `51653982372`; konsumsi FFI DPI oleh UI
   tetap terbuka. Render FFI tetap sinkron; varian cancellable memeriksa token

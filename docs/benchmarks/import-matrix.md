@@ -52,11 +52,12 @@ Dispatch menggunakan input `benchmark=true` pada workflow `ci-rust`.
 - Satu dispatch/runner dan tiga sampel tidak membentuk interval kepercayaan,
   SLO, atau baseline regresi lintas runner.
 - Peak memory, CPU utilization, dan allocation count tetap **not-started**.
-  Cancellation latency untuk RIS belum diukur; matrix sintetis PubMed XML,
-  EndNote XML, dan CSV telah diverifikasi pada dispatch `51920601025` dengan
-  27 sampel/9 case-delay (lihat
+  Cancellation latency untuk RIS telah diverifikasi bersama matrix sintetis
+  PubMed XML, EndNote XML, CSV, dan RIS pada dispatch `51930122092` dengan
+  36 sampel/12 case-delay (lihat
   [`import-cancellation-matrix.md`](import-cancellation-matrix.md)). Fixture
   bibliographic nyata dan cakupan penuh performance gate master §26 tetap
-  **not-started**; bukti ini hanya menutup import RIS sintetis 20.000 record.
+  **not-started**; bukti non-cancellation ini hanya menutup import RIS sintetis
+  20.000 record.
 - Benchmark ini tidak menguji method FFI DPI atau memverifikasi konsumsi UI;
   boundary aditif dicatat di ADR-0021.
