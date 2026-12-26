@@ -504,6 +504,20 @@ pub fn build_map(
     Ok((built.graph, analysis))
 }
 
+/// Bangun ulang peta dari makalah yang dianonimkan untuk berbagi (W-09).
+/// Penulis dipseudonimkan dan pengenal langsung dihapus; pemetaan rahasia
+/// tidak pernah keluar dari engine.
+pub fn anonymized_map(
+    papers: &[PaperRecord],
+    settings: &BuilderSettings,
+    token: &CancellationToken,
+) -> Result<(Graph, AnalysisBundle), String> {
+    let shared = BibSnaEngine::new()
+        .anonymized_papers_for_sharing(papers, false, token)
+        .map_err(|e| e.to_string())?;
+    build_map(&shared, settings, token)
+}
+
 /// Analisis ulang graf dengan opsi dari Inspector (layout, seed, resolusi).
 pub fn reanalyze(
     graph: &Graph,
