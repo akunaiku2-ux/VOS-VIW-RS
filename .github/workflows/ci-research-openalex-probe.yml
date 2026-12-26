@@ -16,6 +16,6 @@ jobs:
     steps:
       - name: Probe api.openalex.org
         run: |
-          set -x
-          curl -sS -m 30 -o /tmp/works.json -w "http=%{http_code}\n" "https://api.openalex.org/works?per-page=1&select=id,title" || true
-          head -c 400 /tmp/works.json || true
+          code=$(curl -sS -m 30 -o /tmp/works.json -w "%{http_code}" "https://api.openalex.org/works?per-page=1&select=id,title" 2>/tmp/err.txt || echo "fail")
+          echo "::notice title=openalex-probe::http=${code} err=$(cat /tmp/err.txt | tr '\n' ' ')"
+          test "$code" = "200"
