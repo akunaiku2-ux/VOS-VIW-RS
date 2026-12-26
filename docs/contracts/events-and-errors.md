@@ -57,6 +57,11 @@ Aturan:
   input kosong; varian `*_with_progress` menerbitkan boundary `0.0`/`1.0` dan
   memeriksa cancellation setelah callback akhir. Boundary FFI sinkron tidak
   men-retain UI progress listener.
+- Kontrak `1.9.0` menambahkan checkpoint VOSviewer `.map` sebelum validasi,
+  setiap 256 node/edge, setelah callback progres akhir, dan sebelum hasil
+  dikembalikan. Facade aditif juga memeriksa limit engine dan menerbitkan
+  progress boundary `export`/`vos-map`; varian FFI meneruskan token dan memetakan
+  `RenderError::Cancelled` ke `FfiError::Cancelled`.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -74,7 +79,7 @@ facade memetakannya. Pola:
 | bibsna-netgen | `NetgenError::{Cancelled, InvalidInput, LimitExceeded}` |
 | bibsna-algo | `AlgoError::{Cancelled, InvalidGraph, InvalidWeight, InvalidParameter, LimitExceeded, NotConverged}` |
 | bibsna-stats | `StatsError::{Cancelled, InvalidInput, InsufficientData}` |
-| bibsna-render | `RenderError::{Cancelled, InvalidInput, Io, LimitExceeded}` |
+| bibsna-render | `RenderError::{Cancelled, InvalidInput, ExportFailed}` |
 | bibsna-db | `DbError::{Cancelled, Sqlite(rusqlite::Error), Migration{found, required}, LimitExceeded}` |
 | bibsna-core | `CoreError` memetakan semua di atas + `Cancelled`; `EngineConfigError::{InvalidThreadCount, ThreadCountExceeded, PoolBuild}` untuk konfigurasi pool |
 | bibsna-ffi | `FfiError` (aman UI; panic → `Panic`) |
@@ -103,6 +108,10 @@ Aturan keras:
 - Kontrak `1.8.0` memetakan invalid bipartite JSON/mode/weight dan limit resource
   ke `FfiError::InvalidInput`; cancellation tetap `FfiError::Cancelled`. Error
   tidak mengembalikan Graph parsial sebagai hasil final.
+- Kontrak `1.9.0` memetakan invalid `.map` JSON/layout/nilai/header dan limit
+  resource ke `FfiError::InvalidInput`; `RenderError::Cancelled` dan token
+  cancellation tetap `FfiError::Cancelled`. Ekspor node-only tidak mengklaim
+  edge atau atribut yang tidak didukung sebagai hasil lossless.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.

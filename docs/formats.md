@@ -65,7 +65,9 @@ unik berurutan. Seluruh keputusan di `DedupAuditEntry` (dapat diexport CSV).
 | SVG | Vektor, viewBox, layer `heatmap/edges/nodes/labels/legend`, escape XML, tanpa resource eksternal. |
 | PDF | Vektor mandiri (content stream langsung; bukan hasil raster SVG). Font standar PDF (Helvetica) — non-embedded, dinyatakan. |
 | PNG | Rasterizer perangkat lunak; DPI 150/300/600 mengubah dimensi piksel; latar putih/gelap/transparan. |
-| VOSviewer JSON/.map/.net | Mempertahankan id/label/x/y/cluster/weights yang dipetakan; atribut custom di luar skema → warning. |
+| VOSviewer JSON | Mempertahankan id/label/x/y/cluster/weights dan links yang dipetakan. |
+| VOSviewer `.map` (kontrak `1.9.0`, ADR-0027) | TSV deterministik dengan `id/label/x/y/cluster/weight` plus atribut custom terurut. Hanya item, bukan edge; layout/klaster eksplisit harus selaras. Nilai non-finite, header ambigu, dan tab/newline ditolak sebagai error. |
+| VOSviewer `.net` | Pajek `.net` untuk vertices dan relationships. |
 | GEXF/GraphML/GML/Pajek `.net` | Round-trip teruji untuk bidang yang dipetakan; atribut bertipe dipertahankan sebatas kemampuan format. |
 | Node metrics CSV / edge CSV / dedup audit CSV / bibliometrix summary CSV | UTF-8, urutan stabil; formula-injection: nilai diawali `= + - @` (atau `\t`/`\r` sebelum) di-escape dengan prefix `'` dan dilaporkan lewat mode kebijakan. |
 
@@ -79,6 +81,9 @@ paper menuntut usvg, migrasi dilakukan melalui ADR baru + kontrak.
 
 ## Round-trip
 
-Test integrasi menguji import → export → import untuk VOSviewer JSON, .map,
-.net, GEXF, GraphML, GML, Pajek dan membandingkan bidang yang dipertahankan;
-bidang yang hilang menghasilkan warning teruji.
+Test integrasi menguji import → export → import untuk bidang yang memang
+dapat dipertahankan. Untuk VOSviewer `.map` (kontrak `1.9.0`), round-trip
+mencakup item, layout/klaster, bobot, dan atribut custom yang didukung; edge
+tidak disimpan dalam `.map` dan harus diverifikasi melalui VOS JSON atau
+Pajek `.net`. Bidang yang tidak didukung tidak diklaim sebagai round-trip
+lossless; invalid input dikembalikan sebagai error terstruktur.

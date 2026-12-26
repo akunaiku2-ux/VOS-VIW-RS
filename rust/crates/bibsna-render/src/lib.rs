@@ -2,7 +2,7 @@
 //!
 //! Greedy label placement, Gaussian KDE heatmaps, dependency-free
 //! SVG/PDF/PNG network-map export, and graph-format exporters
-//! (GEXF/GraphML/GML/Pajek/edge-CSV/VOSviewer JSON). See
+//! (GEXF/GraphML/GML/Pajek/edge-CSV/VOSviewer JSON and `.map`). See
 //! `docs/algorithms.md` §17 and `docs/formats.md`.
 
 pub mod error;
@@ -14,7 +14,10 @@ pub mod png;
 pub mod svg;
 
 pub use error::{RenderError, Result};
-pub use export::{export_graph, GraphExportFormat};
+pub use export::{
+    export_graph, export_vosviewer_map, export_vosviewer_map_cancellable,
+    export_vosviewer_map_with_layout, GraphExportFormat,
+};
 pub use kde::{auto_bandwidth, density_grid, kde_density};
 pub use labels::{place_labels, LabelAnchor, LabelRequest, PlacedLabel};
 pub use pdf::{render_pdf, PdfOptions};
