@@ -1,8 +1,8 @@
 //! Pengaturan Map Builder (W-04): mode, unit analisis, counting, ambang,
 //! NLP EN/ID, dan thesaurus. Modul ini murni: tidak ada I/O dan tidak ada
 //! algoritma baru. Pilihan UI hanya diterjemahkan menjadi parameter facade
-//! `bibsna-core`/`bibsna-nlp`. Bipartit belum diekspos facade (lihat
-//! `handoff:ui-to-core`), jadi tidak ditampilkan.
+//! `bibsna-core`/`bibsna-nlp`. Unit bipartit (kata kunci × makalah) memakai
+//! proyeksi facade `bipartite_projection`.
 
 use bibsna_core::engine::NetworkKind;
 use bibsna_netgen::{
@@ -25,6 +25,8 @@ pub enum Unit {
     KeywordIndex,
     /// Istilah hasil ekstraksi NLP (`term_network`), memakai thesaurus.
     Terms,
+    /// Bipartit kata kunci × makalah, diproyeksikan ke kata kunci (W-04).
+    Bipartite,
     BibCoupling,
     Citation,
     CocitationRefs,
@@ -40,6 +42,7 @@ impl Unit {
                 Unit::KeywordAuthor,
                 Unit::KeywordIndex,
                 Unit::Terms,
+                Unit::Bipartite,
                 Unit::BibCoupling,
                 Unit::Citation,
                 Unit::CocitationRefs,
@@ -55,6 +58,7 @@ impl Unit {
             Unit::KeywordAuthor => "builder.unit_keyword_author",
             Unit::KeywordIndex => "builder.unit_keyword_index",
             Unit::Terms => "builder.unit_terms",
+            Unit::Bipartite => "builder.unit_bipartite",
             Unit::BibCoupling => "builder.unit_bib_coupling",
             Unit::Citation => "builder.unit_citation",
             Unit::CocitationRefs => "builder.unit_cocitation",
@@ -68,11 +72,43 @@ impl Unit {
             Unit::KeywordAll => Some(NetworkKind::KeywordCooccurrence(KeywordField::All)),
             Unit::KeywordAuthor => Some(NetworkKind::KeywordCooccurrence(KeywordField::Author)),
             Unit::KeywordIndex => Some(NetworkKind::KeywordCooccurrence(KeywordField::Index)),
-            Unit::Terms => None,
+            Unit::Terms | Unit::Bipartite => None,
             Unit::BibCoupling => Some(NetworkKind::BibliographicCoupling),
             Unit::Citation => Some(NetworkKind::Citation),
             Unit::CocitationRefs => Some(NetworkKind::Cocitation(CocitationAspect::References)),
             Unit::Coauthorship => Some(NetworkKind::Coauthorship(CoauthorshipEntity::Authors)),
+        }
+    }
+}
+
+/// Ukuran kemiripan proyeksi bipartit (W-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProjectionKind {
+    Raw,
+    Jaccard,
+    Cosine,
+}
+
+impl ProjectionKind {
+    pub const ALL: [ProjectionKind; 3] = [
+        ProjectionKind::Raw,
+        ProjectionKind::Jaccard,
+        ProjectionKind::Cosine,
+    ];
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            ProjectionKind::Raw => "builder.projection_raw",
+            ProjectionKind::Jaccard => "builder.projection_jaccard",
+            ProjectionKind::Cosine => "builder.projection_cosine",
+        }
+    }
+
+    pub fn core(self) -> bibsna_core::ProjectionMode {
+        match self {
+            ProjectionKind::Raw => bibsna_core::ProjectionMode::Raw,
+            ProjectionKind::Jaccard => bibsna_core::ProjectionMode::Jaccard,
+            ProjectionKind::Cosine => bibsna_core::ProjectionMode::Cosine,
         }
     }
 }
@@ -93,6 +129,8 @@ pub struct BuilderSettings {
     pub max_ngram: usize,
     /// Isi thesaurus (TSV `label<TAB>pengganti`); kosong = tanpa thesaurus.
     pub thesaurus_text: String,
+    /// Ukuran proyeksi untuk unit bipartit.
+    pub projection: ProjectionKind,
 }
 
 impl Default for BuilderSettings {
@@ -105,6 +143,7 @@ impl Default for BuilderSettings {
             indonesian: false,
             max_ngram: 2,
             thesaurus_text: String::new(),
+            projection: ProjectionKind::Jaccard,
         }
     }
 }
@@ -179,10 +218,20 @@ mod tests {
     fn terms_use_term_path_others_use_network_kind() {
         assert!(Unit::Terms.network_kind().is_none());
         for u in Unit::available(Mode::Bibliometric) {
-            if *u != Unit::Terms {
+            if *u != Unit::Terms && *u != Unit::Bipartite {
                 assert!(u.network_kind().is_some(), "{u:?}");
             }
         }
+    }
+
+    #[test]
+    fn bipartite_is_offered_and_uses_projection_path() {
+        assert!(Unit::available(Mode::Bibliometric).contains(&Unit::Bipartite));
+        assert!(Unit::Bipartite.network_kind().is_none());
+        assert_eq!(
+            ProjectionKind::Cosine.core(),
+            bibsna_core::ProjectionMode::Cosine
+        );
     }
 
     #[test]
