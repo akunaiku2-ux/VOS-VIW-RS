@@ -12,10 +12,31 @@ use res_corpus::disambiguation::{AuthorRecord, MergeCandidate};
 use res_corpus::report::Report;
 use res_corpus::topics::Topic;
 use res_db::SqliteConnection;
+use res_model::core_adapter::CoreImport;
 use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, ModelResult, SeededRng};
 use serde::Serialize;
 use std::time::Instant;
 use thiserror::Error;
+
+/// Result of [`ResearchEngine::import_core_papers`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoreImportSummary {
+    /// Papers written to the database.
+    pub stored: usize,
+    /// Adapter result: accepted papers, rejections, unresolved references.
+    pub import: CoreImport,
+}
+
+fn json_array(items: &[String]) -> Result<String, CoreError> {
+    res_model::serde_json::to_string(items)
+        .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
 
 /// Parameters shared by the topic-model facade calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,14 +127,72 @@ pub struct ResearchEngine {
 }
 
 impl ResearchEngine {
-    /// Open an engine backed by an in-memory database (persistent storage: M1).
+    /// Open an engine backed by a migrated in-memory database.
     pub fn new() -> Result<Self, CoreError> {
-        let conn = res_db::open_in_memory()?;
-        Ok(Self {
+        let mut conn = res_db::open_in_memory()?;
+        res_db::migrate(&mut conn, now_ms())?;
+        Ok(Self::with_connection(conn))
+    }
+
+    /// Open (or create) a file database at `path`, applying migrations.
+    pub fn open(path: &std::path::Path) -> Result<Self, CoreError> {
+        let mut conn = res_db::open_file(path)?;
+        res_db::migrate(&mut conn, now_ms())?;
+        Ok(Self::with_connection(conn))
+    }
+
+    fn with_connection(conn: SqliteConnection) -> Self {
+        Self {
             conn,
             cancel: CancellationToken::new(),
             jobs: JobRegistry::new(),
-        })
+        }
+    }
+
+    /// Import a core `papers.json` array into `project_id` (AGENT-CORE §9.1).
+    ///
+    /// Records are converted by `res_model::core_adapter`: rejected records and
+    /// unresolved references are reported, never stored as local ids. All
+    /// accepted papers are written in one transaction; a duplicate paper id
+    /// rolls back the whole import. The project row is created if missing.
+    pub fn import_core_papers(
+        &mut self,
+        project_id: &str,
+        papers_json: &str,
+        now_ms: i64,
+    ) -> Result<CoreImportSummary, CoreError> {
+        let import = res_model::core_adapter::import_papers_json(papers_json)?;
+        res_db::papers::ensure_project(&self.conn, project_id, project_id, now_ms)?;
+        let tx = self.conn.transaction().map_err(res_db::DbError::from)?;
+        let mut stored = 0usize;
+        for paper in &import.papers {
+            let authors = json_array(&paper.authors)?;
+            let references = json_array(&paper.references)?;
+            res_db::papers::insert_paper(
+                &tx,
+                &res_db::papers::PaperRow {
+                    id: &paper.id,
+                    project_id,
+                    doi: paper.doi.as_deref(),
+                    source_db: "core",
+                    title: &paper.title,
+                    abstract_text: paper.abstract_text.as_deref(),
+                    authors_json: &authors,
+                    year: paper.year,
+                    venue: paper.source.as_deref(),
+                    references_json: &references,
+                    imported_at_ms: now_ms,
+                },
+            )?;
+            stored += 1;
+        }
+        tx.commit().map_err(res_db::DbError::from)?;
+        Ok(CoreImportSummary { stored, import })
+    }
+
+    /// Number of papers stored for `project_id`.
+    pub fn paper_count(&self, project_id: &str) -> Result<i64, CoreError> {
+        res_db::papers::count_papers(&self.conn, project_id).map_err(CoreError::from)
     }
 
     /// Crate version.
@@ -522,6 +601,56 @@ mod tests {
             .expect("plan");
         assert_eq!(urls.len(), 1);
         assert!(urls[0].starts_with("https://api.openalex.org/works"));
+    }
+
+    const CORE_FIXTURE: &str = include_str!("../tests/fixtures/core_papers.json");
+
+    #[test]
+    fn core_papers_json_is_stored_with_adapter_rules() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let summary = engine
+            .import_core_papers("proj-1", CORE_FIXTURE, 1_000)
+            .expect("import");
+        // Fixture: 5 records, 1 without title (rejected), 4 accepted.
+        assert_eq!(summary.import.rejected.len(), 1);
+        assert_eq!(summary.import.rejected[0].0, 2);
+        assert_eq!(summary.stored, 4);
+        assert_eq!(engine.paper_count("proj-1").expect("count"), 4);
+        // Only the first record carries an ISSN, which the DTO does not hold.
+        assert_eq!(summary.import.issn_not_carried, 1);
+        // The "Smith J." reference has no DOI and stays unresolved.
+        assert_eq!(summary.import.unresolved_references, 1);
+    }
+
+    #[test]
+    fn core_import_resolves_doi_references_into_stored_local_ids() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        engine
+            .import_core_papers("proj-1", CORE_FIXTURE, 1_000)
+            .expect("import");
+        let refs = res_db::papers::references_json(&engine.conn, "p1")
+            .expect("query")
+            .expect("p1 stored");
+        assert_eq!(refs, r#"["p2"]"#);
+    }
+
+    #[test]
+    fn core_import_is_atomic_on_duplicate_id() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        engine
+            .import_core_papers("proj-1", CORE_FIXTURE, 1_000)
+            .expect("first import");
+        let second = engine.import_core_papers("proj-1", CORE_FIXTURE, 2_000);
+        assert!(second.is_err(), "duplicate ids must not be stored twice");
+        assert_eq!(engine.paper_count("proj-1").expect("count"), 4);
+    }
+
+    #[test]
+    fn malformed_core_document_is_an_error() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        assert!(engine.import_core_papers("p", "{}", 1).is_err());
+        assert!(engine.import_core_papers("p", "not json", 1).is_err());
+        assert_eq!(engine.paper_count("p").expect("count"), 0);
     }
 
     #[test]

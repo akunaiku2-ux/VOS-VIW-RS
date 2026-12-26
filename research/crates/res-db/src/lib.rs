@@ -41,6 +41,7 @@ pub enum DbError {
     InvalidInput(String),
 }
 
+pub mod papers;
 pub mod watch;
 
 /// Open an in-memory database with the research pragmas applied.
