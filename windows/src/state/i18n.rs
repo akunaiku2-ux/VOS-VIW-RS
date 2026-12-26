@@ -403,6 +403,10 @@ pub const EN: &[(&str, &str)] = &[
     ("canvas.path_start", "Set path start"),
     ("canvas.path_to", "Path to selected"),
     ("canvas.clear", "Clear highlight"),
+    ("canvas.search_hint", "Search node label"),
+    ("canvas.search", "Search"),
+    ("canvas.search_done", "{count} node(s) highlighted."),
+    ("canvas.search_none", "No node label matches."),
     ("canvas.ego_done", "Ego network highlighted."),
     ("canvas.path_done", "Path highlighted: {hops} hops."),
     (
@@ -804,6 +808,10 @@ pub const ID: &[(&str, &str)] = &[
     ("canvas.path_start", "Atur awal jalur"),
     ("canvas.path_to", "Jalur ke terpilih"),
     ("canvas.clear", "Hapus sorotan"),
+    ("canvas.search_hint", "Cari label node"),
+    ("canvas.search", "Cari"),
+    ("canvas.search_done", "{count} node disorot."),
+    ("canvas.search_none", "Tidak ada label node yang cocok."),
     ("canvas.ego_done", "Jaringan ego disorot."),
     ("canvas.path_done", "Jalur disorot: {hops} lompatan."),
     (

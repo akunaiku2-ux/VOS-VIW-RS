@@ -113,6 +113,8 @@ pub struct App {
     selected: Option<usize>,
     /// Sorotan ego/path per node (W-05); None = tanpa sorotan.
     highlight: Option<Vec<bool>>,
+    /// Kueri pencarian node di kanvas (W-05).
+    search: String,
     /// Lompatan ego network (1–3).
     ego_hops: usize,
     /// Node awal jalur terpendek yang dipilih pengguna.
@@ -188,6 +190,7 @@ impl App {
             overlay: Overlay::Clusters,
             selected: None,
             highlight: None,
+            search: String::new(),
             ego_hops: 1,
             path_start: None,
             job: None,
@@ -738,6 +741,15 @@ impl App {
                 {
                     self.run_path();
                 }
+                ui.separator();
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.search)
+                        .hint_text(t(lang, "canvas.search_hint"))
+                        .desired_width(160.0),
+                );
+                if ui.button(t(lang, "canvas.search")).clicked() {
+                    self.run_search();
+                }
                 let can_clear = self.highlight.is_some() || self.path_start.is_some();
                 if ui
                     .add_enabled(can_clear, egui::Button::new(t(lang, "canvas.clear")))
@@ -764,6 +776,32 @@ impl App {
                 );
             }
         }
+    }
+
+    /// Sorot node yang labelnya memuat kueri pencarian (W-05).
+    fn run_search(&mut self) {
+        let lang = self.lang;
+        let query = self.search.trim().to_lowercase();
+        if query.is_empty() {
+            return;
+        }
+        let Some(scene) = self.scene.as_ref() else {
+            return;
+        };
+        let hits: Vec<usize> = scene
+            .labels
+            .iter()
+            .enumerate()
+            .filter(|(_, label)| label.to_lowercase().contains(&query))
+            .map(|(i, _)| i)
+            .collect();
+        if hits.is_empty() {
+            self.status = t(lang, "canvas.search_none").to_string();
+            return;
+        }
+        let count = hits.len().to_string();
+        self.status = fill(t(lang, "canvas.search_done"), &[("count", count.as_str())]);
+        self.highlight = Some(bridge::mark(scene.labels.len(), &hits));
     }
 
     /// Sorot ego network dari node terpilih (W-05).
