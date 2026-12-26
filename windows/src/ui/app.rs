@@ -616,14 +616,13 @@ impl App {
             };
             let use_leiden = self.inspector_leiden;
             if let Some(graph) = self.graph.clone() {
-                self.start_job(
-                    "analysis".to_string(),
-                    move |token| match bridge::reanalyze_with_leiden(&graph, &options, use_leiden, &token) {
+                self.start_job("analysis".to_string(), move |token| {
+                    match bridge::reanalyze_with_leiden(&graph, &options, use_leiden, &token) {
                         Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                         Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                         Err(e) => JobOutput::Failed(e),
-                    },
-                );
+                    }
+                });
             }
         }
         ui.add_space(12.0);

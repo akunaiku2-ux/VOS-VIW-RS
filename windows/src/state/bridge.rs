@@ -360,13 +360,7 @@ pub fn reanalyze_with_leiden(
     let (graph, mut analysis) = reanalyze(graph, options, token)?;
     if use_leiden {
         analysis.communities = BibSnaEngine::new()
-            .leiden(
-                &graph,
-                options.resolution,
-                options.seed,
-                token,
-                &None,
-            )
+            .leiden(&graph, options.resolution, options.seed, token, &None)
             .map_err(|e| e.to_string())?;
     }
     Ok((graph, analysis))
