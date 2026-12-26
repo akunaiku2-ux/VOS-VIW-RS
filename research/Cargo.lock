@@ -1138,6 +1138,7 @@ name = "res-core"
 version = "1.0.0"
 dependencies = [
  "res-db",
+ "res-discovery",
  "res-model",
  "res-slr",
  "res-svg",

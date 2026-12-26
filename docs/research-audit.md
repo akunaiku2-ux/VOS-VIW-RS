@@ -142,7 +142,7 @@ Diaudit di sandbox (tanpa kompilasi lokal; bukti = CI hijau pada head terbaru at
 | Provenance | **sebagian** | sumber aset dicatat; data OpenAlex belum diambil langsung (lihat T3-14) |
 | Security | **belum diaudit penuh** | advisory `zip` ditangani (`zip` 9); audit `cargo deny` tidak dijalankan di sandbox |
 | Performance | **belum** | tidak ada benchmark terukur di sandbox |
-| End-to-end | **belum** | tidak ada skenario E2E lintas crate; hanya uji unit per crate |
+| End-to-end | **sebagian, dijalankan CI** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, dan watch (simpan alert, event `NewAlertsDetected`, dedup). Tidak ada pengambilan OpenAlex (batas host). |
 | Dokumentasi | **sebagian** | audit ini, ADR-0204, NOTICE; kontrak `docs/contracts/research-*.md` tidak diubah pada M5 |
 | Handoff | **sebagian** | Issue #7 (UI→research) tetap terbuka: butuh konfirmasi UI atas kelengkapan; Issue #9 (research→core) tetap terbuka: menunggu konfirmasi core |
 
