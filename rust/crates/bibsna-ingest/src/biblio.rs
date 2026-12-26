@@ -934,8 +934,15 @@ pub fn parse_bibtex(
     token.check()?;
     let started = Instant::now();
     let mut report = begin_report(content, limits)?;
+    let mut chars = Vec::with_capacity(content.len());
+    for (index, c) in content.chars().enumerate() {
+        if index.is_multiple_of(BIBTEX_CHECKPOINT_STRIDE) {
+            token.check()?;
+        }
+        chars.push(c);
+    }
     let mut scanner = BibScanner {
-        chars: content.chars().collect(),
+        chars,
         pos: 0,
         line: 1,
     };

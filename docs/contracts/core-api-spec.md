@@ -89,8 +89,9 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   `parse_endnote_tagged`, `parse_openalex_work` (JSON satu work),
   `parse_openalex_page` (halaman API). Semua mengembalikan
   `(Vec<PaperRecord>, ImportReport)` atau `IngestError` terstruktur.
-- Parser BibTeX memeriksa token setiap 4096 karakter; MEDLINE NBIB dan
-  EndNote Tagged setiap 512 baris, sedangkan RIS setiap 256 baris. Progress
+- Parser BibTeX memeriksa token setiap 4096 karakter, termasuk selama
+  koleksi karakter awal sebelum scanning; MEDLINE NBIB dan EndNote Tagged
+  setiap 512 baris, sedangkan RIS setiap 256 baris. Progress
   intermediate memakai job `import-bibtex`, `import-medline`,
   `import-endnote-tagged`, atau `import-ris`, fraction `0.0..=1.0`, serta
   processed/total input. Pemindaian blok MEDLINE memakai stage `scan`; parsing
