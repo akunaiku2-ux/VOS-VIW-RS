@@ -1,4 +1,4 @@
-use bibsna_algo::{louvain, Communities};
+use bibsna_algo::{force_atlas2, louvain, Communities, ForceAtlas2Params};
 use bibsna_model::{AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge, Rng};
 use std::collections::BTreeSet;
 use std::time::Instant;
@@ -375,6 +375,143 @@ fn scale_louvain_matrix() {
             mean,
             range,
             slow_fast_ratio,
+            build_elapsed,
+        );
+    }
+}
+
+fn assert_fa2_layout(layout: &bibsna_algo::Layout, node_count: usize) {
+    assert_eq!(layout.positions.len(), node_count);
+    assert!(layout.iterations_run > 0);
+    assert!(layout.energy.is_finite());
+    assert!(layout
+        .positions
+        .iter()
+        .all(|position| position.0.is_finite() && position.1.is_finite()));
+}
+
+/// Opt-in ForceAtlas2 Barnes–Hut scale matrix. Graph construction and warm-up
+/// are separate from measured wall-clock samples. The same seed and parameters
+/// must produce identical positions on every measured run.
+#[test]
+#[ignore = "scale ForceAtlas2 Barnes-Hut matrix: run explicitly with --ignored"]
+fn scale_force_atlas2_barnes_hut() {
+    const WARMUP_RUNS: usize = 1;
+    const MEASURED_RUNS: usize = 3;
+    const MAX_ITERATIONS: usize = 10;
+    const THETA: f64 = 1.2;
+
+    let cases = [
+        Case {
+            name: "ring_10k",
+            kind: DatasetKind::Ring,
+            nodes: 10_000,
+            edges: 10_000,
+            seed: 101,
+            resolution: 1.0,
+            attributes_per_node: 0,
+            label_length: 16,
+        },
+        Case {
+            name: "random_sparse_20k",
+            kind: DatasetKind::Random,
+            nodes: 20_000,
+            edges: 40_000,
+            seed: 102,
+            resolution: 1.0,
+            attributes_per_node: 0,
+            label_length: 16,
+        },
+        Case {
+            name: "components_50k",
+            kind: DatasetKind::Components,
+            nodes: 50_000,
+            edges: 50_000,
+            seed: 103,
+            resolution: 1.0,
+            attributes_per_node: 0,
+            label_length: 16,
+        },
+    ];
+
+    for case in &cases {
+        let build_started = Instant::now();
+        let graph = build_graph(case);
+        let build_elapsed = build_started.elapsed().as_secs_f64();
+        assert_eq!(graph.node_count(), case.nodes);
+        assert_eq!(graph.edge_count(), case.edges);
+
+        let params = ForceAtlas2Params {
+            seed: case.seed,
+            max_iterations: MAX_ITERATIONS,
+            theta: THETA,
+            ..Default::default()
+        };
+        let token = CancellationToken::new();
+        let mut expected = None;
+        for _ in 0..WARMUP_RUNS {
+            let layout = force_atlas2(&graph, &params, &token, &None)
+                .expect("warm-up ForceAtlas2 Barnes-Hut run");
+            assert_fa2_layout(&layout, graph.node_count());
+            expected = Some(layout);
+        }
+        let expected = expected.expect("at least one warm-up ForceAtlas2 Barnes-Hut run");
+        assert_fa2_layout(&expected, graph.node_count());
+        let iterations = expected.iterations_run;
+
+        let mut samples = Vec::with_capacity(MEASURED_RUNS);
+        for repeat in 0..MEASURED_RUNS {
+            let started = Instant::now();
+            let layout = force_atlas2(&graph, &params, &token, &None)
+                .expect("measured ForceAtlas2 Barnes-Hut run");
+            let elapsed = started.elapsed().as_secs_f64();
+            assert_fa2_layout(&layout, graph.node_count());
+            assert_eq!(layout.iterations_run, iterations);
+            assert_eq!(
+                layout.positions, expected.positions,
+                "Barnes-Hut positions must be deterministic"
+            );
+            samples.push(elapsed);
+            eprintln!(
+                "scale_force_atlas2_barnes_hut: case={} nodes={} edges={} theta={} max_iterations={} repeat={} warmup_runs={} measured_runs={} elapsed_secs={:.9} iterations={} energy={:.9} deterministic=true correctness=passed",
+                case.name,
+                graph.node_count(),
+                graph.edge_count(),
+                THETA,
+                MAX_ITERATIONS,
+                repeat + 1,
+                WARMUP_RUNS,
+                MEASURED_RUNS,
+                elapsed,
+                layout.iterations_run,
+                layout.energy,
+            );
+        }
+
+        let mut min = f64::INFINITY;
+        let mut max = 0.0f64;
+        let mut sum = 0.0f64;
+        for sample in &samples {
+            min = min.min(*sample);
+            max = max.max(*sample);
+            sum += *sample;
+        }
+        let mean = sum / samples.len() as f64;
+        eprintln!(
+            "scale_force_atlas2_barnes_hut_summary: case={} nodes={} edges={} theta={} max_iterations={} runs={} warmup_runs={} min_secs={:.9} max_secs={:.9} mean_secs={:.9} range_secs={:.9} mean_nodes_per_sec={:.3} mean_node_iterations_per_sec={:.3} deterministic=true correctness=passed build_elapsed_secs={:.9}",
+            case.name,
+            graph.node_count(),
+            graph.edge_count(),
+            THETA,
+            MAX_ITERATIONS,
+            samples.len(),
+            WARMUP_RUNS,
+            min,
+            max,
+            mean,
+            max - min,
+            graph.node_count() as f64 / mean,
+            graph.node_count() as f64 * iterations as f64 / mean,
             build_elapsed,
         );
     }
