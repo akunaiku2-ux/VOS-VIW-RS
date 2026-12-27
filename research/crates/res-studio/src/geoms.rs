@@ -3,7 +3,7 @@
 //! units mapped through [`pt`]; categorical slots use 0-based indices.
 
 use crate::stats;
-use crate::{ChartRecipe, Cols, Ctx, Plot, StudioError};
+use crate::{Cols, Ctx, Plot, StudioError};
 use res_svg::SvgDoc;
 use res_tabular::{Cell, Table};
 
@@ -487,7 +487,7 @@ pub(crate) fn geom_density(
         let colour = ctx.palette.color(gi);
         // Filled area under the curve, then the stroke on top.
         let mut area = pixels.clone();
-        if let (Some(first), Some(last)) = (area.first(), area.last()) {
+        if let (Some(first), Some(last)) = (area.first().copied(), area.last().copied()) {
             let base_y = pt(plot, xdom, ydom, xdom.0, 0.0).1;
             area.push((last.0, base_y));
             area.insert(0, (first.0, base_y));

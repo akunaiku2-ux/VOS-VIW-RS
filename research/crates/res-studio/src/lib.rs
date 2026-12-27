@@ -18,7 +18,7 @@ pub mod theme;
 
 use geoms::{cell_text, col_is_numeric, distinct_in_order, group_rows, text_values};
 use res_svg::SvgDoc;
-use res_tabular::{Cell, Table};
+use res_tabular::Table;
 use serde::Deserialize;
 use thiserror::Error;
 
@@ -702,7 +702,7 @@ fn compute_axes(
     let slot_dom = |n: usize| (-0.5, (n as f64 - 0.5).max(0.5));
     let cat_axis = |cats: &[String]| Axis::Categorical(cats.to_vec());
 
-    let (mut xdom, mut ydom) = match kind {
+    let (xdom, mut ydom) = match kind {
         ChartKind::Scatter
         | ChartKind::Line
         | ChartKind::Smooth
@@ -1128,7 +1128,7 @@ fn draw_annotations(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use res_tabular::{Column, ColumnType};
+    use res_tabular::{Cell, Column, ColumnType};
 
     fn demo_table() -> Table {
         let col = |name: &str, ty: ColumnType| Column {
