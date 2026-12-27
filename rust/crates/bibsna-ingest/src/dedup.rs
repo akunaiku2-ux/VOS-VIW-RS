@@ -756,12 +756,7 @@ pub fn deduplicate_with_decisions(
         let mut conflicts: Vec<String> = Vec::new();
         for &index in group {
             if index != base_idx {
-                fuse(
-                    &mut base,
-                    &records[index],
-                    &mut decisions,
-                    &mut conflicts,
-                );
+                fuse(&mut base, &records[index], &mut decisions, &mut conflicts);
             }
         }
         fusion_notes.insert(group_key, (conflicts, decisions));
@@ -786,8 +781,7 @@ pub fn deduplicate_with_decisions(
             record_b_index: candidate.b,
         };
         if candidate.decision == DedupDecision::Merge {
-            if let Some((conflicts, decisions)) =
-                fusion_notes.get(&record_group_keys[candidate.a])
+            if let Some((conflicts, decisions)) = fusion_notes.get(&record_group_keys[candidate.a])
             {
                 reviewed.field_conflicts = conflicts.clone();
                 reviewed.fusion_decisions = decisions.clone();
@@ -1085,10 +1079,8 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(index, entry)| {
-                let is_split = (entry.record_a.as_str() == "a"
-                    && entry.record_b.as_str() == "c")
-                    || (entry.record_a.as_str() == "c"
-                        && entry.record_b.as_str() == "a");
+                let is_split = (entry.record_a.as_str() == "a" && entry.record_b.as_str() == "c")
+                    || (entry.record_a.as_str() == "c" && entry.record_b.as_str() == "a");
                 DedupPairDecision {
                     record_a: entry.record_a.clone(),
                     record_b: entry.record_b.clone(),
