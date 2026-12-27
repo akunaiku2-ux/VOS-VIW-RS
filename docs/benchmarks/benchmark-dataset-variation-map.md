@@ -1,8 +1,8 @@
 # Benchmark dataset variation map (master §26.2)
 
 Status per 2026-12-27. Fixture dan parameter di bawah diverifikasi pada code
-head `b9f47e2722d1c007c1571a1129786814ec4b945b` (dispatch `52173639358`;
-sebelumnya `c6af6c8`/`52170829691`, `0eccccd`/`52141760797`,
+head `ba81f14` (dispatch `52180584439`; sebelumnya `b9f47e2`/`52173639358`,
+`c6af6c8`/`52170829691`, `0eccccd`/`52141760797`,
 `e1bafa4`/`52128595542`).
 Dokumen ini memetakan setiap dimensi variasi dataset yang dipersyaratkan
 master §26.2 ke fixture sintetis yang benar-benar ada di repository, beserta
@@ -28,6 +28,7 @@ Semua fixture berikut dibangun deterministik di dalam test opt-in
 | Label length | `attributes_long_labels`: label 96 karakter (`n{i}-` + padding `x`); seluruh fixture lain: label 16 karakter | 16 vs 96 karakter | `scale_matrix.rs` |
 | Skema berat/edge weighting import | import fixtures memakai 7 format: DOI unik, duplikat exact-DOI (10k pasangan), exact title+year, fuzzy title (1-edit-distance) | lihat `resource_operation_matrix.rs`, `dedup_matrix.rs` | `import-matrix.md`, `dedup-matrix.md`, `import-dedup-matrix.md` |
 | Resolution / hyperparameter | Louvain resolution 0.8 (`directed_weighted`), 1.0 (ring/random/hub/components), 1.2 (`attributes_long_labels`); FA2 `theta=1.2`, `max_iterations=10`; VOS/FR resource probes `max_iterations=10`, seed masing-masing dicatat | tercatat per kasus | `scale_matrix.rs`, `forceatlas2-barnes-hut-matrix.md`, `resource_graph_matrix.rs` |
+| Korpus papers sintetis netgen (cooccurrence & coupling) | `build_keyword_papers` (20.000 papers; lima author keywords dari vocabulary 1.000 term; dedup per paper); `build_coupling_papers` (5.000 papers; enam references dari pool 1.500 string; `reference_key` fallback `ref:{title_key(raw)}`) | 5–20k papers; vocab 1.000; pool 1.500 | `resource_graph_matrix.rs`, dispatch `52180584439` |
 | Skala besar satu-graf | ring 50k Louvain + gate regresi relatif 2.0× vs `50k-louvain-baseline.json`; FFI transfer grid berarah 50k/200k (payload multi-MB; dispatch `52141760797`); export `.map` cancellation ring 50k (jalur positions/atribut; dispatch `52170829691`) | 50k/50k … 50k/200k | `50k-louvain.md`, `docs/benchmarks/50k-louvain-baseline.json`, `ffi-transfer-matrix.md`, `export-cancellation-matrix.md` |
 
 ## Dimensi yang belum tercakup fixture nyata

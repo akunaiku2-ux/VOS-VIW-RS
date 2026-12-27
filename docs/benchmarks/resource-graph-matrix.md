@@ -1,8 +1,8 @@
-# Operation-isolated graph, viewport, render, analysis, and export resource matrix
+# Operation-isolated graph, viewport, render, analysis, export, and network-build resource matrix
 
 Dispatch opt-in `resource=true` pada `ci-rust` menjalankan job
 `Operation-isolated graph resource benchmark (opt-in)` untuk
-`resource_graph_matrix` di `bibsna-core`. Matrix ini mengukur **11 kasus**
+`resource_graph_matrix` di `bibsna-core`. Matrix ini mengukur **13 kasus**
 pada fixture sintetis: 50k Louvain ring, cooperative-cancellation probe
 (Louvain pada token yang sudah dicancel), 50k ForceAtlas2 Barnes–Hut
 (empat komponen ring; `theta=1.2`, `max_iterations=10`), 2k VOS ring
@@ -12,9 +12,13 @@ render PNG 300/600 DPI melalui facade `BibSnaEngine::render_map_with_dpi`
 dengan `PngOptions::default()`, exact all-sources Brandes betweenness pada
 ring 20k (`normalized=true`, `sample_sources=None`, seed `42`), Leiden pada
 ring 50k (`resolution=1.0`, seed `42`), dan export VOSviewer `.map` jalur
-positions pada ring 50k. Setiap kasus mempunyai satu warm-up referensi dan
-tiga measured runs; gate meminta **33 measured samples/11 cases**,
-correctness, dan determinism.
+positions pada ring 50k, dan dua kasus network-build (`netgen_keyword_cooccurrence_20k`
+pairwise keyword co-occurrence pada 20k papers sintetis, five author
+keywords each from a 1.000-term vocabulary; `netgen_bibliographic_coupling_5k`
+inverted-index coupling pada 5k papers, six references from a
+1.500-reference synthetic pool). Setiap kasus mempunyai satu warm-up
+referensi dan tiga measured runs; gate meminta **39 measured samples/13
+cases**, correctness, dan determinism.
 
 Metode isolasi (identik dengan `resource_operation_matrix`, lihat
 `docs/benchmarks/resource-usage.md`):
@@ -55,6 +59,16 @@ Metode isolasi (identik dengan `resource_operation_matrix`, lihat
   jalur positions eksplisit dari
   `export_vosviewer_map_cancellable` end-to-end termasuk alokasi string
   dokumen; output_items = jumlah baris (header + 50.000 baris node).
+- Kasus netgen memakai korpus sintetis deterministik (index arithmetic,
+  tanpa randomness dan tanpa data nyata): keyword co-occurrence memakai
+  `KeywordField::Author` dengan `NetworkBuildConfig::default()`; bibliographic
+  coupling memakai `NetworkBuildConfig::default()` dengan enam references
+  per paper dari pool 1.500 string sintetis (coupling tidak bergantung pada
+  parsing reference karena `reference_key` fallback ke `ref:{title_key(raw)}`
+  untuk string apa pun). Korpus dibangun sebelum measurement boundary;
+  `nodes=`/`edges=` pada log melaporkan ukuran korpus, `output_items`
+  melaporkan jumlah edge graf yang dibangun (diverifikasi >= 1.000 dan via
+  fingerprint warm-up/measured, bukan konstanta yang di-hardcode).
 
 ## Safety audit (test-only `CountingAllocator`)
 
@@ -74,27 +88,39 @@ matrix tetap self-contained. Sifatnya identik dengan yang diaudit di
 
 ## Actual evidence
 
-Dispatch `52173639358` pada head
-`b9f47e2722d1c007c1571a1129786814ec4b945b`, job `161335801224`
-(`Operation-isolated graph resource benchmark (opt-in)`) **SUCCESS**;
-completeness gate **33 measured samples/11 cases**
-dengan `cpu_supported=true` dan `rss_supported=true` pada seluruh sampel
-(diverifikasi oleh gate awk pada seluruh sampel). Job
-`161335801071` (`fmt/clippy/test/deny/audit`), `161335800819`
-(`Operation-isolated resource benchmark (opt-in)`) dan `161335801186`
-(`Resource usage benchmark (opt-in)`) pada dispatch yang sama juga
-**SUCCESS**; artifact `benchmark-resource-graph-log` ID `18001159438`
-(`expired=false`).
+Dispatch terbaru `52180584439` pada head
+`ba81f14` (`[CORE] Fix inline format args in netgen resource fixtures`), job
+`161356826110` (`Operation-isolated graph resource benchmark (opt-in)`)
+**SUCCESS**; completeness gate **39 measured samples/13 cases** dengan
+`cpu_supported=true` dan `rss_supported=true` pada seluruh sampel
+(diverifikasi oleh gate awk). Job `fmt/clippy/test/deny/audit`
+(`161356826209`), `Operation-isolated resource benchmark (opt-in)`
+(`161356826134`) dan `Resource usage benchmark (opt-in)`
+(`161356825814`) pada dispatch yang sama juga **SUCCESS**; artifact
+`benchmark-resource-graph-log` ID `18003538424`
+(`expired=false`). Dispatch ini menjalankan ulang seluruh 13 kasus;
+annotation `::notice::` dibatasi untuk dua kasus netgen yang baru (agar
+tetap di bawah limit 10 annotation per step), sehingga angka 11 kasus lama
+pada tabel di bawah dibaca dari dispatch `52173639358` (head `b9f47e2`,
+job `161335801224`, gate 33/11, seluruh jobs SUCCESS) dan tetap berlaku —
+fixture dan kode untuk kasus-kasus itu tidak berubah pada commit netgen
+(hanya fixture paparan baru yang ditambahkan).
+
+Catatan kejujuran proses: dispatch `52179602969` pada head `075f0cf`
+(commit netgen awal) **dibatalkan** oleh operator karena head itu gagal
+`fmt/clippy/test/deny/audit` (`52179483140`; invalid inline format args
+dengan ekspresi `{(index % 997):03}` — rustc menolak); head `075f0cf` tidak
+dipakai sebagai bukti apa pun. Perbaikan ada pada `ba81f14`; run
+`52180090475` (fmt/clippy/test) SUCCESS sebelum dispatch benchmark.
 
 Dispatch sebelumnya `52128595542` (head `e1bafa4`, job `161191560241`)
-berhasil untuk 8 kasus/24 sampel dan tetap berlaku sebagai bukti untuk
-kasus yang tidak berubah; angka di tabel berikut dibaca dari annotation
-pada dispatch `52173639358` terbaru. Dispatch terbaru berjalan pada
-runner yang lebih cepat (Louvain 50k: 3.90 s instrumented vs 8.75 s pada
-`52128595542`) — variasi lintas-run material, dan allocation counts sama
-persis across both dispatches untuk fixture identik (mis. 5.614.074 event
-untuk Louvain dan Leiden; 2.017.338 untuk FA2; 200.066 untuk viewport
-query), yang merupakan bukti determinisme alokasi yang baik.
+berhasil untuk 8 kasus/24 sampel dan tetap berlaku sebagai bukti historis;
+angka di tabel berikut dibaca dari annotation dispatch `52173639358`.
+Variasi lintas-run material: Louvain 50k 3.90 s instrumented vs 8.75 s pada
+`52128595542`, sementara allocation counts sama persis across dispatches
+untuk fixture identik (mis. 5.614.074 event untuk Louvain dan Leiden;
+2.017.338 untuk FA2; 200.066 untuk viewport query) — bukti determinisme
+alokasi yang baik.
 
 Angka per kasus (annotation GitHub; limit 10 annotation per step, sehingga
 baris export `.map` tidak termuat di annotation dan dicatat di bawah):
@@ -111,7 +137,9 @@ baris export `.map` tidak termuat di annotation dan dicatat di bawah):
 | `render_png_600dpi` | 5.513980 | 0.017755 | 5.376667 | 399764 | 395511 | 547 | 754479358 |
 | `betweenness_exact_20k` | 31.608967 | 0.264251 | 111.683333 | 37005 | 24089 | 400481673 | 48893975617 |
 | `leiden_ring_50k` | 3.889961 | 0.009609 | 3.863333 | 51780 | 25460 | 5614074 | 665831673 |
-| `export_vosviewer_map_50k` | *annotation terpotong API (limit 10/step); lulus completeness gate 3 sampel + 1 summary dan awk cpu/rss untuk semua 11 kasus; angka ada di artifact `benchmark-resource-graph-log` (ID `18001159438`), unduhan ZIP dari sandbox gagal EOF* | – | – | – | – | – | – |
+| `export_vosviewer_map_50k` | *annotation terpotong API (limit 10/step); lulus completeness gate 3 sampel + 1 summary dan awk cpu/rss untuk semua 11 kasus pada dispatch `52173639358`; angka ada di artifact `benchmark-resource-graph-log` (ID `18001159438`), unduhan ZIP dari sandbox gagal EOF* | – | – | – | – | – | – |
+| `netgen_keyword_cooccurrence_20k` | 0.293330 | 0.000866 | 0.290000 | 38093 | 8613 | 796907 | 20916912 |
+| `netgen_bibliographic_coupling_5k` | 0.691932 | 0.011503 | 0.670000 | 41060 | 29593 | 795882 | 72682232 |
 
 Seluruh kasus: `runs=3`, `warmup_runs=1`, `deterministic=true`,
 `correctness=passed`, `cpu_supported=true`, `rss_supported=true`.
@@ -130,8 +158,9 @@ instrumented count mencakup counter allocator per alokasi pada operasi
 yang sangat alokasi-intensif, dan bukan perbandingan langsung lintas
 matrix.
 
-Annotation mentah (10 dari 11 ringkasan; export `.map` terpotong oleh
-limit 10 annotation per step GitHub):
+Annotation mentah (11 dari 13 ringkasan; export `.map` tetap terpotong
+limit 10 annotation per step pada dispatch `52173639358`; mulai
+dispatch `52180584439` notices sengaja dibatasi ke 2 kasus netgen):
 
 ```
 resource_graph_matrix_summary: case=leiden_ring_50k operation=leiden nodes=50000 edges=50000 runs=3 warmup_runs=1 wall_min_secs=3.884901005 wall_mean_secs=3.889960727 wall_max_secs=3.894509728 wall_range_secs=0.009608723 wall_stddev_secs=0.003939333 cpu_user_mean_secs=3.863333333 cpu_system_mean_secs=0.020000000 peak_rss_process_mean_kib=51780 peak_rss_delta_min_kib=25424 peak_rss_delta_mean_kib=25460 peak_rss_delta_max_kib=25480 allocation_events_min=5614074 allocation_events_mean=5614074.000 allocation_events_max=5614074 allocated_bytes_mean=665831673 deterministic=true correctness=passed
@@ -146,14 +175,25 @@ resource_graph_matrix_summary: case=render_png_300dpi operation=render_png nodes
 resource_graph_matrix_summary: case=render_png_600dpi operation=render_png nodes=256 edges=512 runs=3 warmup_runs=1 wall_min_secs=5.502906118 wall_mean_secs=5.513980385 wall_max_secs=5.520660707 wall_range_secs=0.017754589 wall_stddev_secs=0.007886124 cpu_user_mean_secs=5.376666667 cpu_system_mean_secs=0.126666667 peak_rss_process_mean_kib=399764 peak_rss_delta_min_kib=395480 peak_rss_delta_mean_kib=395511 peak_rss_delta_max_kib=395572 allocation_events_min=547 allocation_events_mean=547.000 allocation_events_max=547 allocated_bytes_mean=754479358 deterministic=true correctness=passed
 ```
 
-Artifact `benchmark-resource-graph-log` ID `18001159438`
-(`expired=false`);
-unduhan ZIP artifact gagal EOF dari sandbox, sehingga annotation dan gate
-adalah bukti, bukan isi ZIP. Job RIS/import (`Resource usage benchmark
-(opt-in)` dan `Operation-isolated resource benchmark (opt-in)`) pada
-dispatch yang sama juga **SUCCESS** (33/11, 3/1); artifact
-`benchmark-resource-usage-log` ID `18002631470` dan
-`benchmark-resource-operation-log` ID `18001278546` (`expired=false`).
+Annotation dua kasus netgen dari dispatch `52180584439` (head `ba81f14`, job `161356826110`):
+
+```
+resource_graph_matrix_summary: case=netgen_keyword_cooccurrence_20k operation=netgen_keyword_cooccurrence nodes=20000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.292785340 wall_mean_secs=0.293330461 wall_max_secs=0.293651658 wall_range_secs=0.000866318 wall_stddev_secs=0.000387499 cpu_user_mean_secs=0.290000000 cpu_system_mean_secs=0.010000000 peak_rss_process_mean_kib=38093 peak_rss_delta_min_kib=8612 peak_rss_delta_mean_kib=8613 peak_rss_delta_max_kib=8616 allocation_events_min=796907 allocation_events_mean=796907.000 allocation_events_max=796907 allocated_bytes_mean=20916912 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=netgen_bibliographic_coupling_5k operation=netgen_bibliographic_coupling nodes=5000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.687419884 wall_mean_secs=0.691932006 wall_max_secs=0.698922663 wall_range_secs=0.011502779 wall_stddev_secs=0.005012373 cpu_user_mean_secs=0.670000000 cpu_system_mean_secs=0.020000000 peak_rss_process_mean_kib=41060 peak_rss_delta_min_kib=29552 peak_rss_delta_mean_kib=29593 peak_rss_delta_max_kib=29616 allocation_events_min=795882 allocation_events_mean=795882.000 allocation_events_max=795882 allocated_bytes_mean=72682232 deterministic=true correctness=passed
+```
+(Pada baris netgen, `nodes=`/`edges=` melaporkan ukuran korpus sesuai desain; `output_items` melaporkan edge graf yang dibangun dan diverifikasi >= 1.000 oleh `run_child`; count persis dan full dokumen tersedia di artifact.)
+
+Artifact `benchmark-resource-graph-log` ID `18003538424`
+(`expired=false`, dispatch `52180584439`); artifact dispatch sebelumnya
+`52173639358` ID `18001159438`. Unduhan ZIP artifact gagal EOF dari
+sandbox, sehingga annotation dan gate adalah bukti, bukan isi ZIP.
+Job RIS/import (`Resource usage benchmark (opt-in)` dan
+`Operation-isolated resource benchmark (opt-in)`) pada dispatch
+`52180584439` juga **SUCCESS**; artifact
+`benchmark-resource-usage-log` ID `18004861809` dan
+`benchmark-resource-operation-log` ID `18003537949` (`expired=false`).
+Pada dispatch `52173639358` artifact masing-masing ID `18002631470` /
+`18001278546` (`expired=false`).
 
 ## Limits
 
@@ -177,6 +217,13 @@ dispatch yang sama juga **SUCCESS** (33/11, 3/1); artifact
   resource terisolasi; annotation untuk case export terpotong oleh limit
   GitHub 10 annotation per step dan hanya gate completeness + artifact
   yang menjadi bukti.
+- Kasus netgen hanya dua jalur (pairwise cooccurrence via
+  `build_pairwise` dan bibliographic coupling via inverted index);
+  jalur co-citation/coauthorship/citation-network memakai kode yang
+  sama atau serupa namun belum memiliki case resource terisolasi.
+  Korpus sintetis bukan data bibliographic nyata; count graf yang
+  dibangun tidak di-hardcode dan hanya dibatasi >= 1.000 edge plus
+  determinisme fingerprint.
 
 ## Reproduction
 
