@@ -15,14 +15,17 @@ pub use bibsna_ingest::{
     DedupPairDecision, DedupReviewOutcome, DedupReviewedAuditEntry, OpenAlexFetchOutcome,
     MAX_CSV_PREVIEW_ROWS,
 };
+pub use bibsna_algo::{
+    AutoSelectContext, CircularOrder, CircularParams, LayoutBounds, LayoutPreset, RadialParams,
+};
 pub use bibsna_netgen::{BipartiteEdge, CountingMethod, ProjectionMode, WeightNormalization};
 pub use bibsna_stats::AnonymizationResult;
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
     EgoEdge, EgoNetwork, EgoNode, EngineConfig, GraphImportFormat, GraphImportOutcome,
-    ImportOutcome, LayoutKind, MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind,
-    PaperImportFormat, SelfCheckReport, ShortestPath, ViewportBounds, ANDROID_MAX_RAYON_THREADS,
-    MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
+    ImportOutcome, LayoutKind, LayoutOutcome, LayoutRequest, MapFormat, MemoryEstimate,
+    MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport, ShortestPath, ViewportBounds,
+    ANDROID_MAX_RAYON_THREADS, MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
 };
 pub use error::{CoreError, EngineConfigError, Result};
 pub use export::{
