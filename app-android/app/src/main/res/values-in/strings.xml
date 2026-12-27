@@ -21,6 +21,10 @@
     <string name="settings_check_fail">gagal</string>
     <string name="settings_about_heading">Tentang</string>
     <string name="settings_about_text">Biblionexa — analisis bibliometrik offline. Berlisensi Apache-2.0.</string>
+    <string name="import_csv_mapping_title">Pemetaan kolom</string>
+    <string name="import_csv_mapping_note">Pilih field untuk setiap kolom CSV. Kolom yang tidak dipetakan diabaikan.</string>
+    <string name="import_csv_unmapped">— abaikan —</string>
+    <string name="import_csv_rows_read">Baris terbaca: %1$d</string>
     <string name="import_title">Impor makalah</string>
     <string name="import_pick">Pilih berkas</string>
     <string name="import_loaded">Dimuat: %1$s</string>
