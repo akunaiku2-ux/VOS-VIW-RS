@@ -61,7 +61,8 @@ fn report(
             .with_counts(completed as u64, total as u64),
     );
     // A progress callback is allowed to request cancellation.
-    token.check()
+    token.check()?;
+    Ok(())
 }
 
 fn report_complete(
@@ -78,7 +79,8 @@ fn report_complete(
         ProgressEvent::new("layout", stage, 1.0, message)
             .with_counts(completed as u64, total as u64),
     );
-    token.check()
+    token.check()?;
+    Ok(())
 }
 
 fn validate_clusters(clusters: &Option<Vec<u32>>, n: usize, required: bool) -> Result<()> {
