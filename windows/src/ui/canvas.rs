@@ -170,6 +170,7 @@ fn polygon(points: Vec<egui::Pos2>, fill: egui::Color32) -> egui::Shape {
 }
 
 /// Gambar kanvas dan proses interaksi (geser, zoom, pilih node).
+#[allow(clippy::too_many_arguments)] // Semua argumen diperlukan oleh kanvas (kamera, pilihan, sorotan, tampilan).
 pub fn draw(
     ui: &mut egui::Ui,
     scene: &Scene,
