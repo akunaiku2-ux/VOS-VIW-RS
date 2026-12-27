@@ -502,7 +502,10 @@ fn finish_viewport(result: bibsna_core::ViewportBuffer, graph: &Graph) -> ChildR
 }
 
 fn finish_render(bytes: Vec<u8>, dpi: u32) -> ChildResult {
-    assert!(bytes.len() >= 1_000, "PNG output at {dpi} dpi must not be trivial");
+    assert!(
+        bytes.len() >= 1_000,
+        "PNG output at {dpi} dpi must not be trivial"
+    );
     assert_eq!(
         &bytes[..8],
         &[137, 80, 78, 71, 13, 10, 26, 10],
@@ -580,8 +583,9 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
         GraphKind::RenderGrid256 => {
             let (graph, positions) = build_render_grid();
             assert_eq!(graph.edge_count(), case.edges);
-            let clusters: Vec<u32> =
-                (0..RENDER_NODE_COUNT).map(|index| (index % 8) as u32).collect();
+            let clusters: Vec<u32> = (0..RENDER_NODE_COUNT)
+                .map(|index| (index % 8) as u32)
+                .collect();
             let weights: Vec<f64> = (0..RENDER_NODE_COUNT)
                 .map(|index| 1.0 + (index % 5) as f64 * 0.25)
                 .collect();
@@ -630,8 +634,8 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
                 max_iterations: 10,
                 ..Default::default()
             };
-            let layout = vos_mapping(graph, &params, &token, &None)
-                .expect("measured VOS run must succeed");
+            let layout =
+                vos_mapping(graph, &params, &token, &None).expect("measured VOS run must succeed");
             finish_layout_result(graph, layout)
         }
         OperationKind::FruchtermanReingold => {
@@ -780,12 +784,7 @@ impl ChildSample {
     }
 }
 
-fn run_child(
-    executable: &Path,
-    case: &GraphCaseSpec,
-    repeat: usize,
-    mode: &str,
-) -> ChildSample {
+fn run_child(executable: &Path, case: &GraphCaseSpec, repeat: usize, mode: &str) -> ChildSample {
     let output = Command::new(executable)
         .args([
             "--exact",
