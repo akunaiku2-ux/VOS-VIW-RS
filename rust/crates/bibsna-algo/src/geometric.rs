@@ -1128,28 +1128,28 @@ mod tests {
 
     #[test]
     fn geometric_layouts_reject_invalid_input_and_cancellation() {
-        let graph = graph();
+        let input = graph();
         let token = CancellationToken::new();
         token.cancel();
         assert!(matches!(
-            circular_layout(&graph, &CircularParams::default(), &token, &None),
+            circular_layout(&input, &CircularParams::default(), &token, &None),
             Err(AlgoError::Cancelled)
         ));
         assert!(matches!(
-            radial_layout(&graph, &RadialParams::default(), &token, &None),
+            radial_layout(&input, &RadialParams::default(), &token, &None),
             Err(AlgoError::Cancelled)
         ));
         let invalid = CircularParams {
             radius: f64::NAN,
             ..Default::default()
         };
-        assert!(circular_layout(&graph, &invalid, &CancellationToken::new(), &None).is_err());
+        assert!(circular_layout(&input, &invalid, &CancellationToken::new(), &None).is_err());
         let invalid = RadialParams {
             collision_aware: true,
             min_node_separation: 0.0,
             ..Default::default()
         };
-        assert!(radial_layout(&graph, &invalid, &CancellationToken::new(), &None).is_err());
+        assert!(radial_layout(&input, &invalid, &CancellationToken::new(), &None).is_err());
 
         let mut negative = graph();
         negative.edges[0].weight = -1.0;
