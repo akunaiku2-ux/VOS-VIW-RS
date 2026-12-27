@@ -244,7 +244,7 @@ pub fn sniff_spreadsheet(bytes: &[u8]) -> Option<&'static str> {
 }
 
 /// Import options.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ImportOptions {
     /// Requested source format override (`csv`, `tsv`, `xlsx`, `xls`,
     /// `ods`, `dta`, `sav`, `por`); `None` auto-detects.
@@ -255,17 +255,6 @@ pub struct ImportOptions {
     pub delimiter: Option<u8>,
     /// CSV header mode: `Some(true)` = first row is the header.
     pub has_header: Option<bool>,
-}
-
-impl Default for ImportOptions {
-    fn default() -> Self {
-        ImportOptions {
-            format: None,
-            sheet: None,
-            delimiter: None,
-            has_header: None,
-        }
-    }
 }
 
 /// Import a table from raw bytes.
@@ -361,7 +350,7 @@ fn sniff_delimiter(bytes: &[u8]) -> u8 {
     let first_line = text.lines().next().unwrap_or("");
     let mut best = b',';
     let mut best_count = 0usize;
-    for candidate in [b',', b';', b'\t', b'|'] {
+    for candidate in *b",;\t|" {
         let count = first_line.bytes().filter(|byte| *byte == candidate).count();
         if count > best_count {
             best_count = count;
