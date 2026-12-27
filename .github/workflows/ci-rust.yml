@@ -23,7 +23,7 @@ on:
         default: false
         type: boolean
       resource:
-        description: Measure process and operation-isolated CPU, RSS, and allocation usage for RIS import/dedup matrices
+        description: Measure process and operation-isolated CPU, RSS, and allocation usage for import formats and dedup strategies
         required: false
         default: false
         type: boolean
@@ -929,9 +929,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-resource-operation.log"
           samples=$(grep -c 'resource_operation_matrix: case=' "$log" || true)
           summaries=$(grep -c 'resource_operation_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
-          test "$samples" -eq 9
-          test "$summaries" -eq 3
-          for case in import_ris dedup_unique_ris dedup_duplicate_ris; do
+          test "$samples" -eq 33
+          test "$summaries" -eq 11
+          for case in import_ris dedup_unique_ris dedup_duplicate_ris import_pubmed_xml import_endnote_xml import_csv import_bibtex import_medline import_endnote_tagged dedup_title_year_ris dedup_fuzzy_title_ris; do
             case_samples=$(grep -c "resource_operation_matrix: case=${case} " "$log" || true)
             case_summaries=$(grep -c "resource_operation_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
