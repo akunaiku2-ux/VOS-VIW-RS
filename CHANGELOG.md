@@ -33,8 +33,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   tujuh format import dan empat kasus dedup (unique, exact DOI, exact
   title+year, fuzzy title), dengan gate **33 measured samples/11 cases**.
   Perubahan hanya harness test, gate CI, dan dokumentasi; tidak ada public API,
-  envelope, `CONTRACT_VERSION`, UI, atau research change. Angka performa untuk
-  kasus baru dicatat setelah dispatch aktual selesai.
+  envelope, `CONTRACT_VERSION`, UI, atau research change. Dispatch aktual
+  `52117962431` (head `1f37b1b`, job `161157141192`) lulus **33 measured
+  samples/11 cases** dengan correctness/determinism; angka mean per kasus ada
+  di `docs/benchmarks/resource-usage.md` (annotation `dedup_fuzzy_title_ris`
+  terpotong limit 10 annotation per step; kasus tersebut gate-verified tanpa
+  angka numerik). Artifact tercatat (`17980212054`, `expired=false`) tetapi
+  unduhan sandbox gagal EOF.
 - Benchmark opt-in `resource_operation_matrix` untuk resource per operasi RIS
   import dan dua kasus deduplikasi exact-DOI. Child process terpisah digunakan
   untuk warm-up/measured runs, dengan setup di luar boundary, counter allocation
