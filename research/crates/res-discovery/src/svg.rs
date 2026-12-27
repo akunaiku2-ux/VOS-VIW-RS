@@ -310,8 +310,17 @@ fn bubble_tooltip(index: usize, cluster: &BubbleCluster) -> String {
         tip.push('\n');
         tip.push_str(&doc.title);
         if let Some(url) = &doc.oa_url {
-            tip.push_str(" — ");
-            tip.push_str(url);
+            // Same https-only surface as the link rendering (res-svg
+            // safe_href): unsafe schemes are not echoed even as inert
+            // tooltip text, so untrusted metadata leaves no trace of an
+            // active URI anywhere in the document.
+            let url = url.trim();
+            if url.starts_with("https://")
+                && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+            {
+                tip.push_str(" — ");
+                tip.push_str(url);
+            }
         }
     }
     if cluster.docs.len() > 10 {
