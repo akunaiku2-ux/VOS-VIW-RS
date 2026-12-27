@@ -538,16 +538,13 @@ pub fn checklist_summary_svg(appraisals: &[ChecklistAppraisal]) -> SlrResult<Str
     let mut doc = SvgDoc::new(width, height)?;
     doc.rect(0.0, 0.0, width, height, "#ffffff")?;
     let n = appraisals.len() as f64;
-    let groups: [(ChecklistAnswer, fn(ChecklistAnswer) -> bool); 4] = [
-        (ChecklistAnswer::Yes, |a| a == ChecklistAnswer::Yes),
-        (ChecklistAnswer::No, |a| a == ChecklistAnswer::No),
-        (ChecklistAnswer::Unclear, |a| {
-            matches!(a, ChecklistAnswer::Unclear | ChecklistAnswer::CantTell)
-        }),
-        (ChecklistAnswer::NotApplicable, |a| {
-            a == ChecklistAnswer::NotApplicable
-        }),
-    ];
+    // Segment key: JBI "unclear" and CASP "can't tell" share one segment.
+    fn segment_of(answer: ChecklistAnswer) -> ChecklistAnswer {
+        match answer {
+            ChecklistAnswer::Unclear | ChecklistAnswer::CantTell => ChecklistAnswer::Unclear,
+            other => other,
+        }
+    }
     for (i, question) in questions.iter().enumerate() {
         let y = 50.0 + 44.0 * i as f64;
         doc.text(
@@ -556,8 +553,16 @@ pub fn checklist_summary_svg(appraisals: &[ChecklistAppraisal]) -> SlrResult<Str
             &truncate(&format!("Q{}: {question}", i + 1), 58),
         )?;
         let mut x = 460.0;
-        for (kind, pred) in groups {
-            let count = appraisals.iter().filter(|a| pred(a.answers[i])).count() as f64;
+        for kind in [
+            ChecklistAnswer::Yes,
+            ChecklistAnswer::No,
+            ChecklistAnswer::Unclear,
+            ChecklistAnswer::NotApplicable,
+        ] {
+            let count = appraisals
+                .iter()
+                .filter(|a| segment_of(a.answers[i]) == kind)
+                .count() as f64;
             let w = bar_w * count / n;
             if w > 0.0 {
                 doc.rect(x, y, w, 26.0, kind.colour())?;

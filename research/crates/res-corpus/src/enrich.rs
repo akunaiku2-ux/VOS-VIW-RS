@@ -364,6 +364,7 @@ fn envelope_unpack(envelope: &str, provider: &str) -> ModelResult<Option<String>
 
 /// Fetch one provider URL as text, consulting `cache` first (when given)
 /// and applying `limiter` before every network request (§22.2/§22.4).
+#[allow(clippy::too_many_arguments)]
 fn fetch_provider_text(
     provider: &str,
     url: &str,
@@ -376,12 +377,11 @@ fn fetch_provider_text(
     sleeper: &dyn Sleeper,
 ) -> ModelResult<String> {
     config.validate()?;
-    if let Some(cache) = cache {
-        if let Some(envelope) = cache.get(&cache_key(provider, url))? {
-            if let Some(body) = envelope_unpack(&envelope, provider)? {
-                return Ok(body);
-            }
-        }
+    if let Some(cache) = cache
+        && let Some(envelope) = cache.get(&cache_key(provider, url))?
+        && let Some(body) = envelope_unpack(&envelope, provider)?
+    {
+        return Ok(body);
     }
     if let Some(limiter) = limiter {
         limiter.wait(cancel, sleeper)?;

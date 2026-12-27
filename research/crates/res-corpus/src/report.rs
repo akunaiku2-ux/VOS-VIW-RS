@@ -180,7 +180,7 @@ fn embedded_figure(svg: &str) -> Option<(f64, f64, String)> {
     let height: f64 = numbers
         .next()?
         .trim_end_matches('"')
-        .trim_end_matches(|c: char| c == '\"' || c == '/')
+        .trim_end_matches(['"', '/'])
         .parse()
         .ok()?;
     if !(width > 0.0 && height > 0.0 && width.is_finite() && height.is_finite()) {

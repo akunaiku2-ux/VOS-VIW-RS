@@ -588,7 +588,7 @@ pub fn stacked_area_svg(
         for (i, &lo) in lower.iter().enumerate().rev() {
             d.push_str(&format!("L {:.2} {:.2} ", x_at(i), y_at(lo)));
         }
-        d.push_str("Z");
+        d.push('Z');
         out.push_str(&format!(
             "  <path d=\"{d}\" fill=\"{}\" fill-opacity=\"0.85\"><title>{}</title></path>\n",
             TREND_COLOURS[k % TREND_COLOURS.len()],
