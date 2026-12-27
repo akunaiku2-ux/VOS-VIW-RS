@@ -815,11 +815,18 @@ mod batch_import_tests {
     #[test]
     fn batch_import_keeps_records_from_every_file() {
         let token = CancellationToken::new();
-        let files = [(RIS_A, PaperImportFormat::Ris), (RIS_B, PaperImportFormat::Ris)];
+        let files = [
+            (RIS_A, PaperImportFormat::Ris),
+            (RIS_B, PaperImportFormat::Ris),
+        ];
         let s = import_and_dedup_many(&files, &token).expect("batch import");
         assert_eq!(s.parsed, 2, "kedua berkas harus diurai");
         assert_eq!(s.pre_dedup.len(), 2);
-        let titles: Vec<&str> = s.pre_dedup.iter().filter_map(|p| p.title.as_deref()).collect();
+        let titles: Vec<&str> = s
+            .pre_dedup
+            .iter()
+            .filter_map(|p| p.title.as_deref())
+            .collect();
         assert!(titles.iter().any(|t| t.contains("graph")), "{titles:?}");
         assert!(titles.iter().any(|t| t.contains("mapping")), "{titles:?}");
     }

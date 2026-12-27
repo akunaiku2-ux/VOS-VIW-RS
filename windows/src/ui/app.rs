@@ -426,7 +426,10 @@ impl App {
         }
         if received > 0 {
             self.screen = Screen::Import;
-            self.status = fill(t(lang, "drop.received"), &[("count", &received.to_string())]);
+            self.status = fill(
+                t(lang, "drop.received"),
+                &[("count", &received.to_string())],
+            );
         }
     }
 
@@ -562,7 +565,10 @@ impl App {
                 let label = if files.len() == 1 {
                     files[0].name.clone()
                 } else {
-                    fill(t(lang, "drop.batch_label"), &[("count", &files.len().to_string())])
+                    fill(
+                        t(lang, "drop.batch_label"),
+                        &[("count", &files.len().to_string())],
+                    )
                 };
                 let items: Vec<(String, _)> = files
                     .into_iter()
