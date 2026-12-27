@@ -21,7 +21,7 @@ fn fmt_num(n: usize, lang: Lang) -> String {
     let bytes = digits.as_bytes();
     let mut out = String::new();
     for (i, b) in bytes.iter().enumerate() {
-        if i > 0 && (bytes.len() - i) % 3 == 0 {
+        if i > 0 && (bytes.len() - i).is_multiple_of(3) {
             out.push(sep);
         }
         out.push(*b as char);
@@ -102,7 +102,7 @@ pub fn chart_alt_text(
     y_title: Option<&str>,
     lang: Lang,
 ) -> String {
-    fn field<'a>(v: Option<&'a str>) -> &'a str {
+    fn field(v: Option<&str>) -> &str {
         v.unwrap_or("value")
     }
     match lang {

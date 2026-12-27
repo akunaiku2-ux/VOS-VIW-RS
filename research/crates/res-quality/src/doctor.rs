@@ -218,7 +218,7 @@ pub fn doctor(papers: &[HealthPaper], current_year: i64) -> HealthReport {
     }
     let mut conflict_groups = 0usize;
     let mut conflict_ids: Vec<String> = Vec::new();
-    for (_doi, group) in &by_doi {
+    for group in by_doi.values() {
         if group.len() < 2 {
             continue;
         }

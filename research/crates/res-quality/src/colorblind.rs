@@ -75,7 +75,7 @@ pub fn simulate_buffer_rgba(buf: &mut [u8], mode: SimMode) {
     if mode == SimMode::Normal {
         return;
     }
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         let sim = simulate_pixel([px[0], px[1], px[2]], mode);
         px[0] = sim[0];
         px[1] = sim[1];
