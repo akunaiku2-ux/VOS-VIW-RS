@@ -195,12 +195,12 @@ fn point_radius(ctx: &Ctx, table: &Table, row: usize, size_col: Option<usize>) -
 
 pub(crate) fn require_cols(table: &Table, cols: &Cols, kind_needs: &[&str]) -> Res<()> {
     let check = |col: Option<usize>, name: &str| -> Res<()> {
-        if let Some(i) = col {
-            if i >= table.columns.len() {
-                return Err(StudioError::InvalidInput(format!(
-                    "mapping.{name} column index out of range"
-                )));
-            }
+        if let Some(i) = col
+            && i >= table.columns.len()
+        {
+            return Err(StudioError::InvalidInput(format!(
+                "mapping.{name} column index out of range"
+            )));
         }
         Ok(())
     };
@@ -510,6 +510,7 @@ fn vertical_cats(ctx: &Ctx, cols: &Cols) -> bool {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn box_path(
     svg: &mut SvgDoc,
     plot: Plot,
