@@ -1,12 +1,12 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.9.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.10.0
 
-Versi kontrak pada branch ini: **1.9.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.10.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
 FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
 konfigurasi Rayon instance-local (ADR-0025), proyeksi bipartit facade/FFI
-(ADR-0026), dan penulis VOSviewer `.map` facade/FFI (ADR-0027) bersifat aditif
-dan belum merupakan tag rilis baru.
+(ADR-0026), penulis VOSviewer `.map` facade/FFI (ADR-0027), dan review dedup
+per pasangan (ADR-0028) bersifat aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -132,6 +132,16 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   (default 0.92, dapat dikonfigurasi) + sinyal author/year; blocking per
   surname+year±1 & token judul. `RecordFusion` + `DedupAuditEntry`
   (id A/B, skor, strategi, konflik, keputusan) + export CSV audit.
+- Kontrak aditif `1.10.0` (ADR-0028) menambahkan `DedupDecision`,
+  `DedupPairDecision`, `DedupReviewedAuditEntry`, `DedupReviewOutcome`,
+  `deduplicate_with_decisions`, dan facade
+  `deduplicate_papers_with_decisions`. Input adalah records asli, candidate
+  audit, `DedupConfig`, dan keputusan per pasangan (`merge`/`split`/`defer`).
+  Candidate direkonstruksi dengan config yang sama agar indeks record tetap
+  tersedia walau ID stabil berulang; `audit_index` opsional dipakai untuk
+  mengatasi ambiguitas tersebut. Hanya `merge` yang digabung; keputusan yang
+  hilang menjadi `defer`; kontradiksi transitive ditolak. Tipe dan envelope
+  legacy tidak berubah.
 - OpenAlex: `OpenAlexClient::new(config)` (base `https://api.openalex.org`
   allowlist tetap; SSRF: hanya host itu, HTTPS, redirect tidak diikuti ke
   host lain, batas ukuran respons). Metode:
@@ -338,7 +348,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.9.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.10.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -629,6 +639,11 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.10.0**: aditif review dedup per pasangan melalui ingest, facade, dan FFI
+  dengan keputusan `merge`/`split`/`defer`, validasi kontradiksi, cancellation,
+  dan envelope review `papers` + `audit`. API dan schema legacy tetap
+  kompatibel. Detail:
+  [`docs/adr/0028-pairwise-dedup-review.md`](../adr/0028-pairwise-dedup-review.md).
 - **1.9.0**: aditif penulis VOSviewer `.map` melalui renderer, facade, dan FFI,
   termasuk layout/klaster opsional, cancellation, progress boundary Rust, dan
   alias format `"vos_map"` pada `export_graph_text`. Format menyimpan item saja;

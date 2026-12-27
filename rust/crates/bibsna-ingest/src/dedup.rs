@@ -59,6 +59,61 @@ pub struct DedupAuditEntry {
     pub fusion_decisions: Vec<String>,
 }
 
+/// User decision for one candidate pair. The serde representation is the
+/// stable JSON/FFI vocabulary `merge`, `split`, and `defer`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DedupDecision {
+    /// Fuse the two records (directly or through an approved merge component).
+    Merge,
+    /// Keep the two records separate.
+    Split,
+    /// Keep the two records separate and leave the pair for later review.
+    Defer,
+}
+
+/// A decision addressed to an unordered pair of stable paper IDs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DedupPairDecision {
+    pub record_a: String,
+    pub record_b: String,
+    pub decision: DedupDecision,
+    /// Optional candidate-audit position. Required when duplicate paper IDs
+    /// make a pair ambiguous; omitted for the usual unique-ID case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_index: Option<usize>,
+}
+
+/// Candidate audit metadata plus the final user decision.
+///
+/// This is deliberately a new type rather than an added field on
+/// [`DedupAuditEntry`], so the legacy Rust struct and its JSON schema remain
+/// unchanged. Fusion notes describe the final reviewed operation: they are
+/// populated for approved merge entries and empty for split/deferred entries.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DedupReviewedAuditEntry {
+    pub record_a: String,
+    pub record_b: String,
+    pub similarity: f64,
+    pub strategy: String,
+    pub matched_identifiers: Vec<String>,
+    pub field_conflicts: Vec<String>,
+    pub fusion_decisions: Vec<String>,
+    pub decision: DedupDecision,
+    /// Position in the supplied candidate audit.
+    pub audit_index: usize,
+    /// Original record indices used to disambiguate duplicate paper IDs.
+    pub record_a_index: usize,
+    pub record_b_index: usize,
+}
+
+/// Result of applying per-pair review decisions to the original records.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DedupReviewOutcome {
+    pub papers: Vec<PaperRecord>,
+    pub audit: Vec<DedupReviewedAuditEntry>,
+}
+
 struct UnionFind {
     parent: Vec<usize>,
 }
@@ -258,48 +313,45 @@ fn fuse(
     }
 }
 
-/// Deduplicate records, returning fused records and the audit log.
-pub fn deduplicate(
-    records: Vec<PaperRecord>,
-    config: &DedupConfig,
-    limits: &ResourceLimits,
-    token: &CancellationToken,
-    progress: &Option<ProgressCallback>,
-) -> Result<(Vec<PaperRecord>, Vec<DedupAuditEntry>)> {
-    let _started = Instant::now();
-    let n = records.len();
-    if n > limits.max_records {
-        return Err(IngestError::LimitExceeded(format!(
-            "record count {n} exceeds limit {}",
-            limits.max_records
-        )));
-    }
-    let mut uf = UnionFind::new(n);
-    let mut audit: Vec<DedupAuditEntry> = Vec::new();
-    let mut matched_pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+struct CandidateMatch {
+    a: usize,
+    b: usize,
+    similarity: f64,
+    strategy: String,
+    matched_identifiers: Vec<String>,
+}
 
-    let union_pair = |uf: &mut UnionFind,
-                      audit: &mut Vec<DedupAuditEntry>,
-                      matched: &mut BTreeSet<(usize, usize)>,
-                      a: usize,
-                      b: usize,
-                      similarity: f64,
-                      strategy: &str,
-                      identifiers: Vec<String>| {
-        let key = (a.min(b), a.max(b));
-        if matched.insert(key) {
-            uf.union(a, b);
-            audit.push(DedupAuditEntry {
-                record_a: records[a].id.clone(),
-                record_b: records[b].id.clone(),
-                similarity,
-                strategy: strategy.to_string(),
-                matched_identifiers: identifiers,
-                field_conflicts: Vec::new(),
-                fusion_decisions: Vec::new(),
-            });
-        }
-    };
+fn push_candidate(
+    matches: &mut Vec<CandidateMatch>,
+    matched: &mut BTreeSet<(usize, usize)>,
+    a: usize,
+    b: usize,
+    similarity: f64,
+    strategy: &str,
+    identifiers: Vec<String>,
+) {
+    let key = (a.min(b), a.max(b));
+    if matched.insert(key) {
+        matches.push(CandidateMatch {
+            a: key.0,
+            b: key.1,
+            similarity,
+            strategy: strategy.to_string(),
+            matched_identifiers: identifiers,
+        });
+    }
+}
+
+/// Find candidate pairs with their original record indices. This is shared by
+/// legacy deduplication and the indexed review path so both see the same
+/// deterministic candidate order.
+fn find_candidate_matches(
+    records: &[PaperRecord],
+    config: &DedupConfig,
+    token: &CancellationToken,
+) -> Result<Vec<CandidateMatch>> {
+    let mut matches = Vec::new();
+    let mut matched_pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
 
     // Blocking buckets: exact keys first.
     let mut buckets: HashMap<String, Vec<usize>> = HashMap::new();
@@ -365,9 +417,8 @@ pub fn deduplicate(
                 let ra = &records[a];
                 let rb = &records[b];
                 if let Some((ident, kind)) = exact_identifier_match(ra, rb) {
-                    union_pair(
-                        &mut uf,
-                        &mut audit,
+                    push_candidate(
+                        &mut matches,
                         &mut matched_pairs,
                         a,
                         b,
@@ -384,9 +435,8 @@ pub fn deduplicate(
                     && ra.publication_year.is_some()
                     && ra.publication_year == rb.publication_year
                 {
-                    union_pair(
-                        &mut uf,
-                        &mut audit,
+                    push_candidate(
+                        &mut matches,
                         &mut matched_pairs,
                         a,
                         b,
@@ -407,9 +457,8 @@ pub fn deduplicate(
                     if year_ok || author_ok {
                         let sim = jaro_winkler(&ta, &tb);
                         if sim >= config.fuzzy_threshold {
-                            union_pair(
-                                &mut uf,
-                                &mut audit,
+                            push_candidate(
+                                &mut matches,
                                 &mut matched_pairs,
                                 a,
                                 b,
@@ -422,6 +471,41 @@ pub fn deduplicate(
                 }
             }
         }
+    }
+    Ok(matches)
+}
+
+/// Deduplicate records, returning fused records and the audit log.
+pub fn deduplicate(
+    records: Vec<PaperRecord>,
+    config: &DedupConfig,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<(Vec<PaperRecord>, Vec<DedupAuditEntry>)> {
+    let _started = Instant::now();
+    let n = records.len();
+    if n > limits.max_records {
+        return Err(IngestError::LimitExceeded(format!(
+            "record count {n} exceeds limit {}",
+            limits.max_records
+        )));
+    }
+    let matches = find_candidate_matches(&records, config, token)?;
+    let mut uf = UnionFind::new(n);
+    let mut audit: Vec<DedupAuditEntry> = Vec::with_capacity(matches.len());
+    for candidate in matches {
+        token.check()?;
+        uf.union(candidate.a, candidate.b);
+        audit.push(DedupAuditEntry {
+            record_a: records[candidate.a].id.clone(),
+            record_b: records[candidate.b].id.clone(),
+            similarity: candidate.similarity,
+            strategy: candidate.strategy,
+            matched_identifiers: candidate.matched_identifiers,
+            field_conflicts: Vec::new(),
+            fusion_decisions: Vec::new(),
+        });
     }
 
     // Group by union-find root, groups in original record order.
@@ -476,6 +560,248 @@ pub fn deduplicate(
     Ok((fused_records, audit))
 }
 
+struct ReviewedCandidate {
+    a: usize,
+    b: usize,
+    entry: DedupAuditEntry,
+    decision: DedupDecision,
+}
+
+/// Apply user review decisions to a previously generated candidate audit.
+///
+/// The input records are the original, pre-deduplication records. `audit` is
+/// the candidate list returned by [`deduplicate`] with the same `config`, or
+/// an equivalent caller supplied candidate list. Candidate matching is repeated
+/// internally to retain original record indices even when duplicate records
+/// have the same stable paper ID. Pair orientation is not significant.
+/// Candidates without an explicit decision are conservatively marked `defer`
+/// and are not merged. Only `merge` edges participate in union-find. A `split`
+/// or `defer` edge that would become connected through other approved merge
+/// edges is rejected as a contradictory decision instead of silently
+/// violating the user's choice.
+///
+/// `DedupPairDecision::audit_index` can identify a candidate directly. It is
+/// required when multiple candidates have the same pair of paper IDs; unique
+/// ID pairs can omit it. The returned audit preserves candidate metadata and
+/// adds `decision`, `audit_index`, and original record indices.
+/// `field_conflicts` and `fusion_decisions` describe the final reviewed fusion
+/// for merge entries; they are empty for split/deferred entries. The legacy
+/// [`deduplicate`] function and [`DedupAuditEntry`] schema are not changed.
+pub fn deduplicate_with_decisions(
+    records: Vec<PaperRecord>,
+    audit: &[DedupAuditEntry],
+    decisions: &[DedupPairDecision],
+    config: &DedupConfig,
+    limits: &ResourceLimits,
+    token: &CancellationToken,
+    progress: &Option<ProgressCallback>,
+) -> Result<DedupReviewOutcome> {
+    token.check()?;
+    let n = records.len();
+    if n > limits.max_records {
+        return Err(IngestError::LimitExceeded(format!(
+            "record count {n} exceeds limit {}",
+            limits.max_records
+        )));
+    }
+    for record in &records {
+        token.check()?;
+        if record.id.is_empty() {
+            return Err(IngestError::InvalidInput(
+                "dedup review requires non-empty paper IDs".to_string(),
+            ));
+        }
+    }
+
+    // Recompute the deterministic candidate list to recover record indices.
+    // The supplied audit remains the source of display metadata and is checked
+    // against this list before any decision is applied.
+    let matches = find_candidate_matches(&records, config, token)?;
+    if audit.len() != matches.len() {
+        return Err(IngestError::InvalidInput(format!(
+            "dedup review audit has {} candidates but records/config produce {}",
+            audit.len(),
+            matches.len()
+        )));
+    }
+
+    let mut candidates = Vec::with_capacity(matches.len());
+    for (entry, matched) in audit.iter().zip(matches.iter()) {
+        token.check()?;
+        let forward = entry.record_a.as_str() == records[matched.a].id.as_str()
+            && entry.record_b.as_str() == records[matched.b].id.as_str();
+        let reverse = entry.record_a.as_str() == records[matched.b].id.as_str()
+            && entry.record_b.as_str() == records[matched.a].id.as_str();
+        if (!forward && !reverse)
+            || entry.strategy != matched.strategy
+            || entry.similarity != matched.similarity
+            || entry.matched_identifiers != matched.matched_identifiers
+        {
+            return Err(IngestError::InvalidInput(
+                "dedup review audit does not match the original records/config".to_string(),
+            ));
+        }
+        candidates.push(ReviewedCandidate {
+            a: matched.a,
+            b: matched.b,
+            entry: entry.clone(),
+            decision: DedupDecision::Defer,
+        });
+    }
+
+    let ids_match = |entry: &DedupAuditEntry, decision: &DedupPairDecision| {
+        (entry.record_a.as_str() == decision.record_a.as_str()
+            && entry.record_b.as_str() == decision.record_b.as_str())
+            || (entry.record_a.as_str() == decision.record_b.as_str()
+                && entry.record_b.as_str() == decision.record_a.as_str())
+    };
+    let mut explicit_decisions = BTreeSet::new();
+    for decision in decisions {
+        token.check()?;
+        let candidate_index = if let Some(index) = decision.audit_index {
+            if index >= candidates.len() {
+                return Err(IngestError::InvalidInput(format!(
+                    "dedup decision audit_index {index} is out of bounds"
+                )));
+            }
+            if !ids_match(&candidates[index].entry, decision) {
+                return Err(IngestError::InvalidInput(format!(
+                    "dedup decision IDs do not match candidate audit index {index}"
+                )));
+            }
+            index
+        } else {
+            let mut matching = candidates
+                .iter()
+                .enumerate()
+                .filter(|(_, candidate)| ids_match(&candidate.entry, decision))
+                .map(|(index, _)| index);
+            let Some(index) = matching.next() else {
+                return Err(IngestError::InvalidInput(format!(
+                    "dedup decision references pair '{}'/'{}' that is not in the candidate audit",
+                    decision.record_a, decision.record_b
+                )));
+            };
+            if matching.next().is_some() {
+                return Err(IngestError::InvalidInput(format!(
+                    "dedup decision pair '{}'/'{}' is ambiguous because paper IDs repeat; supply audit_index",
+                    decision.record_a, decision.record_b
+                )));
+            }
+            index
+        };
+        if !explicit_decisions.insert(candidate_index) {
+            return Err(IngestError::InvalidInput(format!(
+                "dedup review contains duplicate decision for candidate audit index {candidate_index}"
+            )));
+        }
+        candidates[candidate_index].decision = decision.decision;
+    }
+
+    let mut uf = UnionFind::new(n);
+    for candidate in &candidates {
+        token.check()?;
+        if candidate.decision == DedupDecision::Merge {
+            uf.union(candidate.a, candidate.b);
+        }
+    }
+
+    // A non-merge choice must remain a real boundary even when other approved
+    // edges would otherwise connect the same two records transitively.
+    for candidate in &candidates {
+        token.check()?;
+        let root_a = uf.find(candidate.a);
+        let root_b = uf.find(candidate.b);
+        if candidate.decision != DedupDecision::Merge && root_a == root_b {
+            return Err(IngestError::InvalidInput(format!(
+                "contradictory dedup review decisions: pair '{}'/'{}' is non-merge but belongs to an approved merge component",
+                records[candidate.a].id, records[candidate.b].id
+            )));
+        }
+    }
+
+    let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for i in 0..n {
+        token.check()?;
+        let root = uf.find(i);
+        groups.entry(root).or_default().push(i);
+    }
+    let mut ordered_groups: Vec<Vec<usize>> = groups.into_values().collect();
+    ordered_groups.sort_by_key(|group| group.iter().min().copied().unwrap_or(usize::MAX));
+
+    let mut fused_records = Vec::with_capacity(ordered_groups.len());
+    let mut record_group_keys = vec![usize::MAX; n];
+    let mut fusion_notes: BTreeMap<usize, (Vec<String>, Vec<String>)> = BTreeMap::new();
+    for group in &ordered_groups {
+        token.check()?;
+        let group_key = group.iter().min().copied().unwrap_or(usize::MAX);
+        for &index in group {
+            record_group_keys[index] = group_key;
+        }
+        if group.len() == 1 {
+            fused_records.push(records[group[0]].clone());
+            continue;
+        }
+
+        // Use exactly the legacy fusion policy, but only for approved merge
+        // components. Ties retain the earliest original record as base.
+        let base_idx = group
+            .iter()
+            .max_by_key(|&&i| (records[i].completeness_score(), std::cmp::Reverse(i)))
+            .copied()
+            .unwrap_or(group[0]);
+        let mut base = records[base_idx].clone();
+        let mut decisions: Vec<String> = Vec::new();
+        let mut conflicts: Vec<String> = Vec::new();
+        for &index in group {
+            if index != base_idx {
+                fuse(&mut base, &records[index], &mut decisions, &mut conflicts);
+            }
+        }
+        fusion_notes.insert(group_key, (conflicts, decisions));
+        fused_records.push(base);
+    }
+
+    let mut reviewed_audit = Vec::with_capacity(candidates.len());
+    for (audit_index, candidate) in candidates.iter().enumerate() {
+        token.check()?;
+        let entry = &candidate.entry;
+        let mut reviewed = DedupReviewedAuditEntry {
+            record_a: entry.record_a.clone(),
+            record_b: entry.record_b.clone(),
+            similarity: entry.similarity,
+            strategy: entry.strategy.clone(),
+            matched_identifiers: entry.matched_identifiers.clone(),
+            field_conflicts: Vec::new(),
+            fusion_decisions: Vec::new(),
+            decision: candidate.decision,
+            audit_index,
+            record_a_index: candidate.a,
+            record_b_index: candidate.b,
+        };
+        if candidate.decision == DedupDecision::Merge {
+            if let Some((conflicts, decisions)) = fusion_notes.get(&record_group_keys[candidate.a])
+            {
+                reviewed.field_conflicts = conflicts.clone();
+                reviewed.fusion_decisions = decisions.clone();
+            }
+        }
+        reviewed_audit.push(reviewed);
+    }
+
+    token.check()?;
+    emit_progress(
+        progress,
+        ProgressEvent::new("dedup", "deduplication", 1.0, "done")
+            .with_counts(fused_records.len() as u64, n as u64),
+    );
+    token.check()?;
+    Ok(DedupReviewOutcome {
+        papers: fused_records,
+        audit: reviewed_audit,
+    })
+}
+
 /// Export the deduplication audit log as CSV.
 pub fn dedup_audit_to_csv(entries: &[DedupAuditEntry]) -> String {
     let mut out = String::from(
@@ -507,6 +833,18 @@ mod tests {
         p.publication_year = Some(year);
         p.authors = vec![author.to_string()];
         p
+    }
+
+    fn automatic_audit(records: &[PaperRecord]) -> Vec<DedupAuditEntry> {
+        deduplicate(
+            records.to_vec(),
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("automatic candidate audit")
+        .1
     }
 
     #[test]
@@ -575,6 +913,384 @@ mod tests {
     }
 
     #[test]
+    fn reviewed_decisions_control_fusion_and_audit() {
+        let expected_abstract = "A longer abstract from the approved merge.";
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2021, "Smith, Jane"),
+            paper("c", "C", 2020, "Smith, Jane"),
+            paper("d", "D", 2020, "Smith, Jane"),
+            paper("e", "E", 2020, "Smith, Jane"),
+            paper("f", "F", 2020, "Smith, Jane"),
+        ];
+        records[1].abstract_text = Some(expected_abstract.to_string());
+        for (a, b, doi) in [(0, 1, "a"), (2, 3, "c"), (4, 5, "e")] {
+            records[a].doi = Some(format!("10.1000/{doi}"));
+            records[b].doi = Some(format!("10.1000/{doi}"));
+        }
+        let audit = automatic_audit(&records);
+        let decisions = vec![
+            DedupPairDecision {
+                record_a: "b".to_string(),
+                record_b: "a".to_string(),
+                decision: DedupDecision::Merge,
+                audit_index: None,
+            },
+            DedupPairDecision {
+                record_a: "c".to_string(),
+                record_b: "d".to_string(),
+                decision: DedupDecision::Split,
+                audit_index: None,
+            },
+            DedupPairDecision {
+                record_a: "e".to_string(),
+                record_b: "f".to_string(),
+                decision: DedupDecision::Defer,
+                audit_index: None,
+            },
+        ];
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &decisions,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("reviewed dedup");
+
+        assert_eq!(outcome.papers.len(), 5);
+        assert_eq!(outcome.audit.len(), 3);
+        assert_eq!(outcome.audit[0].decision, DedupDecision::Merge);
+        assert_eq!(outcome.audit[1].decision, DedupDecision::Split);
+        assert_eq!(outcome.audit[2].decision, DedupDecision::Defer);
+        assert!(outcome.audit[0]
+            .field_conflicts
+            .iter()
+            .any(|conflict| conflict.contains("publication_year")));
+        assert!(outcome.audit[1].field_conflicts.is_empty());
+        assert!(outcome.audit[1].fusion_decisions.is_empty());
+        assert!(outcome.audit[2].field_conflicts.is_empty());
+        assert!(outcome.audit[2].fusion_decisions.is_empty());
+        assert!(outcome
+            .papers
+            .iter()
+            .any(|paper| paper.abstract_text.as_deref() == Some(expected_abstract)));
+    }
+
+    #[test]
+    fn omitted_review_decision_is_conservative_defer() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+        ];
+        records[0].doi = Some("10.1000/a".to_string());
+        records[1].doi = Some("10.1000/a".to_string());
+        let audit = automatic_audit(&records);
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &[],
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("reviewed dedup");
+        assert_eq!(outcome.papers.len(), 2);
+        assert_eq!(outcome.audit[0].decision, DedupDecision::Defer);
+        assert!(outcome.audit[0].fusion_decisions.is_empty());
+    }
+
+    #[test]
+    fn reviewed_decisions_support_duplicate_stable_ids_with_audit_index() {
+        let mut records = vec![
+            PaperRecord::new("same"),
+            PaperRecord::new("same"),
+            PaperRecord::new("same"),
+            PaperRecord::new("same"),
+        ];
+        for record in &mut records {
+            record.doi = Some("10.1000/same".to_string());
+        }
+        let audit = automatic_audit(&records);
+        assert_eq!(audit.len(), 6);
+
+        let ambiguous = DedupPairDecision {
+            record_a: "same".to_string(),
+            record_b: "same".to_string(),
+            decision: DedupDecision::Merge,
+            audit_index: None,
+        };
+        let error = deduplicate_with_decisions(
+            records.clone(),
+            &audit,
+            &[ambiguous],
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("duplicate IDs must require an audit index");
+        assert!(matches!(&error, IngestError::InvalidInput(_)));
+        assert!(error.to_string().contains("ambiguous"));
+
+        let indexed = DedupPairDecision {
+            record_a: "same".to_string(),
+            record_b: "same".to_string(),
+            decision: DedupDecision::Merge,
+            audit_index: Some(0),
+        };
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &[indexed],
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("indexed reviewed dedup");
+        assert_eq!(outcome.papers.len(), 3);
+        assert_eq!(outcome.audit[0].decision, DedupDecision::Merge);
+        assert_ne!(
+            outcome.audit[0].record_a_index,
+            outcome.audit[0].record_b_index
+        );
+        assert!(outcome.audit[1..]
+            .iter()
+            .all(|entry| entry.decision == DedupDecision::Defer));
+    }
+
+    #[test]
+    fn reviewed_decisions_reject_transitive_contradiction_and_unknown_pairs() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+            paper("c", "C", 2020, "Smith, Jane"),
+        ];
+        for record in &mut records {
+            record.doi = Some("10.1000/same".to_string());
+        }
+        let audit = automatic_audit(&records);
+        let contradictory = audit
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let is_split = (entry.record_a.as_str() == "a" && entry.record_b.as_str() == "c")
+                    || (entry.record_a.as_str() == "c" && entry.record_b.as_str() == "a");
+                DedupPairDecision {
+                    record_a: entry.record_a.clone(),
+                    record_b: entry.record_b.clone(),
+                    decision: if is_split {
+                        DedupDecision::Split
+                    } else {
+                        DedupDecision::Merge
+                    },
+                    audit_index: Some(index),
+                }
+            })
+            .collect::<Vec<_>>();
+        let error = deduplicate_with_decisions(
+            records.clone(),
+            &audit,
+            &contradictory,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("contradictory review must fail");
+        assert!(matches!(&error, IngestError::InvalidInput(_)));
+        assert!(error.to_string().contains("contradictory"));
+
+        let unknown = vec![DedupPairDecision {
+            record_a: "a".to_string(),
+            record_b: "missing".to_string(),
+            decision: DedupDecision::Merge,
+            audit_index: None,
+        }];
+        let error = deduplicate_with_decisions(
+            records,
+            &audit,
+            &unknown,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("unknown review pair must fail");
+        assert!(matches!(error, IngestError::InvalidInput(_)));
+    }
+
+    #[test]
+    fn reviewed_dedup_honors_pre_cancellation() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let error = deduplicate_with_decisions(
+            vec![paper("a", "A", 2020, "Smith, Jane")],
+            &[],
+            &[],
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &token,
+            &None,
+        )
+        .expect_err("pre-cancelled review must fail");
+        assert!(matches!(error, IngestError::Cancelled));
+    }
+
+    #[test]
+    fn reviewed_decisions_reject_duplicate_out_of_bounds_mismatch_and_self_pairs() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+        ];
+        records[0].doi = Some("10.1000/a".to_string());
+        records[1].doi = Some("10.1000/a".to_string());
+        let audit = automatic_audit(&records);
+        let decision = |a: &str, b: &str, action, audit_index| DedupPairDecision {
+            record_a: a.to_string(),
+            record_b: b.to_string(),
+            decision: action,
+            audit_index,
+        };
+        let call = |decisions: &[DedupPairDecision]| {
+            deduplicate_with_decisions(
+                records.clone(),
+                &audit,
+                decisions,
+                &DedupConfig::default(),
+                &ResourceLimits::default(),
+                &CancellationToken::new(),
+                &None,
+            )
+        };
+
+        let duplicate = call(&[
+            decision("a", "b", DedupDecision::Merge, None),
+            decision("b", "a", DedupDecision::Split, None),
+        ])
+        .expect_err("duplicate decisions must fail");
+        assert!(matches!(duplicate, IngestError::InvalidInput(_)));
+        assert!(duplicate.to_string().contains("duplicate decision"));
+
+        let out_of_bounds = call(&[decision("a", "b", DedupDecision::Merge, Some(1))])
+            .expect_err("out-of-bounds audit index must fail");
+        assert!(matches!(out_of_bounds, IngestError::InvalidInput(_)));
+        assert!(out_of_bounds.to_string().contains("out of bounds"));
+
+        let mismatched = call(&[decision("a", "missing", DedupDecision::Merge, Some(0))])
+            .expect_err("mismatched audit index must fail");
+        assert!(matches!(mismatched, IngestError::InvalidInput(_)));
+        assert!(mismatched.to_string().contains("do not match"));
+
+        let self_pair = call(&[decision("a", "a", DedupDecision::Merge, None)])
+            .expect_err("self pair without an indexed candidate must fail");
+        assert!(matches!(self_pair, IngestError::InvalidInput(_)));
+    }
+
+    #[test]
+    fn reviewed_decisions_enforce_record_limit_and_support_transitive_merges() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+            paper("c", "C", 2020, "Smith, Jane"),
+        ];
+        for record in &mut records {
+            record.doi = Some("10.1000/same".to_string());
+        }
+        let audit = automatic_audit(&records);
+        let limited = ResourceLimits {
+            max_records: 2,
+            ..ResourceLimits::default()
+        };
+        let error = deduplicate_with_decisions(
+            records.clone(),
+            &audit,
+            &[],
+            &DedupConfig::default(),
+            &limited,
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("record limit must be enforced");
+        assert!(matches!(error, IngestError::LimitExceeded(_)));
+
+        let decisions = audit
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| DedupPairDecision {
+                record_a: entry.record_a.clone(),
+                record_b: entry.record_b.clone(),
+                decision: DedupDecision::Merge,
+                audit_index: Some(index),
+            })
+            .collect::<Vec<_>>();
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &decisions,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("fully approved transitive component");
+        assert_eq!(outcome.papers.len(), 1);
+        assert!(outcome
+            .audit
+            .iter()
+            .all(|entry| entry.decision == DedupDecision::Merge));
+    }
+
+    #[test]
+    fn reviewed_decisions_support_two_hundred_independent_pairs() {
+        let mut records = Vec::with_capacity(400);
+        for index in 0..200 {
+            for suffix in ["a", "b"] {
+                let id = format!("record-{index}-{suffix}");
+                let mut record =
+                    paper(&id, &format!("Title {index} {suffix}"), 2020, "Smith, Jane");
+                record.title = None;
+                record.publication_year = None;
+                record.authors.clear();
+                record.doi = Some(format!("10.1000/{index}"));
+                records.push(record);
+            }
+        }
+        let audit = automatic_audit(&records);
+        assert_eq!(audit.len(), 200);
+        let decisions = audit
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| DedupPairDecision {
+                record_a: entry.record_a.clone(),
+                record_b: entry.record_b.clone(),
+                decision: DedupDecision::Merge,
+                audit_index: Some(index),
+            })
+            .collect::<Vec<_>>();
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &decisions,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("200 reviewed pairs");
+        assert_eq!(outcome.papers.len(), 200);
+        assert_eq!(outcome.audit.len(), 200);
+        assert!(outcome
+            .audit
+            .iter()
+            .all(|entry| entry.decision == DedupDecision::Merge));
+    }
+
+    #[test]
     fn audit_csv_export() {
         let entries = vec![DedupAuditEntry {
             record_a: "a".into(),
@@ -588,5 +1304,7 @@ mod tests {
         let csv = dedup_audit_to_csv(&entries);
         assert!(csv.starts_with("record_a,record_b"));
         assert!(csv.contains("fuzzy-title-jaro-winkler"));
+        let legacy_json = serde_json::to_value(&entries[0]).expect("legacy audit JSON");
+        assert!(legacy_json.get("decision").is_none());
     }
 }

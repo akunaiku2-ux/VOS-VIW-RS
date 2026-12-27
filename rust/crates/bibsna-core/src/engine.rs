@@ -9,8 +9,8 @@ use bibsna_algo::{
     ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
 };
 use bibsna_ingest::{
-    CsvColumnMapping, CsvImportPreview, DedupAuditEntry, DedupConfig, ImportReport, OpenAlexClient,
-    OpenAlexConfig, OpenAlexFetchOutcome,
+    CsvColumnMapping, CsvImportPreview, DedupAuditEntry, DedupConfig, DedupPairDecision,
+    DedupReviewOutcome, ImportReport, OpenAlexClient, OpenAlexConfig, OpenAlexFetchOutcome,
 };
 use bibsna_model::{
     CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord, ProgressCallback,
@@ -832,6 +832,30 @@ impl BibSnaEngine {
         let (papers, audit) =
             bibsna_ingest::deduplicate(papers, config, &self.config.limits, token, progress)?;
         Ok(DedupOutcome { papers, audit })
+    }
+
+    /// Apply per-pair review decisions to the original records and a candidate
+    /// audit. This is additive; [`BibSnaEngine::deduplicate_papers`] retains
+    /// its original automatic merge behavior and signature.
+    pub fn deduplicate_papers_with_decisions(
+        &self,
+        papers: Vec<PaperRecord>,
+        audit: &[DedupAuditEntry],
+        decisions: &[DedupPairDecision],
+        config: &DedupConfig,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<DedupReviewOutcome> {
+        let outcome = bibsna_ingest::deduplicate_with_decisions(
+            papers,
+            audit,
+            decisions,
+            config,
+            &self.config.limits,
+            token,
+            progress,
+        )?;
+        Ok(outcome)
     }
 
     /// Build a bibliometric network of the requested kind.

@@ -8,9 +8,10 @@
 //! [`FfiCancellationToken`].
 
 use bibsna_core::{
-    AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, EngineConfig, EngineConfigError,
-    GraphImportFormat, LayoutKind, MapFormat, NetworkKind, NetworkSnapshot, PaperImportFormat,
-    SnapshotParameters, ViewportBounds, ViewportQueryOptions,
+    AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, DedupAuditEntry, DedupConfig,
+    DedupPairDecision, EngineConfig, EngineConfigError, GraphImportFormat, LayoutKind, MapFormat,
+    NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds,
+    ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
 use bibsna_netgen::{
@@ -957,6 +958,33 @@ fn import_papers_mapped_json_impl(
     Ok(json)
 }
 
+fn deduplicate_with_decisions_json_impl(
+    papers_json: &str,
+    audit_json: &str,
+    decisions_json: &str,
+    config_json: Option<&str>,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let papers = parse_papers(papers_json)?;
+    let audit: Vec<DedupAuditEntry> = serde_json::from_str(audit_json)
+        .map_err(|e| FfiError::InvalidInput(format!("dedup audit JSON: {e}")))?;
+    let decisions: Vec<DedupPairDecision> = serde_json::from_str(decisions_json)
+        .map_err(|e| FfiError::InvalidInput(format!("dedup decisions JSON: {e}")))?;
+    let config = match config_json {
+        Some(json) if !json.trim().is_empty() && json.trim() != "null" => {
+            serde_json::from_str::<DedupConfig>(json)
+                .map_err(|e| FfiError::InvalidInput(format!("dedup config JSON: {e}")))?
+        }
+        _ => DedupConfig::default(),
+    };
+    let outcome = BibSnaEngine::new()
+        .deduplicate_papers_with_decisions(papers, &audit, &decisions, &config, token, &None)
+        .map_err(map_csv_core_error)?;
+    check_cancellation(token)?;
+    to_json(&outcome)
+}
+
 fn anonymize_papers_json_impl(
     papers_json: &str,
     anonymize_affiliations: bool,
@@ -1699,6 +1727,50 @@ impl FfiEngine {
         })
     }
 
+    /// Apply per-pair deduplication review decisions to original papers and a
+    /// candidate audit. The first three inputs are JSON arrays and
+    /// `config_json` is an optional `DedupConfig` JSON value. Decisions use
+    /// `merge`, `split`, or `defer`; omitted candidates remain deferred.
+    /// The response is `{ "papers": [...], "audit": [...] }`, with a
+    /// `decision` field added to each reviewed audit entry.
+    pub fn deduplicate_with_decisions_json(
+        &self,
+        papers_json: String,
+        audit_json: String,
+        decisions_json: String,
+        config_json: Option<String>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| {
+            deduplicate_with_decisions_json_impl(
+                &papers_json,
+                &audit_json,
+                &decisions_json,
+                config_json.as_deref(),
+                &CancellationToken::new(),
+            )
+        })
+    }
+
+    /// Cancellable variant of `deduplicate_with_decisions_json`.
+    pub fn deduplicate_with_decisions_json_cancellable(
+        &self,
+        papers_json: String,
+        audit_json: String,
+        decisions_json: String,
+        config_json: Option<String>,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| {
+            deduplicate_with_decisions_json_impl(
+                &papers_json,
+                &audit_json,
+                &decisions_json,
+                config_json.as_deref(),
+                &token.token,
+            )
+        })
+    }
+
     /// Structurally pseudonymize paper authors and optionally affiliations.
     /// The response contains `papers`, `author_map`, and `affiliation_map`.
     /// The maps are private restoration data and must not be publicly exported.
@@ -2037,6 +2109,93 @@ mod tests {
             b.add_edge(GraphEdge::new(u, v, 1.0)).expect("edge");
         }
         serde_json::to_string(&b.build()).expect("graph json")
+    }
+
+    #[test]
+    fn dedup_review_json_applies_decisions_and_checks_cancellation() {
+        let mut papers = vec![
+            PaperRecord::new("a"),
+            PaperRecord::new("b"),
+            PaperRecord::new("c"),
+        ];
+        for paper in &mut papers {
+            paper.publication_year = Some(2020);
+            paper.authors = vec!["Smith, Jane".to_string()];
+        }
+        papers[0].title = Some("A".to_string());
+        papers[0].doi = Some("10.1000/x".to_string());
+        papers[1].title = Some("B".to_string());
+        papers[1].doi = Some("10.1000/x".to_string());
+        papers[2].title = Some("B".to_string());
+        papers[2].doi = Some("10.1000/y".to_string());
+        let audit = BibSnaEngine::new()
+            .deduplicate_papers(
+                papers.clone(),
+                &DedupConfig::default(),
+                &CancellationToken::new(),
+                &None,
+            )
+            .expect("automatic candidate audit")
+            .audit;
+        let decisions = vec![
+            DedupPairDecision {
+                record_a: "a".to_string(),
+                record_b: "b".to_string(),
+                decision: bibsna_core::DedupDecision::Merge,
+                audit_index: None,
+            },
+            DedupPairDecision {
+                record_a: "b".to_string(),
+                record_b: "c".to_string(),
+                decision: bibsna_core::DedupDecision::Defer,
+                audit_index: None,
+            },
+        ];
+        let papers_json = serde_json::to_string(&papers).expect("papers json");
+        let audit_json = serde_json::to_string(&audit).expect("audit json");
+        let decisions_json = serde_json::to_string(&decisions).expect("decisions json");
+        let engine = FfiEngine::new(1);
+        let text = engine
+            .deduplicate_with_decisions_json(
+                papers_json.clone(),
+                audit_json.clone(),
+                decisions_json.clone(),
+                None,
+            )
+            .expect("review JSON");
+        let document: serde_json::Value = serde_json::from_str(&text).expect("review document");
+        assert_eq!(document["papers"].as_array().map(Vec::len), Some(2));
+        assert_eq!(document["audit"][0]["decision"], "merge");
+        assert_eq!(document["audit"][1]["decision"], "defer");
+
+        let explicit_config = serde_json::to_string(&DedupConfig::default()).expect("config json");
+        for config in [
+            Some(String::new()),
+            Some("null".to_string()),
+            Some(explicit_config),
+        ] {
+            let text = engine
+                .deduplicate_with_decisions_json(
+                    papers_json.clone(),
+                    audit_json.clone(),
+                    decisions_json.clone(),
+                    config,
+                )
+                .expect("review JSON with optional config");
+            let document: serde_json::Value = serde_json::from_str(&text).expect("review document");
+            assert_eq!(document["papers"].as_array().map(Vec::len), Some(2));
+        }
+
+        let token = FfiCancellationToken::new();
+        token.cancel();
+        let cancelled = engine.deduplicate_with_decisions_json_cancellable(
+            papers_json,
+            audit_json,
+            decisions_json,
+            None,
+            token,
+        );
+        assert!(matches!(cancelled, Err(FfiError::Cancelled)));
     }
 
     #[test]
