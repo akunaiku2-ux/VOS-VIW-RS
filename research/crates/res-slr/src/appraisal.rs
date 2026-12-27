@@ -785,7 +785,7 @@ mod tests {
             ChecklistAnswer::CantTell,
             ChecklistAnswer::NotApplicable,
         ] {
-            assert_eq!(ChecklistAnswer::parse(a.as_str()), Ok(a));
+            assert_eq!(ChecklistAnswer::parse(a.as_str()).expect("roundtrip"), a);
         }
         assert!(ChecklistAnswer::parse("maybe").is_err());
         assert!(ChecklistAnswer::Yes.is_yes() && !ChecklistAnswer::No.is_yes());
@@ -795,7 +795,10 @@ mod tests {
             ChecklistTool::Jbi(JbiDesign::Cohort),
             ChecklistTool::Jbi(JbiDesign::Qualitative),
         ] {
-            assert_eq!(ChecklistTool::parse(&tool.label()), Ok(tool));
+            assert_eq!(
+                ChecklistTool::parse(&tool.label()).expect("roundtrip"),
+                tool
+            );
             let expected = match tool {
                 ChecklistTool::Casp => 10,
                 ChecklistTool::Jbi(d) => d.item_count(),
@@ -804,11 +807,14 @@ mod tests {
         }
         assert_eq!(ChecklistTool::Casp.instrument(), "casp");
         assert_eq!(ChecklistTool::Jbi(JbiDesign::Cohort).instrument(), "jbi");
-        assert_eq!(JbiDesign::parse("cohort"), Ok(JbiDesign::Cohort));
+        assert_eq!(
+            JbiDesign::parse("cohort").expect("cohort"),
+            JbiDesign::Cohort
+        );
         assert!(JbiDesign::parse("rct").is_err());
         assert_eq!(
-            JbiDecision::parse("seek_further_info"),
-            Ok(JbiDecision::SeekFurtherInfo)
+            JbiDecision::parse("seek_further_info").expect("decision"),
+            JbiDecision::SeekFurtherInfo
         );
         assert!(JbiDecision::parse("maybe").is_err());
     }
