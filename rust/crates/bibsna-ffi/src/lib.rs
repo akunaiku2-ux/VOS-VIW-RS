@@ -74,6 +74,16 @@ fn map_additive_core_error(err: CoreError) -> FfiError {
     }
 }
 
+fn map_layout_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Model(bibsna_model::ModelError::LimitExceeded(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_additive_core_error(other),
+    }
+}
+
 fn map_csv_core_error(err: CoreError) -> FfiError {
     match err {
         CoreError::Ingest(bibsna_ingest::IngestError::InvalidInput(message))
@@ -663,7 +673,7 @@ fn layout_graph_json_impl(
         .map_err(|error| FfiError::InvalidInput(format!("layout request JSON: {error}")))?;
     let outcome = BibSnaEngine::new()
         .layout_graph(&graph, &request, token, &None)
-        .map_err(map_additive_core_error)?;
+        .map_err(map_layout_core_error)?;
     to_json(&outcome)
 }
 

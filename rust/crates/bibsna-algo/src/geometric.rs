@@ -20,6 +20,18 @@ fn invalid(message: impl Into<String>) -> AlgoError {
     AlgoError::InvalidParameter(message.into())
 }
 
+fn validate_geometric_weights(graph: &Graph) -> Result<()> {
+    for edge in &graph.edges {
+        if edge.weight < 0.0 {
+            return Err(AlgoError::InvalidWeight(format!(
+                "geometric layouts require non-negative edge weights ({} -> {})",
+                edge.source, edge.target
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn closed_layout(positions: Vec<(f64, f64)>) -> Layout {
     Layout {
         positions,
@@ -222,6 +234,7 @@ pub fn circular_layout(
 ) -> Result<Layout> {
     token.check()?;
     let indexed = IndexedGraph::build(graph)?;
+    validate_geometric_weights(graph)?;
     validate_circular(graph, params)?;
     let n = indexed.n;
     if n == 0 {
@@ -350,6 +363,7 @@ pub fn radial_layout(
 ) -> Result<RadialLayoutOutcome> {
     token.check()?;
     let indexed = IndexedGraph::build(graph)?;
+    validate_geometric_weights(graph)?;
     validate_radial(graph, params)?;
     let n = indexed.n;
     if n == 0 {
@@ -986,6 +1000,27 @@ mod tests {
             ..Default::default()
         };
         assert!(radial_layout(&graph, &invalid, &CancellationToken::new(), &None).is_err());
+
+        let mut negative = graph();
+        negative.edges[0].weight = -1.0;
+        assert!(matches!(
+            circular_layout(
+                &negative,
+                &CircularParams::default(),
+                &CancellationToken::new(),
+                &None,
+            ),
+            Err(AlgoError::InvalidWeight(_))
+        ));
+        assert!(matches!(
+            radial_layout(
+                &negative,
+                &RadialParams::default(),
+                &CancellationToken::new(),
+                &None,
+            ),
+            Err(AlgoError::InvalidWeight(_))
+        ));
     }
 
     #[test]

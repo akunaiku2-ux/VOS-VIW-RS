@@ -1,13 +1,13 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.11.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.12.0
 
-Versi kontrak pada branch ini: **1.11.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.12.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
 FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
 konfigurasi Rayon instance-local (ADR-0025), proyeksi bipartit facade/FFI
 (ADR-0026), penulis VOSviewer `.map` facade/FFI (ADR-0027), review dedup
-per pasangan (ADR-0028), dan kandidat audit dedup FFI (ADR-0029) bersifat
-aditif dan belum merupakan tag rilis baru.
+per pasangan (ADR-0028), kandidat audit dedup FFI (ADR-0029), dan layout
+geometri/preset (ADR-0030) bersifat aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -270,6 +270,31 @@ yang disconnected dikembalikan sebagai `reachable=false`, path kosong, dan dista
 `null`; unknown node adalah `CoreError::InvalidInput`. Traversal memeriksa token
 per node dan mengeluarkan progress melalui `ProgressCallback`.
 
+### Layout geometri dan preset aditif kontrak `1.12.0` (ADR-0030)
+
+`BibSnaEngine::layout_graph` menerima `LayoutRequest` adjacently tagged JSON,
+misalnya `{"layout":"circular","parameters":{...}}`,
+`{"layout":"radial","parameters":{...}}`, atau
+`{"layout":"auto","parameters":{...}}`. Request eksplisit juga tersedia untuk
+VOS, ForceAtlas2, dan Fruchterman–Reingold. Parameter yang hilang memakai
+default serde; parameter yang diberikan divalidasi. `LayoutOutcome` memuat
+`selected_preset`, `selection_reason` (hanya untuk auto), `layout`, dan
+`alter_alter_edges`. API `AnalyzeOptions`/`LayoutKind` legacy dan envelope
+analisis tidak berubah.
+
+Circular mendukung index/degree/label/custom-attribute ordering dan
+cluster grouping. Radial mendukung selected center, max hops, cluster-aware
+ordering, collision spacing, dan display-only alter–alter edges. Node
+disconnected/terpotong tidak dihilangkan. Transformasi rotate/flip/normalize
+tersedia di `bibsna-algo` beserta varian cancellable. Auto-select memberikan
+alasan dan dapat dioverride; preset bukan jaminan kualitas universal.
+
+FFI aditif `layout_graph_json(graph_json, request_json)` dan varian
+`layout_graph_json_cancellable` mengembalikan `LayoutOutcome` sebagai JSON.
+Invalid request/parameter/limit dipetakan ke `InvalidInput`; cancellation tetap
+`Cancelled`. Konsumsi Android/UI dan verifikasi perangkat tidak diklaim oleh
+perubahan CORE ini.
+
 ## 8. Statistik (bibsna-stats)
 
 `overview`, `annual_production`, `growth_rate`, `average_citations_per_year`,
@@ -357,7 +382,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.11.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.12.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
