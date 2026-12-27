@@ -551,18 +551,21 @@ pub fn list_bilingual_aliases(
 // qual_joint_displays (T4-10)
 // ---------------------------------------------------------------------------
 
+/// One joint display row to save (upsert by id).
+#[derive(Debug, Clone, Copy)]
+pub struct JointDisplayRow<'a> {
+    pub id: &'a str,
+    pub project_id: &'a str,
+    pub title: &'a str,
+    pub quant_field: &'a str,
+    pub group_by_code: bool,
+    pub config_json: &'a str,
+    pub updated_at_ms: i64,
+}
+
 /// Save (insert or update) a mixed-methods joint display configuration.
-pub fn save_joint_display(
-    conn: &Connection,
-    id: &str,
-    project_id: &str,
-    title: &str,
-    quant_field: &str,
-    group_by_code: bool,
-    config_json: &str,
-    now_ms: i64,
-) -> Result<(), DbError> {
-    require_id("joint display", id)?;
+pub fn save_joint_display(conn: &Connection, row: &JointDisplayRow<'_>) -> Result<(), DbError> {
+    require_id("joint display", row.id)?;
     conn.execute(
         "INSERT INTO qual_joint_displays (id, project_id, title, quant_field, group_by_code, config_json, updated_at_ms) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
@@ -570,13 +573,13 @@ pub fn save_joint_display(
          group_by_code = excluded.group_by_code, config_json = excluded.config_json, \
          updated_at_ms = excluded.updated_at_ms",
         params![
-            id,
-            project_id,
-            title,
-            quant_field,
-            i64::from(group_by_code),
-            config_json,
-            now_ms,
+            row.id,
+            row.project_id,
+            row.title,
+            row.quant_field,
+            i64::from(row.group_by_code),
+            row.config_json,
+            row.updated_at_ms,
         ],
     )?;
     Ok(())
@@ -866,13 +869,15 @@ mod tests {
 
         save_joint_display(
             &conn,
-            "jd1",
-            "p1",
-            "Themes x citations",
-            "cited_by_count",
-            true,
-            "{}",
-            4,
+            &JointDisplayRow {
+                id: "jd1",
+                project_id: "p1",
+                title: "Themes x citations",
+                quant_field: "cited_by_count",
+                group_by_code: true,
+                config_json: "{}",
+                updated_at_ms: 4,
+            },
         )
         .expect("joint");
         assert_eq!(list_joint_displays(&conn, "p1").expect("list").len(), 1);
