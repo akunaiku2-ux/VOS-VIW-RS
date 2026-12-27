@@ -58,7 +58,3 @@ jobs:
         run: cargo test --release -p res-discovery --test perf_budget -- --ignored --nocapture
       - name: Representative benchmarks (release)
         run: cargo bench -p res-discovery -p res-meta --bench representative
-      - name: TEMP lockfile rewrite diff (debug, remove after harvest)
-        run: |
-          cargo update --workspace
-          git diff -- Cargo.lock | head -n 500
