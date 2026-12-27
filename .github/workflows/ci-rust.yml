@@ -1039,9 +1039,10 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-resource-graph.log"
           samples=$(grep -c 'resource_graph_matrix: case=' "$log" || true)
           summaries=$(grep -c 'resource_graph_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
-          test "$samples" -eq 24
-          test "$summaries" -eq 8
-          for case in louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi; do
+          # 11 cases x 3 measured samples.
+          test "$samples" -eq 33
+          test "$summaries" -eq 11
+          for case in louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k; do
             case_samples=$(grep -c "resource_graph_matrix: case=${case} " "$log" || true)
             case_summaries=$(grep -c "resource_graph_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
