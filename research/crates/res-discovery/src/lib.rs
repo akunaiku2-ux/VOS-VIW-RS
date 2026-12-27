@@ -1121,6 +1121,7 @@ mod property_tests {
     //! additions. No external crates; the generator is a fixed-seed
     //! xorshift64*, so every run reproduces the same cases (§31.7).
     use super::*;
+    use crate::bubble::kmeans_cosine;
     use std::collections::BTreeSet;
 
     struct Rng(u64);
@@ -1261,10 +1262,10 @@ mod property_tests {
     #[test]
     fn seed_similarity_unrelated_addition_and_rename_invariance() {
         let references: Adjacency = [
-            ("s1", ["r1", "r2", "r3"]),
-            ("s2", ["r2", "r4"]),
-            ("c1", ["r1", "r2", "r4"]),
-            ("c2", ["r5"]),
+            ("s1", vec!["r1", "r2", "r3"]),
+            ("s2", vec!["r2", "r4"]),
+            ("c1", vec!["r1", "r2", "r4"]),
+            ("c2", vec!["r5"]),
         ]
         .iter()
         .map(|(id, refs)| {
@@ -1275,11 +1276,11 @@ mod property_tests {
         })
         .collect();
         let citers: Adjacency = [
-            ("r1", ["s1", "c1"]),
-            ("r2", ["s1", "s2", "c1"]),
-            ("r3", ["s1"]),
-            ("r4", ["s2", "c1"]),
-            ("r5", ["c2"]),
+            ("r1", vec!["s1", "c1"]),
+            ("r2", vec!["s1", "s2", "c1"]),
+            ("r3", vec!["s1"]),
+            ("r4", vec!["s2", "c1"]),
+            ("r5", vec!["c2"]),
         ]
         .iter()
         .map(|(id, cs)| {
