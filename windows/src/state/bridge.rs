@@ -770,7 +770,8 @@ mod bipartite_tests {
         let ids: BTreeSet<&str> = g.nodes.iter().map(|n| n.id.as_str()).collect();
         assert!(ids.contains("graph") && ids.contains("network"), "{ids:?}");
         assert!(
-            ids.iter().all(|id| *id != "p1" && *id != "p2" && *id != "p3"),
+            ids.iter()
+                .all(|id| *id != "p1" && *id != "p2" && *id != "p3"),
             "simpul makalah tidak boleh muncul: {ids:?}"
         );
 
