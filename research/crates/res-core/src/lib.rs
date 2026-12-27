@@ -165,6 +165,16 @@ fn disc_to_model(err: res_discovery::DiscoveryError) -> ModelError {
     }
 }
 
+/// Map a meta-analysis error onto the shared model error (jobs keep one
+/// type; cancellation propagates faithfully, like `slr_to_model`).
+fn meta_to_model(err: res_meta::MetaError) -> ModelError {
+    match err {
+        res_meta::MetaError::InvalidInput(message) => ModelError::InvalidInput(message),
+        res_meta::MetaError::Model(model) => model,
+        other => ModelError::InvalidInput(other.to_string()),
+    }
+}
+
 /// One validated provider session for the live Tier 1 paths: identity,
 /// polite rate limiter (§22.2), `res_cache_kv` cache (§22.4), and the
 /// production TLS transport behind the §22.3 pipeline. Created per facade
@@ -638,6 +648,28 @@ impl ResearchEngine {
         self.run_job(cancel, on_progress, |progress| {
             res_viz_adv::conceptual::correspondence_observed(counts, cancel, progress)
                 .map_err(viz_to_model)
+        })
+    }
+
+    /// Leave-one-out sensitivity analysis for a meta-analysis (T3-10):
+    /// the random-effects estimate is re-pooled with each study omitted
+    /// in turn. Runs as a registered job with progress reported once per
+    /// omission. `effects` are `(estimate, variance)` pairs aligned with
+    /// `labels`; at least three studies are required.
+    pub fn meta_leave_one_out(
+        &mut self,
+        labels: &[String],
+        effects: &[(f64, f64)],
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<Vec<res_meta::bias::LeaveOneOut>, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            let mapped: Vec<res_meta::effect::Effect> = effects
+                .iter()
+                .map(|(y, v)| res_meta::effect::Effect { y: *y, v: *v })
+                .collect();
+            res_meta::bias::leave_one_out_observed(labels, &mapped, cancel, progress)
+                .map_err(meta_to_model)
         })
     }
 
@@ -2827,5 +2859,47 @@ mod tests {
             .build_project_package("p", Some(7), &token, &mut |_| {})
             .expect("second package");
         assert_eq!(read_normalised(&first), read_normalised(&second));
+    }
+
+    #[test]
+    fn meta_leave_one_out_facade_pools_each_omission() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let labels: Vec<String> = ["a", "b", "c", "d"].iter().map(|s| s.to_string()).collect();
+        let effects = [(0.2, 0.04), (0.5, 0.09), (0.1, 0.05), (0.4, 0.06)];
+        let token = CancellationToken::new();
+        let mut progress: Vec<f64> = Vec::new();
+        let out = engine
+            .meta_leave_one_out(&labels, &effects, &token, &mut |f| progress.push(f))
+            .expect("leave-one-out");
+        assert_eq!(out.len(), 4);
+        assert_eq!(
+            out.iter()
+                .map(|row| row.omitted.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "b", "c", "d"]
+        );
+        assert!(out.iter().all(|row| {
+            row.estimate.is_finite() && row.ci_low <= row.estimate && row.estimate <= row.ci_high
+        }));
+        assert!(!progress.is_empty());
+        // Fewer than three studies, and length mismatches, are rejected.
+        assert!(
+            engine
+                .meta_leave_one_out(&labels[..2], &effects[..2], &token, &mut |_| {})
+                .is_err()
+        );
+        assert!(
+            engine
+                .meta_leave_one_out(&labels, &effects[..3], &token, &mut |_| {})
+                .is_err()
+        );
+        // A pre-cancelled token surfaces as Cancelled, not fake success.
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        let outcome = engine.meta_leave_one_out(&labels, &effects, &cancelled, &mut |_| {});
+        assert!(matches!(
+            outcome,
+            Err(CoreError::Model(ModelError::Cancelled))
+        ));
     }
 }
