@@ -254,7 +254,6 @@ fn scale_ffi_transfer_matrix() {
         let mut samples = Vec::with_capacity(MEASURED_RUNS);
         for repeat in 0..MEASURED_RUNS {
             let sample = run_once(&fixture, &ffi, case);
-            samples.push(sample);
             let delta = sample.boundary_secs - sample.internal_secs;
             eprintln!(
                 "ffi_transfer_matrix: case={} nodes={} edges={} repeat={} warmup_runs={} measured_runs={} boundary_secs={:.9} internal_secs={:.9} delta_secs={:.9} input_bytes={} response_bytes={} correctness=passed",
@@ -270,6 +269,7 @@ fn scale_ffi_transfer_matrix() {
                 input_bytes,
                 sample.response_bytes,
             );
+            samples.push(sample);
         }
 
         let mut boundary_min = f64::INFINITY;
