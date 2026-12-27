@@ -158,4 +158,16 @@ mod tests {
         let w2: BTreeMap<(PaperId, PaperId), f64> = BTreeMap::new();
         assert!(weighted_shortest_path(&adj2, &w2, "A", "C").is_err());
     }
+
+    #[test]
+    fn tiny_positive_weights_are_accepted() -> DiscoveryResult<()> {
+        // §36.2 "bobot sangat kecil": positive-but-tiny weights are valid
+        // and still ordered correctly against a slightly larger direct edge.
+        let (adj, w) = graph(&[("A", "C", 1e-10), ("A", "B", 1e-12), ("B", "C", 1e-12)]);
+        let (path, cost) = weighted_shortest_path(&adj, &w, "A", "C")?
+            .ok_or_else(|| DiscoveryError::InvalidInput("expected a path".into()))?;
+        assert_eq!(path, ["A", "B", "C"]);
+        assert!((cost - 2e-12).abs() < 1e-18, "cost {cost}");
+        Ok(())
+    }
 }

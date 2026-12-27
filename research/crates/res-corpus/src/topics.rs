@@ -705,6 +705,23 @@ mod tests {
     }
 
     #[test]
+    fn single_document_corpus_is_accepted() -> ModelResult<()> {
+        // §36.1 "satu dokumen": a one-document corpus is valid input.
+        let one = [(
+            "only".to_string(),
+            Some(2024),
+            "neural network training".to_string(),
+        )];
+        let corpus = build_corpus(&one)?;
+        assert_eq!(corpus.doc_ids.len(), 1);
+        assert!(!corpus.vocab.is_empty());
+        let x = tfidf(&corpus);
+        assert_eq!(x.len(), 1);
+        assert!(x[0].iter().all(|v| v.is_finite()));
+        Ok(())
+    }
+
+    #[test]
     fn nmf_separates_blocks_and_never_increases_error() -> ModelResult<()> {
         let corpus = build_corpus(&docs())?;
         let x = tfidf(&corpus);

@@ -323,6 +323,26 @@ mod tests {
     }
 
     #[test]
+    fn pca_handles_nearly_singular_data() -> VizResult<()> {
+        // §36.4 "matriks hampir singular": collinear data perturbed by a
+        // tiny perpendicular offset must still yield finite output.
+        let eps = 1e-9;
+        let data = [
+            vec![0.0, eps],
+            vec![1.0, 2.0 - eps],
+            vec![2.0, 4.0 + eps],
+            vec![3.0, 6.0 - eps],
+            vec![4.0, 8.0 + eps],
+        ];
+        let res = pca(&data, 2)?;
+        assert!(res.explained_pct.iter().all(|v| v.is_finite() && *v >= 0.0));
+        assert!(res.components.iter().flatten().all(|v| v.is_finite()));
+        assert!(res.scores.iter().flatten().all(|v| v.is_finite()));
+        assert!(res.explained_pct[0] > 99.0, "got {:?}", res.explained_pct);
+        Ok(())
+    }
+
+    #[test]
     fn mds_recovers_euclidean_distances() -> VizResult<()> {
         // Points (0,0), (3,0), (0,4): distances 3, 4, 5.
         let d = [
