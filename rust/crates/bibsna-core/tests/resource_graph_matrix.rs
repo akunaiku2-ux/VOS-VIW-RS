@@ -8,6 +8,12 @@
 //! construction (including the 50k/200k viewport fixture) and engine creation
 //! happen before the measurement boundary inside the child.
 //!
+//! `louvain_ring_50k_precancelled` measures the cooperative-cancellation
+//! handshake on an already-cancelled token: `detect` checks the token before
+//! any graph traversal, so the case proves the cancellation path returns
+//! `AlgoError::Cancelled` with near-zero footprint. It does not measure
+//! cancellation latency (see the cancellation latency matrices for that).
+//!
 //! This file intentionally mirrors `resource_operation_matrix.rs` instead of
 //! sharing a helper module so each matrix stays self-contained; the unsafe
 //! allocator implementation is test-only and audited in
@@ -81,6 +87,7 @@ enum GraphKind {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OperationKind {
     Louvain,
+    LouvainPrecancelled,
     ForceAtlas2,
     Vos,
     FruchtermanReingold,
@@ -92,6 +99,7 @@ impl OperationKind {
     fn as_str(self) -> &'static str {
         match self {
             Self::Louvain => "louvain",
+            Self::LouvainPrecancelled => "louvain_precancelled",
             Self::ForceAtlas2 => "forceatlas2",
             Self::Vos => "vos",
             Self::FruchtermanReingold => "fruchterman_reingold",
@@ -120,6 +128,14 @@ fn case_specs() -> Vec<GraphCaseSpec> {
             nodes: 50_000,
             edges: 50_000,
             expected_output_items: 50_000,
+        },
+        GraphCaseSpec {
+            name: "louvain_ring_50k_precancelled",
+            kind: GraphKind::LouvainRing50k,
+            operation: OperationKind::LouvainPrecancelled,
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 0,
         },
         GraphCaseSpec {
             name: "forceatlas2_components_50k",
@@ -414,6 +430,15 @@ struct ChildResult {
     fingerprint: String,
 }
 
+fn finish_cancelled() -> ChildResult {
+    let mut hash = 0xcbf29ce484222325u64;
+    fnv1a_update(&mut hash, b"cancelled");
+    ChildResult {
+        output_items: 0,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 fn finish_louvain(graph: &Graph, communities: bibsna_algo::Communities) -> ChildResult {
     assert_eq!(communities.assignment.len(), graph.node_count());
     assert!(communities.count > 0);
@@ -579,6 +604,14 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
             let communities =
                 louvain(graph, 1.0, 42, &token).expect("measured Louvain run must succeed");
             finish_louvain(graph, communities)
+        }
+        OperationKind::LouvainPrecancelled => {
+            token.cancel();
+            match louvain(graph, 1.0, 42, &token) {
+                Err(bibsna_algo::AlgoError::Cancelled) => finish_cancelled(),
+                Err(other) => panic!("precancelled Louvain returned unexpected error: {other}"),
+                Ok(_) => panic!("precancelled Louvain unexpectedly succeeded"),
+            }
         }
         OperationKind::ForceAtlas2 => {
             let params = ForceAtlas2Params {
@@ -892,9 +925,10 @@ fn print_summary(case: &GraphCaseSpec, samples: &[ChildSample]) {
 #[test]
 fn resource_graph_matrix_covers_expected_cases() {
     let cases = case_specs();
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 8);
     for operation in [
         OperationKind::Louvain,
+        OperationKind::LouvainPrecancelled,
         OperationKind::ForceAtlas2,
         OperationKind::Vos,
         OperationKind::FruchtermanReingold,
