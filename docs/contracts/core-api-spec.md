@@ -675,6 +675,9 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.12.0**: aditif layout geometri/preset melalui `LayoutRequest` dan
+  `layout_graph_json` beserta varian cancellable; API analyze legacy tetap
+  kompatibel. Detail: [`docs/adr/0030-geometric-layouts-and-presets.md`](../adr/0030-geometric-layouts-and-presets.md).
 - **1.11.0**: aditif FFI kandidat audit dedup melalui
   `deduplicate_candidates_json` dan varian `*_cancellable`, dengan envelope
   `audit` saja, config yang sama dengan review, dan cancellation kooperatif.

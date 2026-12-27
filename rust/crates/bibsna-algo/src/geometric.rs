@@ -57,10 +57,8 @@ fn report(
     };
     emit_progress(
         progress,
-        ProgressEvent::new("layout", stage, fraction, message).with_counts(
-            completed as u64,
-            total as u64,
-        ),
+        ProgressEvent::new("layout", stage, fraction, message)
+            .with_counts(completed as u64, total as u64),
     );
     // A progress callback is allowed to request cancellation.
     token.check()
@@ -77,10 +75,8 @@ fn report_complete(
     token.check()?;
     emit_progress(
         progress,
-        ProgressEvent::new("layout", stage, 1.0, message).with_counts(
-            completed as u64,
-            total as u64,
-        ),
+        ProgressEvent::new("layout", stage, 1.0, message)
+            .with_counts(completed as u64, total as u64),
     );
     token.check()
 }
@@ -91,9 +87,7 @@ fn validate_clusters(clusters: &Option<Vec<u32>>, n: usize, required: bool) -> R
             "cluster assignments length {} does not match graph node count {n}",
             values.len()
         ))),
-        None if required => Err(invalid(
-            "cluster-aware layout requires cluster assignments",
-        )),
+        None if required => Err(invalid("cluster-aware layout requires cluster assignments")),
         _ => Ok(()),
     }
 }
@@ -193,7 +187,9 @@ fn compare_nodes(
 
 fn validate_circular(graph: &Graph, params: &CircularParams) -> Result<()> {
     if !params.radius.is_finite() || params.radius <= 0.0 {
-        return Err(invalid("circular radius must be finite and greater than zero"));
+        return Err(invalid(
+            "circular radius must be finite and greater than zero",
+        ));
     }
     if !params.start_angle.is_finite() {
         return Err(invalid("circular start angle must be finite"));
@@ -238,11 +234,25 @@ pub fn circular_layout(
     validate_circular(graph, params)?;
     let n = indexed.n;
     if n == 0 {
-        report(token, progress, "circular", 0, 0, "circular layout complete")?;
+        report(
+            token,
+            progress,
+            "circular",
+            0,
+            0,
+            "circular layout complete",
+        )?;
         return Ok(closed_layout(Vec::new()));
     }
     if n == 1 {
-        report(token, progress, "circular", 1, 1, "circular layout complete")?;
+        report(
+            token,
+            progress,
+            "circular",
+            1,
+            1,
+            "circular layout complete",
+        )?;
         return Ok(closed_layout(vec![(0.0, 0.0)]));
     }
 
@@ -257,12 +267,18 @@ pub fn circular_layout(
     token.check()?;
 
     let mut positions = vec![(0.0, 0.0); n];
-    report(token, progress, "circular-position", 0, n, "placing circular nodes")?;
+    report(
+        token,
+        progress,
+        "circular-position",
+        0,
+        n,
+        "placing circular nodes",
+    )?;
     let direction = if params.clockwise { -1.0 } else { 1.0 };
     for (rank, &node) in order.iter().enumerate() {
         token.check()?;
-        let angle = params.start_angle
-            + direction * FULL_TURN * rank as f64 / n as f64;
+        let angle = params.start_angle + direction * FULL_TURN * rank as f64 / n as f64;
         positions[node] = (params.radius * angle.cos(), params.radius * angle.sin());
         report(
             token,
@@ -326,16 +342,22 @@ impl Default for RadialParams {
 
 fn validate_radial(graph: &Graph, params: &RadialParams) -> Result<()> {
     if !params.inner_radius.is_finite() || params.inner_radius <= 0.0 {
-        return Err(invalid("radial inner radius must be finite and greater than zero"));
+        return Err(invalid(
+            "radial inner radius must be finite and greater than zero",
+        ));
     }
     if !params.ring_spacing.is_finite() || params.ring_spacing <= 0.0 {
-        return Err(invalid("radial ring spacing must be finite and greater than zero"));
+        return Err(invalid(
+            "radial ring spacing must be finite and greater than zero",
+        ));
     }
     if !params.start_angle.is_finite() {
         return Err(invalid("radial start angle must be finite"));
     }
     if !params.min_node_separation.is_finite() || params.min_node_separation < 0.0 {
-        return Err(invalid("minimum node separation must be finite and non-negative"));
+        return Err(invalid(
+            "minimum node separation must be finite and non-negative",
+        ));
     }
     if params.collision_aware && params.min_node_separation <= 0.0 {
         return Err(invalid(
@@ -368,7 +390,9 @@ pub fn radial_layout(
     let n = indexed.n;
     if n == 0 {
         if params.center_node.is_some() {
-            return Err(invalid("radial center node does not exist in an empty graph"));
+            return Err(invalid(
+                "radial center node does not exist in an empty graph",
+            ));
         }
         report(token, progress, "radial", 0, 0, "radial layout complete")?;
         return Ok(RadialLayoutOutcome {
@@ -396,7 +420,14 @@ pub fn radial_layout(
     queue.push_back(center);
     let mut discovered = 1usize;
     let mut processed = 0usize;
-    report(token, progress, "radial-bfs", 0, n, "traversing radial rings")?;
+    report(
+        token,
+        progress,
+        "radial-bfs",
+        0,
+        n,
+        "traversing radial rings",
+    )?;
     while let Some(node) = queue.pop_front() {
         token.check()?;
         let depth = distances[node].unwrap_or(0);
@@ -496,8 +527,8 @@ pub fn radial_layout(
         previous_radius = radius;
         for (rank, &node) in ring.iter().enumerate() {
             token.check()?;
-            let angle = params.start_angle
-                + direction * FULL_TURN * rank as f64 / ring.len() as f64;
+            let angle =
+                params.start_angle + direction * FULL_TURN * rank as f64 / ring.len() as f64;
             positions[node] = (radius * angle.cos(), radius * angle.sin());
             placed += 1;
             report(
@@ -548,7 +579,9 @@ impl LayoutBounds {
             || self.min_x >= self.max_x
             || self.min_y >= self.max_y
         {
-            return Err(invalid("normalization bounds must be finite with min < max"));
+            return Err(invalid(
+                "normalization bounds must be finite with min < max",
+            ));
         }
         Ok(())
     }
@@ -559,7 +592,9 @@ fn validate_positions(positions: &[(f64, f64)]) -> Result<()> {
         .iter()
         .any(|(x, y)| !x.is_finite() || !y.is_finite())
     {
-        return Err(invalid("layout positions must contain only finite coordinates"));
+        return Err(invalid(
+            "layout positions must contain only finite coordinates",
+        ));
     }
     Ok(())
 }
@@ -573,7 +608,14 @@ fn transform_positions(
     validate_positions(positions)?;
     token.check()?;
     let mut output = Vec::with_capacity(positions.len());
-    report(token, progress, "transform", 0, positions.len(), "transforming layout")?;
+    report(
+        token,
+        progress,
+        "transform",
+        0,
+        positions.len(),
+        "transforming layout",
+    )?;
     for (index, &(x, y)) in positions.iter().enumerate() {
         token.check()?;
         let transformed = transform(x, y)?;
@@ -643,7 +685,11 @@ pub fn flip_y_cancellable(
     transform_positions(positions, token, progress, |x, y| Ok((x, -y)))
 }
 
-fn normalize_axis(values: impl Iterator<Item = f64>, target_min: f64, target_max: f64) -> Result<Vec<f64>> {
+fn normalize_axis(
+    values: impl Iterator<Item = f64>,
+    target_min: f64,
+    target_max: f64,
+) -> Result<Vec<f64>> {
     let values: Vec<f64> = values.collect();
     if values.is_empty() {
         return Ok(Vec::new());
@@ -675,10 +721,7 @@ fn normalize_axis(values: impl Iterator<Item = f64>, target_min: f64, target_max
 
 /// Normalize each axis independently into `bounds`. Constant axes are centered;
 /// empty input remains empty. This changes positions only, never graph data.
-pub fn normalize_bounds(
-    positions: &[(f64, f64)],
-    bounds: LayoutBounds,
-) -> Result<Vec<(f64, f64)>> {
+pub fn normalize_bounds(positions: &[(f64, f64)], bounds: LayoutBounds) -> Result<Vec<(f64, f64)>> {
     normalize_bounds_cancellable(positions, bounds, &CancellationToken::new(), &None)
 }
 
@@ -692,10 +735,25 @@ pub fn normalize_bounds_cancellable(
     bounds.validate()?;
     validate_positions(positions)?;
     token.check()?;
-    let xs = normalize_axis(positions.iter().map(|position| position.0), bounds.min_x, bounds.max_x)?;
-    let ys = normalize_axis(positions.iter().map(|position| position.1), bounds.min_y, bounds.max_y)?;
+    let xs = normalize_axis(
+        positions.iter().map(|position| position.0),
+        bounds.min_x,
+        bounds.max_x,
+    )?;
+    let ys = normalize_axis(
+        positions.iter().map(|position| position.1),
+        bounds.min_y,
+        bounds.max_y,
+    )?;
     let mut output = Vec::with_capacity(positions.len());
-    report(token, progress, "normalize", 0, positions.len(), "normalizing layout")?;
+    report(
+        token,
+        progress,
+        "normalize",
+        0,
+        positions.len(),
+        "normalizing layout",
+    )?;
     for (index, (&x, &y)) in xs.iter().zip(ys.iter()).enumerate() {
         token.check()?;
         output.push((x, y));
@@ -836,35 +894,33 @@ mod tests {
             start_angle: 0.0,
             ..Default::default()
         };
-        let first = circular_layout(&graph, &params, &CancellationToken::new(), &None)
-            .expect("circular");
+        let first =
+            circular_layout(&graph, &params, &CancellationToken::new(), &None).expect("circular");
         let second = circular_layout(&graph, &params, &CancellationToken::new(), &None)
             .expect("circular repeat");
         assert_eq!(first.positions, second.positions);
         close(first.positions[0].0, 2.0);
         close(first.positions[0].1, 0.0);
-        close(
-            first.positions[1].0.hypot(first.positions[1].1),
-            2.0,
-        );
+        close(first.positions[1].0.hypot(first.positions[1].1), 2.0);
         close(
             first.positions[1].1.atan2(first.positions[1].0),
             FULL_TURN / 5.0,
         );
-        assert!(first.positions.iter().all(|(x, y)| x.is_finite() && y.is_finite()));
+        assert!(first
+            .positions
+            .iter()
+            .all(|(x, y)| x.is_finite() && y.is_finite()));
     }
 
     #[test]
     fn circular_ordering_and_cluster_grouping_are_deterministic() {
         let mut graph = graph();
-        graph.nodes[0].attributes.insert(
-            "score".to_string(),
-            AttrValue::Number(2.0),
-        );
-        graph.nodes[1].attributes.insert(
-            "score".to_string(),
-            AttrValue::Number(1.0),
-        );
+        graph.nodes[0]
+            .attributes
+            .insert("score".to_string(), AttrValue::Number(2.0));
+        graph.nodes[1]
+            .attributes
+            .insert("score".to_string(), AttrValue::Number(1.0));
         let params = CircularParams {
             order: CircularOrder::Attribute,
             attribute: Some("score".to_string()),
@@ -889,14 +945,29 @@ mod tests {
             include_alter_alter_edges: true,
             ..Default::default()
         };
-        let result = radial_layout(&graph, &params, &CancellationToken::new(), &None)
-            .expect("radial");
+        let result =
+            radial_layout(&graph, &params, &CancellationToken::new(), &None).expect("radial");
         assert_eq!(result.layout.positions.len(), 5);
         close(result.layout.positions[0].0, 0.0);
         close(result.layout.positions[0].1, 0.0);
-        close(result.layout.positions[1].0.hypot(result.layout.positions[1].1), 1.0);
-        close(result.layout.positions[3].0.hypot(result.layout.positions[3].1), 2.0);
-        close(result.layout.positions[4].0.hypot(result.layout.positions[4].1), 3.0);
+        close(
+            result.layout.positions[1]
+                .0
+                .hypot(result.layout.positions[1].1),
+            1.0,
+        );
+        close(
+            result.layout.positions[3]
+                .0
+                .hypot(result.layout.positions[3].1),
+            2.0,
+        );
+        close(
+            result.layout.positions[4]
+                .0
+                .hypot(result.layout.positions[4].1),
+            3.0,
+        );
         assert_eq!(result.alter_alter_edges, vec![(1, 2)]);
         assert_eq!(graph.edges.len(), original_edges.len());
         assert_eq!(graph.edges[0].source, original_edges[0].source);
@@ -918,7 +989,9 @@ mod tests {
             &None,
         )
         .expect("collision radial");
-        let ring_one_radius = result.layout.positions[1].0.hypot(result.layout.positions[1].1);
+        let ring_one_radius = result.layout.positions[1]
+            .0
+            .hypot(result.layout.positions[1].1);
         assert!(ring_one_radius >= 5.0);
         let ring_two_radius = result.layout.positions[3]
             .0
@@ -926,7 +999,9 @@ mod tests {
         assert!(ring_two_radius >= ring_one_radius + 1.0);
         close(
             ring_two_radius,
-            result.layout.positions[4].0.hypot(result.layout.positions[4].1),
+            result.layout.positions[4]
+                .0
+                .hypot(result.layout.positions[4].1),
         );
     }
 

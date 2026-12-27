@@ -1187,9 +1187,7 @@ impl FfiEngine {
         graph_json: &str,
         request_json: &str,
     ) -> Result<String, FfiError> {
-        self.guard(|| {
-            layout_graph_json_impl(graph_json, request_json, &CancellationToken::new())
-        })
+        self.guard(|| layout_graph_json_impl(graph_json, request_json, &CancellationToken::new()))
     }
 
     /// Cancellable variant of [`FfiEngine::layout_graph_json`].

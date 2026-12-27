@@ -1,6 +1,4 @@
-use bibsna_core::{
-    BibSnaEngine, CoreError, LayoutRequest, LayoutPreset, RadialParams,
-};
+use bibsna_core::{BibSnaEngine, CoreError, LayoutPreset, LayoutRequest, RadialParams};
 use bibsna_model::{CancellationToken, Graph, GraphBuilder, GraphEdge};
 
 fn graph() -> Graph {
@@ -79,5 +77,8 @@ fn layout_facade_honours_pre_cancellation() {
             &None,
         )
         .expect_err("cancelled layout");
-    assert!(matches!(error, CoreError::Model(bibsna_model::ModelError::Cancelled)));
+    assert!(matches!(
+        error,
+        CoreError::Model(bibsna_model::ModelError::Cancelled)
+    ));
 }
