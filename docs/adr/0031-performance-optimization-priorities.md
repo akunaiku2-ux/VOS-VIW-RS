@@ -35,7 +35,7 @@ dengan bukti di repository per 2026-12-27:
 | 5 | Parallelization | Instance-local Rayon pool 1–64 worker (Android 1–4, ADR-0025); betweenness exact memakai pool; output deterministik dipertahankan | Implemented |
 | 6 | Cache-friendly traversal | Indexed CSR traversal; spatial filter viewport; Barnes–Hut recursive traversal dengan aggregate cell | Implemented |
 | 7 | Serialization overhead | Fingerprint/serialisasi berada di luar region timing semua matrix; `papers_json` dst. diukur tidak termasuk; import matrix mengukur facade call termasuk produksi `ImportReport` | Implemented/observasi |
-| 8 | FFI transfer overhead | Boundary UniFFI JSON ada (ADR-0004 dan penerusnya); **tidak ada** benchmark payload besar khusus FFI (mis. buffer viewport 50k node end-to-end lewat FFI) | **Not-started** |
+| 8 | FFI transfer overhead | Large-payload `scale_ffi_transfer_matrix` (dispatch `52141760797`, head `0eccccd`): viewport query / VOSviewer export / edge-list import pada grid 50k/200k, boundary vs typed internal, byte-equal output; delta mean 0.848/0.573/1.069 s; marshalling UniFFI asli ke/dari Kotlin-Android tetap tidak terukur dari Rust | **Measured (in-process JSON)** |
 
 Aturan yang mengikat:
 
@@ -70,9 +70,11 @@ Aturan yang mengikat:
 - Engineers memilih titik masuk optimasi berdasarkan tabel di atas dan
   mendokumentasikan prioritas yang disentuh di PR.
 - Klaim performa rilis harus menyebut matrix/run yang mendukungnya.
-- FFI transfer overhead (#8) jelas **not-started** dan tercatat di
-  `docs/benchmarks/section26-coverage.md`; ketika payload besar lewat FFI
-  menjadi bagian dari release gate, matrix khusus harus ditambahkan.
+- FFI transfer overhead (#8) kini **measured** secara in-process pada
+  `docs/benchmarks/ffi-transfer-matrix.md` (dispatch `52141760797`); yang
+  belum ada adalah pengukuran marshalling UniFFI asli ke/dari Kotlin-Android
+  dan konsumsi UI di perangkat. Harness khusus Kotlin/Swift diperlukan bila
+  boundary FFI menjadi bagian dari release gate end-to-end.
 
 ## Risks / Validation
 

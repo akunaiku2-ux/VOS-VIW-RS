@@ -22,6 +22,25 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   (commit `29bfad7`) agar kasus delay 20 ms tetap cancellable pada runner yang
   lebih cepat. Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
   research change.
+- Benchmark opt-in `scale_ffi_transfer_matrix` di `bibsna-ffi` mengukur
+  overhead boundary UniFFI JSON untuk payload besar (master §26.5 prioritas 8)
+  versus operasi typed internal pada fixture yang sama (grid berarah
+  250×200, 50.000 node/200.000 edge, atribut `kind` bergantian):
+  `viewport_query_50k_200k` (`lod=0`, bounds penuh, atribut `kind`), export
+  `.map` VOSviewer dengan positions eksplisit, dan `import_edge_list_csv_50k_200k`
+  (response memuat graph JSON penuh). Satu warm-up + 3 sampel terukur per
+  kasus; correctness per sampel (byte equality viewport/export; `graph` Value
+  equality, node/edge count, dan array `warnings` untuk import). Dispatch
+  aktual `52141760797` (head `0eccccd`, job `161232133360`) **SUCCESS**;
+  completeness gate **9 measured samples/3 cases**; mean delta
+  boundary−internal: viewport query 0.848133 s, export 0.573405 s, import
+  1.069478 s; artifact `benchmark-ffi-transfer-log` ID `17989396049`
+  (`expired=false`). Job `benchmark=true` menjalankan, mencatat, dan
+  menggerbang matrix ini. Dari dalam Rust ini hanya mengukur overhead JSON
+  in-process, bukan marshalling UniFFI ke/dari Kotlin-Android atau konsumsi UI
+  di perangkat — keduanya tetap belum terukur. Push `07be4d9` gagal
+  `fmt/clippy/test` (E0382 use-after-move); diperbaiki pada `0eccccd`. Tidak
+  ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `resource_graph_matrix` di `bibsna-core` mengukur resource
   per operasi untuk workload graf/viewport/render (master §26): delapan kasus
   pada fixture sintetis deterministik (Louvain ring 50k, probe Louvain

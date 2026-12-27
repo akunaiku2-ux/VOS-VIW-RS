@@ -1,7 +1,8 @@
 # Benchmark dataset variation map (master §26.2)
 
 Status per 2026-12-27. Fixture dan parameter di bawah diverifikasi pada code
-head `e1bafa4f98d22d10088d45a60cc75da31b82e189` (dispatch `52128595542`).
+head `0eccccd1c2f362f4c0c189039a5c598bf55407cb` (dispatch `52141760797`; sebelumnya
+`e1bafa4`/`52128595542`).
 Dokumen ini memetakan setiap dimensi variasi dataset yang dipersyaratkan
 master §26.2 ke fixture sintetis yang benar-benar ada di repository, beserta
 parameter dan matrix yang menjalankannya. Ini bukan klaim cakupan fixture
@@ -16,7 +17,7 @@ Semua fixture berikut dibangun deterministik di dalam test opt-in
 | Dimensi §26.2 | Fixture (file) | Parameter kunci | Matrix / bukti |
 |---|---|---|---|
 | Node count | `ring` 1k/10k/50k Louvain ring; FA2 `ring_10k`; FA2 `components_50k`; resource `louvain_ring_50k`; viewport grid 50k; render grid 256 | nodes=1k/2k/3k/4k/10k/50k | `scale_matrix.rs`, `viewport_query_matrix.rs`, `resource_graph_matrix.rs` |
-| Edge count | `ring` N nodes/N edges; `random_sparse` 2k/4k; `hub` 3k/9k; `directed_weighted` 2.5k/5k; `attributes_long_labels` 4k/8k; FA2 `random_sparse_20k` 20k/40k; viewport 50k/200k | edges=N … 200k | sama seperti di atas |
+| Edge count | `ring` N nodes/N edges; `random_sparse` 2k/4k; `hub` 3k/9k; `directed_weighted` 2.5k/5k; `attributes_long_labels` 4k/8k; FA2 `random_sparse_20k` 20k/40k; viewport 50k/200k; FFI transfer grid 50k/200k | edges=N … 200k | sama seperti di atas; `ffi_transfer_matrix.rs` |
 | Density | `random_sparse` (E=2N), `hub` (E=3N), `directed_weighted` (E=2N, weighted), FA2 `random_sparse_20k` (E=2N) | E/N ratio 1–3 | `scale_matrix.rs`, `forceatlas2-barnes-hut-matrix.md` |
 | Degree distribution | `hub` (hub-dominated: setiap keempat edge menuju node 0, sisanya deterministik tersebar), `directed_weighted` (37·i+11 penyebaran), ring (uniform 2) | seeded | `scale_matrix.rs` (`hub`, `directed_weighted`) |
 | Connected components | `components` Louvain (4 komponen: 4× ring + penyebaran acak; 2k nodes/2k edges), FA2 `components_50k` (4 komponen ring 12.5k; 50k nodes/50k edges), resource `forceatlas2_components_50k` | 4 komponen | `scale_matrix.rs`, `forceatlas2-barnes-hut-matrix.md`, `resource_graph_matrix.rs` |
@@ -26,7 +27,7 @@ Semua fixture berikut dibangun deterministik di dalam test opt-in
 | Label length | `attributes_long_labels`: label 96 karakter (`n{i}-` + padding `x`); seluruh fixture lain: label 16 karakter | 16 vs 96 karakter | `scale_matrix.rs` |
 | Skema berat/edge weighting import | import fixtures memakai 7 format: DOI unik, duplikat exact-DOI (10k pasangan), exact title+year, fuzzy title (1-edit-distance) | lihat `resource_operation_matrix.rs`, `dedup_matrix.rs` | `import-matrix.md`, `dedup-matrix.md`, `import-dedup-matrix.md` |
 | Resolution / hyperparameter | Louvain resolution 0.8 (`directed_weighted`), 1.0 (ring/random/hub/components), 1.2 (`attributes_long_labels`); FA2 `theta=1.2`, `max_iterations=10`; VOS/FR resource probes `max_iterations=10`, seed masing-masing dicatat | tercatat per kasus | `scale_matrix.rs`, `forceatlas2-barnes-hut-matrix.md`, `resource_graph_matrix.rs` |
-| Skala besar satu-graf | ring 50k Louvain + gate regresi relatif 2.0× vs `50k-louvain-baseline.json` | 50k/50k | `50k-louvain.md`, `docs/benchmarks/50k-louvain-baseline.json` |
+| Skala besar satu-graf | ring 50k Louvain + gate regresi relatif 2.0× vs `50k-louvain-baseline.json`; FFI transfer grid berarah 50k/200k (payload multi-MB; dispatch `52141760797`) | 50k/50k … 50k/200k | `50k-louvain.md`, `docs/benchmarks/50k-louvain-baseline.json`, `ffi-transfer-matrix.md` |
 
 ## Dimensi yang belum tercakup fixture nyata
 

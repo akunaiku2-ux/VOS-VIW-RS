@@ -401,10 +401,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test import_dedup_matrix -- --ignored scale_import_dedup_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-import-dedup.log"
+      - name: Run FFI transfer benchmark
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-ffi --locked --test ffi_transfer_matrix -- --ignored scale_ffi_transfer_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-ffi-transfer.log"
       - name: Surface benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log" "${RUNNER_TEMP}/benchmark-import-throughput.log" "${RUNNER_TEMP}/benchmark-dedup.log" "${RUNNER_TEMP}/benchmark-import-dedup.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log" "${RUNNER_TEMP}/benchmark-import-throughput.log" "${RUNNER_TEMP}/benchmark-dedup.log" "${RUNNER_TEMP}/benchmark-import-dedup.log" "${RUNNER_TEMP}/benchmark-ffi-transfer.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Benchmark output (${log##*/})"
@@ -551,6 +555,18 @@ jobs:
           grep 'scale_import_dedup_matrix_summary:' "${RUNNER_TEMP}/benchmark-import-dedup.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record FFI transfer benchmark
+        if: success()
+        run: |
+          {
+            echo '## FFI transfer benchmark'
+            echo '```'
+            grep 'ffi_transfer_matrix_summary:' "${RUNNER_TEMP}/benchmark-ffi-transfer.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'ffi_transfer_matrix_summary:' "${RUNNER_TEMP}/benchmark-ffi-transfer.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Check benchmark matrix completeness
         if: success()
         run: |
@@ -659,6 +675,23 @@ jobs:
             test "$case_summaries" -eq 1
           done
           echo "::notice::RIS import and deduplication matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check FFI transfer benchmark completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-ffi-transfer.log"
+          samples=$(grep -c 'ffi_transfer_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'ffi_transfer_matrix_summary:.*correctness=passed' "$log" || true)
+          # 3 boundary cases x 3 measured samples = 9 samples/3 cases.
+          test "$samples" -eq 9
+          test "$summaries" -eq 3
+          for case in viewport_query_50k_200k export_vosviewer_map_50k_200k import_edge_list_csv_50k_200k; do
+            case_samples=$(grep -c "ffi_transfer_matrix: case=${case} " "$log" || true)
+            case_summaries=$(grep -c "ffi_transfer_matrix_summary: case=${case} .*correctness=passed" "$log" || true)
+            test "$case_samples" -eq 3
+            test "$case_summaries" -eq 1
+          done
+          echo "::notice::FFI transfer benchmark completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check 50k performance regression
         if: success()
         working-directory: ${{ github.workspace }}
@@ -756,6 +789,13 @@ jobs:
         with:
           name: benchmark-import-dedup-matrix-log
           path: ${{ runner.temp }}/benchmark-import-dedup.log
+          if-no-files-found: ignore
+      - name: Upload FFI transfer benchmark log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-ffi-transfer-log
+          path: ${{ runner.temp }}/benchmark-ffi-transfer.log
           if-no-files-found: ignore
 
   resource-benchmark:

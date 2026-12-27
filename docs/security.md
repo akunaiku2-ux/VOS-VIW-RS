@@ -99,7 +99,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   analisis non-import/non-layout/non-Louvain (exact Brandes betweenness ring
   20k dan Leiden ring 50k) diverifikasi pada dispatch `52132673197`
   (head `29bfad7`, job `161204295591`) dengan 18 measured samples/6 cases;
-  detail di `docs/benchmarks/analysis-cancellation-matrix.md`. Resource usage
+  detail di `docs/benchmarks/analysis-cancellation-matrix.md`. Overhead
+  boundary UniFFI JSON untuk payload besar terukur pada dispatch
+  `52141760797` (head `0eccccd`, job `161232133360`) — 9 measured
+  samples/3 cases, output boundary == output internal, tanpa perubahan
+  kontrak/envelope; detail di `docs/benchmarks/ffi-transfer-matrix.md`. Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

@@ -1,7 +1,8 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-27 pada head `29bfad7cb594b32b69489ad40db8f40aacd2785b`
-(dispatch `52132673197`; sebelumnya `e1bafa4`/`52128595542`). Dokumen ini adalah audit cakupan, bukan SLO atau
+Status per 2026-12-27 pada head `0eccccd1c2f362f4c0c189039a5c598bf55407cb`
+(dispatch `52141760797`; sebelumnya `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
+Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
 run/dispatch CI aktual yang bisa ditautkan.
 
@@ -13,12 +14,14 @@ run/dispatch CI aktual yang bisa ditautkan.
 - **Gate regresi 50k ring relatif:** tersedia dan lulus pada run terbaru.
 - **Full master §26 performance gate:** **not-started/partial, bukan verified**.
   Kekurangan yang tersisa bukan sekadar kurang menulis dokumentasi: tidak ada
-  fixture bibliographic/graph nyata yang lolos clearance, tidak ada baseline
-  lintas-runner/runner-variance yang memadai, dan boundary FFI transfer belum
-  di-benchmark. Resource metrics kini **verified** untuk seluruh workload yang
-  membawa klaim skala (Louvain 50k, FA2/VOS/FR, viewport query 50k/200k,
-  render 300/600 DPI, cancellation path precancelled) pada dispatch
-  `52128595542`; operasi lain (betweenness/OQL/export/network build) belum.
+  fixture bibliographic/graph nyata yang lolos clearance dan tidak ada baseline
+  lintas-runner/runner-variance yang memadai. Boundary FFI JSON untuk payload
+  besar kini **measured** pada dispatch `52141760797` (9/3); marshalling
+  UniFFI asli ke/dari Kotlin-Android tetap tidak terukur dari Rust. Resource
+  metrics kini **verified** untuk seluruh workload yang membawa klaim skala
+  (Louvain 50k, FA2/VOS/FR, viewport query 50k/200k, render 300/600 DPI,
+  cancellation path precancelled) pada dispatch `52128595542`; operasi lain
+  (betweenness/OQL/export/network build) belum.
 - **Fixture nyata:** diblokir oleh `docs/core-audit/license-and-attribution.md`
   sampai rights chain dan atribusi tercatat; tidak boleh diganti dengan dataset
   yang belum jelas lisensinya.
@@ -120,7 +123,7 @@ smoke/regression gate, belum cukup untuk klaim performa universal atau SLO.
 | 5. Parallelization | Instance-local Rayon 1–64/Android 1–4; pool used by betweenness; deterministic outputs | Implemented |
 | 6. Cache-friendly traversal | Indexed CSR traversal, viewport spatial filtering, exact/BH repulsion | Implemented |
 | 7. Serialization overhead | Fingerprint/serialisasi berada di luar region timing semua matrix; import matrix mengukur facade call (termasuk produksi `ImportReport`); setup fixture dan validasi dikecualikan dari measured region | Implemented/observed |
-| 8. FFI transfer overhead | UniFFI JSON boundary exists; no large-payload benchmark dedicated to FFI transfer | Not-started |
+| 8. FFI transfer overhead | Large-payload benchmark `scale_ffi_transfer_matrix` (viewport query / VOSviewer export / edge-list import, grid 50k/200k): boundary vs typed internal, byte-equal outputs; JSON boundary overshoot 0.83–1.07 s mean per call | **Measured (in-process JSON)**; marshalling UniFFI asli ke/dari Kotlin tidak terukur dari Rust |
 
 Tidak ada unsafe production yang ditambahkan. Unsafe hanya di test-only
 `CountingAllocator` (`resource_operation_matrix.rs`,
@@ -170,6 +173,25 @@ RIS pada dispatch yang sama juga SUCCESS kembali. Job `fmt/clippy/test/deny/audi
 pada head yang sama **SUCCESS**. Angka terinstrumentasi bukan baseline
 uninstrumented.
 
+### Dispatch `52141760797` (head `0eccccd1c2f362f4c0c189039a5c598bf55407cb`, job `161232133360`)
+
+`Scale, PNG DPI, and import benchmarks (opt-in)` **SUCCESS** — matrix FFI
+transfer baru (`scale_ffi_transfer_matrix`; grid 50k/200k; viewport query
+`lod=0` bounds penuh atribut `kind`; VOSviewer `.map` export dengan positions
+eksplisit; import `edge_list_csv` 200k baris) lulus completeness gate **9
+samples/3 cases** dengan seluruh hasil `correctness=passed` dan output
+boundary == output internal. Mean delta boundary−internal: viewport query
+0.848133 s, export 0.573405 s, import 1.069478 s (input fixture 16.425.711
+byte; response 5,75/1,30/11,24 MB). Matrix scale lain pada job yang sama juga
+SUCCESS (18 Louvain samples/6 datasets; FA2 BH 9/3; viewport 15/5; viewport
+query 36/12; DPI 6/2; import RIS 3/1; throughput 21/7; dedup 12/4;
+import+dedup 6/2), dan regression check 50k ring lulus. Artifact
+`benchmark-ffi-transfer-log` ID `17989396049` (`expired=false`). Detail di
+[`ffi-transfer-matrix.md`](ffi-transfer-matrix.md). Push `07be4d9` gagal
+`fmt/clippy/test` (E0382 use-after-move pada per-sample annotation) dan
+perbaikan `0eccccd` hijau; dispatch pertama `52140604841` gagal pada kompilasi,
+bukan correctness.
+
 ### Dispatch `52132673197` (head `29bfad7cb594b32b69489ad40db8f40aacd2785b`, job `161204295591`)
 
 `Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix analysis baru
@@ -205,14 +227,19 @@ lulus dari commit yang sama dan dapat ditautkan:
 4. Baseline lintas-runner atau confidence/variance claim yang cukup untuk
    threshold pemulihan regresi; satu runner tidak cukup untuk SLO.
 5. FFI transfer overhead/large payload benchmark bila boundary UniFFI diklaim
-   sebagai part of performance gate.
+   sebagai part of performance gate. **Terpenuhi secara in-process** pada
+   dispatch `52141760797` (head `0eccccd`, job `161232133360`): 3 kasus × 3
+   sampel, boundary vs typed internal, correctness per sampel (byte equality
+   viewport/export; graph Value equality import), artifact
+   `benchmark-ffi-transfer-log` id `17989396049`; marshalling UniFFI asli
+   ke/dari Kotlin dan konsumsi UI tetap tidak terukur dari Rust.
 6. Semua hasil dari commit yang sama (atau tercatat sebagai observational
    terpisah) dengan CI hijau penuh dan artifact/annotation yang dapat diaudit.
 
-**Saat ini butir 2 terpenuhi untuk workload yang membawa klaim skala; butir
-1, 3, 4, dan 5 belum terpenuhi; karena itu full master §26 tetap
-`not-started`/`partial`, bukan verified.** Butir 1 (fixture nyata) diblokir
-license clearance; butir 3 kini tercakup untuk
+**Saat ini butir 2 dan 5 terpenuhi untuk workload/batas yang disebutkan
+masing-masing; butir 1, 3, dan 4 belum terpenuhi; karena itu full master §26
+tetap `not-started`/`partial`, bukan verified.** Butir 1 (fixture nyata)
+diblokir license clearance; butir 3 kini tercakup untuk
 Louvain/layout/import/exact betweenness/Leiden — KDE dan export besar belum;
-butir 4 butuh lebih dari satu runner; butir 5 butuh boundary harness FFI
-yang belum ada.
+butir 4 butuh lebih dari satu runner; butir 5 terpenuhi sebagai benchmark
+in-process JSON, bukan sebagai pengukuran marshalling UniFFI ke/dari Kotlin.
