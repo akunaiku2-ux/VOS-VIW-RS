@@ -476,7 +476,10 @@ mod tests {
         assert!(json.contains("\"format\":\"vos-research-neutral-export\""));
         assert!(json.contains("\"project_id\":\"p1\""));
         assert!(json.contains("\"exported_at_ms\":42"));
-        assert!(json.contains("\"schema_version\":1"));
+        assert!(json.contains(&format!(
+            "\"schema_version\":{}",
+            crate::CURRENT_SCHEMA_VERSION
+        )));
         assert!(json.contains("\"Alpha paper\""));
         assert!(json.contains("\"res_papers\""));
         assert!(json.contains("\"res_projects\""));
