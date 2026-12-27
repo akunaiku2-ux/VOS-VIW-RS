@@ -887,7 +887,7 @@ mod property_tests {
                     .collect();
                 (
                     format!("doc{d}"),
-                    Some(2018 + (d % 4) as i32),
+                    Some(2018 + (d % 4)),
                     text.join(" "),
                 )
             })
@@ -924,7 +924,7 @@ mod property_tests {
             first.theta, second.theta,
             "same seed, same theta (§31.3 determinism)"
         );
-        let years: Vec<Option<i32>> = (0..12).map(|d| Some(2018 + (d % 4) as i32)).collect();
+        let years: Vec<Option<i32>> = (0..12).map(|d| Some(2018 + (d % 4))).collect();
         for (_, row) in proportions_by_year(&years, &first.theta) {
             let sum: f64 = row.iter().sum();
             assert!((sum - 1.0).abs() < 1e-6, "yearly proportions sum {sum}");
