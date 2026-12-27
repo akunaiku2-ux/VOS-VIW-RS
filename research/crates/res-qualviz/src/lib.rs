@@ -307,6 +307,7 @@ fn sunburst_arc(cx: f64, cy: f64, r_in: f64, r_out: f64, a0: f64, a1: f64) -> St
     format!("M{}Z", pts.join("L"))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sunburst_node(
     node: &CodeNode,
     mode: CountMode,
