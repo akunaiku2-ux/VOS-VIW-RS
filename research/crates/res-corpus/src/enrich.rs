@@ -90,9 +90,12 @@ pub fn openalex_batch_url(batch: &[String]) -> ModelResult<String> {
         .map(|d| encode_component(d.as_str()))
         .collect::<Vec<String>>()
         .join("|");
-    Ok(format!(
+    let url = format!(
         "{OPENALEX_WORKS}?filter=doi:{filter}&per-page={MAX_BATCH}&select=doi,open_access,is_retracted,grants"
-    ))
+    );
+    // RES-HC-11: every outbound scholarly URL passes the netguard before use.
+    crate::netguard::validate_url(&url)?;
+    Ok(url)
 }
 
 /// Back-off before retry `attempt` (0-based). `retry_after_s` comes from the server.

@@ -15,6 +15,7 @@ pub mod netguard;
 pub mod qualcoding;
 pub mod report;
 pub mod topics;
+pub mod xmlguard;
 
 use res_model::CONTRACT_VERSION;
 
