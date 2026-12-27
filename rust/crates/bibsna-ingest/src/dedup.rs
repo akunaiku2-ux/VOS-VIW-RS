@@ -646,7 +646,6 @@ pub fn deduplicate_with_decisions(
             b: matched.b,
             entry: entry.clone(),
             decision: DedupDecision::Defer,
-            audit_index: None,
         });
     }
 
@@ -1140,6 +1139,166 @@ mod tests {
         )
         .expect_err("pre-cancelled review must fail");
         assert!(matches!(error, IngestError::Cancelled));
+    }
+
+    #[test]
+    fn reviewed_decisions_reject_duplicate_out_of_bounds_mismatch_and_self_pairs() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+        ];
+        records[0].doi = Some("10.1000/a".to_string());
+        records[1].doi = Some("10.1000/a".to_string());
+        let audit = automatic_audit(&records);
+        let decision = |a: &str, b: &str, action, audit_index| DedupPairDecision {
+            record_a: a.to_string(),
+            record_b: b.to_string(),
+            decision: action,
+            audit_index,
+        };
+        let call = |decisions: &[DedupPairDecision]| {
+            deduplicate_with_decisions(
+                records.clone(),
+                &audit,
+                decisions,
+                &DedupConfig::default(),
+                &ResourceLimits::default(),
+                &CancellationToken::new(),
+                &None,
+            )
+        };
+
+        let duplicate = call(&[
+            decision("a", "b", DedupDecision::Merge, None),
+            decision("b", "a", DedupDecision::Split, None),
+        ])
+        .expect_err("duplicate decisions must fail");
+        assert!(matches!(duplicate, IngestError::InvalidInput(_)));
+        assert!(duplicate.to_string().contains("duplicate decision"));
+
+        let out_of_bounds = call(&[decision(
+            "a",
+            "b",
+            DedupDecision::Merge,
+            Some(1),
+        )])
+        .expect_err("out-of-bounds audit index must fail");
+        assert!(matches!(out_of_bounds, IngestError::InvalidInput(_)));
+        assert!(out_of_bounds.to_string().contains("out of bounds"));
+
+        let mismatched = call(&[decision(
+            "a",
+            "missing",
+            DedupDecision::Merge,
+            Some(0),
+        )])
+        .expect_err("mismatched audit index must fail");
+        assert!(matches!(mismatched, IngestError::InvalidInput(_)));
+        assert!(mismatched.to_string().contains("do not match"));
+
+        let self_pair = call(&[decision("a", "a", DedupDecision::Merge, None)])
+            .expect_err("self pair without an indexed candidate must fail");
+        assert!(matches!(self_pair, IngestError::InvalidInput(_)));
+    }
+
+    #[test]
+    fn reviewed_decisions_enforce_record_limit_and_support_transitive_merges() {
+        let mut records = vec![
+            paper("a", "A", 2020, "Smith, Jane"),
+            paper("b", "B", 2020, "Smith, Jane"),
+            paper("c", "C", 2020, "Smith, Jane"),
+        ];
+        for record in &mut records {
+            record.doi = Some("10.1000/same".to_string());
+        }
+        let audit = automatic_audit(&records);
+        let limited = ResourceLimits {
+            max_records: 2,
+            ..ResourceLimits::default()
+        };
+        let error = deduplicate_with_decisions(
+            records.clone(),
+            &audit,
+            &[],
+            &DedupConfig::default(),
+            &limited,
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("record limit must be enforced");
+        assert!(matches!(error, IngestError::LimitExceeded(_)));
+
+        let decisions = audit
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| DedupPairDecision {
+                record_a: entry.record_a.clone(),
+                record_b: entry.record_b.clone(),
+                decision: DedupDecision::Merge,
+                audit_index: Some(index),
+            })
+            .collect::<Vec<_>>();
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &decisions,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("fully approved transitive component");
+        assert_eq!(outcome.papers.len(), 1);
+        assert!(
+            outcome
+                .audit
+                .iter()
+                .all(|entry| entry.decision == DedupDecision::Merge)
+        );
+    }
+
+    #[test]
+    fn reviewed_decisions_support_two_hundred_independent_pairs() {
+        let mut records = Vec::with_capacity(400);
+        for index in 0..200 {
+            for suffix in ["a", "b"] {
+                let id = format!("record-{index}-{suffix}");
+                let mut record =
+                    paper(&id, &format!("Title {index} {suffix}"), 2020, "Smith, Jane");
+                record.doi = Some(format!("10.1000/{index}"));
+                records.push(record);
+            }
+        }
+        let audit = automatic_audit(&records);
+        assert_eq!(audit.len(), 200);
+        let decisions = audit
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| DedupPairDecision {
+                record_a: entry.record_a.clone(),
+                record_b: entry.record_b.clone(),
+                decision: DedupDecision::Merge,
+                audit_index: Some(index),
+            })
+            .collect::<Vec<_>>();
+        let outcome = deduplicate_with_decisions(
+            records,
+            &audit,
+            &decisions,
+            &DedupConfig::default(),
+            &ResourceLimits::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("200 reviewed pairs");
+        assert_eq!(outcome.papers.len(), 200);
+        assert_eq!(outcome.audit.len(), 200);
+        assert!(
+            outcome
+                .audit
+                .iter()
+                .all(|entry| entry.decision == DedupDecision::Merge)
+        );
     }
 
     #[test]
