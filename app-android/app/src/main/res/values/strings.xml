@@ -21,6 +21,10 @@
     <string name="settings_check_fail">failed</string>
     <string name="settings_about_heading">About</string>
     <string name="settings_about_text">Biblionexa — offline bibliometric analysis. Licensed under Apache-2.0.</string>
+    <string name="import_csv_mapping_title">Column mapping</string>
+    <string name="import_csv_mapping_note">Choose the field for each CSV column. Unmapped columns are ignored.</string>
+    <string name="import_csv_unmapped">— ignore —</string>
+    <string name="import_csv_rows_read">Rows read: %1$d</string>
     <string name="import_title">Import papers</string>
     <string name="import_pick">Choose file</string>
     <string name="import_loaded">Loaded: %1$s</string>
