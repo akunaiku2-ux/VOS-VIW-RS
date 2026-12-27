@@ -4,7 +4,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const BETWEENNESS_NODES: usize = 10_000;
+const BETWEENNESS_NODES: usize = 20_000;
 const LEIDEN_NODES: usize = 50_000;
 const WARMUP_RUNS: usize = 1;
 const MEASURED_RUNS: usize = 3;
@@ -105,11 +105,13 @@ fn run_once(
 
 /// Opt-in cancellation latency matrix for the non-import, non-layout,
 /// non-Louvain analysis surface that cooperative cancellation covers (master
-/// §26). Betweenness runs exact all-sources Brandes on a 10k ring (the callout
-/// case for a long-running sweep); Leiden runs on a 50k ring with the same
-/// cooperative token checks as Louvain. Graph construction is excluded from
-/// the timed region. Timing is informational: cancellation scheduling is not
-/// expected to be deterministic across runners.
+/// §26). Betweenness runs exact all-sources Brandes on a 20k ring (the callout
+/// case for a long-running sweep; 20k keeps the 20 ms delay case safely
+/// slower than the cancellation delay on fast runners); Leiden runs on a 50k
+/// ring with the same cooperative token checks as Louvain. Graph
+/// construction is excluded from the timed region. Timing is informational:
+/// cancellation scheduling is not expected to be deterministic across
+/// runners.
 #[test]
 #[ignore = "analysis cancellation matrix: run explicitly with --ignored"]
 fn scale_analysis_cancellation_latency() {
