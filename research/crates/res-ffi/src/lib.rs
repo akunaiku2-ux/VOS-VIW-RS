@@ -276,4 +276,17 @@ mod tests {
     fn contract_version_is_v0_2_0() {
         assert_eq!(res_contract_version(), "0.2.0");
     }
+
+    #[test]
+    fn guard_turns_a_panic_into_the_panic_code() {
+        let result = guard::<(), _>(|| panic!("simulated internal failure"));
+        assert!(matches!(result, Err(FfiError::Panic)));
+    }
+
+    #[test]
+    fn guard_passes_ok_and_error_values_through() {
+        assert_eq!(guard(|| Ok::<u32, FfiError>(7)).ok(), Some(7));
+        let err = guard::<(), _>(|| Err(FfiError::Cancelled));
+        assert!(matches!(err, Err(FfiError::Cancelled)));
+    }
 }
