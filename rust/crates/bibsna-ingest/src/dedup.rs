@@ -1176,23 +1176,13 @@ mod tests {
         assert!(matches!(duplicate, IngestError::InvalidInput(_)));
         assert!(duplicate.to_string().contains("duplicate decision"));
 
-        let out_of_bounds = call(&[decision(
-            "a",
-            "b",
-            DedupDecision::Merge,
-            Some(1),
-        )])
-        .expect_err("out-of-bounds audit index must fail");
+        let out_of_bounds = call(&[decision("a", "b", DedupDecision::Merge, Some(1))])
+            .expect_err("out-of-bounds audit index must fail");
         assert!(matches!(out_of_bounds, IngestError::InvalidInput(_)));
         assert!(out_of_bounds.to_string().contains("out of bounds"));
 
-        let mismatched = call(&[decision(
-            "a",
-            "missing",
-            DedupDecision::Merge,
-            Some(0),
-        )])
-        .expect_err("mismatched audit index must fail");
+        let mismatched = call(&[decision("a", "missing", DedupDecision::Merge, Some(0))])
+            .expect_err("mismatched audit index must fail");
         assert!(matches!(mismatched, IngestError::InvalidInput(_)));
         assert!(mismatched.to_string().contains("do not match"));
 
@@ -1249,12 +1239,10 @@ mod tests {
         )
         .expect("fully approved transitive component");
         assert_eq!(outcome.papers.len(), 1);
-        assert!(
-            outcome
-                .audit
-                .iter()
-                .all(|entry| entry.decision == DedupDecision::Merge)
-        );
+        assert!(outcome
+            .audit
+            .iter()
+            .all(|entry| entry.decision == DedupDecision::Merge));
     }
 
     #[test]
@@ -1293,12 +1281,10 @@ mod tests {
         .expect("200 reviewed pairs");
         assert_eq!(outcome.papers.len(), 200);
         assert_eq!(outcome.audit.len(), 200);
-        assert!(
-            outcome
-                .audit
-                .iter()
-                .all(|entry| entry.decision == DedupDecision::Merge)
-        );
+        assert!(outcome
+            .audit
+            .iter()
+            .all(|entry| entry.decision == DedupDecision::Merge));
     }
 
     #[test]
