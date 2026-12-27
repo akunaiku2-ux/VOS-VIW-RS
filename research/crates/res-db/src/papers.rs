@@ -496,6 +496,10 @@ pub struct PrismaScreeningCounts {
     pub ft_included: i64,
 }
 
+/// Effective decision rank + payload: `(is_primary_reviewer, decided_at_ms,
+/// reviewer_id, decision, reason_code)`.
+type EffectiveDecision = (bool, i64, String, String, Option<String>);
+
 /// Load the effective screening tallies for one project.
 pub fn prisma_screening_counts(
     conn: &Connection,
@@ -504,8 +508,7 @@ pub fn prisma_screening_counts(
     use std::collections::{BTreeMap, HashSet};
     // Effective (decision, reason_code) per (paper, stage); rank prefers
     // the primary reviewer, then the latest decision, then reviewer id.
-    let mut effective: BTreeMap<(String, String), (bool, i64, String, String, Option<String>)> =
-        BTreeMap::new();
+    let mut effective: BTreeMap<(String, String), EffectiveDecision> = BTreeMap::new();
     {
         let mut stmt = conn.prepare(
             "SELECT paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms \
@@ -548,10 +551,9 @@ pub fn prisma_screening_counts(
         }
         out
     };
-    let decision_of =
-        |paper_id: &str, stage: &str| -> Option<&(bool, i64, String, String, Option<String>)> {
-            effective.get(&(paper_id.to_string(), stage.to_string()))
-        };
+    let decision_of = |paper_id: &str, stage: &str| -> Option<&EffectiveDecision> {
+        effective.get(&(paper_id.to_string(), stage.to_string()))
+    };
     let mut ta_excluded = 0i64;
     let mut ta_included = 0i64;
     let mut sought: Vec<&String> = Vec::new();
