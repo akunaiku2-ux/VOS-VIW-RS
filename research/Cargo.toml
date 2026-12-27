@@ -19,4 +19,5 @@ members = [
     "crates/res-tabular",
     "crates/res-studio",
     "crates/res-qualviz",
+    "crates/res-quality",
 ]

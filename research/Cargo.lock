@@ -1415,6 +1415,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "res-quality"
+version = "1.0.0"
+dependencies = [
+ "encoding_rs",
+ "res-db",
+ "res-model",
+ "res-qualviz",
+ "res-studio",
+ "res-tabular",
+ "statrs",
+ "thiserror",
+]
+
+[[package]]
 name = "res-studio"
 version = "1.0.0"
 dependencies = [
