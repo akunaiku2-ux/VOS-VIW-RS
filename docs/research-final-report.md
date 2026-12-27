@@ -103,12 +103,13 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
 
 ## 15. Daftar pekerjaan lanjutan
-1. Core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2.
-2. Klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect), jika fitur ini dirilis.
-3. Kontrak v0.2.0: listener progres ke UI dan kode error.
-4. Tidak ada pekerjaan T3-10 yang tersisa menurut §9.2. Bootstrap tidak termasuk spesifikasi T3-10; menambahkannya memerlukan keputusan produk.
-5. Verifikasi visual legenda dan tata letak SVG.
-6. Self-check tambahan (resvg, Hedges' g).
+Status per item (diperbarui setelah PR #55, #57, #58, #61):
+1. **Menunggu pihak lain:** core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2. Agen tidak menutup #9 dan tidak membuat tag tanpa konfirmasi itu.
+2. **Keputusan produk:** klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect). Fitur ini belum dirilis; sandbox juga tidak punya akses ke `api.openalex.org`, sehingga tidak bisa diuji langsung.
+3. **Menunggu kesepakatan kontrak:** kontrak v0.2.0 (listener progres ke UI dan kode error) mengubah kontrak yang disepakati dengan UI (Issue #7) dan core; belum dikerjakan sepihak.
+4. **Selesai:** facade CA/PCA/MDS/MCA sebagai job (PR #55); ZIP dengan token pembatalan dan progres, `build_package_observed` (PR #58). Catatan: bootstrap tidak termasuk spesifikasi T3-10 (§9.2), dan T3-10 sudah lengkap sesuai spesifikasi.
+5. **Belum dapat diselesaikan di sandbox ini:** verifikasi visual legenda dan tata letak SVG memerlukan render dan tinjauan mata; sandbox tidak menjalankan crate Rust secara lokal, dan CI tidak menyimpan artefak visual.
+6. **Selesai:** self-check ditambah `resvg_png_render` dan `hedges_g_reference` (12 item, PR #57 dan #61).
 
 ## 16. Tag rilis
 - `research-contract-v0.1.0` → `d5576ed` (ada).
