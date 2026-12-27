@@ -2,8 +2,9 @@
 //!
 //! * Bundled SQLite must be `>= 3.54.1` (RUSTSEC-2026-0459, RES-HC-07).
 //! * Schema: `migrations/V001__research.sql`, byte-for-byte from the master
-//!   prompt §6. Applied idempotently; its SHA-256 is recorded in
-//!   `schema_migrations` and a later mismatch is rejected (tamper detection).
+//!   prompt §6, plus `V002__studio_and_extras.sql` from the v1.1 addendum.
+//!   Applied idempotently; each SHA-256 is recorded in `schema_migrations`
+//!   and a later mismatch is rejected (tamper detection).
 
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
@@ -17,6 +18,12 @@ pub const MIN_SQLITE_VERSION: (u32, u32, u32) = (3, 54, 1);
 
 /// Schema version 1 DDL, embedded at compile time.
 pub const V001_SQL: &str = include_str!("../migrations/V001__research.sql");
+
+/// Schema version 2 DDL (v1.1 addendum: Chart Studio + extras), embedded.
+pub const V002_SQL: &str = include_str!("../migrations/V002__studio_and_extras.sql");
+
+/// Maximum auto-checkpoints retained per project (X-12).
+pub const MAX_CHECKPOINTS_PER_PROJECT: i64 = 5;
 
 /// Database-layer errors.
 #[derive(Debug, Error)]
@@ -44,6 +51,7 @@ pub enum DbError {
 pub mod backup;
 pub mod cache;
 pub mod papers;
+pub mod studio;
 pub mod watch;
 
 /// Open an in-memory database with the research pragmas applied.
@@ -112,27 +120,33 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// `now_ms` is the wall-clock timestamp recorded in `applied_at_ms`.
 pub fn migrate(conn: &mut Connection, now_ms: i64) -> Result<i64, DbError> {
     let tx = conn.transaction()?;
-    // V001 is written with IF NOT EXISTS, so re-execution is safe.
-    tx.execute_batch(V001_SQL)?;
-    let checksum = sha256_hex(V001_SQL.as_bytes());
-    let recorded: Option<String> = tx
-        .query_row(
-            "SELECT checksum_sha256 FROM schema_migrations WHERE version = 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match recorded {
-        Some(existing) if existing != checksum => {
-            return Err(DbError::MigrationChecksum { version: 1 });
-        }
-        Some(_) => {}
-        None => {
-            tx.execute(
-                "INSERT INTO schema_migrations (version, name, checksum_sha256, applied_at_ms) \
-                 VALUES (1, 'research', ?1, ?2)",
-                rusqlite::params![checksum, now_ms],
-            )?;
+    // Every migration is written with IF NOT EXISTS, so re-execution is safe.
+    let migrations: [(i64, &str, &str); 2] = [
+        (1, "research", V001_SQL),
+        (2, "studio_and_extras", V002_SQL),
+    ];
+    for (version, name, sql) in migrations {
+        tx.execute_batch(sql)?;
+        let checksum = sha256_hex(sql.as_bytes());
+        let recorded: Option<String> = tx
+            .query_row(
+                "SELECT checksum_sha256 FROM schema_migrations WHERE version = ?1",
+                rusqlite::params![version],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match recorded {
+            Some(existing) if existing != checksum => {
+                return Err(DbError::MigrationChecksum { version });
+            }
+            Some(_) => {}
+            None => {
+                tx.execute(
+                    "INSERT INTO schema_migrations (version, name, checksum_sha256, applied_at_ms) \
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![version, name, checksum, now_ms],
+                )?;
+            }
         }
     }
     let version: i64 = tx.query_row(
@@ -148,7 +162,7 @@ pub fn migrate(conn: &mut Connection, now_ms: i64) -> Result<i64, DbError> {
 mod tests {
     use super::*;
 
-    const EXPECTED_TABLES: [&str; 19] = [
+    const EXPECTED_TABLES: [&str; 29] = [
         "schema_migrations",
         "res_projects",
         "res_papers",
@@ -168,6 +182,16 @@ mod tests {
         "disambiguation_rules",
         "saved_search_queries",
         "res_cache_kv",
+        "studio_datasets",
+        "chart_recipes",
+        "venue_watchlists",
+        "venue_watchlist_entries",
+        "data_health_reports",
+        "analysis_snapshots",
+        "pipeline_recipes",
+        "bilingual_aliases",
+        "qual_joint_displays",
+        "undo_checkpoints",
     ];
 
     fn migrated() -> Connection {
@@ -237,11 +261,11 @@ mod tests {
     fn migration_is_idempotent_and_recorded_once() {
         let mut conn = migrated();
         let version = migrate(&mut conn, 1).expect("second run");
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
         let rows: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
-        assert_eq!(rows, 1);
+        assert_eq!(rows, 2);
     }
 
     #[test]
