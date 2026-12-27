@@ -848,17 +848,30 @@ mod dedup_review_tests {
     #[test]
     fn review_split_keeps_pair_and_merge_fuses_it() {
         let token = CancellationToken::new();
-        let files = [(RIS_SAME, PaperImportFormat::Ris), (RIS_SAME, PaperImportFormat::Ris)];
+        let files = [
+            (RIS_SAME, PaperImportFormat::Ris),
+            (RIS_SAME, PaperImportFormat::Ris),
+        ];
         let s = import_and_dedup_many(&files, &token).expect("batch import");
         assert_eq!(s.audit.len(), 1, "satu kandidat duplikat DOI");
         assert_eq!(s.papers.len(), 1, "default otomatis menggabung");
 
-        let split = review_dedup(s.pre_dedup.clone(), &s.audit, &[DedupDecision::Split], &token)
-            .expect("review split");
+        let split = review_dedup(
+            s.pre_dedup.clone(),
+            &s.audit,
+            &[DedupDecision::Split],
+            &token,
+        )
+        .expect("review split");
         assert_eq!(split.len(), 2, "split tidak menggabung");
 
-        let merge = review_dedup(s.pre_dedup.clone(), &s.audit, &[DedupDecision::Merge], &token)
-            .expect("review merge");
+        let merge = review_dedup(
+            s.pre_dedup.clone(),
+            &s.audit,
+            &[DedupDecision::Merge],
+            &token,
+        )
+        .expect("review merge");
         assert_eq!(merge.len(), 1, "merge tetap menggabung");
     }
 }

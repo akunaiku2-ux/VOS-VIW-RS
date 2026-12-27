@@ -370,7 +370,10 @@ impl App {
                 if let Some(review) = self.import_review.as_mut() {
                     review.final_count = count;
                 }
-                self.status = fill(t(lang, "wizard.review_applied"), &[("final", &count.to_string())]);
+                self.status = fill(
+                    t(lang, "wizard.review_applied"),
+                    &[("final", &count.to_string())],
+                );
             }
             JobOutput::Highlight { indices, status } => {
                 if let (Some(idx), Some(graph)) = (indices, self.graph.as_ref()) {
@@ -1494,7 +1497,10 @@ impl App {
                                         ui.label(entry.strategy.as_str());
                                         if let Some(decision) = review.decisions.get_mut(i) {
                                             egui::ComboBox::from_id_salt(("wizard_decision", i))
-                                                .selected_text(t(lang, Self::decision_label_key(*decision)))
+                                                .selected_text(t(
+                                                    lang,
+                                                    Self::decision_label_key(*decision),
+                                                ))
                                                 .show_ui(ui, |ui| {
                                                     for choice in [
                                                         DedupDecision::Merge,
@@ -1504,7 +1510,10 @@ impl App {
                                                         ui.selectable_value(
                                                             decision,
                                                             choice,
-                                                            t(lang, Self::decision_label_key(choice)),
+                                                            t(
+                                                                lang,
+                                                                Self::decision_label_key(choice),
+                                                            ),
                                                         );
                                                     }
                                                 });
@@ -1555,13 +1564,14 @@ impl App {
             let pre = review.pre_dedup.clone();
             let audit = review.audit.clone();
             let decisions = review.decisions.clone();
-            self.start_job("dedup review".to_string(), move |token| {
-                match bridge::review_dedup(pre, &audit, &decisions, &token) {
+            self.start_job(
+                "dedup review".to_string(),
+                move |token| match bridge::review_dedup(pre, &audit, &decisions, &token) {
                     Ok(papers) => JobOutput::Reviewed(papers),
                     Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                     Err(e) => JobOutput::Failed(e),
-                }
-            });
+                },
+            );
         }
         if undo_clicked {
             self.papers = review.pre_dedup.clone();
