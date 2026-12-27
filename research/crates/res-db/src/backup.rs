@@ -206,8 +206,9 @@ pub fn restore_from(conn: &mut Connection, path: &Path) -> Result<RestoreReport,
 }
 
 fn restore_attached(conn: &mut Connection, version: i64) -> Result<RestoreReport, DbError> {
-    for table in user_tables(conn, "main")? {
-        if columns(conn, "main", &table)? != columns(conn, "restore_src", &table)? {
+    let tables = user_tables(conn, "main")?;
+    for table in &tables {
+        if columns(conn, "main", table)? != columns(conn, "restore_src", table)? {
             return Err(DbError::InvalidInput(format!(
                 "column layout mismatch for table '{table}'"
             )));
@@ -216,7 +217,7 @@ fn restore_attached(conn: &mut Connection, version: i64) -> Result<RestoreReport
     conn.pragma_update(None, "foreign_keys", "OFF")?;
     let tx = conn.transaction()?;
     let mut rows_restored: i64 = 0;
-    for table in user_tables(conn, "main")? {
+    for table in &tables {
         if table == "schema_migrations" {
             continue;
         }
