@@ -367,7 +367,7 @@ pub fn bubble_map_svg(clusters: &[BubbleCluster], title: &str) -> DiscoveryResul
         };
         let size = (r * 0.32).clamp(8.0, 15.0);
         for (line, keyword) in cluster.keywords.iter().take(shown).enumerate() {
-            doc.text_centered(*cx, cy + size * (f64::from(line) - 0.5), size, keyword)
+            doc.text_centered(*cx, cy + size * ((line as f64) - 0.5), size, keyword)
                 .map_err(svg_err)?;
         }
         if *r >= 30.0 {

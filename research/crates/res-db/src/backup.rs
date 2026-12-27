@@ -221,7 +221,7 @@ fn restore_attached(conn: &mut Connection, version: i64) -> Result<RestoreReport
         if table == "schema_migrations" {
             continue;
         }
-        let ident = quoted_ident(&table)?;
+        let ident = quoted_ident(table)?;
         tx.execute(&format!("DELETE FROM main.{ident}"), [])?;
         tx.execute(
             &format!("INSERT INTO main.{ident} SELECT * FROM restore_src.{ident}"),
