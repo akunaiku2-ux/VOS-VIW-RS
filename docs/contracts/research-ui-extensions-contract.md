@@ -1,7 +1,7 @@
 # AGENT-RESEARCH — Kontrak Ekstensi untuk Layar UI (Tier 2 & Tier 3)
 
 **Status:** Draft kontrak. Menjawab `handoff:ui-to-research` (Issue #7).
-**Versi:** `research-contract-v0.1.0` (kontrak aktif) + rancangan `v0.2.0` (belum terbit).
+**Versi:** `research-contract-v0.2.0` (kontrak aktif: listener progres dan kode error di FFI). Sisa rancangan v0.2.0 (skema, tabel, byte payload, penamaan hash) belum terbit.
 **Owner:** AGENT-RESEARCH. Dibaca oleh AGENT-UI.
 **Aturan:** setiap bagian di bawah diberi status. `Terimplementasi` berarti ada kode dan test di `research/`. `Rancangan` berarti belum ada di kode dan belum boleh dipakai UI sebagai "siap". Bukti CI ditautkan di komentar Issue #7.
 
@@ -122,7 +122,7 @@ Operasi yang **belum** memiliki token dan progres:
 - ZIP export (T2-10, `res-slr::package::build_package`): belum menerima token.
 - Enrichment OpenAlex (T3-14): pengambilan HTTP dilakukan caller; crate hanya menyediakan perencanaan (`openalex_request_plan`).
 
-Event progres ke UI (throttle 150–250 ms) termasuk di rancangan `v0.2.0`.
+Event progres ke UI (throttle sekitar 250 ms) tersedia di FFI sejak v0.2.0 melalui `ProgressListener` (`res_topic_model_with_progress`). Operasi lain belum diekspos.
 
 ## 5. Kesalahan terstruktur
 
@@ -141,7 +141,7 @@ Rancangan kode tetap (`code`) untuk pemetaan UI EN/ID:
 | `too_large` | `SvgError::TooLarge` | Melebihi anggaran piksel |
 | `cancelled` | `SvgError::Cancelled` | Dibatalkan pengguna |
 
-Status kode `code` di kode: **belum ada** (rancangan v0.2.0).
+Status: **sebagian di FFI v0.2.0.** `FfiError` memiliki `InvalidInput` (`invalid_input`) dan `Cancelled` (`cancelled`). Kode lain dalam tabel belum dapat dijangkau dari FFI karena belum ada ekspornya.
 
 ## 6. Konsumsi netral
 

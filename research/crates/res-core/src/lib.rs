@@ -486,7 +486,7 @@ impl ResearchEngine {
 
         items.push(SelfCheckItem {
             name: "contract_version".into(),
-            ok: CONTRACT_VERSION == "0.1.0",
+            ok: CONTRACT_VERSION == "0.2.0",
             detail: format!("contract {CONTRACT_VERSION}"),
         });
 
@@ -592,7 +592,7 @@ mod tests {
     fn facade_reports_versions() {
         let engine = ResearchEngine::new().expect("engine");
         assert_eq!(engine.version(), version());
-        assert_eq!(engine.contract_version(), "0.1.0");
+        assert_eq!(engine.contract_version(), "0.2.0");
         assert!(engine.sqlite_version().expect("sqlite").starts_with("3."));
     }
 
