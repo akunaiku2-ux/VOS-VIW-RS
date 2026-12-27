@@ -1,0 +1,17 @@
+[package]
+name = "res-tabular"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH tabular import: CSV/TSV + XLSX/ODS/XLS via calamine (T4-01), statistical-package reader behind feature readstat (T4-02)"
+publish = false
+
+[features]
+readstat = []
+
+[dependencies]
+calamine = "0.41.0"
+csv = "1.4.0"
+encoding_rs = "0.8"
+thiserror = "2"

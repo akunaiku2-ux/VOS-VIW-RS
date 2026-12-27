@@ -16,4 +16,5 @@ members = [
     "crates/res-core",
     "crates/res-ffi",
     "crates/res-uniffi-bindgen",
+    "crates/res-tabular",
 ]
