@@ -571,6 +571,51 @@ mod tests {
         Ok(())
     }
 
+    /// Golden-file assertion (§31): compares `actual` with the stored file
+    /// under `tests/golden/`. Refresh with `GOLDEN_UPDATE=1 cargo test`.
+    /// A missing golden panics with the content hex-encoded (160-char
+    /// lines) so the file can be bootstrapped from CI logs.
+    fn assert_golden(name: &str, actual: &str) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("golden")
+            .join(name);
+        if std::env::var_os("GOLDEN_UPDATE").is_some() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
+            std::fs::write(&path, actual).expect("write golden");
+            return;
+        }
+        match std::fs::read_to_string(&path) {
+            Ok(expected) => assert_eq!(
+                expected, actual,
+                "golden mismatch: {name} (refresh: GOLDEN_UPDATE=1 cargo test)"
+            ),
+            Err(_) => {
+                let hex: String = actual.bytes().map(|b| format!("{b:02x}")).collect();
+                for chunk in hex.as_bytes().chunks(160) {
+                    println!(
+                        "GOLDEN_HEX {name} {}",
+                        std::str::from_utf8(chunk).expect("hex is ascii")
+                    );
+                }
+                panic!("missing golden file {name}; hex harvested above");
+            }
+        }
+    }
+
+    #[test]
+    fn bubble_map_svg_matches_golden() -> DiscoveryResult<()> {
+        let clusters = vec![
+            bubble_cluster(&["neural", "deep"], 2),
+            bubble_cluster(&["graph"], 1),
+        ];
+        let svg = bubble_map_svg(&clusters, "Topics 2024")?;
+        assert_golden("bubble_map.svg", &svg);
+        Ok(())
+    }
+
     #[test]
     fn bubble_map_svg_is_interactive_deterministic_and_escaped() -> DiscoveryResult<()> {
         let clusters = vec![

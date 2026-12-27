@@ -810,6 +810,55 @@ mod tests {
         assert_eq!(by_year.len(), 2);
     }
 
+    /// Golden-file assertion (§31): compares `actual` with the stored file
+    /// under `tests/golden/`. Refresh with `GOLDEN_UPDATE=1 cargo test`.
+    /// A missing golden panics with the content hex-encoded (160-char
+    /// lines) so the file can be bootstrapped from CI logs.
+    fn assert_golden(name: &str, actual: &str) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("golden")
+            .join(name);
+        if std::env::var_os("GOLDEN_UPDATE").is_some() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
+            std::fs::write(&path, actual).expect("write golden");
+            return;
+        }
+        match std::fs::read_to_string(&path) {
+            Ok(expected) => assert_eq!(
+                expected, actual,
+                "golden mismatch: {name} (refresh: GOLDEN_UPDATE=1 cargo test)"
+            ),
+            Err(_) => {
+                let hex: String = actual.bytes().map(|b| format!("{b:02x}")).collect();
+                for chunk in hex.as_bytes().chunks(160) {
+                    println!(
+                        "GOLDEN_HEX {name} {}",
+                        std::str::from_utf8(chunk).expect("hex is ascii")
+                    );
+                }
+                panic!("missing golden file {name}; hex harvested above");
+            }
+        }
+    }
+
+    #[test]
+    fn stacked_area_svg_matches_golden() -> ModelResult<()> {
+        let by_year: BTreeMap<i32, Vec<f64>> = [
+            (2020, vec![0.25, 0.75]),
+            (2021, vec![0.5, 0.5]),
+            (2022, vec![1.0, 0.0]),
+        ]
+        .into_iter()
+        .collect();
+        let labels = ["Alpha".to_string(), "Beta <script>".to_string()];
+        let svg = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        assert_golden("stacked_area.svg", &svg);
+        Ok(())
+    }
+
     #[test]
     fn stacked_area_draws_one_band_per_topic_deterministically() -> ModelResult<()> {
         let by_year: BTreeMap<i32, Vec<f64>> = [
