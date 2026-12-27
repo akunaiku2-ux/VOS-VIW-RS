@@ -1255,7 +1255,7 @@ mod tests {
         let b = render(&table, &r).expect("render b");
         assert_eq!(a, b);
         assert!(a.contains("<circle"), "expected points");
-        assert!(a.contains(r#"width="2055""#), "canvas px: {a:.120}");
+        assert!(a.contains(r#"width="2055.00""#), "canvas px: {a:.120}");
     }
 
     #[test]

@@ -889,7 +889,7 @@ pub(crate) fn geom_raincloud(
                 ay.min(by),
                 (bx - ax).abs(),
                 (by - ay).abs(),
-                "none",
+                &ctx.theme.panel,
                 crate::theme::INK,
             ))?;
             let (mx0, my0) = v(bs.median, -hw);
