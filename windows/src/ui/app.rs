@@ -1044,7 +1044,10 @@ impl App {
                 ("map", "VOSviewer .map".to_string())
             } else {
                 let format = bridge::GRAPH_FORMATS[self.graph_format];
-                (format.extension(), bridge::graph_format_label(format).to_string())
+                (
+                    format.extension(),
+                    bridge::graph_format_label(format).to_string(),
+                )
             };
             let picked = rfd::FileDialog::new()
                 .add_filter(filter, &[ext])
