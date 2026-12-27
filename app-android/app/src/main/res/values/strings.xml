@@ -152,4 +152,12 @@
     <string name="projects_deleted">Project deleted: %1$s</string>
     <string name="projects_not_found">Not found — refresh the list or import again</string>
     <string name="projects_failed">Project action failed: %1$s</string>
+    <string name="dedup_review_title">Review duplicates</string>
+    <string name="dedup_review_status">%1$d candidate pairs found. Choose Merge, Split, or Defer for each pair, then apply.</string>
+    <string name="dedup_pair">%1$s ↔ %2$s · %3$s</string>
+    <string name="dedup_merge">Merge</string>
+    <string name="dedup_split">Split</string>
+    <string name="dedup_defer">Defer</string>
+    <string name="dedup_apply">Apply decisions</string>
+    <string name="dedup_limit_note">Showing the first %1$d pairs. Remaining pairs stay merged.</string>
 </resources>
