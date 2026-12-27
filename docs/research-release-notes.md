@@ -18,7 +18,7 @@
 5. **Tag `research-ready-v1.0.0`** belum dibuat. Gerbang §44.3 "kontrak integrasi disepakati" menunggu konfirmasi Issue #7 (UI) dan Issue #9 (core).
 6. **Progres di FFI:** belum diekspos ke Kotlin (kontrak v0.2.0).
 7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`). Fixture uji dibuat dari struct core, belum dari keluaran exporter core. Konfirmasi core di Issue #9 masih ditunggu.
-8. **Bootstrap T3-10** dan **ZIP export tanpa token** (T2-10) belum tersedia.
+8. **T3-10** sesuai §9.2 sudah lengkap (bootstrap bukan bagian spesifikasi T3-10; koreksi atas catatan sebelumnya). ZIP export kini menerima token dan progres (`build_package_observed`).
 
 ## Tag
 - `research-contract-v0.1.0`: dibuat pada commit merge PR ini (kontrak `docs/contracts/research-*.md`, `CONTRACT_VERSION = 0.1.0`).

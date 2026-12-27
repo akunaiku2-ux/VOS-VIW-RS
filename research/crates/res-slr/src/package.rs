@@ -5,6 +5,7 @@
 
 use crate::{SlrError, SlrResult, invalid};
 use res_db::sha256_hex;
+use res_model::{CancellationToken, clamp_progress};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read, Write};
@@ -63,6 +64,26 @@ pub fn build_package(
     engine_version: &str,
     created_at_ms: i64,
 ) -> SlrResult<Vec<u8>> {
+    build_package_observed(
+        files,
+        engine_version,
+        created_at_ms,
+        &CancellationToken::new(),
+        &mut |_| {},
+    )
+}
+
+/// [`build_package`] with cancellation (RES-HC-10: checked before each entry)
+/// and progress `0.0..=1.0`, reported once per entry and once at completion.
+pub fn build_package_observed(
+    files: &[(String, Vec<u8>)],
+    engine_version: &str,
+    created_at_ms: i64,
+    cancel: &CancellationToken,
+    progress: &mut dyn FnMut(f64),
+) -> SlrResult<Vec<u8>> {
+    cancel.checkpoint()?;
+    progress(0.0);
     if files.len() + 1 > MAX_ENTRIES {
         return invalid(format!("package exceeds {MAX_ENTRIES} entries"));
     }
@@ -100,13 +121,18 @@ pub fn build_package(
     writer
         .write_all(&manifest_bytes)
         .map_err(|e| SlrError::InvalidInput(e.to_string()))?;
-    for (name, data) in files {
+    let count = files.len().max(1) as f64;
+    for (index, (name, data)) in files.iter().enumerate() {
+        cancel.checkpoint()?;
         writer.start_file(name.as_str(), stored_options())?;
         writer
             .write_all(data)
             .map_err(|e| SlrError::InvalidInput(e.to_string()))?;
+        progress(clamp_progress((index + 1) as f64 / count));
     }
-    Ok(writer.finish()?.into_inner())
+    let bytes = writer.finish()?.into_inner();
+    progress(1.0);
+    Ok(bytes)
 }
 
 /// Import an archive. Every file is checked against the manifest SHA-256.
@@ -230,5 +256,31 @@ mod tests {
     #[test]
     fn expected_file_list_is_complete() {
         assert_eq!(EXPECTED_FILES.len(), 9);
+    }
+
+    #[test]
+    fn cancelled_package_build_is_rejected_before_writing() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let err =
+            build_package_observed(&sample(), "v", 0, &token, &mut |_| {}).expect_err("cancelled");
+        assert!(matches!(
+            err,
+            SlrError::Model(res_model::ModelError::Cancelled)
+        ));
+    }
+
+    #[test]
+    fn package_build_reports_monotone_progress_ending_at_one() {
+        let mut seen: Vec<f64> = Vec::new();
+        let bytes =
+            build_package_observed(&sample(), "v", 0, &CancellationToken::new(), &mut |f| {
+                seen.push(f)
+            })
+            .expect("build");
+        assert!(!bytes.is_empty());
+        assert_eq!(seen.last(), Some(&1.0));
+        assert!(seen.windows(2).all(|w| w[0] <= w[1]));
+        assert!(seen.iter().all(|f| (0.0..=1.0).contains(f)));
     }
 }

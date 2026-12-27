@@ -100,7 +100,7 @@ Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions se
 | T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
 | T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
 | T2-09 | diimplementasikan | Template RoB 2 (5 domain), ROBINS-I (7 domain), CASP (10 item) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10). Traffic-light SVG dan ringkasan bar SVG. Aturan overall sederhana hanya untuk RoB; untuk CASP/JBI, overall ditetapkan reviewer. Label item CASP/JBI bersifat posisi (`Q1..Qn`) sampai reviewer memasukkan teks resmi. |
-| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. |
+| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. Varian `build_package_observed` menerima token dan progres (RES-HC-10); `build_package` tetap sebagai pembungkus tanpa token. |
 
 Deviasi tercatat:
 - `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
@@ -131,7 +131,7 @@ Bukti: CI hijau pada head `979e312` (`CI — Research Extensions Workspace` term
 | 7. Author disambiguation | **terimplementasi** | `candidates`, `approve`, `clusters`; facade `author_merge_candidates` |
 | 8. Affiliation normalization | **terimplementasi** | `res-corpus::affiliation::normalise_affiliation` (huruf kecil, tanda baca, sinonim Indonesia/Inggris, stopword); facade `normalise_affiliation`; uji tangan |
 | 9. Report builder | **terimplementasi** | `report::{to_markdown, to_html}`; facade `report_html` |
-| 10. ResearchEngine facade | **terimplementasi** | `res-core`: versi, SQLite, token root, job, topic model NMF/LDA, affiliation, disambiguasi, report, perencanaan OpenAlex, self-check |
+| 10. ResearchEngine facade | **terimplementasi** | `res-core`: versi, SQLite, token root, job, topic model NMF/LDA, affiliation, disambiguasi, report, perencanaan OpenAlex, self-check; CA/PCA/MDS/MCA sebagai job dengan progres dan pembatalan (`correspondence`, `pca`, `mds`, `mca`) |
 | 11. Job registry | **terimplementasi** | `res-core::jobs::JobRegistry`: token milik pemanggil (`start_with`), progres terakhir per job, throttle 150–250 ms |
 | 12. Progress event | **terimplementasi** | `ResearchEngine::topic_model_*` meneruskan progres ke callback (throttle; nilai akhir `1.0` selalu dikirim); job dihapus dari registry setelah selesai atau dibatalkan |
 | 13. Cancellation | **terimplementasi** | token pemanggil dicek di setiap iterasi (NMF, LDA), sweep Jacobi (CA, PCA, MDS, MCA), dan omit studi (leave-one-out); uji `cancelled_topic_model_leaves_no_job_behind`, `cancelled_correspondence_reports_cancelled`, `cancelled_leave_one_out_reports_cancelled` |
