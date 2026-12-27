@@ -93,8 +93,10 @@ pub fn openalex_batch_url(batch: &[String]) -> ModelResult<String> {
         .map(|d| encode_component(d.as_str()))
         .collect::<Vec<String>>()
         .join("|");
+    // `grants` was removed from Works by OpenAlex (select=grants now returns
+    // HTTP 400); funders/awards are its replacements (help.openalex.org/api/deprecations).
     let url = format!(
-        "{OPENALEX_WORKS}?filter=doi:{filter}&per-page={MAX_BATCH}&select=doi,open_access,is_retracted,grants"
+        "{OPENALEX_WORKS}?filter=doi:{filter}&per-page={MAX_BATCH}&select=doi,open_access,is_retracted,funders,awards"
     );
     // RES-HC-11: every outbound scholarly URL passes the netguard before use.
     crate::netguard::validate_url(&url)?;
@@ -192,17 +194,23 @@ pub fn parse_openalex_works(json: &str) -> ModelResult<Vec<WorkEnrichment>> {
                 .and_then(Value::as_str)
                 .map(str::to_string)
         };
-        let mut funders: Vec<String> = item
-            .get("grants")
-            .and_then(Value::as_array)
-            .map(|grants| {
-                grants
-                    .iter()
-                    .filter_map(|g| g.get("funder_display_name").and_then(Value::as_str))
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
+        // Funder names come from the current `funders`/`awards` fields;
+        // legacy `grants` entries are still read when present (older mirrors
+        // or fixtures), since OpenAlex removed the field from Works.
+        let mut funders: Vec<String> = Vec::new();
+        for key in ["funders", "awards", "grants"] {
+            if let Some(entries) = item.get(key).and_then(Value::as_array) {
+                for entry in entries {
+                    let name = entry
+                        .get("display_name")
+                        .and_then(Value::as_str)
+                        .or_else(|| entry.get("funder_display_name").and_then(Value::as_str));
+                    if let Some(name) = name {
+                        funders.push(name.to_string());
+                    }
+                }
+            }
+        }
         funders.sort();
         funders.dedup();
         out.push(WorkEnrichment {
@@ -305,6 +313,8 @@ mod tests {
         assert!(url.starts_with("https://api.openalex.org/works?filter=doi:"));
         assert!(url.contains("10.1000/a%28b%29%3Cc%3E|10.1000/d"));
         assert!(url.contains("per-page=50"));
+        assert!(url.contains("select=doi,open_access,is_retracted,funders,awards"));
+        assert!(!url.contains("grants"));
         assert!(openalex_batch_url(&[]).is_err());
         Ok(())
     }
@@ -349,7 +359,8 @@ mod parse_tests {
     const SAMPLE: &str = r#"{"results":[
       {"doi":"https://doi.org/10.1000/ABC","is_retracted":true,
        "open_access":{"oa_status":"gold","oa_url":"https://example.org/a.pdf"},
-       "grants":[{"funder_display_name":"Fund B"},{"funder_display_name":"Fund A"},{"funder_display_name":"Fund A"}]},
+       "funders":[{"display_name":"Fund B"},{"display_name":"Fund A"}],
+       "awards":[{"funder_display_name":"Fund A","funder_award_id":"X1"}]},
       {"doi":null,"is_retracted":false},
       {"doi":"https://doi.org/10.2000/xyz"}
     ]}"#;

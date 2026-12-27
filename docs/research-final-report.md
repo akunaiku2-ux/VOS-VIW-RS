@@ -7,7 +7,7 @@ Definisi status (§43.3): *Not Started*, *In Progress*, *Implemented* (kode ada,
 ## 1. Ringkasan hasil
 - M0–M5 selesai di kode dan terverifikasi di CI. Rincian per modul ada di `docs/research-audit.md` §4–§7.
 - M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; lima ekspor FFI berbasis JSON.
-- M6 **selesai pada rilis ini**: konfirmasi core untuk Issue #9 terverifikasi dari repo (PR #77 merged `8d230e9` dengan fixture exporter; adapter research terverifikasi terhadap fixture aktual), sehingga tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI hijau dan Issue #9 ditutup dengan bukti tersebut.
+- M6 **selesai pada rilis ini**: konfirmasi core untuk Issue #9 terverifikasi dari repo (PR #77 merged `8d230e9` dengan fixture exporter; adapter research terverifikasi terhadap fixture aktual), sehingga tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau, dan Issue #9 ditutup dengan bukti tersebut.
 
 ## 2. Status 36 modul
 Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) dan §5 (Tier 2). Ringkasan:
@@ -91,7 +91,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 - **Core (Issue #9):** core mengonfirmasi bagiannya di Issue #9 dengan referensi yang dapat diverifikasi dari repo ini: PR #77 merged pada `8d230e9` (2026-12-27) menyediakan fixture exporter aktual `rust/crates/bibsna-core/tests/fixtures/papers.json` di `main`, terverifikasi oleh tes sisi-core. Sisi research terverifikasi terhadap fixture yang sama (`core_exporter_fixture_imports_and_resolves` atas salinan verbatim `core_exporter_papers.json`): kedua record diterima, ISSN p1 dilaporkan `issn_not_carried`, dan referensi mentah p1 ter-resolve ke id lokal p2 melalui DOI. Issue #9 ditutup dengan bukti tersebut.
 
 ## 14. Daftar keterbatasan
-1. Tag rilis `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI hijau; penutupan Issue #9 memakai bukti yang sama (konfirmasi core PR #77 + verifikasi fixture aktual sisi research).
+1. Tag rilis `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau; penutupan Issue #9 memakai bukti yang sama (konfirmasi core PR #77 + verifikasi fixture aktual sisi research).
 2. Pengambilan HTTP OpenAlex terimplementasi di crate (`enrich::fetch_openalex_works`, `fetch::TlsTransport`, ADR-0206) dan hanya berjalan bila dipanggil eksplisit (`res-core::openalex_fetch`). Batasnya: HTTP/1.1 saja, tanpa kompresi respons, bentuk `Retry-After` tanggal HTTP diabaikan, dan kesalahan transport/DNS tidak diulang.
 3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
@@ -115,7 +115,7 @@ Status per item (diperbarui setelah PR #55, #57, #58, #61):
 ## 16. Tag rilis
 - `research-contract-v0.1.0` → `d5576ed` (ada).
 - `research-contract-v0.2.0` → dibuat setelah PR kontrak v0.2.0 di-merge dan CI hijau (lihat `docs/research-release-notes.md`).
-- `research-ready-v1.0.0` → dibuat pada merge commit PR verifikasi ini setelah CI hijau (lihat `docs/research-release-notes.md`).
+- `research-ready-v1.0.0` → dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau (lihat `docs/research-release-notes.md`).
 
 ## 17. Bukti tidak ada perubahan di luar kepemilikan
 - File yang diubah PR #29 (24 file): seluruhnya di bawah `research/`, `docs/`, dan dua workflow `.github/workflows/ci-research-audit.yml` serta `ci-research-openalex-fixture.yml`. Tidak ada file di `rust/`, `AGENTS-CORE.md`, `.github/workflows/ci-rust.yml`, `windows/`, `app-android/`, atau `AGENTS-UI.md`.

@@ -170,7 +170,7 @@ Pemeriksaan 36 modul (§42.6): setiap modul di §4 dan §5 ditinjau. Modul "seba
 
 ## 8. Gerbang Rilis M6 (§42.7 dan §44.3)
 
-Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah seluruh CI hijau. Status gerbang pada saat penulisan:
+Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah seluruh CI dan uji live TLS hijau. Status gerbang pada saat penulisan:
 
 | Butir §44.3 | Status | Catatan |
 | --- | --- | --- |
@@ -195,6 +195,6 @@ Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah s
 | Dokumentasi final tersedia | ✅ | M5 |
 | Release notes tersedia | ✅ | `docs/research-release-notes.md` |
 | Laporan akhir jujur tersedia | ✅ | dokumen ini dan catatan rilis |
-| Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; tag rilis tetap menunggu konfirmasi kontrak |
+| Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; rilis ini mengikuti pola yang sama setelah seluruh verifikasi hijau |
 
 Keputusan: tag `research-ready-v1.0.0` dibuat pada merge commit PR ini. Butir "kontrak integrasi disepakati" kini dapat diverifikasi dari repo, bukan dari komentar semata: fixture core ada di `main` sejak PR #77 dan terverifikasi oleh tes sisi-core, dan adapter research terverifikasi terhadap fixture yang sama. Issue #9 ditutup dengan bukti tersebut dan Status Board #2 diperbarui dengan komentar yang sama.
