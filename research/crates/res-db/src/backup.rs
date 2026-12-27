@@ -70,8 +70,7 @@ fn quoted_ident(name: &str) -> Result<String, DbError> {
 /// sorted; `sqlite_%` internal tables are excluded.
 fn user_tables(conn: &Connection, schema: &str) -> Result<Vec<String>, DbError> {
     let sql = format!(
-        "SELECT name FROM {schema}.sqlite_master \\
-         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        "SELECT name FROM {schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
