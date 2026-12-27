@@ -577,7 +577,7 @@ fn project(lat: f64, lon: f64) -> (f64, f64) {
     const Y_BOTTOM: f64 = -1.0883008355053196;
     let scale = ((MX1 - MX0) / (2.0 * X_BOUND)).min((MY1 - MY0) / (Y_TOP - Y_BOTTOM));
     let centre_x = (MX0 + MX1) / 2.0;
-    let centre_y = (MY0 + MY1) / 2.0 - (Y_TOP + Y_BOTTOM) / 2.0 * scale;
+    let centre_y = (MY0 + MY1) / 2.0 + (Y_TOP + Y_BOTTOM) / 2.0 * scale;
     let (x, y) = equal_earth(lat.clamp(-60.0, 85.0), lon.clamp(-180.0, 180.0));
     (centre_x + x * scale, centre_y - y * scale)
 }
