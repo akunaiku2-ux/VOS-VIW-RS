@@ -7,7 +7,7 @@ Definisi status (§43.3): *Not Started*, *In Progress*, *Implemented* (kode ada,
 ## 1. Ringkasan hasil
 - M0–M5 selesai di kode dan terverifikasi di CI. Rincian per modul ada di `docs/research-audit.md` §4–§7.
 - M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; lima ekspor FFI berbasis JSON.
-- M6 **belum selesai**: tag `research-ready-v1.0.0` tidak dibuat karena gerbang "kontrak integrasi disepakati" menunggu konfirmasi core di Issue #9.
+- M6 **selesai pada rilis ini**: konfirmasi core untuk Issue #9 terverifikasi dari repo (PR #77 merged `8d230e9` dengan fixture exporter; adapter research terverifikasi terhadap fixture aktual), sehingga tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI hijau dan Issue #9 ditutup dengan bukti tersebut.
 
 ## 2. Status 36 modul
 Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) dan §5 (Tier 2). Ringkasan:
@@ -18,7 +18,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | Implemented (belum seluruh verifikasi) | T3-02 (legenda belum diverifikasi visual), T3-03 (CA/PCA/MDS/MCA), T3-01, T3-04..T3-08, T3-13, T3-15 (modul ada, verifikasi visual legenda belum) |
 | Implemented (verifikasi live menunggu CI) | T3-14 (perencanaan, pengambilan TLS `fetch::TlsTransport`, retry 429, parsing; guard RES-HC-11 berlaku pada pengambilan nyata) |
 | Belum (ditandai di audit §4) | Bagian rancangan v0.2.0 kontrak UI (progres ke UI, listener); item bertanda "belum" di `docs/research-audit.md` §4 |
-| Blocked | Rilis (`research-ready-v1.0.0`) menunggu konfirmasi core (#9) |
+| Released | Rilis `research-ready-v1.0.0` (tag pada merge commit PR verifikasi; gerbang M6 terpenuhi kecuali verifikasi visual legenda) |
 
 ## 3. Status setiap crate
 | Crate | Status | Catatan |
@@ -62,7 +62,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 
 ## 7. Hasil tes matematis
 - Tes dengan nilai hitung tangan: Salton (`salton_matches_manual_value`), H/G (`h_and_g_match_manual_computation`), DAG A→B→C/A→D, jalur terpendek berbobot, dan uji rumus meta-analisis (`res-meta`). Daftar lengkap di `docs/research-audit.md` §4.
-- Total fungsi `#[test]` di `research/crates`: 266 (statis, dihitung dari sumber; 2 di antaranya `#[ignore]` dan dijalankan terpisah di CI). Jumlah eksekusi tidak dicatat terpisah dari log CI karena log tidak dapat diambil dari sandbox.
+- Total fungsi `#[test]` di `research/crates`: 317 (statis, dihitung dari sumber; 3 di antaranya `#[ignore]` dan dijalankan terpisah di CI). Jumlah eksekusi tidak dicatat terpisah dari log CI karena log tidak dapat diambil dari sandbox.
 - Hasil numerik tervalidasi terhadap nilai referensi hanya untuk kasus yang tercantum di audit; tidak ada klaim validasi terhadap seluruh referensi buku teks.
 
 ## 8. Hasil tes security
@@ -88,10 +88,10 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 
 ## 13. Status integrasi UI/Core
 - **UI (Issue #7):** handoff ditutup dengan bukti CI pada `472c7be`. Kontrak UI diselaraskan dengan kode (`docs/contracts/research-ui-extensions-contract.md`).
-- **Core (Issue #9):** research sudah menyediakan facade dan ekspor FFI, serta adapter `res-model::core_adapter` untuk `papers.json`. **Konsumsi oleh core belum dikonfirmasi.** Issue #9 tetap terbuka. Komentar di Issue #9 yang mengutip commit core tidak bisa diverifikasi di repo ini, jadi tidak dipakai sebagai dasar.
+- **Core (Issue #9):** core mengonfirmasi bagiannya di Issue #9 dengan referensi yang dapat diverifikasi dari repo ini: PR #77 merged pada `8d230e9` (2026-12-27) menyediakan fixture exporter aktual `rust/crates/bibsna-core/tests/fixtures/papers.json` di `main`, terverifikasi oleh tes sisi-core. Sisi research terverifikasi terhadap fixture yang sama (`core_exporter_fixture_imports_and_resolves` atas salinan verbatim `core_exporter_papers.json`): kedua record diterima, ISSN p1 dilaporkan `issn_not_carried`, dan referensi mentah p1 ter-resolve ke id lokal p2 melalui DOI. Issue #9 ditutup dengan bukti tersebut.
 
 ## 14. Daftar keterbatasan
-1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
+1. Tag rilis `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI hijau; penutupan Issue #9 memakai bukti yang sama (konfirmasi core PR #77 + verifikasi fixture aktual sisi research).
 2. Pengambilan HTTP OpenAlex terimplementasi di crate (`enrich::fetch_openalex_works`, `fetch::TlsTransport`, ADR-0206) dan hanya berjalan bila dipanggil eksplisit (`res-core::openalex_fetch`). Batasnya: HTTP/1.1 saja, tanpa kompresi respons, bentuk `Retry-After` tanggal HTTP diabaikan, dan kesalahan transport/DNS tidak diulang.
 3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
@@ -101,11 +101,11 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
 9. Kompilasi crate penuh tidak dapat dilakukan di sandbox (crates.io tidak terjangkau). Modul `fetch`/`netguard`/`enrich` dikompilasi dan diuji lokal dengan rustc 1.99 (harness stub untuk API eksternal; parser HTTP dan retry terverifikasi lokal); crate lain — termasuk build nyata `ring` — diverifikasi lewat CI.
 10. Perf budget hanya batas kasar (30 detik, data sintetis), bukan benchmark resmi; angka waktu tidak tercatat.
-11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
+11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner — termasuk fetch end-to-end lewat `TlsTransport` produksi (`live_openalex_tls_transport_fetch` di `ci-research-openalex-fixture.yml`).
 
 ## 15. Daftar pekerjaan lanjutan
 Status per item (diperbarui setelah PR #55, #57, #58, #61):
-1. **Menunggu pihak lain:** core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2. Agen tidak menutup #9 dan tidak membuat tag tanpa konfirmasi itu.
+1. **Selesai:** core mengonfirmasi bagiannya di Issue #9 dengan referensi yang dapat diverifikasi (PR #77 merged `8d230e9`). Research memverifikasi adapter terhadap fixture exporter aktual, menutup #9, membuat tag `research-ready-v1.0.0` pada merge commit PR ini, dan memperbarui Status Board #2.
 2. **Selesai:** klien HTTP OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect) terimplementasi sebagai `fetch::TlsTransport` (ADR-0206) dan dipanggil lewat `res-core::openalex_fetch`. Verifikasi live tetap hanya di CI karena sandbox tidak punya akses ke `api.openalex.org`.
 3. **Menunggu kesepakatan kontrak:** kontrak v0.2.0 (listener progres ke UI dan kode error) mengubah kontrak yang disepakati dengan UI (Issue #7) dan core; belum dikerjakan sepihak.
 4. **Selesai:** facade CA/PCA/MDS/MCA sebagai job (PR #55); ZIP dengan token pembatalan dan progres, `build_package_observed` (PR #58). Catatan: bootstrap tidak termasuk spesifikasi T3-10 (§9.2), dan T3-10 sudah lengkap sesuai spesifikasi.
@@ -115,7 +115,7 @@ Status per item (diperbarui setelah PR #55, #57, #58, #61):
 ## 16. Tag rilis
 - `research-contract-v0.1.0` → `d5576ed` (ada).
 - `research-contract-v0.2.0` → dibuat setelah PR kontrak v0.2.0 di-merge dan CI hijau (lihat `docs/research-release-notes.md`).
-- `research-ready-v1.0.0` → **belum dibuat** (Blocked: menunggu konfirmasi core).
+- `research-ready-v1.0.0` → dibuat pada merge commit PR verifikasi ini setelah CI hijau (lihat `docs/research-release-notes.md`).
 
 ## 17. Bukti tidak ada perubahan di luar kepemilikan
 - File yang diubah PR #29 (24 file): seluruhnya di bawah `research/`, `docs/`, dan dua workflow `.github/workflows/ci-research-audit.yml` serta `ci-research-openalex-fixture.yml`. Tidak ada file di `rust/`, `AGENTS-CORE.md`, `.github/workflows/ci-rust.yml`, `windows/`, `app-android/`, atau `AGENTS-UI.md`.

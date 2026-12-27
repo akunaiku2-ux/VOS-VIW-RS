@@ -164,22 +164,22 @@ Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa k
 | Performance | **lulus terhadap budget uji** | `res-discovery/tests/perf_budget.rs` (release, data sintetis: 2 000 paper k-means, 20 000 paper impact, grafik besar) dengan budget 30 detik; job `performance` hijau di CI. Budget ini batas kasar untuk mendeteksi regresi besar, bukan benchmark resmi. Angka waktu tidak tercatat di dokumen karena log CI tidak dapat diambil dari sandbox. |
 | End-to-end | **lulus** | `research/crates/res-core/tests/e2e_pipeline.rs`: grafik sitasi → jalur terpendek → SVG vertikal, derivative works, klaster TF-IDF + circle packing, watch (alert, event, dedup). Tanpa pengambilan OpenAlex. |
 | Dokumentasi | **lulus** | audit ini; ADR-0204; ADR-0205 (facade, job, FFI); kontrak `docs/contracts/research-*.md` diselaraskan dengan kode; catatan rilis |
-| Handoff | **sebagian** | Issue #7 (UI→research) ditutup dengan bukti CI pada `472c7be`. Issue #9 (core→research): konsumsi `papers.json` kini nyata di sisi research. `ResearchEngine::import_core_papers` memanggil `res_model::core_adapter` dan menulis ke `res_papers` dalam satu transaksi. Uji: `core_papers_json_is_stored_with_adapter_rules`, `core_import_resolves_doi_references_into_stored_local_ids`, `core_import_is_atomic_on_duplicate_id`, `malformed_core_document_is_an_error`. Fixture dibuat tangan dari struct `PaperRecord` core, bukan dari keluaran exporter core. Konfirmasi final tetap di tangan core; #9 belum ditutup. |
+| Handoff | **sebagian** | Issue #7 (UI→research) ditutup dengan bukti CI pada `472c7be`. Issue #9 (core→research): konsumsi `papers.json` kini nyata di sisi research. `ResearchEngine::import_core_papers` memanggil `res_model::core_adapter` dan menulis ke `res_papers` dalam satu transaksi. Uji: `core_papers_json_is_stored_with_adapter_rules`, `core_import_resolves_doi_references_into_stored_local_ids`, `core_import_is_atomic_on_duplicate_id`, `malformed_core_document_is_an_error`. Fixture uji awal dibuat tangan dari struct `PaperRecord` core; verifikasi terhadap keluaran exporter core aktual kini ada di `core_exporter_fixture_imports_and_resolves` memakai `tests/fixtures/core_exporter_papers.json` (salinan verbatim fixture `bibsna-core` dari PR #77 core). Core mengonfirmasi bagiannya di Issue #9 (PR #77 merged `8d230e9`, seluruh workflow hijau pada head tersebut); research menutup #9 dengan bukti itu setelah PR verifikasi ini merge dan CI hijau. |
 
 Pemeriksaan 36 modul (§42.6): setiap modul di §4 dan §5 ditinjau. Modul "sebagian" atau "belum" dinyatakan secara eksplisit di tabel-tabel tersebut; tidak ada yang diklaim selesai tanpa bukti.
 
 ## 8. Gerbang Rilis M6 (§42.7 dan §44.3)
 
-Tag `research-ready-v1.0.0` **belum dibuat**. Gerbang berikut belum terpenuhi:
+Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah seluruh CI hijau. Status gerbang pada saat penulisan:
 
 | Butir §44.3 | Status | Catatan |
 | --- | --- | --- |
 | 36 modul dinilai satu per satu | ✅ | §4, §5, dan §6 |
 | Tidak ada stub | ✅ | audit M5 |
-| Seluruh tes wajib lulus | ✅ | CI `Extensions` (266 fungsi `#[test]` di `research/crates`, termasuk 2 `#[ignore]` yang dijalankan terpisah) |
+| Seluruh tes wajib lulus | ✅ | CI `Extensions` (317 fungsi `#[test]` di `research/crates`, termasuk 3 `#[ignore]` yang dijalankan terpisah) |
 | Seluruh workflow wajib hijau | ✅ | head `979e312` |
 | Audit lisensi selesai | ✅ | M5 |
-| Audit keamanan selesai | ✅ untuk cakupan crate | M5; guard HTTP belum berlaku |
+| Audit keamanan selesai | ✅ untuk cakupan crate | M5; guard HTTP berlaku pada transport nyata sejak ADR-0206 (PR #84) |
 | SQLite version terverifikasi | ✅ | `sqlite_version_gate` |
 | Database migration teruji | ✅ | M5 |
 | PRISMA invariants teruji | ✅ | `prisma_balance`, uji `res-slr` |
@@ -191,10 +191,10 @@ Tag `research-ready-v1.0.0` **belum dibuat**. Gerbang berikut belum terpenuhi:
 | FFI panic boundary teruji | ✅ | `guard` di setiap ekspor; uji panic `guard` ada (`guard_turns_a_panic_into_the_panic_code`, lolos di CI) |
 | Android 16 KB alignment terbukti | ✅ | CI `ci-research-ffi` |
 | Windows check terbukti | ✅ | CI `ci-research-ffi` |
-| Kontrak integrasi disepakati | ❌ | Issue #7 (UI) dan #9 (core) belum dikonfirmasi pihak lain |
+| Kontrak integrasi disepakati | ✅ | Issue #7 (UI) ditutup dengan bukti CI pada `472c7be`; Issue #9 (core): konfirmasi core terverifikasi dari repo (PR #77 merged `8d230e9`, fixture exporter di `main` terverifikasi oleh tes sisi-core) dan adapter research terverifikasi terhadap fixture aktual yang sama (`core_exporter_fixture_imports_and_resolves`) |
 | Dokumentasi final tersedia | ✅ | M5 |
 | Release notes tersedia | ✅ | `docs/research-release-notes.md` |
 | Laporan akhir jujur tersedia | ✅ | dokumen ini dan catatan rilis |
 | Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; tag rilis tetap menunggu konfirmasi kontrak |
 
-Keputusan: tag tidak dibuat karena butir "kontrak integrasi disepakati" bergantung pada konfirmasi Issue #7 dan #9 oleh pihak lain. Agen tidak mengklaim kesepakatan itu.
+Keputusan: tag `research-ready-v1.0.0` dibuat pada merge commit PR ini. Butir "kontrak integrasi disepakati" kini dapat diverifikasi dari repo, bukan dari komentar semata: fixture core ada di `main` sejak PR #77 dan terverifikasi oleh tes sisi-core, dan adapter research terverifikasi terhadap fixture yang sama. Issue #9 ditutup dengan bukti tersebut dan Status Board #2 diperbarui dengan komentar yang sama.

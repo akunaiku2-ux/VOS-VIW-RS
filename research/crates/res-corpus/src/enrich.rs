@@ -476,4 +476,38 @@ mod live_contract {
             );
         }
     }
+
+    /// End-to-end contract test for the production transport (ADR-0206):
+    /// real DNS resolution and pin, TLS handshake, and HTTP fetch against
+    /// `api.openalex.org`. Runs only in CI (`ci-research-openalex-fixture.yml`,
+    /// step "Run live TLS transport test"); the development sandbox cannot
+    /// reach OpenAlex.
+    #[test]
+    #[ignore = "needs live network access to api.openalex.org (CI only)"]
+    fn live_openalex_tls_transport_fetch() {
+        use crate::fetch::{SystemResolver, SystemSleeper, TlsTransport};
+
+        let dois = [
+            "10.1038/nature14539".to_string(),
+            "10.1038/nature16961".to_string(),
+        ];
+        let transport =
+            TlsTransport::new(MAX_RESPONSE_BYTES).expect("TLS transport must initialise");
+        let works = fetch_openalex_works(
+            &dois,
+            50,
+            &CancellationToken::new(),
+            &SystemResolver,
+            &transport,
+            &SystemSleeper,
+        )
+        .expect("live OpenAlex fetch via TLS transport must succeed");
+        assert_eq!(works.len(), 2, "both DOIs must be enriched: {works:?}");
+        for expected in ["10.1038/nature14539", "10.1038/nature16961"] {
+            assert!(
+                works.iter().any(|w| w.doi == expected),
+                "missing {expected} in live transport response"
+            );
+        }
+    }
 }

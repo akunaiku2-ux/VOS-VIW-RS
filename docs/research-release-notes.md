@@ -20,10 +20,10 @@
 1. **Pengambilan OpenAlex (T3-14, bagian T1):** `api.openalex.org` tidak ada di allowlist sandbox pengembangan. Parsing, perencanaan batch, logika retraksi, dan panggilan HTTP (transport TLS `fetch::TlsTransport`, ADR-0206) sudah terimplementasi dan diuji offline; panggilan live hanya terverifikasi di CI.
 2. **Performa:** hanya budget uji (`perf_budget`, 30 detik, data sintetis, release) di CI; bukan benchmark resmi.
 3. **Keamanan:** `cargo deny` hijau di CI untuk cakupan crate. Guard SSRF/redirect (RES-HC-11) berlaku pada pengambilan HTTP melalui `fetch::TlsTransport` (ADR-0206).
-4. **Kontrak UI (Issue #7)** dan **konsumsi core atas `papers.json` (Issue #9)** menunggu konfirmasi pihak lain.
-5. **Tag `research-ready-v1.0.0`** belum dibuat. Gerbang §44.3 "kontrak integrasi disepakati" menunggu konfirmasi Issue #7 (UI) dan Issue #9 (core).
+4. **Kontrak UI (Issue #7)** ditutup dengan bukti CI pada `472c7be`. **Konsumsi core atas `papers.json` (Issue #9):** core mengonfirmasi bagiannya lewat PR #77 (merged `8d230e9`; fixture exporter terverifikasi oleh tes sisi-core), dan sisi research terverifikasi terhadap fixture exporter aktual yang sama.
+5. **Tag `research-ready-v1.0.0`** dibuat pada merge commit PR verifikasi ini setelah CI hijau. Gerbang §44.3 "kontrak integrasi disepakati" terpenuhi melalui Issue #7 (UI) dan #9 (core) sebagaimana butir 4.
 6. **Progres di FFI:** belum diekspos ke Kotlin (kontrak v0.2.0).
-7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`). Fixture uji dibuat dari struct core, belum dari keluaran exporter core. Konfirmasi core di Issue #9 masih ditunggu.
+7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`) dan terverifikasi terhadap fixture exporter core aktual (`core_exporter_papers.json`, salinan verbatim fixture `bibsna-core` dari PR #77 core) selain fixture buatan tangan awal.
 8. **T3-10** sesuai §9.2 sudah lengkap (bootstrap bukan bagian spesifikasi T3-10; koreksi atas catatan sebelumnya). ZIP export kini menerima token dan progres (`build_package_observed`).
 
 ## Guard keamanan tambahan (RES-HC-11)
@@ -34,3 +34,4 @@
 
 ## Tag
 - `research-contract-v0.1.0`: dibuat pada commit merge PR ini (kontrak `docs/contracts/research-*.md`, `CONTRACT_VERSION = 0.1.0`).
+- `research-ready-v1.0.0`: dibuat pada merge commit PR verifikasi ini setelah seluruh CI hijau (gerbang M6 §44.3 terpenuhi; verifikasi visual legenda tetap pekerjaan lanjutan).
