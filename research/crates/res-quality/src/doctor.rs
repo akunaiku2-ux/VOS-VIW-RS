@@ -323,7 +323,7 @@ mod tests {
             has_affiliations: true,
             has_countries: true,
             is_retracted: false,
-            authors: vec!["Ada Lovelace".to_string()],
+            authors: vec![format!("Author {id}")],
         }
     }
 

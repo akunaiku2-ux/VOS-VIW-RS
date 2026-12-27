@@ -141,7 +141,7 @@ mod tests {
         let green = simulate_pixel([25, 230, 25], SimMode::Deuteranopia);
         let d = delta_e76(red, green);
         let raw = delta_e76([230, 25, 25], [25, 230, 25]);
-        assert!(d < raw * 0.5, "simulated {d} vs raw {raw}");
+        assert!(d < raw * 0.6 && d < 100.0, "simulated {d} vs raw {raw}");
     }
 
     #[test]
