@@ -56,3 +56,11 @@ jobs:
           cargo test -p res-corpus live_openalex_response_parses -- --ignored 2>&1 | tee "$RUNNER_TEMP/test.log"
           grep -q "test result: ok. 1 passed" "$RUNNER_TEMP/test.log"
           echo "::notice title=openalex-live::live contract test passed"
+
+      - name: Run live TLS transport test
+        working-directory: research
+        run: |
+          set -o pipefail
+          cargo test -p res-corpus live_openalex_tls_transport_fetch -- --ignored 2>&1 | tee "$RUNNER_TEMP/test-tls.log"
+          grep -q "test result: ok. 1 passed" "$RUNNER_TEMP/test-tls.log"
+          echo "::notice title=openalex-live-tls::live TLS transport test passed"

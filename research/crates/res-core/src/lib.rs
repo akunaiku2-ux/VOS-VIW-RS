@@ -747,6 +747,30 @@ mod tests {
         assert_eq!(summary.import.unresolved_references, 1);
     }
 
+    /// Verbatim copy of the AGENT-CORE exporter fixture
+    /// (`rust/crates/bibsna-core/tests/fixtures/papers.json` on `main`, PR #77).
+    const CORE_EXPORTER_FIXTURE: &str = include_str!("../tests/fixtures/core_exporter_papers.json");
+
+    #[test]
+    fn core_exporter_fixture_imports_and_resolves() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let summary = engine
+            .import_core_papers("proj-core", CORE_EXPORTER_FIXTURE, 1_000)
+            .expect("import actual core exporter output");
+        // The exporter fixture: p1 (issn, cites p2 by raw reference) and p2.
+        assert!(summary.import.rejected.is_empty());
+        assert_eq!(summary.stored, 2);
+        assert_eq!(engine.paper_count("proj-core").expect("count"), 2);
+        // p1 carries an ISSN, which the neutral DTO does not hold yet.
+        assert_eq!(summary.import.issn_not_carried, 1);
+        // p1's raw reference contains p2's DOI and resolves to the local id.
+        assert_eq!(summary.import.unresolved_references, 0);
+        let refs = res_db::papers::references_json(&engine.conn, "p1")
+            .expect("query")
+            .expect("p1 stored");
+        assert_eq!(refs, r#"["p2"]"#);
+    }
+
     #[test]
     fn core_import_resolves_doi_references_into_stored_local_ids() {
         let mut engine = ResearchEngine::new().expect("engine");
