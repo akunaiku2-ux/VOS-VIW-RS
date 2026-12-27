@@ -315,8 +315,8 @@ impl App {
                 match self.builder_pending.take() {
                     Some(settings) => self.builder_built = Some(settings),
                     None if label == "keyword map" || label == "anonymized map" => {
-                    self.builder_built = None
-                }
+                        self.builder_built = None
+                    }
                     None => {}
                 }
                 let node_count = pair.0.nodes.len();
@@ -419,8 +419,14 @@ impl App {
     fn inspector(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
         ui.heading(t(lang, "inspector.appearance"));
-        ui.add(egui::Slider::new(&mut self.look.node_scale, 0.3..=3.0).text(t(lang, "inspector.node_size")));
-        ui.add(egui::Slider::new(&mut self.look.edge_opacity, 0.0..=1.0).text(t(lang, "inspector.edge_opacity")));
+        ui.add(
+            egui::Slider::new(&mut self.look.node_scale, 0.3..=3.0)
+                .text(t(lang, "inspector.node_size")),
+        );
+        ui.add(
+            egui::Slider::new(&mut self.look.edge_opacity, 0.0..=1.0)
+                .text(t(lang, "inspector.edge_opacity")),
+        );
         ui.checkbox(&mut self.look.show_labels, t(lang, "inspector.show_labels"));
         egui::ComboBox::from_id_salt("overlay")
             .selected_text(self.overlay.label())
@@ -873,7 +879,10 @@ impl App {
         });
         ui.checkbox(&mut self.inspector_exact, t(lang, "inspector.exact"));
         ui.checkbox(&mut self.inspector_leiden, t(lang, "inspector.leiden"));
-        ui.checkbox(&mut self.inspector_anonymize, t(lang, "inspector.anonymize"));
+        ui.checkbox(
+            &mut self.inspector_anonymize,
+            t(lang, "inspector.anonymize"),
+        );
         ui.label(egui::RichText::new(t(lang, "inspector.anonymize_note")).weak());
         ui.add_space(8.0);
         let idle = self.job.is_none();
@@ -886,13 +895,14 @@ impl App {
         {
             let settings = self.builder.clone();
             let papers = self.papers.clone();
-            self.start_job("anonymized map".to_string(), move |token| {
-                match bridge::anonymized_map(&papers, &settings, &token) {
+            self.start_job(
+                "anonymized map".to_string(),
+                move |token| match bridge::anonymized_map(&papers, &settings, &token) {
                     Ok(pair) => JobOutput::Mapped(Box::new(pair)),
                     Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                     Err(e) => JobOutput::Failed(e),
-                }
-            });
+                },
+            );
         }
         if ui
             .add_enabled(idle, egui::Button::new(t(lang, "inspector.recompute")))
