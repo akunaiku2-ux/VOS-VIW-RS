@@ -6,7 +6,7 @@ Definisi status (§43.3): *Not Started*, *In Progress*, *Implemented* (kode ada,
 
 ## 1. Ringkasan hasil
 - M0–M5 selesai di kode dan terverifikasi di CI. Rincian per modul ada di `docs/research-audit.md` §4–§7.
-- M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; lima ekspor FFI berbasis JSON.
+- M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; enam ekspor FFI berbasis JSON (termasuk varian progres topic model).
 - M6 **selesai pada rilis ini**: konfirmasi core untuk Issue #9 terverifikasi dari repo (PR #77 merged `8d230e9` dengan fixture exporter; adapter research terverifikasi terhadap fixture aktual), sehingga tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau, dan Issue #9 ditutup dengan bukti tersebut.
 
 ## 2. Status 36 modul
@@ -32,7 +32,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
 | res-corpus | Verified (T3-14 terimplementasi) | T3-11, T3-12, T3-14 (fetch TLS ADR-0206), T3-16, T3-18, affiliation |
 | res-core | Verified | facade (termasuk CA/PCA/MDS/MCA dengan job), progres, self-check 12 item |
-| res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
+| res-ffi | Verified (CI) | 6 ekspor (termasuk `res_topic_model_with_progress`); panic guard di setiap ekspor, teruji `guard_turns_a_panic_into_the_panic_code` (koreksi evaluasi ulang 2026-12-27) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
 
 ## 4. Versi kontrak
@@ -69,7 +69,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 - `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI.
 - Advisory `zip` ditangani dengan `zip` 9.
 - Batas ZIP (64 entri, 64 MiB), PNG (64 M piksel), payload FFI (16 MiB), dan batas pohon/tahun dipakai di kode.
-- **Selesai:** guard SSRF/redirect berlaku pada pengambilan nyata (`fetch::TlsTransport`: pin DNS publik, SNI + verifikasi sertifikat host asli, redirect ≤3 divalidasi ulang, batas header 64 KiB dan body saat membaca, tanpa proxy env). **Belum:** uji panic FFI langsung.
+- **Selesai:** guard SSRF/redirect berlaku pada pengambilan nyata (`fetch::TlsTransport`: pin DNS publik, SNI + verifikasi sertifikat host asli, redirect ≤3 divalidasi ulang, batas header 64 KiB dan body saat membaca, tanpa proxy env). **Selesai:** uji panic guard FFI (`guard_turns_a_panic_into_the_panic_code`).
 
 ## 9. Hasil audit lisensi
 - Aset peta: Natural Earth 110m (CC0-1.0), world-atlas (ISC), i18n-iso-countries (MIT), tercatat di `NOTICE-RESEARCH.md` dan ADR-0204.
@@ -95,8 +95,8 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 2. Pengambilan HTTP OpenAlex terimplementasi di crate (`enrich::fetch_openalex_works`, `fetch::TlsTransport`, ADR-0206) dan hanya berjalan bila dipanggil eksplisit (`res-core::openalex_fetch`). Batasnya: HTTP/1.1 saja, tanpa kompresi respons, bentuk `Retry-After` tanggal HTTP diabaikan, dan kesalahan transport/DNS tidak diulang.
 3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
-5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
-6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
+5. Facade `res-core` sudah membungkus CA/PCA/MDS/MCA sebagai job dengan token dan progres; leave-one-out belum ada di facade (tersedia di `res-meta` sebagai `leave_one_out_observed`). Koreksi evaluasi ulang 2026-12-27.
+6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya enam fungsi sinkron berbasis JSON (termasuk `res_topic_model_with_progress`).
 7. Self-check mencakup render resvg SVG→PNG dan sampel Hedges' g (12 item, PR #57 dan #61).
 8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
 9. Kompilasi crate penuh tidak dapat dilakukan di sandbox (crates.io tidak terjangkau). Modul `fetch`/`netguard`/`enrich` dikompilasi dan diuji lokal dengan rustc 1.99 (harness stub untuk API eksternal; parser HTTP dan retry terverifikasi lokal); crate lain — termasuk build nyata `ring` — diverifikasi lewat CI.

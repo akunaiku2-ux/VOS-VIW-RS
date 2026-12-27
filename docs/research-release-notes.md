@@ -10,7 +10,7 @@
 - **Tier 1 (`res-discovery`, `res-db::watch`):** T1-01..T1-08 terimplementasi sebagai fungsi murni dan persistensi watch. Pengambilan data OpenAlex dilakukan caller.
 - **Tier 2 (`res-slr`):** T2-01..T2-10 terimplementasi (lihat `docs/research-audit.md` §5).
 - **Tier 3 (`res-corpus`, `res-meta`, `res-viz-adv`):** sebagian; status per modul di `docs/research-audit.md` §4.
-- **Facade dan FFI (`res-core`, `res-ffi`):** facade (`ResearchEngine`) dengan topic model NMF/LDA, affiliation, disambiguasi, report, dan perencanaan OpenAlex; job registry dengan progres dan pembatalan; self-check (10 item); lima ekspor UniFFI berbasis JSON (ADR-0205).
+- **Facade dan FFI (`res-core`, `res-ffi`):** facade (`ResearchEngine`) dengan topic model NMF/LDA, affiliation, disambiguasi, report, dan perencanaan OpenAlex; job registry dengan progres dan pembatalan; self-check (12 item); enam ekspor UniFFI berbasis JSON (ADR-0205 plus varian progres topic model).
 - **M4 tambahan:** `res-corpus::affiliation` (normalisasi afiliasi); progres dan pembatalan untuk NMF, LDA, CA, PCA, MDS, MCA, dan leave-one-out.
 
 ## Verifikasi
@@ -22,7 +22,7 @@
 3. **Keamanan:** `cargo deny` hijau di CI untuk cakupan crate. Guard SSRF/redirect (RES-HC-11) berlaku pada pengambilan HTTP melalui `fetch::TlsTransport` (ADR-0206).
 4. **Kontrak UI (Issue #7)** ditutup dengan bukti CI pada `472c7be`. **Konsumsi core atas `papers.json` (Issue #9):** core mengonfirmasi bagiannya lewat PR #77 (merged `8d230e9`; fixture exporter terverifikasi oleh tes sisi-core), dan sisi research terverifikasi terhadap fixture exporter aktual yang sama.
 5. **Tag `research-ready-v1.0.0`** dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau. Gerbang §44.3 "kontrak integrasi disepakati" terpenuhi melalui Issue #7 (UI) dan #9 (core) sebagaimana butir 4.
-6. **Progres di FFI:** belum diekspos ke Kotlin (kontrak v0.2.0).
+6. **Progres di FFI:** `ProgressListener` tersedia untuk topic model (`res_topic_model_with_progress`, kontrak v0.2.0); facade penuh belum diekspos sebagai objek UniFFI. Koreksi evaluasi ulang 2026-12-27.
 7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`) dan terverifikasi terhadap fixture exporter core aktual (`core_exporter_papers.json`, salinan verbatim fixture `bibsna-core` dari PR #77 core) selain fixture buatan tangan awal.
 8. **T3-10** sesuai §9.2 sudah lengkap (bootstrap bukan bagian spesifikasi T3-10; koreksi atas catatan sebelumnya). ZIP export kini menerima token dan progres (`build_package_observed`).
 

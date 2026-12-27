@@ -135,8 +135,8 @@ Bukti: CI hijau pada head `979e312` (`CI — Research Extensions Workspace` term
 | 11. Job registry | **terimplementasi** | `res-core::jobs::JobRegistry`: token milik pemanggil (`start_with`), progres terakhir per job, throttle 150–250 ms |
 | 12. Progress event | **terimplementasi** | `ResearchEngine::topic_model_*` meneruskan progres ke callback (throttle; nilai akhir `1.0` selalu dikirim); job dihapus dari registry setelah selesai atau dibatalkan |
 | 13. Cancellation | **terimplementasi** | token pemanggil dicek di setiap iterasi (NMF, LDA), sweep Jacobi (CA, PCA, MDS, MCA), dan omit studi (leave-one-out); uji `cancelled_topic_model_leaves_no_job_behind`, `cancelled_correspondence_reports_cancelled`, `cancelled_leave_one_out_reports_cancelled` |
-| 14. Self-check | **terimplementasi** | 12 item: `sqlite_version_gate`, `seeded_rng_reproducible`, `svg_smoke_render`, `resvg_png_render`, `hedges_g_reference`, `contract_version`, `cancellation_checkpoint`, `world_110m_load`, `prisma_balance`, `job_registry`, `corpus_cancel_propagates`, `affiliation_normalise`. **Belum:** render resvg SVG→PNG dan sampel Hedges' g di self-check (tidak diklaim). |
-| 15. UniFFI interface | **sebagian** | 5 ekspor sinkron berbasis JSON: `res_core_version`, `res_contract_version`, `res_self_check_json`, `res_normalise_affiliation`, `res_topic_model_json`. **Belum:** objek UniFFI untuk facade penuh dan event progres ke Kotlin (lihat kontrak §4). |
+| 14. Self-check | **terimplementasi** | 12 item: `sqlite_version_gate`, `seeded_rng_reproducible`, `svg_smoke_render`, `resvg_png_render`, `hedges_g_reference`, `contract_version`, `cancellation_checkpoint`, `world_110m_load`, `prisma_balance`, `job_registry`, `corpus_cancel_propagates`, `affiliation_normalise`. Item `resvg_png_render` dan `hedges_g_reference` terverifikasi ada di kode (koreksi evaluasi ulang 2026-12-27, lihat `docs/research-master-prompt-evaluation.md`). |
+| 15. UniFFI interface | **sebagian** | 6 ekspor sinkron berbasis JSON: `res_core_version`, `res_contract_version`, `res_self_check_json`, `res_normalise_affiliation`, `res_topic_model_json`, `res_topic_model_with_progress` (callback `ProgressListener`). **Belum:** objek UniFFI untuk facade penuh; progres FFI baru untuk topic model (lihat kontrak §4). |
 | 16. Bindgen binary | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` menghasilkan binding Kotlin |
 | 17. Android artifact | **terverifikasi CI** | arm64 16 KB; `llvm-readelf` memeriksa segmen LOAD |
 | 18. Windows check | **terverifikasi CI** | `cargo check -p res-core --locked` untuk `x86_64-pc-windows-msvc` |
@@ -145,7 +145,7 @@ Dampak lintas-crate: `res-core` kini bergantung pada `res-corpus` (`research/Car
 
 Batas (dinyatakan, bukan diklaim selesai):
 - Tidak ada kompilasi lokal; sandbox tidak memiliki `cargo`/`rustfmt`. Setiap perubahan Rust divalidasi CI.
-- Progres CA, PCA, MDS, dan MCA dilaporkan per sweep Jacobi (maks. 100); ini belum diekspos ke facade, hanya ke fungsi `_observed` di `res-viz-adv`.
+- Progres CA, PCA, MDS, dan MCA dilaporkan per sweep Jacobi (maks. 100) dan sudah diekspos ke facade sebagai job (`ResearchEngine::correspondence/pca/mds/mca`); yang belum di facade adalah leave-one-out (tersedia di `res-meta::bias::leave_one_out_observed`). Koreksi evaluasi ulang 2026-12-27.
 - Event progres belum sampai ke UI (kontrak v0.2.0).
 
 ## 7. Status M5 (Integrasi dan Audit)
@@ -156,7 +156,7 @@ Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa k
 | --- | --- | --- |
 | Stub | **lulus** | pencarian `todo!`, `unimplemented!`, `unreachable!()` di `research/crates`: nihil |
 | Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat Natural Earth (CC0), world-atlas (ISC), i18n-iso-countries (MIT); ADR-0204 dipenuhi; `cargo deny` memeriksa lisensi dependensi (CI) |
-| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard `xmlguard` (ukuran 16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64) tersedia dan diuji, belum dipanggil karena belum ada importer XML; `netguard` belum dipasang pada klien HTTP (klien belum ada) |
+| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard `xmlguard` (ukuran 16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64) tersedia dan diuji, belum dipanggil karena belum ada importer XML; `netguard` terpasang pada pipeline `fetch` yang dipakai transport TLS nyata sejak ADR-0206 (koreksi evaluasi ulang 2026-12-27) |
 | Migrasi database | **lulus (uji)** | `res-db`: migrasi idempoten, checksum SHA-256, pragma, CASCADE, CHECK; `res-db::watch` idempotensi |
 | Resource limits | **lulus** | konstanta dipakai di kode: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, `MAX_BATCH` 50, `MAX_ATTEMPTS` 5, ZIP 64 entri / 64 MiB, PNG 64 M piksel, JSON payload FFI 16 MiB |
 | Reproducibility | **lulus** | RNG bersegel (`SeededRng`) di NMF, LDA, k-means, active learning; layout dan SVG deterministik; uji determinisme per seed |
