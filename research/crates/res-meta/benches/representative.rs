@@ -6,7 +6,8 @@
 
 use res_meta::bias::leave_one_out_observed;
 use res_meta::effect::Effect;
-use res_meta::plot::{ScaleKind, forest_rows, forest_svg};
+use res_meta::bias::forest_rows;
+use res_meta::plot::{ScaleKind, forest_svg};
 use res_meta::pool::{heterogeneity, random_effects_dl};
 use res_model::CancellationToken;
 use std::time::Instant;
