@@ -7,6 +7,14 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Benchmark opt-in `scale_dedup_matrix` untuk empat kasus sintetis 20.000
+  record (unique negative control, exact DOI, exact title+year, dan fuzzy title),
+  dengan correctness output/audit, determinism, satu warm-up, dan tiga measured
+  samples per kasus. Dispatch aktual `52058925187` (head `9d1f17e`, job
+  `160967168881`) lulus **12 measured samples/4 cases**; detail dan batas
+  satu-runner ada di `docs/benchmarks/dedup-matrix.md`. Tidak ada public API,
+  envelope, atau `CONTRACT_VERSION` change, serta tidak ada file UI/research
+  yang diubah.
 - Benchmark opt-in `scale_import_throughput_matrix` untuk tujuh format import
   sintetis (PubMed XML, EndNote XML, CSV, RIS, BibTeX, MEDLINE NBIB, dan EndNote
   Tagged), dengan correctness/determinism checks, satu warm-up, dan tiga measured
