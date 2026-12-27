@@ -355,6 +355,40 @@ pub fn import_and_dedup_many(
     })
 }
 
+/// Terapkan keputusan review per pasangan (W-02, ADR-0028) pada kandidat hasil
+/// `import_and_dedup_many`. Setiap kandidat `audit` menerima satu keputusan
+/// (`decisions` sejajar dengan `audit`); `audit_index` selalu disertakan agar
+/// pasangan dengan ID duplikat tetap tidak ambigu.
+pub fn review_dedup(
+    pre_dedup: Vec<PaperRecord>,
+    audit: &[bibsna_ingest::DedupAuditEntry],
+    decisions: &[bibsna_ingest::DedupDecision],
+    token: &CancellationToken,
+) -> Result<Vec<PaperRecord>, String> {
+    let pairs: Vec<bibsna_ingest::DedupPairDecision> = audit
+        .iter()
+        .zip(decisions)
+        .enumerate()
+        .map(|(i, (entry, decision))| bibsna_ingest::DedupPairDecision {
+            record_a: entry.record_a.clone(),
+            record_b: entry.record_b.clone(),
+            decision: *decision,
+            audit_index: Some(i),
+        })
+        .collect();
+    engine()
+        .deduplicate_papers_with_decisions(
+            pre_dedup,
+            audit,
+            &pairs,
+            &DedupConfig::default(),
+            token,
+            &None,
+        )
+        .map(|outcome| outcome.papers)
+        .map_err(|e| e.to_string())
+}
+
 /// Bangun jaringan kata kunci (co-occurrence) lalu analisis penuh
 /// (metrik, komunitas Louvain, layout VOS, sentralitas).
 pub fn build_keyword_map(
@@ -801,6 +835,31 @@ mod bipartite_tests {
             .map(|e| e.weight)
             .expect("tepi graph-network");
         assert!((w - 2.0).abs() < 1e-9, "bobot raw = {w}");
+    }
+}
+
+#[cfg(test)]
+mod dedup_review_tests {
+    use super::*;
+    use bibsna_ingest::DedupDecision;
+
+    const RIS_SAME: &str = "TY  - JOUR\nTI  - Same paper\nAU  - Doe, J.\nPY  - 2020\nDO  - 10.1000/review-test\nJO  - Test Journal\nER  - \n";
+
+    #[test]
+    fn review_split_keeps_pair_and_merge_fuses_it() {
+        let token = CancellationToken::new();
+        let files = [(RIS_SAME, PaperImportFormat::Ris), (RIS_SAME, PaperImportFormat::Ris)];
+        let s = import_and_dedup_many(&files, &token).expect("batch import");
+        assert_eq!(s.audit.len(), 1, "satu kandidat duplikat DOI");
+        assert_eq!(s.papers.len(), 1, "default otomatis menggabung");
+
+        let split = review_dedup(s.pre_dedup.clone(), &s.audit, &[DedupDecision::Split], &token)
+            .expect("review split");
+        assert_eq!(split.len(), 2, "split tidak menggabung");
+
+        let merge = review_dedup(s.pre_dedup.clone(), &s.audit, &[DedupDecision::Merge], &token)
+            .expect("review merge");
+        assert_eq!(merge.len(), 1, "merge tetap menggabung");
     }
 }
 
