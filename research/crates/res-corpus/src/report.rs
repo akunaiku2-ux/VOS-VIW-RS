@@ -176,11 +176,15 @@ fn embedded_figure(svg: &str) -> Option<(f64, f64, String)> {
     let mut numbers = svg[viewbox_at..].split_whitespace();
     let _min_x: f64 = numbers.next()?.parse().ok()?;
     let _min_y: f64 = numbers.next()?.parse().ok()?;
-    let width: f64 = numbers.next()?.trim_end_matches('"').parse().ok()?;
+    // The last viewBox number is followed by the closing quote and `>`.
+    let width: f64 = numbers
+        .next()?
+        .trim_end_matches(['"', '>', '/'])
+        .parse()
+        .ok()?;
     let height: f64 = numbers
         .next()?
-        .trim_end_matches('"')
-        .trim_end_matches(['"', '/'])
+        .trim_end_matches(['"', '>', '/'])
         .parse()
         .ok()?;
     if !(width > 0.0 && height > 0.0 && width.is_finite() && height.is_finite()) {
