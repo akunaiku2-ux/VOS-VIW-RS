@@ -24,7 +24,8 @@ defaults are desired.
 Circular layout provides index, descending-degree, label, and custom-attribute
 ordering, optional cluster grouping, deterministic ID/index tie-breaks, start
 angle, and direction. Radial layout uses weak BFS hop rings, retains disconnected
-and max-hop-truncated nodes on an overflow ring, supports cluster ordering and
+and max-hop-truncated nodes on an overflow ring. Ring 1 uses `inner_radius`;
+later rings add `ring_spacing`. The layout supports cluster ordering and
 collision-aware radius adjustment, and returns optional alter–alter edges as
 display metadata only. The source `Graph` and its topology are never mutated.
 

@@ -293,6 +293,7 @@ pub struct RadialParams {
     /// Maximum displayed hop distance. Nodes beyond it and disconnected nodes
     /// are retained on an overflow ring. `None` displays the whole component.
     pub max_hops: Option<usize>,
+    /// Radius of the first (1-hop) ring; later rings add `ring_spacing`.
     pub inner_radius: f64,
     pub ring_spacing: f64,
     pub collision_aware: bool,
@@ -494,7 +495,7 @@ pub fn radial_layout(
         if ring.is_empty() {
             continue;
         }
-        let requested = params.inner_radius + ring_index as f64 * params.ring_spacing;
+        let requested = params.inner_radius + (ring_index - 1) as f64 * params.ring_spacing;
         let mut radius = requested;
         if params.collision_aware && ring.len() > 1 {
             let denominator = 2.0 * (std::f64::consts::PI / ring.len() as f64).sin();
@@ -572,9 +573,11 @@ impl LayoutBounds {
             || !self.max_y.is_finite()
             || self.min_x >= self.max_x
             || self.min_y >= self.max_y
+            || !(self.max_x - self.min_x).is_finite()
+            || !(self.max_y - self.min_y).is_finite()
         {
             return Err(invalid(
-                "normalization bounds must be finite with min < max",
+                "normalization bounds must be finite with min < max and a finite span",
             ));
         }
         Ok(())
@@ -1081,6 +1084,27 @@ mod tests {
         close(normalized[1].0, -1.0);
         close(normalized[2].0, 1.0);
         close(normalized[2].1, 20.0);
+
+        let constant = normalize_bounds(
+            &[(2.0, 2.0)],
+            LayoutBounds {
+                min_x: -1.0,
+                max_x: 1.0,
+                min_y: 10.0,
+                max_y: 20.0,
+            },
+        )
+        .expect("constant-axis normalization");
+        close(constant[0].0, 0.0);
+        close(constant[0].1, 15.0);
+
+        let extreme = LayoutBounds {
+            min_x: -f64::MAX,
+            max_x: f64::MAX,
+            min_y: -1.0,
+            max_y: 1.0,
+        };
+        assert!(normalize_bounds(&[(0.0, 0.0)], extreme).is_err());
     }
 
     #[test]

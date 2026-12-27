@@ -106,7 +106,8 @@ toleransi terdokumentasi (ADR-0008).
   lalu graph index; tidak ada urutan yang bergantung pada hash map.
 - Radial (`geometric::radial_layout`) memakai BFS pada adjacency weak
   (directed edge dibaca dua arah untuk ego exploration). Selected node ada di
-  origin, ring k pada radius yang direquest `inner_radius + k*ring_spacing`.
+  origin, ring k pada radius yang direquest `inner_radius + (k-1)*ring_spacing`;
+  dengan demikian ring 1 tepat pada `inner_radius`.
   `max_hops` membatasi ring yang ditampilkan; node disconnected atau terpotong
   tetap ditempatkan pada ring overflow, tidak dibuang. Progress BFS memakai
   processed/total node aktual; batas `max_hops` atau node disconnected dapat
