@@ -179,11 +179,7 @@ fn validate_import(case: &CaseSpec, outcome: &ImportOutcome) {
 }
 
 fn validate_dedup(case: &CaseSpec, outcome: &DedupOutcome) {
-    validate_papers(
-        &outcome.papers,
-        case.expected_output,
-        case.last_index,
-    );
+    validate_papers(&outcome.papers, case.expected_output, case.last_index);
     assert_eq!(outcome.audit.len(), case.expected_audit);
     if let Some(expected_strategy) = case.expected_strategy {
         assert!(
@@ -334,13 +330,7 @@ fn finish_outcome(case: &CaseSpec, outcome: OperationOutcome) -> ChildResult {
         OperationOutcome::Dedup(outcome) => {
             validate_dedup(case, &outcome);
             let DedupOutcome { papers, audit } = outcome;
-            finish_child(
-                papers,
-                audit,
-                case.expected_input,
-                case.expected_input,
-                0,
-            )
+            finish_child(papers, audit, case.expected_input, case.expected_input, 0)
         }
     }
 }
@@ -378,13 +368,7 @@ fn resource_operation_child() {
     // Dedup input preparation is setup, not part of the dedup measurement.
     let imported_papers = if case.operation == OperationKind::Dedup {
         let imported = engine
-            .import_papers(
-                &content,
-                PaperImportFormat::Ris,
-                "ris",
-                &token,
-                &None,
-            )
+            .import_papers(&content, PaperImportFormat::Ris, "ris", &token, &None)
             .expect("setup RIS import must succeed");
         validate_import(&case, &imported);
         Some(imported.papers)
@@ -400,13 +384,7 @@ fn resource_operation_child() {
     let outcome = match case.operation {
         OperationKind::Import => OperationOutcome::Import(
             engine
-                .import_papers(
-                    &content,
-                    PaperImportFormat::Ris,
-                    "ris",
-                    &token,
-                    &None,
-                )
+                .import_papers(&content, PaperImportFormat::Ris, "ris", &token, &None)
                 .expect("measured RIS import must succeed"),
         ),
         OperationKind::Dedup => OperationOutcome::Dedup(
@@ -426,10 +404,10 @@ fn resource_operation_child() {
     let after = ProcessSnapshot::read().expect("Linux procfs metrics must be available");
     let result = finish_outcome(&case, outcome);
 
-    let cpu_user_secs = after.user_ticks.saturating_sub(before.user_ticks) as f64
-        / ticks_per_second;
-    let cpu_system_secs = after.system_ticks.saturating_sub(before.system_ticks) as f64
-        / ticks_per_second;
+    let cpu_user_secs =
+        after.user_ticks.saturating_sub(before.user_ticks) as f64 / ticks_per_second;
+    let cpu_system_secs =
+        after.system_ticks.saturating_sub(before.system_ticks) as f64 / ticks_per_second;
     let peak_rss_delta_kib = after
         .high_water_rss_kib
         .saturating_sub(before.high_water_rss_kib);
@@ -472,7 +450,8 @@ impl TempDir {
             std::process::id()
         ));
         if path.exists() {
-            std::fs::remove_dir_all(&path).expect("stale resource temp directory must be removable");
+            std::fs::remove_dir_all(&path)
+                .expect("stale resource temp directory must be removable");
         }
         std::fs::create_dir_all(&path).expect("resource temp directory must be creatable");
         Self { path }
@@ -555,7 +534,9 @@ fn run_child(
         .lines()
         .find(|line| line.contains("resource_operation_matrix: case="))
         .unwrap_or_else(|| panic!("resource child emitted no metrics: {text}"));
-    let line = &line[line.find("resource_operation_matrix: case=").expect("metric prefix")..];
+    let line = &line[line
+        .find("resource_operation_matrix: case=")
+        .expect("metric prefix")..];
     if mode == "measured" {
         println!("{line}");
     }
@@ -585,7 +566,10 @@ struct Stats {
 }
 
 fn stats(values: &[f64]) -> Stats {
-    assert!(!values.is_empty(), "at least one resource sample is required");
+    assert!(
+        !values.is_empty(),
+        "at least one resource sample is required"
+    );
     let mut min = f64::INFINITY;
     let mut max = 0.0f64;
     let mut sum = 0.0f64;
