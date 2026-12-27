@@ -91,14 +91,14 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 
 ## 14. Daftar keterbatasan
 1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
-2. Pengambilan HTTP OpenAlex belum ada di crate; guard RES-HC-11 belum berlaku.
-3. Progres belum diekspos ke Kotlin/UI; kontrak v0.2.0 masih rancangan.
+2. Pengambilan HTTP OpenAlex belum ada di crate. URL OpenAlex sudah divalidasi `netguard`, tetapi `netguard` belum dipasang pada klien HTTP karena klien belum ada.
+3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
 5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
 6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
-7. Self-check belum mencakup render resvg SVG→PNG dan sampel Hedges' g.
+7. Self-check mencakup render resvg SVG→PNG dan sampel Hedges' g (12 item, PR #57 dan #61).
 8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
-9. Tidak ada kompilasi lokal: sandbox tidak punya `cargo`/`rustfmt`. Semua verifikasi Rust lewat CI.
+9. Tidak ada `cargo` lokal (crates.io tidak terjangkau). Modul tanpa dependensi eksternal (`netguard`, `xmlguard`) dikompilasi dan diuji lokal dengan rustc 1.99; crate lain diverifikasi lewat CI.
 10. Perf budget hanya batas kasar (30 detik, data sintetis), bukan benchmark resmi; angka waktu tidak tercatat.
 11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
 
