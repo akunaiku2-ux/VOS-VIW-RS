@@ -7,6 +7,14 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Benchmark opt-in `resource_operation_matrix` untuk resource per operasi RIS
+  import dan dua kasus deduplikasi exact-DOI. Child process terpisah digunakan
+  untuk warm-up/measured runs, dengan setup di luar boundary, counter allocation
+  test-only, serta CPU/RSS dari procfs. Dispatch aktual `52074137417` (head
+  `6980c47`, job `161015953268`) lulus **9 measured samples/3 cases** dengan
+  correctness/determinism; metodologi, safety audit, dan batas cold-start ada di
+  `docs/benchmarks/resource-usage.md`. Tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `scale_dedup_matrix` untuk empat kasus sintetis 20.000
   record (unique negative control, exact DOI, exact title+year, dan fuzzy title),
   dengan correctness output/audit, determinism, satu warm-up, dan tiga measured

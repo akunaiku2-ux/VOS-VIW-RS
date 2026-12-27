@@ -109,6 +109,30 @@ byte). Download ZIP artifact sebelumnya dari sandbox gagal dengan EOF pada
 blob storage; untuk run ini, angka di atas diambil dari annotation GitHub yang
 diverifikasi, bukan dari klaim isi ZIP.
 
+## Operation-isolated actual evidence
+
+Dispatch [`52074137417`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/52074137417)
+on head `6980c471cbd82e264e64c6035fc21b126011f5d8`, job
+`161015953268` (`Operation-isolated resource benchmark (opt-in)`), berstatus
+**SUCCESS**. Gate melaporkan **9 measured samples/3 cases**; setiap kasus
+mempunyai satu warm-up referensi dan tiga measured runs, dengan correctness dan
+determinism lulus. Artifact `benchmark-resource-operation-log` ID `17961841978`
+tersedia. Angka berikut adalah mean dari tiga measured runs; wall time adalah
+instrumented cold-start, bukan baseline timing uninstrumented.
+
+| Case | Output / audits | Instrumented wall mean (s) | CPU user / system mean (s) | Process peak RSS mean (KiB) | RSS HWM delta mean (KiB) | Allocation events mean | Allocated bytes mean |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `import_ris` | 20.000 / 0 | 0.170462738 | 0.160000000 / 0.003333333 | 27.751 | 21.881 | 682.522 | 65.611.323 |
+| `dedup_unique_ris` | 20.000 / 0 | 0.316657554 | 0.293333333 / 0.023333333 | 91.257 | 41.968 | 783.170 | 90.134.380 |
+| `dedup_duplicate_ris` | 10.000 / 10.000 | 5.389260540 | 5.373333333 / 0.016666667 | 73.873 | 24.588 | 692.982 | 55.733.844 |
+
+Allocation events identik pada ketiga measured run untuk setiap kasus. CPU
+procfs mempunyai resolusi tick sehingga angka CPU bersifat observasional. RSS
+HWM delta adalah kenaikan high-water mark selama call, bukan peak memory murni
+per instruksi; process peak RSS absolut juga dicatat pada log. Detail min/max,
+range, dan standard deviation wall time tersedia pada annotation job dan
+artifact di atas.
+
 ## Reproduction
 
 Jalankan dispatch pada branch yang sama:
@@ -135,6 +159,28 @@ LC_ALL=C valgrind --tool=memcheck --leak-check=full \
   "$executable" --exact scale_import_matrix --ignored --nocapture --test-threads=1
 ```
 
+### Operation-isolated reproduction
+
+Jalankan dispatch yang sama pada branch yang berisi harness:
+
+```bash
+gh workflow run ci-rust.yml --ref <branch> \
+  -f resource=true -f benchmark=false -f cancellation=false -f fuzz=false
+```
+
+Job `Operation-isolated resource benchmark (opt-in)` menjalankan:
+
+```bash
+RESOURCE_CLK_TCK="$(getconf CLK_TCK)" \
+  cargo test -p bibsna-core --locked --test resource_operation_matrix -- \
+  --exact resource_operation_matrix --ignored --nocapture --test-threads=1
+```
+
+Parent test membuat child process untuk setiap warm-up/measured run; child
+membaca `RESOURCE_CASE`, `RESOURCE_FIXTURE`, `RESOURCE_MODE`, dan
+`RESOURCE_REPEAT`. Gate wajib menemukan 9 measured samples untuk 3 kasus serta
+`cpu_supported=true` dan `rss_supported=true` pada setiap sampel.
+
 ## Limits
 
 - Satu dispatch/satu runner dan tiga measured samples bukan SLO, baseline
@@ -144,10 +190,11 @@ LC_ALL=C valgrind --tool=memcheck --leak-check=full \
   disebutkan; workload lain, fixture nyata, dan baseline lintas-runner tetap
   `not-started`. `peak_rss_delta_kib` adalah delta high-water mark, bukan
   pengukuran peak RSS murni per instruksi/allocation.
-- Bukti ini hanya untuk RIS import sintetis. CPU/memory/allocation untuk Louvain,
-  layout, viewport, rendering, cancellation, dan format import lain tetap
-  `not-started`.
+- Bukti resource ini hanya untuk fixture RIS sintetis (import dan dua kasus
+  dedup). CPU/memory/allocation untuk Louvain, layout, viewport, rendering,
+  cancellation, dan format import lain tetap `not-started`.
 - Fixture bibliographic nyata, real-scale cross-format coverage, dan cakupan
   penuh performance gate master §26 tetap `not-started`.
-- Valgrind/GNU time adalah tooling CI Linux, bukan dependensi runtime atau
-  perubahan public API/contract version.
+- GNU time/Valgrind digunakan untuk bukti process-level; procfs dan
+  instrumentation test-only digunakan untuk matrix operation-isolated. Keduanya
+  bukan dependensi runtime atau perubahan public API/contract version.
