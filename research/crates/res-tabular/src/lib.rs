@@ -383,16 +383,18 @@ fn decode_text(bytes: &[u8]) -> String {
     }
 }
 
-/// Import a spreadsheet (xlsx/xlsm/xlsb/ods/xls) through calamine.
-fn import_spreadsheet(
-    bytes: &[u8],
+/// Read (sheet names, selected sheet rows as text) from a calamine
+/// workbook. `scratch` is unused; kept to satisfy the generic signature
+/// shape without a trait-object allocation.
+fn read_workbook<R, RS>(
+    workbook: &mut R,
     options: &ImportOptions,
-    hint: Option<String>,
-) -> Result<Table, TabularError> {
-    use calamine::{Reader, open_workbook_from_rs};
-    let cursor = std::io::Cursor::new(bytes);
-    let mut workbook = open_workbook_from_rs(cursor)
-        .map_err(|error| TabularError::Parse(format!("spreadsheet: {error}")))?;
+    _scratch: &mut Vec<String>,
+) -> Result<(Vec<String>, Vec<Vec<String>>), TabularError>
+where
+    R: calamine::Reader<RS>,
+    RS: std::io::Read + std::io::Seek,
+{
     let sheet_names = workbook.sheet_names().to_vec();
     if sheet_names.is_empty() {
         return Err(TabularError::Parse(
@@ -415,19 +417,56 @@ fn import_spreadsheet(
     let range = workbook
         .worksheet_range(&sheet_name)
         .map_err(|error| TabularError::Parse(format!("sheet '{sheet_name}': {error}")))?;
-    let format = hint.unwrap_or_else(|| "xlsx".to_string());
-    let mut raw_rows: Vec<Vec<String>> = range
+    let raw_rows = range
         .rows()
         .take(MAX_ROWS + 1)
-        .map(|row| {
-            row.iter()
-                .map(|cell| calamine_cell_text(cell))
-                .collect::<Vec<String>>()
-        })
+        .map(|row| row.iter().map(calamine_cell_text).collect::<Vec<String>>())
         .collect();
-    // Calamine rows may be shorter than the header width; build_table
-    // pads/truncates, so nothing special here.
-    let _ = &mut raw_rows;
+    Ok((sheet_names, raw_rows))
+}
+
+/// Import a spreadsheet (xlsx/xlsm/xlsb/ods/xls) through calamine.
+fn import_spreadsheet(
+    bytes: &[u8],
+    options: &ImportOptions,
+    hint: Option<String>,
+) -> Result<Table, TabularError> {
+    use calamine::Reader;
+    let cursor = std::io::Cursor::new(bytes);
+    // Calamine has no auto-detecting constructor: dispatch on the
+    // container kind so the workbook type is concrete.
+    let is_ole2 =
+        bytes.len() >= 8 && bytes[..8] == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    let format_key = hint.as_deref().unwrap_or("xlsx");
+    // Each arm builds (sheet names, rows) for the chosen sheet.
+    let (sheet_names, raw_rows): (Vec<String>, Vec<Vec<String>>) = if is_ole2 {
+        let mut workbook = calamine::Xls::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xls: {error}")))?;
+        read_workbook(&mut workbook, options, &mut Vec::new())?
+    } else if format_key == "ods" {
+        let mut workbook = calamine::Ods::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("ods: {error}")))?;
+        read_workbook(&mut workbook, options, &mut Vec::new())?
+    } else if format_key == "xlsb" {
+        let mut workbook = calamine::Xlsb::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xlsb: {error}")))?;
+        read_workbook(&mut workbook, options, &mut Vec::new())?
+    } else {
+        let mut workbook = calamine::Xlsx::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xlsx: {error}")))?;
+        read_workbook(&mut workbook, options, &mut Vec::new())?
+    };
+    let format = hint.unwrap_or_else(|| "xlsx".to_string());
+    let sheet_name = match &options.sheet {
+        Some(requested) if sheet_names.iter().any(|name| name == requested) => requested.clone(),
+        Some(requested) => {
+            return Err(TabularError::InvalidInput(format!(
+                "sheet '{requested}' not found (available: {})",
+                sheet_names.join(", ")
+            )));
+        }
+        None => sheet_names[0].clone(),
+    };
     build_table(raw_rows, true, &format, Some(sheet_name))
 }
 
