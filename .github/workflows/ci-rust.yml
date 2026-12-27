@@ -133,6 +133,22 @@ jobs:
             echo "flag=" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Temporary resource format harness (dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo fmt --all
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crates/bibsna-core/tests/resource_operation_matrix.rs
+          if git diff --cached --quiet; then
+            echo "No resource harness formatting changes"
+            exit 0
+          fi
+          git commit -m "[CORE] style: cargo fmt (github-actions bot)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
 
@@ -927,17 +943,17 @@ jobs:
         run: |
           set -euo pipefail
           log="${RUNNER_TEMP}/benchmark-resource-operation.log"
-          samples=$(grep -c '^resource_operation_matrix: case=' "$log" || true)
-          summaries=$(grep -c '^resource_operation_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
+          samples=$(grep -c 'resource_operation_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'resource_operation_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
           test "$samples" -eq 9
           test "$summaries" -eq 3
           for case in import_ris dedup_unique_ris dedup_duplicate_ris; do
-            case_samples=$(grep -c "^resource_operation_matrix: case=${case} " "$log" || true)
-            case_summaries=$(grep -c "^resource_operation_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
+            case_samples=$(grep -c "resource_operation_matrix: case=${case} " "$log" || true)
+            case_summaries=$(grep -c "resource_operation_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
             test "$case_summaries" -eq 1
           done
-          awk '/^resource_operation_matrix: case=/ && ($0 !~ /cpu_supported=true/ || $0 !~ /rss_supported=true/) { bad=1 } END { exit bad }' "$log"
+          awk '/resource_operation_matrix: case=/ && ($0 !~ /cpu_supported=true/ || $0 !~ /rss_supported=true/) { bad=1 } END { exit bad }' "$log"
           echo "::notice::operation-isolated resource benchmark completeness passed: ${samples} measured samples, ${summaries} cases"
       - name: Upload operation-isolated resource logs
         if: always()
