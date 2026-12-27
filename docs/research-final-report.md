@@ -27,11 +27,11 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-db | Verified | V001 verbatim, migrasi checksum, pragma, `watch` |
 | res-svg | Verified | builder SVG, PDF/PNG (72–600 DPI) |
 | res-discovery | Verified | T1-01..T1-08 (algoritma); uji perf budget (`#[ignore]`, dijalankan CI) |
-| res-slr | Verified | T2-01..T2-10; ZIP `build_package` belum menerima token |
+| res-slr | Verified | T2-01..T2-10; ZIP menerima token dan progres lewat `build_package_observed` (RES-HC-10); `build_package` tetap tanpa token |
 | res-meta | Verified | T3-09, T3-10, T3-17; leave-one-out dengan token |
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
 | res-corpus | Verified (sebagian T3-14) | T3-11, T3-12, T3-16, T3-18, affiliation; HTTP OpenAlex tidak di crate |
-| res-core | Verified | facade, job, progres, self-check 11 item |
+| res-core | Verified | facade (termasuk CA/PCA/MDS/MCA dengan job), progres, self-check 12 item |
 | res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
 
@@ -93,7 +93,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
 2. Pengambilan HTTP OpenAlex belum ada di crate; guard RES-HC-11 belum berlaku.
 3. Progres belum diekspos ke Kotlin/UI; kontrak v0.2.0 masih rancangan.
-4. Operasi tanpa token: bootstrap T3-10 (belum diimplementasi) dan ZIP `build_package` (T2-10).
+4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
 5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
 6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
 7. Self-check belum mencakup render resvg SVG→PNG dan sampel Hedges' g.
@@ -103,12 +103,13 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
 
 ## 15. Daftar pekerjaan lanjutan
-1. Core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2.
-2. Klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect), jika fitur ini dirilis.
-3. Kontrak v0.2.0: listener progres ke UI dan kode error.
-4. Facade untuk CA/PCA/MDS/MCA dan bootstrap T3-10; token untuk ZIP export.
-5. Verifikasi visual legenda dan tata letak SVG.
-6. Self-check tambahan (resvg, Hedges' g).
+Status per item (diperbarui setelah PR #55, #57, #58, #61):
+1. **Menunggu pihak lain:** core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2. Agen tidak menutup #9 dan tidak membuat tag tanpa konfirmasi itu.
+2. **Keputusan produk:** klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect). Fitur ini belum dirilis; sandbox juga tidak punya akses ke `api.openalex.org`, sehingga tidak bisa diuji langsung.
+3. **Menunggu kesepakatan kontrak:** kontrak v0.2.0 (listener progres ke UI dan kode error) mengubah kontrak yang disepakati dengan UI (Issue #7) dan core; belum dikerjakan sepihak.
+4. **Selesai:** facade CA/PCA/MDS/MCA sebagai job (PR #55); ZIP dengan token pembatalan dan progres, `build_package_observed` (PR #58). Catatan: bootstrap tidak termasuk spesifikasi T3-10 (§9.2), dan T3-10 sudah lengkap sesuai spesifikasi.
+5. **Belum dapat diselesaikan di sandbox ini:** verifikasi visual legenda dan tata letak SVG memerlukan render dan tinjauan mata; sandbox tidak menjalankan crate Rust secara lokal, dan CI tidak menyimpan artefak visual.
+6. **Selesai:** self-check ditambah `resvg_png_render` dan `hedges_g_reference` (12 item, PR #57 dan #61).
 
 ## 16. Tag rilis
 - `research-contract-v0.1.0` → `d5576ed` (ada).

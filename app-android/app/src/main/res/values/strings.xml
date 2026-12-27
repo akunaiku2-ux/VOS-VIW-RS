@@ -60,6 +60,7 @@
     <string name="openalex_key_note">Kept in memory for this session only. Never saved.</string>
     <string name="openalex_validate">Validate</string>
     <string name="openalex_fetch">Fetch first page</string>
+    <string name="openalex_next">Next page</string>
     <string name="openalex_idle">Enter an OQL query, then validate or fetch. Requests go to OpenAlex only when you press a button.</string>
     <string name="openalex_busy">Contacting OpenAlex…</string>
     <string name="openalex_valid">Query is valid.</string>

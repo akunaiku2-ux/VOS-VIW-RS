@@ -2437,6 +2437,7 @@ mod tests {
             partial: true,
             pages_fetched: 1,
             total_count: Some(1),
+            next_cursor: Some("cursor-2".to_string()),
         };
         let text = to_json(&outcome).expect("OpenAlex outcome JSON");
         let document: serde_json::Value = serde_json::from_str(&text).expect("outcome document");

@@ -659,6 +659,21 @@ pub fn graph_format_label(format: GraphExportFormat) -> &'static str {
     }
 }
 
+/// Ekspor VOSviewer `.map` (W-09) dengan tata letak dan klaster dari analisis.
+/// Posisi dan klaster diambil dari hasil analisis yang sama dengan kanvas.
+pub fn export_vos_map_bytes(graph: &Graph, analysis: &AnalysisBundle) -> Result<Vec<u8>, String> {
+    engine()
+        .export_vosviewer_map_with_layout(
+            graph,
+            Some(analysis.layout.positions.as_slice()),
+            Some(analysis.communities.assignment.as_slice()),
+            &CancellationToken::new(),
+            &None,
+        )
+        .map(String::into_bytes)
+        .map_err(|e| e.to_string())
+}
+
 /// Ekspor graf lewat facade sebagai byte UTF-8.
 pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Vec<u8>, String> {
     engine()

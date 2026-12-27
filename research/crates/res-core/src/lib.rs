@@ -451,6 +451,26 @@ impl ResearchEngine {
             detail: "deterministic SVG document".into(),
         });
 
+        // Hedges' g reference: d = 1 (mean gap 2, pooled SD 2), df = 38,
+        // J = 1 - 3/(4*38 - 1) = 1 - 3/151, so g = J.
+        let hedges = res_meta::effect::compute_effect(
+            res_meta::effect::EffectKind::Smd,
+            &res_meta::effect::StudyData::Continuous {
+                mean1: 10.0,
+                sd1: 2.0,
+                n1: 20,
+                mean2: 8.0,
+                sd2: 2.0,
+                n2: 20,
+            },
+        );
+        let hedges_ok = hedges.is_ok_and(|e| (e.y - (1.0 - 3.0 / 151.0)).abs() < 1e-9);
+        items.push(SelfCheckItem {
+            name: "hedges_g_reference".into(),
+            ok: hedges_ok,
+            detail: "Hedges' g matches the closed-form small-sample correction".into(),
+        });
+
         let png_ok = res_svg::render::svg_to_png(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#440154"/></svg>"##,
             96,
@@ -565,7 +585,7 @@ mod tests {
         let engine = ResearchEngine::new().expect("engine");
         let report = engine.self_check();
         assert!(report.all_ok(), "{report:?}");
-        assert_eq!(report.items.len(), 11);
+        assert_eq!(report.items.len(), 12);
     }
 
     #[test]
