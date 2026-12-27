@@ -341,4 +341,8 @@ resource terinstrumentasi per operasi untuk workload graf/viewport/render
 [`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md);
 cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
 (exact betweenness 20k, Leiden 50k; dispatch `52132673197`) ada di
-[`benchmarks/analysis-cancellation-matrix.md`](benchmarks/analysis-cancellation-matrix.md).
+[`benchmarks/analysis-cancellation-matrix.md`](benchmarks/analysis-cancellation-matrix.md);
+overhead boundary UniFFI JSON untuk payload besar (viewport query / export
+VOSviewer / import edge-list CSV pada grid 50k/200k, boundary vs typed
+internal; dispatch `52141760797`) ada di
+[`benchmarks/ffi-transfer-matrix.md`](benchmarks/ffi-transfer-matrix.md).
