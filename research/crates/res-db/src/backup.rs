@@ -234,8 +234,7 @@ fn restore_attached(conn: &mut Connection, version: i64) -> Result<RestoreReport
         let mut stmt = conn.prepare("PRAGMA foreign_key_check")?;
         let mut rows = stmt.query([])?;
         let mut count: i64 = 0;
-        for row in &mut rows {
-            row?;
+        while rows.next()?.is_some() {
             count += 1;
         }
         count
@@ -287,7 +286,7 @@ fn dump_table(
 ) -> Result<String, DbError> {
     let ident = quoted_ident(table)?;
     let mut stmt = conn.prepare(&format!("SELECT * FROM {ident} WHERE {where_sql}"))?;
-    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let names: Vec<String> = stmt.column_names().map(str::to_string).collect();
     let mut rows = stmt.query(params![key])?;
     let mut out = String::from("[");
     let mut first_row = true;
