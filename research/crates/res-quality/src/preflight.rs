@@ -56,7 +56,7 @@ fn parse_viewbox(svg: &str) -> Option<(f64, f64)> {
     let rest = &svg[start..];
     let end = rest.find('"')?;
     let parts: Vec<&str> = rest[..end]
-        .split(|c: char| c == ' ' || c == ',')
+        .split([' ', ','])
         .filter(|s| !s.is_empty())
         .collect();
     if parts.len() != 4 {
@@ -77,10 +77,10 @@ fn parse_font_sizes(svg: &str) -> Vec<f64> {
     while let Some(pos) = rest.find("font-size=\"") {
         let after = &rest[pos + "font-size=\"".len()..];
         if let Some(end) = after.find('"') {
-            if let Ok(v) = after[..end].parse::<f64>() {
-                if v > 0.0 {
-                    out.push(v);
-                }
+            if let Ok(v) = after[..end].parse::<f64>()
+                && v > 0.0
+            {
+                out.push(v);
             }
             rest = &after[end..];
         } else {

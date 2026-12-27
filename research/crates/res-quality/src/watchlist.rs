@@ -146,25 +146,25 @@ pub fn match_watchlist(papers: &[WatchPaper], entries: &[WatchEntry]) -> Vec<Wat
         let norm_title = normalize_title(&paper.venue_title);
         let mut hit: Option<WatchHit> = None;
         for entry in entries {
-            if let (Some(p), Some(e)) = (&paper_issn, &entry.issn) {
-                if p == e {
-                    hit = Some(WatchHit {
-                        paper_id: paper.id.clone(),
-                        category_badge: entry.category_badge.clone(),
-                        matched_by: "issn",
-                    });
-                    break;
-                }
+            if let (Some(p), Some(e)) = (&paper_issn, &entry.issn)
+                && p == e
+            {
+                hit = Some(WatchHit {
+                    paper_id: paper.id.clone(),
+                    category_badge: entry.category_badge.clone(),
+                    matched_by: "issn",
+                });
+                break;
             }
-            if let (Some(p), Some(e)) = (&paper_eissn, &entry.eissn) {
-                if p == e {
-                    hit = Some(WatchHit {
-                        paper_id: paper.id.clone(),
-                        category_badge: entry.category_badge.clone(),
-                        matched_by: "eissn",
-                    });
-                    break;
-                }
+            if let (Some(p), Some(e)) = (&paper_eissn, &entry.eissn)
+                && p == e
+            {
+                hit = Some(WatchHit {
+                    paper_id: paper.id.clone(),
+                    category_badge: entry.category_badge.clone(),
+                    matched_by: "eissn",
+                });
+                break;
             }
         }
         if hit.is_none() && !norm_title.is_empty() {

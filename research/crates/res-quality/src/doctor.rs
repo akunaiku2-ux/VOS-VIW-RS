@@ -268,10 +268,10 @@ pub fn doctor(papers: &[HealthPaper], current_year: i64) -> HealthReport {
         let over_share = *count as f64 > 0.15 * total as f64;
         let span = author_years
             .get(name)
-            .and_then(|ys| {
+            .map(|ys| {
                 let lo = ys.iter().min().copied().unwrap_or(0);
                 let hi = ys.iter().max().copied().unwrap_or(0);
-                Some(hi - lo)
+                hi - lo
             })
             .unwrap_or(0);
         if over_share || span > 60 {
