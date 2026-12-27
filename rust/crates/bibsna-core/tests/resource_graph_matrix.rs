@@ -384,7 +384,10 @@ fn build_keyword_papers() -> Vec<PaperRecord> {
             PaperRecord {
                 id: format!("paper-{index:05}"),
                 title: Some(format!("Synthetic paper {index:05}")),
-                authors: vec![format!("Author {(index % 997):03}")],
+                authors: vec![{
+                    let author_index = index % 997;
+                    format!("Author {author_index:03}")
+                }],
                 author_keywords: keywords.into_iter().collect(),
                 ..Default::default()
             }
@@ -411,7 +414,10 @@ fn build_coupling_papers() -> Vec<PaperRecord> {
             PaperRecord {
                 id: format!("paper-{index:05}"),
                 title: Some(format!("Synthetic coupled paper {index:05}")),
-                authors: vec![format!("Author {(index % 991):03}")],
+                authors: vec![{
+                    let author_index = index % 991;
+                    format!("Author {author_index:03}")
+                }],
                 references,
                 cited_by_count: Some(((index % 23) as i64) + 1),
                 ..Default::default()
