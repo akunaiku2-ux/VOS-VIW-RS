@@ -7,6 +7,14 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.10.0` untuk handoff UI #69: review dedup per pasangan
+  (`merge`/`split`/`defer`) melalui ingest, facade
+  `deduplicate_papers_with_decisions`, dan FFI
+  `deduplicate_with_decisions_json` beserta varian cancellable. API legacy,
+  `DedupAuditEntry`, dan envelope lama tetap tidak berubah; keputusan yang
+  hilang menjadi `defer`, kontradiksi transitive ditolak, dan output review
+  memuat `papers` serta audit dengan keputusan. Detail dan batas konsumsi UI
+  ada di ADR-0028.
 - Benchmark opt-in `resource_operation_matrix` untuk resource per operasi RIS
   import dan dua kasus deduplikasi exact-DOI. Child process terpisah digunakan
   untuk warm-up/measured runs, dengan setup di luar boundary, counter allocation

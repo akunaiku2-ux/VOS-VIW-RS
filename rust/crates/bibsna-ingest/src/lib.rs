@@ -28,7 +28,10 @@ pub use biblio_xml::{
     parse_pubmed_xml_cancellable,
 };
 pub use csv_parse::{parse_csv_table_cancellable, tokenize_delimited_cancellable};
-pub use dedup::{dedup_audit_to_csv, deduplicate, DedupAuditEntry, DedupConfig};
+pub use dedup::{
+    dedup_audit_to_csv, deduplicate, deduplicate_with_decisions, DedupAuditEntry, DedupConfig,
+    DedupDecision, DedupPairDecision, DedupReviewOutcome, DedupReviewedAuditEntry,
+};
 pub use error::{IngestError, Result};
 pub use openalex_client::{
     percent_encode, validate_openalex_url, OpenAlexClient, OpenAlexConfig, OpenAlexFetchOutcome,

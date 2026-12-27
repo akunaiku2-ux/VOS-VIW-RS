@@ -62,6 +62,10 @@ Aturan:
   dikembalikan. Facade aditif juga memeriksa limit engine dan menerbitkan
   progress boundary `export`/`vos-map`; varian FFI meneruskan token dan memetakan
   `RenderError::Cancelled` ke `FfiError::Cancelled`.
+- Kontrak `1.10.0` menambahkan checkpoint pada review dedup per pasangan sebelum
+  parsing/validasi, selama kandidat/grup, setelah progress akhir, dan sebelum
+  hasil dikembalikan. Varian FFI meneruskan token dan memetakan cancellation ke
+  `FfiError::Cancelled`.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -112,6 +116,10 @@ Aturan keras:
   resource ke `FfiError::InvalidInput`; `RenderError::Cancelled` dan token
   cancellation tetap `FfiError::Cancelled`. Ekspor node-only tidak mengklaim
   edge atau atribut yang tidak didukung sebagai hasil lossless.
+- Kontrak `1.10.0` memetakan JSON review yang malformed, ID/kandidat/keputusan
+  yang tidak valid, kontradiksi transitive, dan limit resource ke
+  `FfiError::InvalidInput`; cancellation tetap `FfiError::Cancelled`. Tidak ada
+  hasil parsial yang dipublikasikan sebagai keputusan final.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.
