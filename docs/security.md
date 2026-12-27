@@ -90,10 +90,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   tetapi bukan gate performa penuh. Viewport node-filter 50k/200k telah
   diverifikasi pada satu run `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
   `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
-  Resource terinstrumentasi untuk workload graf/viewport/render/analysis/export
-  serta cancellation path tersedia pada dispatch `52173639358`
-  (33 measured samples/11 cases; sebelumnya `52128595542` 24/8; lihat
-  `docs/benchmarks/resource-graph-matrix.md`); operasi lain di luar
+  Resource terinstrumentasi untuk workload graf/viewport/render/analysis/export/
+  network-build serta cancellation path tersedia pada dispatch `52180584439`
+  (39 measured samples/13 cases; sebelumnya `52173639358` 33/11,
+  `52128595542` 24/8; lihat `docs/benchmarks/resource-graph-matrix.md`);
+  operasi lain di luar
   workload skala, fixture nyata berskala, dan cakupan §26 lainnya tetap
   `not-started`; peta lengkap gap ada di
   `docs/benchmarks/section26-coverage.md`. Cancellation untuk permukaan

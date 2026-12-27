@@ -57,6 +57,24 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   `fmt/clippy/test` (E0382 use-after-move); diperbaiki pada `0eccccd`. Tidak
   ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `resource_graph_matrix` di `bibsna-core` kini juga
+  mengukur dua kasus network-build (master §26.3): `netgen_keyword_cooccurrence_20k`
+  (pairwise builder `build_pairwise`, 20k papers sintetis — lima author
+  keywords dari vocabulary 1.000 term, `KeywordField::Author`, default
+  config) dan `netgen_bibliographic_coupling_5k` (inverted-index builder,
+  5k papers — enam references dari pool 1.500 string sintetis). Korpus
+  deterministik index-arithmetic; tanpa data nyata. Gate CI opt-in
+  `resource=true` kini **39 measured samples/13 cases**. Dispatch aktual
+  `52180584439` (head `ba81f14`, job `161356826110`) **SUCCESS**; annotation
+  netgen: cooccurrence wall mean 0.293330 s (796.907 alloc events /
+  20.916.912 byte), coupling 0.691932 s (795.882 alloc events /
+  72.682.232 byte); `output_items` >= 1.000, determinisme via fingerprint
+  warm-up/measured; artifact `benchmark-resource-graph-log` ID `18003538424`
+  (`expired=false`). Dispatch `52179602969` pada head `075f0cf` dibatalkan
+  karena head itu gagal `fmt/clippy/test` (`52179483140`); tidak dipakai
+  sebagai bukti; perbaikan di `ba81f14`. Detail di
+  `docs/benchmarks/resource-graph-matrix.md`. Tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
+- Benchmark opt-in `resource_graph_matrix` di `bibsna-core` kini juga
   mengukur tiga kasus baru (master §26.3): `betweenness_exact_20k` (exact
   all-sources Brandes, ring tak berarah 20.000 node, `normalized=true`,
   seed `42`), `leiden_ring_50k` (`resolution=1.0`, seed `42`), dan

@@ -29,10 +29,9 @@ region timing seperti pada `import_matrix.rs`.
 
 Dispatch `resource=true` juga menjalankan job terpisah
 `Operation-isolated graph resource benchmark (opt-in)` untuk
-`resource_graph_matrix` di `bibsna-core` (graf/viewport/render/analysis/export,
-33 measured samples/11 cases, dispatch `52173639358` pada head `b9f47e2`;
-sebelumnya 24 measured samples/8 cases pada dispatch `52128595542`, head
-`e1bafa4`). Metode isolasi identik; angka dan audit keselamatan allocator ada
+`resource_graph_matrix` di `bibsna-core` (graf/viewport/render/analysis/export/
+network-build, 39 measured samples/13 cases, dispatch `52180584439` pada head
+`ba81f14`; sebelumnya 33/11 pada `52173639358`, 24/8 pada `52128595542`). Metode isolasi identik; angka dan audit keselamatan allocator ada
 di [`resource-graph-matrix.md`](resource-graph-matrix.md).
 
 ## Operation-isolated matrix
