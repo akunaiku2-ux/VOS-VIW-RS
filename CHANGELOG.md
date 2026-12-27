@@ -234,6 +234,10 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Fixed
 
+- Menambahkan fixture `papers.json` yang diverifikasi terhadap exporter core
+  dan FFI untuk handoff research #9, serta memperbaiki dokumentasi pemetaan
+  abstrak agar sesuai dengan adapter research yang memakai `abstract_text`.
+  Tidak ada perubahan schema, API legacy, atau contract version.
 - Hardening cancellation pada facade dan primitive network/NLP: token diperiksa
   di awal/akhir operasi, pada loop co-occurrence/relevance, dan untuk input
   kosong. Signature, envelope JSON, dan contract version tetap tidak berubah.

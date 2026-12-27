@@ -385,7 +385,9 @@ field tak dikenal bernilai `null`, vektor `[]`, map `{}`:
 `references`; keduanya menyimpan string mentah dari sumber, bukan ID paper
 lokal yang sudah diresolusi. Envelope legacy `import_papers_summary_json` dan
 varian cancellable-nya tetap memakai serialisasi `PaperRecord` asli dan tidak
-menambahkan `raw_references`.
+menambahkan `raw_references`. Contoh dua record yang diverifikasi terhadap
+exporter core dan FFI tersedia di
+`rust/crates/bibsna-core/tests/fixtures/papers.json`.
 
 Pemetaan ke DTO netral research adalah tanggung jawab adapter, bukan perubahan
 schema core:
@@ -394,7 +396,7 @@ schema core:
 |---|---|---|
 | `id`, `doi`, `authors`, `source` | field dengan nama sama | Nilai `null` tetap `null` bila tidak diketahui. |
 | `publication_year` | `year` | Adapter membaca field core, bukan mengubah field core. |
-| `abstract_text` | `abstract` | Adapter membaca field core; core tidak menambahkan alias `abstract`. |
+| `abstract_text` | `abstract_text` | Adapter research saat ini membaca field dengan nama sama; core tidak menambahkan alias `abstract`. |
 | `title` | `title` | `ResearchPaper.title` wajib non-null; record dengan title `null` harus ditolak atau ditangani eksplisit, bukan diganti string kosong. |
 | `references` / `raw_references` | `ResearchPaper.references` | String mentah tidak dapat langsung dianggap ID lokal. Adapter harus menyelesaikan/memetakan referensi; tanpa resolusi, field research tetap kosong dan kehilangan data harus dilaporkan. |
 

@@ -367,6 +367,21 @@ mod tests {
     }
 
     #[test]
+    fn neutral_papers_fixture_matches_actual_export() {
+        let fixture = include_str!("../tests/fixtures/papers.json");
+        let papers: Vec<PaperRecord> =
+            serde_json::from_str(fixture).expect("paper fixture deserializes");
+        let actual: serde_json::Value =
+            serde_json::from_str(&papers_json(&papers).expect("papers JSON"))
+                .expect("actual papers JSON");
+        let expected: serde_json::Value =
+            serde_json::from_str(fixture).expect("fixture JSON");
+        // PaperRecord ignores the additive alias when reading the fixture;
+        // papers_json recreates it from the canonical references field.
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
     fn snapshot_export_contains_stable_mapping_parameters_and_seed() {
         let snapshot =
             NetworkSnapshot::from_parts(graph(), &[(0.0, 1.0), (2.0, 3.0)], &[4, 4], parameters())

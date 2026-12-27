@@ -2872,6 +2872,18 @@ mod tests {
     }
 
     #[test]
+    fn neutral_paper_export_matches_core_fixture() {
+        let engine = FfiEngine::new(1);
+        let fixture = include_str!("../../bibsna-core/tests/fixtures/papers.json");
+        let neutral = engine.papers_json(fixture).expect("neutral papers");
+        let actual: serde_json::Value =
+            serde_json::from_str(&neutral).expect("neutral papers JSON");
+        let expected: serde_json::Value =
+            serde_json::from_str(fixture).expect("fixture JSON");
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
     fn network_snapshot_json_validates_lengths_and_returns_file_ready_document() {
         let engine = FfiEngine::new(1);
         let graph = tiny_graph_json();
