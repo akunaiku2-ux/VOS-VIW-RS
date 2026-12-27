@@ -375,7 +375,7 @@ fn resource_operation_child() {
     } else {
         None
     };
-    let input_papers = imported_papers.as_ref().map(|papers| papers.clone());
+    let input_papers = imported_papers.clone();
 
     let before = ProcessSnapshot::read().expect("Linux procfs metrics must be available");
     reset_allocation_counters();
