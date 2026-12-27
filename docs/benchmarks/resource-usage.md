@@ -25,6 +25,48 @@ import. Fixture generation, warm-up, dan harness termasuk dalam cakupan proses
 GNU time/Valgrind; hanya wall-clock measured import yang dikecualikan dari
 region timing seperti pada `import_matrix.rs`.
 
+## Operation-isolated matrix
+
+Dispatch `resource=true` juga menjalankan job terpisah
+`Operation-isolated resource benchmark (opt-in)` untuk
+`resource_operation_matrix` di `bibsna-core`. Matrix ini mengukur tiga operasi
+facade pada fixture sintetis 20.000 record: `import_ris`, `dedup_unique_ris`, dan
+`dedup_duplicate_ris` (pasangan exact DOI). Setiap kasus mempunyai satu warm-up
+referensi dan tiga measured runs; gate meminta **9 measured samples/3 cases**,
+correctness, dan determinism.
+
+Metode isolasi:
+
+- Parent test menyiapkan fixture sekali, lalu memanggil test binary yang sama
+  sebagai child process terpisah untuk warm-up dan setiap measured run. Child
+  measured tidak mewarisi operasi sebelumnya. Fixture loading, engine/config
+  construction, setup import untuk dedup, dan cloning input terjadi sebelum
+  measurement boundary.
+- Test-only `CountingAllocator` mendelegasikan allocation ke `System` dan
+  mengaktifkan counter atomik hanya sekitar facade call. Setup, validasi, dan
+  serialisasi setelah call tidak dihitung. Counter bersifat process-wide dan
+  dapat mencakup worker Rayon yang masih aktif selama call; tidak diklaim
+  sebagai counter thread-isolated.
+- CPU user/system dibaca dari `/proc/self/stat` menggunakan `CLK_TCK` yang
+  disediakan job melalui `getconf`. RSS current dan high-water mark dibaca dari
+  `/proc/self/status`. `peak_rss_delta_kib` adalah kenaikan high-water mark
+  selama call; `peak_rss_kib` tetap dicatat sebagai high-water mark proses
+  absolut. Keduanya dilaporkan agar tidak menyamarkan baseline setup.
+- Fresh child berarti measured run adalah cold-start setelah setup. Satu warm-up
+  child per kasus hanya menjadi referensi fingerprint; wall time measured
+  termasuk cold-start dan overhead allocator instrumentation. Karena itu wall
+  time matrix ini **bukan** pengganti atau baseline untuk matrix import/dedup
+  yang tidak diinstrumentasi.
+
+### Safety audit untuk instrumentation
+
+Unsafe hanya terdapat pada implementasi test-only `GlobalAlloc` di integration
+test ini, bukan pada production crate. Implementasi mendelegasikan
+`alloc`/`realloc`/`dealloc` langsung ke `System` dengan layout dan pointer yang
+sama, tidak mengubah ownership atau menyimpan resource, dan hanya menambahkan
+atomic counter saat measurement aktif. Audit keselamatan ini mendampingi
+benchmark; tidak ada unsafe production atau perubahan public API/contract.
+
 ## Actual evidence
 
 Dispatch [`51936955870`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51936955870)
@@ -97,8 +139,11 @@ LC_ALL=C valgrind --tool=memcheck --leak-check=full \
 
 - Satu dispatch/satu runner dan tiga measured samples bukan SLO, baseline
   regresi lintas-runner, atau interval kepercayaan statistik.
-- Resource metrics bersifat process-level dan mencakup fixture/test harness;
-  operation-isolated peak memory dan allocation count tetap `not-started`.
+- Angka process-level di atas mencakup fixture/test harness. Matrix
+  operation-isolated di atas hanya mencakup tiga kasus RIS import/dedup yang
+  disebutkan; workload lain, fixture nyata, dan baseline lintas-runner tetap
+  `not-started`. `peak_rss_delta_kib` adalah delta high-water mark, bukan
+  pengukuran peak RSS murni per instruksi/allocation.
 - Bukti ini hanya untuk RIS import sintetis. CPU/memory/allocation untuk Louvain,
   layout, viewport, rendering, cancellation, dan format import lain tetap
   `not-started`.
