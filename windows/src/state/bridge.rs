@@ -728,14 +728,7 @@ pub fn path_indices(
         return Err("node out of range".to_string());
     };
     engine()
-        .shortest_path(
-            graph,
-            &src.id,
-            &dst.id,
-            false,
-            token,
-            &None,
-        )
+        .shortest_path(graph, &src.id, &dst.id, false, token, &None)
         .map(|p| p.reachable.then_some(p.path))
         .map_err(|e| e.to_string())
 }

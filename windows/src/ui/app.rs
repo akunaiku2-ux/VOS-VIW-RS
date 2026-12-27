@@ -900,8 +900,9 @@ impl App {
         }
         let graph = graph.clone();
         let hops = self.ego_hops;
-        self.start_job("ego network".to_string(), move |token| {
-            match bridge::ego_indices(&graph, seed, hops, &token) {
+        self.start_job(
+            "ego network".to_string(),
+            move |token| match bridge::ego_indices(&graph, seed, hops, &token) {
                 Ok(indices) => JobOutput::Highlight {
                     indices: Some(indices),
                     status: t(lang, "canvas.ego_done").to_string(),
@@ -911,8 +912,8 @@ impl App {
                     indices: None,
                     status: fill(t(lang, "canvas.failed"), &[("reason", &e)]),
                 },
-            }
-        });
+            },
+        );
     }
 
     /// Sorot jalur terpendek dari node awal ke node terpilih (W-05), di job latar.
@@ -927,8 +928,9 @@ impl App {
             return;
         }
         let graph = graph.clone();
-        self.start_job("shortest path".to_string(), move |token| {
-            match bridge::path_indices(&graph, start, target, &token) {
+        self.start_job(
+            "shortest path".to_string(),
+            move |token| match bridge::path_indices(&graph, start, target, &token) {
                 Ok(Some(path)) => {
                     let hops = path.len().saturating_sub(1).to_string();
                     JobOutput::Highlight {
@@ -945,8 +947,8 @@ impl App {
                     indices: None,
                     status: fill(t(lang, "canvas.failed"), &[("reason", &e)]),
                 },
-            }
-        });
+            },
+        );
     }
 
     /// Inspector (W-06): layout, seed, resolusi komunitas, dan detail node.
