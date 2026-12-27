@@ -81,6 +81,14 @@ CI hijau yang dapat ditautkan.
   `abstract`); raw reference hanya menjadi ID lokal melalui DOI yang unik.
   Issue #9 ditutup dengan batas bahwa DTO research belum menyimpan ISSN. CORE
   tidak mengedit `research/**`.
+- Increment `resource-benchmark` memperluas harness operation-isolated menjadi
+  11 kasus (tujuh format import dan empat kasus dedup) dengan gate **33 measured
+  samples/11 cases**, serta memperbarui test coverage cakupan dan dokumentasi.
+  Perubahan ini hanya harness/test, CI gate, dan dokumentasi; belum ada dispatch
+  aktual pada commit ini, jadi angka resource untuk kasus baru tetap
+  `not-started`. Baseline historis 9 sampel/3 kasus RIS tidak diperlakukan
+  sebagai bukti untuk matriks yang diperluas; full master §26 performance gate
+  tetap `not-started`.
 - Acceptance UI/device pada #4/#12/#14/#69 dan full master §26 performance gate
   serta fuzzing kontinu tetap terbuka/`not-started`.
 
@@ -129,8 +137,9 @@ CI hijau yang dapat ditautkan.
   pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan satu warm-up dan
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput
   mean `102936.282 records/s`; correctness dan determinism lulus. Fixture nyata
-  serta memory/CPU/allocation yang diisolasi per operasi untuk
-  workload selain tiga kasus RIS import/dedup tetap `not-started`.
+  serta pengukuran aktual untuk kasus baru pada matrix operation-isolated
+  tetap `not-started`; harness 11 kasus telah diperluas, tetapi belum diklaim
+  terverifikasi.
   Resource usage process-level untuk RIS import telah diverifikasi pada dispatch
   `51936955870` (`c52006e`); detail dan batas cakupannya ada di
   `docs/benchmarks/resource-usage.md`. Matrix operation-isolated untuk RIS
@@ -147,19 +156,18 @@ CI hijau yang dapat ditautkan.
   **21 measured samples/7 formats**, satu warm-up dan tiga measured samples per
   format. Correctness dan determinism lulus untuk PubMed XML, EndNote XML, CSV,
   RIS, BibTeX, MEDLINE NBIB, dan EndNote Tagged; detail, fixture ukuran, dan batas
-  satu-runner ada di `docs/benchmarks/import-throughput-matrix.md`. Fixture nyata,
-  resource measurement untuk format selain RIS, serta memory/CPU/allocation
-  yang diisolasi per operasi untuk workload selain tiga kasus RIS import/dedup
-  tetap `not-started`.
+  satu-runner ada di `docs/benchmarks/import-throughput-matrix.md`. Fixture nyata
+  serta pengukuran resource aktual untuk format selain RIS pada increment ini
+  tetap `not-started`; harness 11 kasus belum memiliki evidence aktual.
 - Matrix deduplication facade (`scale_dedup_matrix`) telah diverifikasi pada
   dispatch aktual `52058925187` (head `9d1f17e`) dengan **12 measured samples/4
   cases**: unique negative control, exact DOI, exact title+year, dan fuzzy title.
   Setiap kasus memakai 20.000 input record, satu warm-up, dan tiga measured
   samples; correctness output/audit serta determinism lulus. Angka aktual, metode,
   dan batas satu-runner ada di `docs/benchmarks/dedup-matrix.md`. Fixture nyata,
-  resource measurement yang diisolasi per operasi untuk strategi selain
-  exact-DOI RIS, dan baseline lintas-runner tetap `not-started`; matrix ini
-  tidak menutup cakupan penuh master §26.
+  pengukuran resource aktual untuk strategi selain exact-DOI RIS pada increment
+  ini, serta baseline lintas-runner tetap `not-started`; matrix ini tidak menutup
+  cakupan penuh master §26.
 - Cooperative cancellation untuk paper import di luar Louvain telah ditambahkan
   melalui varian aditif untuk parser PubMed XML/EndNote XML dan checkpoint CSV,
   RIS, BibTeX, MEDLINE NBIB, serta EndNote Tagged; signature legacy, envelope

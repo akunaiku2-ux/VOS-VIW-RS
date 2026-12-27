@@ -29,19 +29,20 @@ region timing seperti pada `import_matrix.rs`.
 
 Dispatch `resource=true` juga menjalankan job terpisah
 `Operation-isolated resource benchmark (opt-in)` untuk
-`resource_operation_matrix` di `bibsna-core`. Matrix ini mengukur tiga operasi
-facade pada fixture sintetis 20.000 record: `import_ris`, `dedup_unique_ris`, dan
-`dedup_duplicate_ris` (pasangan exact DOI). Setiap kasus mempunyai satu warm-up
-referensi dan tiga measured runs; gate meminta **9 measured samples/3 cases**,
-correctness, dan determinism.
+`resource_operation_matrix` di `bibsna-core`. Matrix ini mengukur **11 kasus**
+pada fixture sintetis: tujuh format import (RIS, PubMed XML, EndNote XML, CSV,
+BibTeX, MEDLINE NBIB, dan EndNote Tagged) serta empat kasus dedup RIS (unique,
+exact DOI, exact title+year, dan fuzzy title). Setiap kasus mempunyai satu
+warm-up referensi dan tiga measured runs; gate meminta **33 measured
+samples/11 cases**, correctness, dan determinism.
 
 Metode isolasi:
 
-- Parent test menyiapkan fixture sekali, lalu memanggil test binary yang sama
-  sebagai child process terpisah untuk warm-up dan setiap measured run. Child
-  measured tidak mewarisi operasi sebelumnya. Fixture loading, engine/config
-  construction, setup import untuk dedup, dan cloning input terjadi sebelum
-  measurement boundary.
+- Parent test menyiapkan fixture untuk setiap kasus sekali, lalu memanggil test
+  binary yang sama sebagai child process terpisah untuk warm-up dan setiap
+  measured run. Child measured tidak mewarisi operasi sebelumnya. Fixture
+  loading, engine/config construction, setup import untuk dedup, dan cloning
+  input terjadi sebelum measurement boundary.
 - Test-only `CountingAllocator` mendelegasikan allocation ke `System` dan
   mengaktifkan counter atomik hanya sekitar facade call. Setup, validasi, dan
   serialisasi setelah call tidak dihitung. Counter bersifat process-wide dan
@@ -109,7 +110,11 @@ byte). Download ZIP artifact sebelumnya dari sandbox gagal dengan EOF pada
 blob storage; untuk run ini, angka di atas diambil dari annotation GitHub yang
 diverifikasi, bukan dari klaim isi ZIP.
 
-## Operation-isolated actual evidence
+## Operation-isolated actual evidence — baseline tiga kasus
+
+Angka di bawah adalah bukti historis untuk matriks awal tiga kasus; matriks
+yang diperluas menjadi tujuh format import dan empat kasus dedup diverifikasi
+secara terpisah dan tidak ditutupi oleh tabel baseline ini.
 
 Dispatch [`52074137417`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/52074137417)
 on head `6980c471cbd82e264e64c6035fc21b126011f5d8`, job
@@ -178,21 +183,23 @@ RESOURCE_CLK_TCK="$(getconf CLK_TCK)" \
 
 Parent test membuat child process untuk setiap warm-up/measured run; child
 membaca `RESOURCE_CASE`, `RESOURCE_FIXTURE`, `RESOURCE_MODE`, dan
-`RESOURCE_REPEAT`. Gate wajib menemukan 9 measured samples untuk 3 kasus serta
+`RESOURCE_REPEAT`. Gate wajib menemukan 33 measured samples untuk 11 kasus serta
 `cpu_supported=true` dan `rss_supported=true` pada setiap sampel.
 
 ## Limits
 
 - Satu dispatch/satu runner dan tiga measured samples bukan SLO, baseline
   regresi lintas-runner, atau interval kepercayaan statistik.
-- Angka process-level di atas mencakup fixture/test harness. Matrix
-  operation-isolated di atas hanya mencakup tiga kasus RIS import/dedup yang
-  disebutkan; workload lain, fixture nyata, dan baseline lintas-runner tetap
-  `not-started`. `peak_rss_delta_kib` adalah delta high-water mark, bukan
-  pengukuran peak RSS murni per instruksi/allocation.
-- Bukti resource ini hanya untuk fixture RIS sintetis (import dan dua kasus
-  dedup). CPU/memory/allocation untuk Louvain, layout, viewport, rendering,
-  cancellation, dan format import lain tetap `not-started`.
+- Angka process-level di atas mencakup fixture/test harness. Tabel
+  operation-isolated di atas adalah baseline tiga kasus RIS; matriks 11 kasus
+  yang diperluas memerlukan bukti dispatch baru. Fixture bibliographic nyata
+  dan baseline lintas-runner tetap `not-started`. `peak_rss_delta_kib` adalah
+  delta high-water mark, bukan pengukuran peak RSS murni per
+  instruksi/allocation.
+- Bukti resource ini tidak mencakup Louvain, layout, viewport, rendering, atau
+  cancellation. Harness kini mencakup tujuh format import dan empat strategi/
+  kontrol dedup, tetapi angka untuk kasus baru tidak diklaim sebelum run aktual
+  selesai.
 - Fixture bibliographic nyata, real-scale cross-format coverage, dan cakupan
   penuh performance gate master §26 tetap `not-started`.
 - GNU time/Valgrind digunakan untuk bukti process-level; procfs dan

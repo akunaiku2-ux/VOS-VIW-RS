@@ -29,6 +29,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   hilang menjadi `defer`, kontradiksi transitive ditolak, dan output review
   memuat `papers` serta audit dengan keputusan. Detail dan batas konsumsi UI
   ada di ADR-0028.
+- Benchmark opt-in `resource_operation_matrix` diperluas menjadi 11 kasus:
+  tujuh format import dan empat kasus dedup (unique, exact DOI, exact
+  title+year, fuzzy title), dengan gate **33 measured samples/11 cases**.
+  Perubahan hanya harness test, gate CI, dan dokumentasi; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change. Angka performa untuk
+  kasus baru dicatat setelah dispatch aktual selesai.
 - Benchmark opt-in `resource_operation_matrix` untuk resource per operasi RIS
   import dan dua kasus deduplikasi exact-DOI. Child process terpisah digunakan
   untuk warm-up/measured runs, dengan setup di luar boundary, counter allocation
