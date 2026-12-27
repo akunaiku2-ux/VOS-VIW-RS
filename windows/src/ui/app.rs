@@ -14,7 +14,7 @@ use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
 use bibsna_core::MapFormat;
-use bibsna_ingest::DedupAuditEntry;
+use bibsna_ingest::{DedupAuditEntry, DedupDecision};
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_stats::{Quadrant, ThemeMetrics};
 use std::sync::mpsc::{self, TryRecvError};
@@ -44,6 +44,8 @@ enum JobOutput {
     /// Pesan singkat tanpa data (mis. vonis validasi OpenAlex).
     Notice(String),
     Mapped(Box<(Graph, AnalysisBundle)>),
+    /// Hasil review dedup per pasangan (W-02) yang sudah diterapkan.
+    Reviewed(Vec<PaperRecord>),
     /// Sorotan ego/jalur (W-05). `indices: None` = tidak ada sorotan baru.
     Highlight {
         indices: Option<Vec<usize>>,
@@ -63,6 +65,8 @@ struct ImportReview {
     final_count: usize,
     pre_dedup: Vec<PaperRecord>,
     audit: Vec<DedupAuditEntry>,
+    /// Keputusan per kandidat `audit` (sejajar); default `Merge` = perilaku lama.
+    decisions: Vec<DedupDecision>,
     undone: bool,
 }
 
@@ -290,6 +294,7 @@ impl App {
                     parsed: summary.parsed,
                     final_count: summary.papers.len(),
                     pre_dedup: summary.pre_dedup,
+                    decisions: vec![DedupDecision::Merge; summary.audit.len()],
                     audit: summary.audit,
                     undone: false,
                 });
@@ -354,6 +359,21 @@ impl App {
                         );
                     }
                 }
+            }
+            JobOutput::Reviewed(papers) => {
+                let count = papers.len();
+                self.papers = papers;
+                self.graph = None;
+                self.analysis = None;
+                self.scene = None;
+                self.refresh_analysis();
+                if let Some(review) = self.import_review.as_mut() {
+                    review.final_count = count;
+                }
+                self.status = fill(
+                    t(lang, "wizard.review_applied"),
+                    &[("final", &count.to_string())],
+                );
             }
             JobOutput::Highlight { indices, status } => {
                 if let (Some(idx), Some(graph)) = (indices, self.graph.as_ref()) {
@@ -1373,6 +1393,15 @@ impl App {
         self.theme_burst_sections(ui);
     }
 
+    /// Kunci i18n untuk label keputusan dedup (W-02).
+    fn decision_label_key(decision: DedupDecision) -> &'static str {
+        match decision {
+            DedupDecision::Merge => "wizard.decision_merge",
+            DedupDecision::Split => "wizard.decision_split",
+            DedupDecision::Defer => "wizard.decision_defer",
+        }
+    }
+
     /// Wizard tinjau impor (W-02): Berkas, Pemetaan, Pratinjau, Dedup, Ringkasan.
     fn import_wizard(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
@@ -1400,6 +1429,7 @@ impl App {
             }
         });
         let mut undo_clicked = false;
+        let mut apply_clicked = false;
         match self.wizard_step {
             0 => {
                 let rows = review.rows_read.to_string();
@@ -1458,17 +1488,51 @@ impl App {
                                     ui.label(t(lang, "wizard.col_pair_b"));
                                     ui.label(t(lang, "wizard.col_similarity"));
                                     ui.label(t(lang, "wizard.col_strategy"));
+                                    ui.label(t(lang, "wizard.col_decision"));
                                     ui.end_row();
-                                    for entry in review.audit.iter().take(shown) {
+                                    for (i, entry) in review.audit.iter().enumerate().take(shown) {
                                         ui.label(entry.record_a.as_str());
                                         ui.label(entry.record_b.as_str());
                                         ui.label(format!("{:.2}", entry.similarity));
                                         ui.label(entry.strategy.as_str());
+                                        if let Some(decision) = review.decisions.get_mut(i) {
+                                            egui::ComboBox::from_id_salt(("wizard_decision", i))
+                                                .selected_text(t(
+                                                    lang,
+                                                    Self::decision_label_key(*decision),
+                                                ))
+                                                .show_ui(ui, |ui| {
+                                                    for choice in [
+                                                        DedupDecision::Merge,
+                                                        DedupDecision::Split,
+                                                        DedupDecision::Defer,
+                                                    ] {
+                                                        ui.selectable_value(
+                                                            decision,
+                                                            choice,
+                                                            t(
+                                                                lang,
+                                                                Self::decision_label_key(choice),
+                                                            ),
+                                                        );
+                                                    }
+                                                });
+                                        }
                                         ui.end_row();
                                     }
                                 });
                         });
                     ui.small(t(lang, "wizard.decisions_note"));
+                    let idle = self.job.is_none();
+                    if ui
+                        .add_enabled(
+                            idle && !review.undone,
+                            egui::Button::new(t(lang, "wizard.apply_decisions")),
+                        )
+                        .clicked()
+                    {
+                        apply_clicked = true;
+                    }
                 }
             }
             _ => {
@@ -1495,6 +1559,19 @@ impl App {
                     ui.label(t(lang, "wizard.undone"));
                 }
             }
+        }
+        if apply_clicked {
+            let pre = review.pre_dedup.clone();
+            let audit = review.audit.clone();
+            let decisions = review.decisions.clone();
+            self.start_job(
+                "dedup review".to_string(),
+                move |token| match bridge::review_dedup(pre, &audit, &decisions, &token) {
+                    Ok(papers) => JobOutput::Reviewed(papers),
+                    Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                    Err(e) => JobOutput::Failed(e),
+                },
+            );
         }
         if undo_clicked {
             self.papers = review.pre_dedup.clone();
