@@ -27,11 +27,11 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-db | Verified | V001 verbatim, migrasi checksum, pragma, `watch` |
 | res-svg | Verified | builder SVG, PDF/PNG (72–600 DPI) |
 | res-discovery | Verified | T1-01..T1-08 (algoritma); uji perf budget (`#[ignore]`, dijalankan CI) |
-| res-slr | Verified | T2-01..T2-10; ZIP `build_package` belum menerima token |
+| res-slr | Verified | T2-01..T2-10; ZIP menerima token dan progres lewat `build_package_observed` (RES-HC-10); `build_package` tetap tanpa token |
 | res-meta | Verified | T3-09, T3-10, T3-17; leave-one-out dengan token |
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
 | res-corpus | Verified (sebagian T3-14) | T3-11, T3-12, T3-16, T3-18, affiliation; HTTP OpenAlex tidak di crate |
-| res-core | Verified | facade, job, progres, self-check 11 item |
+| res-core | Verified | facade (termasuk CA/PCA/MDS/MCA dengan job), progres, self-check 11 item |
 | res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
 
@@ -93,7 +93,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
 2. Pengambilan HTTP OpenAlex belum ada di crate; guard RES-HC-11 belum berlaku.
 3. Progres belum diekspos ke Kotlin/UI; kontrak v0.2.0 masih rancangan.
-4. Operasi tanpa token: bootstrap T3-10 (belum diimplementasi) dan ZIP `build_package` (T2-10).
+4. Operasi tanpa token: bootstrap T3-10 (belum diimplementasi). ZIP sudah punya varian dengan token.
 5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
 6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
 7. Self-check belum mencakup render resvg SVG→PNG dan sampel Hedges' g.
@@ -106,7 +106,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 1. Core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2.
 2. Klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect), jika fitur ini dirilis.
 3. Kontrak v0.2.0: listener progres ke UI dan kode error.
-4. Facade untuk CA/PCA/MDS/MCA dan bootstrap T3-10; token untuk ZIP export.
+4. Bootstrap T3-10 (belum diimplementasi).
 5. Verifikasi visual legenda dan tata letak SVG.
 6. Self-check tambahan (resvg, Hedges' g).
 
