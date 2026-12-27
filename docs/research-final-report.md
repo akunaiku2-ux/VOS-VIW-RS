@@ -113,6 +113,7 @@ Status per item (diperbarui setelah PR #55, #57, #58, #61):
 
 ## 16. Tag rilis
 - `research-contract-v0.1.0` → `d5576ed` (ada).
+- `research-contract-v0.2.0` → dibuat setelah PR kontrak v0.2.0 di-merge dan CI hijau (lihat `docs/research-release-notes.md`).
 - `research-ready-v1.0.0` → **belum dibuat** (Blocked: menunggu konfirmasi core).
 
 ## 17. Bukti tidak ada perubahan di luar kepemilikan

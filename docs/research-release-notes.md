@@ -1,5 +1,11 @@
 # AGENT-RESEARCH — Catatan rilis (kandidat, branch `arena/7f33a1df-vos-viw-rs`)
 
+## Kontrak v0.2.0 (FFI)
+- `ProgressListener` (callback interface) dan `res_topic_model_with_progress`: progres ke UI.
+- `FfiError` memiliki `InvalidInput` (`invalid_input`) dan `Cancelled` (`cancelled`). Dalam v0.1.0 keduanya dilaporkan sebagai `Internal`; konsumen yang mencocokkan varian harus menangani varian baru.
+- `res_contract_version()` = `"0.2.0"`; self-check bertambah menjadi 12 item.
+- Di luar cakupan rilis ini: skema parameter, tabel output, byte payload, dan penamaan hash dari rancangan v0.2.0 (`research-ui-extensions-contract.md`).
+
 ## Cakupan
 - **Tier 1 (`res-discovery`, `res-db::watch`):** T1-01..T1-08 terimplementasi sebagai fungsi murni dan persistensi watch. Pengambilan data OpenAlex dilakukan caller.
 - **Tier 2 (`res-slr`):** T2-01..T2-10 terimplementasi (lihat `docs/research-audit.md` §5).
