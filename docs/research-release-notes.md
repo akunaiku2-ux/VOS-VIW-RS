@@ -26,5 +26,11 @@
 7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`). Fixture uji dibuat dari struct core, belum dari keluaran exporter core. Konfirmasi core di Issue #9 masih ditunggu.
 8. **T3-10** sesuai §9.2 sudah lengkap (bootstrap bukan bagian spesifikasi T3-10; koreksi atas catatan sebelumnya). ZIP export kini menerima token dan progres (`build_package_observed`).
 
+## Guard keamanan tambahan (RES-HC-11)
+- `res-corpus::netguard`: validasi URL keluar (https, allowlist OpenAlex/Crossref/Unpaywall), penolakan alamat non-publik IPv4/IPv6, DNS pin, dan batas redirect 3. `openalex_batch_url` kini memakai validasi ini.
+- `res-corpus::xmlguard`: guard struktural untuk XML (16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64). Belum dipakai karena belum ada importer XML.
+- Uji panic langsung untuk `guard` di `res-ffi`.
+- Batas: klien HTTP belum ada, sehingga `netguard` belum dipasang pada pengambilan data nyata.
+
 ## Tag
 - `research-contract-v0.1.0`: dibuat pada commit merge PR ini (kontrak `docs/contracts/research-*.md`, `CONTRACT_VERSION = 0.1.0`).
