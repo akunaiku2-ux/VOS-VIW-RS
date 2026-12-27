@@ -137,6 +137,21 @@ fn slr_to_model(err: res_slr::SlrError) -> ModelError {
         res_slr::SlrError::InvalidInput(message) => ModelError::InvalidInput(message),
         other => ModelError::InvalidInput(other.to_string()),
     }
+
+    /// Render one stored extraction `value_json` as a CSV cell: JSON strings
+    /// unwrap to their text, other JSON values keep their compact form, and
+    /// unparseable stored values pass through verbatim. Formula injection is
+    /// neutralised by [`res_corpus::qualcoding::csv_field`] at render time.
+    fn extraction_cell(raw: Option<&str>) -> String {
+        match raw {
+            None => String::new(),
+            Some(raw) => match serde_json::from_str::<serde_json::Value>(raw) {
+                Ok(serde_json::Value::String(text)) => text,
+                Ok(value) => value.to_string(),
+                Err(_) => raw.to_string(),
+            },
+        }
+    }
 }
 
 /// Map a Tier 1 discovery error onto the shared model error.
@@ -886,6 +901,235 @@ impl ResearchEngine {
         })
     }
 
+    /// Assemble the T2-10 reproducibility package for one project: the
+    /// nine expected files (saved searches, papers, de-duplication log,
+    /// screening decisions and audit log, PRISMA summary, extraction
+    /// matrix CSV, appraisals, analysis parameters/seeds) zipped with a
+    /// SHA-256 manifest by `res_slr::package`. Every PRISMA number is
+    /// derived from the stored project tables at call time (see
+    /// `docs/research-reproducibility-package.md`); inconsistent stored
+    /// counts return an error instead of balanced-but-invented numbers.
+    /// Runs as a cancellable job with progress like the other builders.
+    pub fn build_project_package(
+        &mut self,
+        project_id: &str,
+        seed: Option<u64>,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<Vec<u8>, CoreError> {
+        if res_db::papers::project_title(&self.conn, project_id)?.is_none() {
+            return Err(CoreError::Model(ModelError::InvalidInput(format!(
+                "project not found: {project_id}"
+            ))));
+        }
+        let nonneg = |value: i64, label: &str| -> Result<u64, CoreError> {
+            u64::try_from(value).map_err(|_| {
+                CoreError::Model(ModelError::InvalidInput(format!(
+                    "stored PRISMA override {label} is negative: {value}"
+                )))
+            })
+        };
+        let sub_checked = |a: u64, b: u64, what: &str| -> Result<u64, CoreError> {
+            a.checked_sub(b).ok_or_else(|| {
+                CoreError::Model(ModelError::InvalidInput(format!(
+                    "stored PRISMA counts are inconsistent: {what}"
+                )))
+            })
+        };
+
+        let sources = res_db::papers::source_counts(&self.conn, project_id)?;
+        let mut identified_by_source: Vec<(String, u64)> = sources
+            .iter()
+            .map(|(source, count)| (source.clone(), u64::try_from((*count).max(0)).unwrap_or(0)))
+            .collect();
+        let overrides = res_db::papers::prisma_override_row(&self.conn, project_id)?;
+        let (removed_automation, removed_other, other_sources_json) = match &overrides {
+            Some(row) => (
+                nonneg(row.removed_automation_count, "removed_automation_count")?,
+                nonneg(row.removed_other_count, "removed_other_count")?,
+                row.other_sources_json.clone(),
+            ),
+            None => (0, 0, "{}".to_string()),
+        };
+        let other_sources = serde_json::from_str::<serde_json::Value>(&other_sources_json)
+            .ok()
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default();
+        for key in ["registers", "websites", "citation_searching"] {
+            let count = other_sources
+                .get(key)
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0);
+            if count > 0 {
+                identified_by_source.push((format!("other:{key}"), count));
+            }
+        }
+
+        let screening = res_db::papers::prisma_screening_counts(&self.conn, project_id)?;
+        let duplicates =
+            u64::try_from(res_db::papers::duplicate_count(&self.conn, project_id)?.max(0))
+                .unwrap_or(0);
+        let identified_total: u64 = identified_by_source.iter().map(|(_, n)| *n).sum();
+        let screened_ta = sub_checked(
+            identified_total,
+            duplicates + removed_automation + removed_other,
+            "removals exceed identified records",
+        )?;
+        let excluded_ta = u64::try_from(screening.ta_excluded.max(0)).unwrap_or(0);
+        let included_ta = u64::try_from(screening.ta_included.max(0)).unwrap_or(0);
+        let pending_ta = sub_checked(
+            screened_ta,
+            excluded_ta + included_ta,
+            "title/abstract outcomes exceed screened records",
+        )?;
+        let not_retrieved = u64::try_from(screening.ft_not_retrieved.max(0)).unwrap_or(0);
+        let excluded_ft_reasons: Vec<(String, u64)> = screening
+            .ft_excluded_reasons
+            .iter()
+            .map(|(reason, count)| (reason.clone(), u64::try_from((*count).max(0)).unwrap_or(0)))
+            .collect();
+        let excluded_ft_total: u64 = excluded_ft_reasons.iter().map(|(_, n)| *n).sum();
+        let ft_included = u64::try_from(screening.ft_included.max(0)).unwrap_or(0);
+        let assessed_ft = sub_checked(
+            included_ta,
+            not_retrieved,
+            "not-retrieved reports exceed reports sought",
+        )?;
+        let pending_ft = sub_checked(
+            assessed_ft,
+            excluded_ft_total + ft_included,
+            "full-text outcomes exceed assessed reports",
+        )?;
+
+        let flow = res_slr::prisma::PrismaFlow::compute(&res_slr::prisma::PrismaInput {
+            identified_by_source: identified_by_source.clone(),
+            duplicates_removed: duplicates,
+            removed_automation,
+            removed_other,
+            excluded_ta,
+            pending_ta,
+            not_retrieved,
+            excluded_ft_reasons,
+            pending_ft,
+        })
+        .map_err(slr_to_model)?;
+        let prisma_json = serde_json::to_string_pretty(&serde_json::json!({
+            "format": "vos-prisma-summary",
+            "format_version": 1,
+            "project_id": project_id,
+            "generated_at_ms_utc": now_ms(),
+            "flow": {
+                "identified_by_source": flow.identified_by_source,
+                "identified_total": flow.identified_total,
+                "duplicates_removed": flow.duplicates_removed,
+                "removed_automation": flow.removed_automation,
+                "removed_other": flow.removed_other,
+                "screened_ta": flow.screened_ta,
+                "excluded_ta": flow.excluded_ta,
+                "pending_ta": flow.pending_ta,
+                "sought_ft": flow.sought_ft,
+                "not_retrieved": flow.not_retrieved,
+                "assessed_ft": flow.assessed_ft,
+                "excluded_ft_reasons": flow.excluded_ft_reasons,
+                "excluded_ft": flow.excluded_ft,
+                "pending_ft": flow.pending_ft,
+                "included_final": flow.included_final,
+                "draft_incomplete": flow.draft_incomplete,
+                "warnings": flow.warnings,
+            },
+            "derivation": {
+                "identified_by_source": "res_papers rows per source_db, plus prisma_overrides.other_sources_json entries (registers/websites/citation_searching) when positive",
+                "duplicates_removed": "res_papers rows with is_duplicate_of set",
+                "removed_automation_and_other": "prisma_overrides counters (0 when no override row exists)",
+                "screening": "effective decision per paper (primary reviewer preferred, else latest), over non-duplicate papers; pending counts are the balanced residuals",
+                "other_sources_json_stored": other_sources_json,
+            },
+        }))
+        .map_err(|e| {
+            CoreError::Model(ModelError::InvalidInput(format!(
+                "PRISMA summary serialisation failed: {e}"
+            )))
+        })?;
+
+        let matrix = res_db::papers::extraction_matrix(&self.conn, project_id)?;
+        let mut extraction_csv = String::new();
+        extraction_csv.push_str(&res_corpus::qualcoding::csv_field("paper_id"));
+        for (_, label) in &matrix.fields {
+            extraction_csv.push(',');
+            extraction_csv.push_str(&res_corpus::qualcoding::csv_field(label));
+        }
+        extraction_csv.push('\n');
+        for (paper_id, cells) in &matrix.rows {
+            extraction_csv.push_str(&res_corpus::qualcoding::csv_field(paper_id));
+            for cell in cells {
+                extraction_csv.push(',');
+                extraction_csv.push_str(&res_corpus::qualcoding::csv_field(&extraction_cell(
+                    cell.as_deref(),
+                )));
+            }
+            extraction_csv.push('\n');
+        }
+
+        let params_json = serde_json::to_string_pretty(&serde_json::json!({
+            "format": "vos-analysis-params-and-seeds",
+            "format_version": 1,
+            "project_id": project_id,
+            "engine_version": CONTRACT_VERSION,
+            "created_at_ms_utc": now_ms(),
+            "seed": seed,
+            "package_files": res_slr::package::EXPECTED_FILES,
+        }))
+        .map_err(|e| {
+            CoreError::Model(ModelError::InvalidInput(format!(
+                "package parameters serialisation failed: {e}"
+            )))
+        })?;
+
+        let dump = |table: &str| -> Result<Vec<u8>, CoreError> {
+            Ok(res_db::backup::dump_project_table(&self.conn, table, project_id)?.into_bytes())
+        };
+        let files: Vec<(String, Vec<u8>)> = vec![
+            ("search_queries.json".into(), dump("saved_search_queries")?),
+            ("papers.json".into(), dump("res_papers")?),
+            (
+                "dedup_log.json".into(),
+                res_db::backup::dump_table_where(
+                    &self.conn,
+                    "res_papers",
+                    "\"project_id\" = ?1 AND \"is_duplicate_of\" IS NOT NULL",
+                    project_id,
+                )?
+                .into_bytes(),
+            ),
+            (
+                "screening_decisions.json".into(),
+                dump("screening_decisions")?,
+            ),
+            (
+                "screening_audit_log.json".into(),
+                dump("screening_audit_log")?,
+            ),
+            ("prisma_summary.json".into(), prisma_json.into_bytes()),
+            ("extraction_matrix.csv".into(), extraction_csv.into_bytes()),
+            ("appraisal.json".into(), dump("appraisal_assessments")?),
+            (
+                "analysis_params_and_seeds.json".into(),
+                params_json.into_bytes(),
+            ),
+        ];
+
+        self.run_job(cancel, on_progress, |progress| {
+            res_slr::package::build_package_observed(
+                &files,
+                CONTRACT_VERSION,
+                now_ms(),
+                cancel,
+                progress,
+            )
+            .map_err(slr_to_model)
+        })
+    }
+
     /// OpenAlex request URLs for a DOI list (T3-14 planning; pure and
     /// offline, see `docs/research-audit.md` §6).
     pub fn openalex_request_plan(
@@ -985,6 +1229,52 @@ impl ResearchEngine {
                 .map_err(CoreError::from)?;
         let sleeper = res_corpus::fetch::SystemSleeper;
         res_corpus::enrich::fetch_crossref_works(
+            dois,
+            config,
+            Some(&limiter),
+            Some(&cache),
+            cancel,
+            &resolver,
+            &transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    /// Fetch Crossref enrichment from the unixref XML deposits (T2-10,
+    /// RES-HC-11 \u00a729.4), one request per DOI, with the default provider
+    /// identity. See [`Self::crossref_xml_fetch_with_config`].
+    pub fn crossref_xml_fetch(
+        &self,
+        dois: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        self.crossref_xml_fetch_with_config(
+            dois,
+            &res_corpus::enrich::ProviderConfig::default(),
+            cancel,
+        )
+    }
+
+    /// Crossref unixref XML enrichment with a caller identity. Responses
+    /// pass the RES-HC-11 structural XML guard (`xmlguard::check_xml`)
+    /// before parsing and are cached under the `crossref-xml` provider key.
+    pub fn crossref_xml_fetch_with_config(
+        &self,
+        dois: &[String],
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        config.validate().map_err(CoreError::from)?;
+        let limiter = res_corpus::fetch::PoliteRateLimiter::new(config.openalex_rps())
+            .map_err(CoreError::from)?;
+        let cache = DbResponseCache::new(&self.conn);
+        let resolver = res_corpus::fetch::SystemResolver;
+        let transport =
+            res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
+                .map_err(CoreError::from)?;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_crossref_works_xml(
             dois,
             config,
             Some(&limiter),
@@ -2242,5 +2532,119 @@ mod tests {
         assert!(json.contains("\"Backup me\""));
         assert!(json.contains("\"res_papers\""));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn project_package_contains_expected_files_and_balanced_prisma() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        for (id, source) in [("a", "scopus"), ("b", "scopus"), ("c", "wos")] {
+            res_db::papers::insert_paper(
+                &engine.conn,
+                &res_db::papers::PaperRow {
+                    id,
+                    project_id: "p",
+                    doi: None,
+                    source_db: source,
+                    title: id,
+                    abstract_text: None,
+                    authors_json: "[]",
+                    year: None,
+                    venue: None,
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )
+            .expect("paper");
+        }
+        engine
+            .conn
+            .execute(
+                "UPDATE res_papers SET is_duplicate_of = 'a' WHERE id = 'b'",
+                [],
+            )
+            .expect("flag duplicate");
+        engine
+            .conn
+            .execute(
+                "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) VALUES \
+                 ('p', 'a', 'primary', 'title_abstract', 'include', NULL, 1), \
+                 ('p', 'a', 'primary', 'full_text', 'exclude', 'wrong_outcome', 2), \
+                 ('p', 'c', 'primary', 'title_abstract', 'exclude', NULL, 1)",
+                [],
+            )
+            .expect("decisions");
+        engine
+            .conn
+            .execute(
+                "INSERT INTO extraction_schema (id, project_id, field_key, label, field_type, sort_order) VALUES \
+                 ('f1', 'p', 'outcome', 'Outcome', 'text', 1), \
+                 ('f2', 'p', 'n', 'Sample size', 'number', 2)",
+                [],
+            )
+            .expect("schema");
+        engine
+            .conn
+            .execute(
+                r#"INSERT INTO extraction_values (project_id, paper_id, field_key, value_json, updated_at_ms) VALUES
+                 ('p', 'a', 'outcome', '"recovered"', 1),
+                 ('p', 'a', 'n', '42', 1),
+                 ('p', 'c', 'n', '7', 1)"#,
+                [],
+            )
+            .expect("values");
+
+        let token = CancellationToken::new();
+        let mut progress: Vec<f64> = Vec::new();
+        let bytes = engine
+            .build_project_package("p", Some(7), &token, &mut |f| progress.push(f))
+            .expect("package");
+        assert!(!progress.is_empty());
+
+        let files = res_slr::package::read_package(&bytes).expect("readable package");
+        let mut names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+        names.sort_unstable();
+        let mut expected: Vec<&str> = res_slr::package::EXPECTED_FILES.to_vec();
+        expected.sort_unstable();
+        assert_eq!(names, expected);
+
+        let payload = |name: &str| -> String {
+            let (_, data) = files
+                .iter()
+                .find(|(entry, _)| entry == name)
+                .expect("package file");
+            String::from_utf8(data.clone()).expect("utf-8 payload")
+        };
+        let prisma: serde_json::Value =
+            serde_json::from_str(&payload("prisma_summary.json")).expect("prisma json");
+        let flow = &prisma["flow"];
+        assert_eq!(flow["identified_total"], 3);
+        assert_eq!(flow["duplicates_removed"], 1);
+        assert_eq!(flow["excluded_ta"], 1);
+        assert_eq!(flow["sought_ft"], 1);
+        assert_eq!(flow["included_final"], 0);
+        assert_eq!(flow["draft_incomplete"], false);
+        assert_eq!(flow["excluded_ft_reasons"][0][0], "wrong_outcome");
+        assert_eq!(flow["excluded_ft_reasons"][0][1], 1);
+
+        let csv = payload("extraction_matrix.csv");
+        assert!(csv.starts_with("paper_id,Outcome,Sample size"), "{csv}");
+        assert!(csv.contains("a,recovered,42"), "{csv}");
+        assert!(csv.contains("c,,7"), "{csv}");
+
+        let params: serde_json::Value =
+            serde_json::from_str(&payload("analysis_params_and_seeds.json")).expect("params json");
+        assert_eq!(params["seed"], 7);
+        assert_eq!(params["project_id"], "p");
+
+        assert!(payload("dedup_log.json").contains(""b""));
+        assert!(payload("screening_decisions.json").contains("wrong_outcome"));
+
+        let token = CancellationToken::new();
+        assert!(
+            engine
+                .build_project_package("missing", None, &token, &mut |_| {})
+                .is_err()
+        );
     }
 }

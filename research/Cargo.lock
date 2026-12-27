@@ -1157,6 +1157,7 @@ dependencies = [
  "res-svg",
  "res-viz-adv",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
@@ -1165,6 +1166,7 @@ name = "res-corpus"
 version = "1.0.0"
 dependencies = [
  "res-model",
+ "roxmltree 0.21.3",
  "rustls",
  "serde_json",
  "webpki-roots",

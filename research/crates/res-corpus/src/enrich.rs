@@ -621,6 +621,175 @@ pub fn fetch_crossref_works(
     Ok(all)
 }
 
+/// Crossref unixref XML transform suffix (RES-HC-11 guarded XML intake,
+/// prompt §29.4): the `works` endpoint serves the deposited metadata as
+/// XML under `/works/{doi}/transform/application/vnd.crossref.unixref+xml`.
+pub const CROSSREF_UNIXREF_SUFFIX: &str = "/transform/application/vnd.crossref.unixref+xml";
+
+/// Crossref URL serving one DOI's unixref XML deposit. Same fixed-host,
+/// validated shape as [`crossref_work_url`]; the caller identity (`mailto`)
+/// stays a query parameter only.
+pub fn crossref_work_xml_url(doi: &str, config: &ProviderConfig) -> ModelResult<String> {
+    config.validate()?;
+    let doi = normalise_doi(doi)
+        .ok_or_else(|| ModelError::InvalidInput(format!("not a valid DOI: {doi}")))?;
+    let mut url = format!(
+        "{CROSSREF_WORKS}/{}{CROSSREF_UNIXREF_SUFFIX}",
+        encode_component(&doi)
+    );
+    if let Some(mailto) = &config.mailto {
+        url.push_str(&format!("?mailto={}", encode_component(mailto)));
+    }
+    crate::netguard::validate_url(&url)?;
+    Ok(url)
+}
+
+/// One work parsed from a Crossref unixref XML deposit ([`parse_crossref_work_xml`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrossrefWorkXml {
+    /// Normalised DOI from the deposit's `doi_data`.
+    pub doi: String,
+    /// First `titles/title` text, when present.
+    pub title: Option<String>,
+    /// Contributor display names (`given_name surname`), document order.
+    pub authors: Vec<String>,
+    /// First publication `year`, when present and numeric.
+    pub year: Option<i64>,
+    /// DOIs cited in `citation_list`, normalised, sorted and de-duplicated.
+    pub cited_dois: Vec<String>,
+    /// Resource URL from `doi_data` (the deposited landing page), when present.
+    pub oa_url: Option<String>,
+}
+
+impl CrossrefWorkXml {
+    /// Map to the shared enrichment shape (no funder/retraction data exists
+    /// in unixref deposits; those stay empty/false, never invented).
+    pub fn to_enrichment(&self) -> WorkEnrichment {
+        WorkEnrichment {
+            doi: self.doi.clone(),
+            oa_status: None,
+            oa_url: self.oa_url.clone(),
+            is_retracted: false,
+            funders: Vec::new(),
+        }
+    }
+}
+
+fn xml_local(node: &roxmltree::Node<'_, '_>) -> &str {
+    node.tag_name().name()
+}
+
+fn xml_parent_local(node: &roxmltree::Node<'_, '_>) -> Option<&str> {
+    node.parent().map(|parent| parent.tag_name().name())
+}
+
+fn xml_text(node: &roxmltree::Node<'_, '_>) -> Option<String> {
+    node.text()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
+/// First descendant (document order) with the given local name and its text.
+fn xml_first_text(node: &roxmltree::Node<'_, '_>, name: &str) -> Option<String> {
+    node.descendants()
+        .find(|descendant| xml_local(descendant) == name)
+        .and_then(|node| xml_text(&node))
+}
+
+/// Parse one Crossref unixref XML deposit. The payload is checked with
+/// [`crate::xmlguard::check_xml`] BEFORE any XML parsing (RES-HC-11:
+/// size cap, UTF-8, no DTD/entity declarations, depth cap), so XXE and
+/// entity-expansion payloads are rejected structurally. A deposit without
+/// a valid `doi_data/doi` is an error.
+pub fn parse_crossref_work_xml(xml: &str) -> ModelResult<CrossrefWorkXml> {
+    crate::xmlguard::check_xml(xml.as_bytes())?;
+    let doc = roxmltree::Document::parse(xml)
+        .map_err(|e| ModelError::InvalidInput(format!("response is not valid XML: {e}")))?;
+    let root = doc.root_element();
+    let doi = root
+        .descendants()
+        .find(|node| xml_local(node) == "doi" && xml_parent_local(node) == Some("doi_data"))
+        .and_then(|node| xml_text(&node))
+        .and_then(|text| normalise_doi(&text))
+        .ok_or_else(|| ModelError::InvalidInput("Crossref XML response has no valid DOI".into()))?;
+    let mut authors = Vec::new();
+    for person in root
+        .descendants()
+        .filter(|node| xml_local(node) == "person")
+    {
+        let surname = xml_first_text(&person, "surname");
+        let given = xml_first_text(&person, "given_name");
+        let name = match (given, surname) {
+            (Some(given), Some(surname)) => Some(format!("{given} {surname}")),
+            (None, surname) => surname,
+            (given, None) => given,
+        };
+        if let Some(name) = name {
+            authors.push(name);
+        }
+    }
+    let mut cited_dois: Vec<String> = Vec::new();
+    for citation in root
+        .descendants()
+        .filter(|node| xml_local(node) == "citation")
+    {
+        if let Some(doi) = xml_first_text(&citation, "doi").and_then(|text| normalise_doi(&text)) {
+            cited_dois.push(doi);
+        }
+    }
+    cited_dois.sort();
+    cited_dois.dedup();
+    let oa_url = root
+        .descendants()
+        .find(|node| xml_local(node) == "resource" && xml_parent_local(node) == Some("doi_data"))
+        .and_then(|node| xml_text(&node));
+    Ok(CrossrefWorkXml {
+        doi,
+        title: xml_first_text(&root, "title"),
+        authors,
+        year: xml_first_text(&root, "year").and_then(|text| text.parse().ok()),
+        cited_dois,
+        oa_url,
+    })
+}
+
+/// Fetch Crossref unixref XML deposits, one request per DOI (T2-10,
+/// RES-HC-11). Same validated pipeline, rate limiting and caching as
+/// [`fetch_crossref_works`]; responses live under the `crossref-xml`
+/// provider cache key because their bytes differ from the JSON deposits.
+#[allow(clippy::too_many_arguments)]
+pub fn fetch_crossref_works_xml(
+    dois: &[String],
+    config: &ProviderConfig,
+    limiter: Option<&PoliteRateLimiter>,
+    cache: Option<&dyn ResponseCache>,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<WorkEnrichment>> {
+    config.validate()?;
+    let mut all = Vec::new();
+    for doi in planned_dois(dois)? {
+        cancel.checkpoint()?;
+        let url = crossref_work_xml_url(&doi, config)?;
+        let text = fetch_provider_text(
+            "crossref-xml",
+            &url,
+            config,
+            limiter,
+            cache,
+            cancel,
+            resolver,
+            transport,
+            sleeper,
+        )?;
+        all.push(parse_crossref_work_xml(&text)?.to_enrichment());
+    }
+    Ok(all)
+}
+
 /// Fetch open-access enrichment from Unpaywall, one request per DOI. A
 /// contact e-mail is mandatory (see [`unpaywall_work_url`]).
 #[allow(clippy::too_many_arguments)]
@@ -1903,6 +2072,150 @@ mod retrieval_tests {
         );
         assert!(openalex_works_url(None, None, 0, None, &cfg).is_err());
         assert!(openalex_works_url(None, None, 201, None, &cfg).is_err());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod crossref_xml_tests {
+    use super::*;
+    use crate::fetch::{HttpReply, Resolver, Transport};
+    use std::cell::RefCell;
+    use std::net::IpAddr;
+
+    const SAMPLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record>
+    <crossref>
+      <journal>
+        <journal_issue>
+          <publication_date media_type="print"><year>2021</year><month>3</month></publication_date>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles><title>Graph <i>Study</i> Results</title></titles>
+          <contributors>
+            <person contributor_role="author" sequence="first"><given_name>Ada</given_name><surname>Lovelace</surname></person>
+            <person contributor_role="author"><surname>Turing</surname></person>
+          </contributors>
+          <citation_list>
+            <citation key="b1"><doi>10.1000/XYZ</doi></citation>
+            <citation key="b2"><doi>10.1000/abc</doi></citation>
+            <citation key="b3"><doi>not-a-doi</doi></citation>
+          </citation_list>
+          <doi_data><doi>10.1000/ABC</doi><resource>https://example.org/abi</resource></doi_data>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>"#;
+
+    struct OneResolver;
+    impl Resolver for OneResolver {
+        fn resolve(&self, _host: &str) -> ModelResult<Vec<IpAddr>> {
+            Ok(vec!["8.8.8.8".parse().expect("test address")])
+        }
+    }
+
+    struct XmlTransport {
+        calls: RefCell<Vec<String>>,
+    }
+    impl Transport for XmlTransport {
+        fn get(&self, url: &crate::netguard::SafeUrl, _pinned: IpAddr) -> ModelResult<HttpReply> {
+            self.calls.borrow_mut().push(url.url.clone());
+            Ok(HttpReply {
+                status: 200,
+                location: None,
+                retry_after_s: None,
+                body: SAMPLE.as_bytes().to_vec(),
+            })
+        }
+    }
+
+    struct NoopSleeper;
+    impl crate::fetch::Sleeper for NoopSleeper {
+        fn sleep_ms(&self, _ms: u64) {}
+    }
+
+    #[test]
+    fn xml_url_uses_transform_path() -> ModelResult<()> {
+        let config = ProviderConfig {
+            mailto: Some("lab@example.org".into()),
+            api_key: None,
+        };
+        let url = crossref_work_xml_url("10.1000/ABC", &config)?;
+        assert!(
+            url.starts_with("https://api.crossref.org/works/10.1000/abc"),
+            "{url}"
+        );
+        assert!(url.contains(CROSSREF_UNIXREF_SUFFIX), "{url}");
+        assert!(url.contains("mailto=lab%40example.org"), "{url}");
+        Ok(())
+    }
+
+    #[test]
+    fn parse_unixref_sample() -> ModelResult<()> {
+        let work = parse_crossref_work_xml(SAMPLE)?;
+        assert_eq!(work.doi, "10.1000/abc");
+        assert_eq!(work.title.as_deref(), Some("Graph"));
+        assert_eq!(work.authors, ["Ada Lovelace", "Turing"]);
+        assert_eq!(work.year, Some(2021));
+        assert_eq!(work.cited_dois, ["10.1000/abc", "10.1000/xyz"]);
+        assert_eq!(work.oa_url.as_deref(), Some("https://example.org/abi"));
+        let enrichment = work.to_enrichment();
+        assert_eq!(enrichment.doi, "10.1000/abc");
+        assert_eq!(
+            enrichment.oa_url.as_deref(),
+            Some("https://example.org/abi")
+        );
+        assert!(!enrichment.is_retracted);
+        assert!(enrichment.funders.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn xxe_payload_is_rejected_before_parsing() {
+        let payload = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><r>&xxe;</r>";
+        let err = parse_crossref_work_xml(payload).expect_err("XXE must be rejected");
+        assert!(err.to_string().contains("xml rejected"), "{err}");
+    }
+
+    #[test]
+    fn fetch_xml_uses_validated_pipeline_and_cancellation() -> ModelResult<()> {
+        let transport = XmlTransport {
+            calls: RefCell::new(Vec::new()),
+        };
+        let config = ProviderConfig::default();
+        let works = fetch_crossref_works_xml(
+            &["10.1000/abc".to_string()],
+            &config,
+            None,
+            None,
+            &CancellationToken::new(),
+            &OneResolver,
+            &transport,
+            &NoopSleeper,
+        )?;
+        assert_eq!(works.len(), 1);
+        assert_eq!(works[0].doi, "10.1000/abc");
+        assert_eq!(works[0].oa_url.as_deref(), Some("https://example.org/abi"));
+        let calls = transport.calls.borrow();
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].contains(CROSSREF_UNIXREF_SUFFIX), "{}", calls[0]);
+
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        let err = fetch_crossref_works_xml(
+            &["10.1000/abc".to_string()],
+            &config,
+            None,
+            None,
+            &cancelled,
+            &OneResolver,
+            &transport,
+            &NoopSleeper,
+        )
+        .expect_err("cancelled token must abort");
+        assert!(matches!(err, ModelError::Cancelled));
         Ok(())
     }
 }

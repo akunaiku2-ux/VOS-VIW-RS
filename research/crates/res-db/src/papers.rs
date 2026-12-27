@@ -312,6 +312,289 @@ pub fn record_checklist_appraisal(
     Ok(())
 }
 
+/// Papers per `source_db` for one project, sorted by source label
+/// (PRISMA "records identified" input, T2-10 package assembly).
+pub fn source_counts(conn: &Connection, project_id: &str) -> Result<Vec<(String, i64)>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT source_db, COUNT(*) FROM res_papers \
+         WHERE project_id = ?1 GROUP BY source_db ORDER BY source_db",
+    )?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Number of papers flagged as duplicates of another paper in the project
+/// (PRISMA "duplicate records removed" input, T2-10).
+pub fn duplicate_count(conn: &Connection, project_id: &str) -> Result<i64, DbError> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM res_papers \
+         WHERE project_id = ?1 AND is_duplicate_of IS NOT NULL",
+        params![project_id],
+        |r| r.get(0),
+    )
+    .map_err(DbError::from)
+}
+
+/// Full-text exclusion counts per reason code (PRISMA eligibility input,
+/// T2-10). Exclusions without a reason code group under `unspecified`.
+pub fn ft_reason_counts(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<(String, i64)>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT COALESCE(NULLIF(reason_code, ''), 'unspecified'), COUNT(*) \
+         FROM screening_decisions \
+         WHERE project_id = ?1 AND stage = 'full_text' AND decision = 'exclude' \
+         GROUP BY 1 ORDER BY 1",
+    )?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Manual PRISMA adjustments stored by the reviewer (`prisma_overrides`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrismaOverrideRow {
+    /// JSON object with other-source counts (`registers`, `websites`,
+    /// `citation_searching`).
+    pub other_sources_json: String,
+    /// Records removed by automation tools.
+    pub removed_automation_count: i64,
+    /// Records removed for other reasons.
+    pub removed_other_count: i64,
+    /// Optional manual override of reports sought for retrieval.
+    pub reports_sought_override: Option<i64>,
+    /// Free-text note about reports not retrieved.
+    pub reports_not_retrieved_note: Option<String>,
+}
+
+/// Load the PRISMA override row for a project, when present.
+pub fn prisma_override_row(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Option<PrismaOverrideRow>, DbError> {
+    match conn.query_row(
+        "SELECT other_sources_json, removed_automation_count, removed_other_count, \
+         reports_sought_override, reports_not_retrieved_note \
+         FROM prisma_overrides WHERE project_id = ?1",
+        params![project_id],
+        |r| {
+            Ok(PrismaOverrideRow {
+                other_sources_json: r.get(0)?,
+                removed_automation_count: r.get(1)?,
+                removed_other_count: r.get(2)?,
+                reports_sought_override: r.get(3)?,
+                reports_not_retrieved_note: r.get(4)?,
+            })
+        },
+    ) {
+        Ok(v) => Ok(Some(v)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(DbError::from(e)),
+    }
+}
+
+/// Extraction matrix for one project: schema fields in display order and
+/// one row per paper (ordered by paper id) with the raw `value_json` per
+/// field (`None` when the paper has no value for that field). Input to the
+/// reproducibility package CSV (T2-10); rendering happens in the facade.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtractionMatrix {
+    /// `(field_key, label)` pairs in `sort_order` order.
+    pub fields: Vec<(String, String)>,
+    /// `(paper_id, raw value_json per field)` rows.
+    pub rows: Vec<(String, Vec<Option<String>>)>,
+}
+
+/// Load the extraction matrix for one project.
+pub fn extraction_matrix(conn: &Connection, project_id: &str) -> Result<ExtractionMatrix, DbError> {
+    let fields = {
+        let mut stmt = conn.prepare(
+            "SELECT field_key, label FROM extraction_schema \
+             WHERE project_id = ?1 ORDER BY sort_order, field_key",
+        )?;
+        let rows = stmt.query_map(params![project_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        out
+    };
+    let paper_ids = {
+        let mut stmt =
+            conn.prepare("SELECT id FROM res_papers WHERE project_id = ?1 ORDER BY id")?;
+        let rows = stmt.query_map(params![project_id], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        out
+    };
+    let mut values: std::collections::BTreeMap<(String, String), String> =
+        std::collections::BTreeMap::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT paper_id, field_key, value_json FROM extraction_values \
+             WHERE project_id = ?1",
+        )?;
+        let rows = stmt.query_map(params![project_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (paper_id, field_key, value_json) = row?;
+            values.insert((paper_id, field_key), value_json);
+        }
+    }
+    let rows = paper_ids
+        .into_iter()
+        .map(|paper_id| {
+            let cells = fields
+                .iter()
+                .map(|(field_key, _)| values.get(&(paper_id.clone(), field_key.clone())).cloned())
+                .collect();
+            (paper_id, cells)
+        })
+        .collect();
+    Ok(ExtractionMatrix { fields, rows })
+}
+
+/// Effective screening tallies for the PRISMA derivation (T2-10 package
+/// assembly). The effective decision of one paper at one stage is the
+/// `primary` reviewer's row when present, otherwise the latest row
+/// (`decided_at_ms`, then reviewer id). Tallies only cover papers that are
+/// not flagged as duplicates of another paper; full-text tallies only
+/// cover papers whose effective title/abstract decision is `include`
+/// (the reports-sought set).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrismaScreeningCounts {
+    /// Non-duplicate papers excluded at title/abstract.
+    pub ta_excluded: i64,
+    /// Non-duplicate papers included at title/abstract (reports sought).
+    pub ta_included: i64,
+    /// Sought reports whose full text was not retrieved.
+    pub ft_not_retrieved: i64,
+    /// Full-text exclusions per reason code (sorted by reason).
+    pub ft_excluded_reasons: Vec<(String, i64)>,
+    /// Sought reports included at full text.
+    pub ft_included: i64,
+}
+
+/// Load the effective screening tallies for one project.
+pub fn prisma_screening_counts(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<PrismaScreeningCounts, DbError> {
+    use std::collections::{BTreeMap, HashSet};
+    // Effective (decision, reason_code) per (paper, stage); rank prefers
+    // the primary reviewer, then the latest decision, then reviewer id.
+    let mut effective: BTreeMap<(String, String), (bool, i64, String, String, Option<String>)> =
+        BTreeMap::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms \
+             FROM screening_decisions WHERE project_id = ?1",
+        )?;
+        let rows = stmt.query_map(params![project_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, i64>(5)?,
+            ))
+        })?;
+        for row in rows {
+            let (paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) = row?;
+            let rank = (reviewer_id == "primary", decided_at_ms, reviewer_id);
+            let key = (paper_id, stage);
+            let replace = match effective.get(&key) {
+                Some((primary, at, who, _, _)) => {
+                    (rank.0, rank.1, rank.2.as_str()) > (*primary, *at, who.as_str())
+                }
+                None => true,
+            };
+            if replace {
+                effective.insert(key, (rank.0, rank.1, rank.2, decision, reason_code));
+            }
+        }
+    }
+    let in_scope: HashSet<String> = {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM res_papers \
+             WHERE project_id = ?1 AND is_duplicate_of IS NULL",
+        )?;
+        let rows = stmt.query_map(params![project_id], |r| r.get::<_, String>(0))?;
+        let mut out = HashSet::new();
+        for row in rows {
+            out.insert(row?);
+        }
+        out
+    };
+    let decision_of =
+        |paper_id: &str, stage: &str| -> Option<&(bool, i64, String, String, Option<String>)> {
+            effective.get(&(paper_id.to_string(), stage.to_string()))
+        };
+    let mut ta_excluded = 0i64;
+    let mut ta_included = 0i64;
+    let mut sought: Vec<&String> = Vec::new();
+    for paper_id in &in_scope {
+        match decision_of(paper_id, "title_abstract") {
+            Some((_, _, _, decision, _)) if decision == "exclude" => ta_excluded += 1,
+            Some((_, _, _, decision, _)) if decision == "include" => {
+                ta_included += 1;
+                sought.push(paper_id);
+            }
+            _ => {}
+        }
+    }
+    let mut ft_not_retrieved = 0i64;
+    let mut ft_included = 0i64;
+    let mut reasons: BTreeMap<String, i64> = BTreeMap::new();
+    for paper_id in sought {
+        match decision_of(paper_id, "full_text") {
+            Some((_, _, _, decision, _)) if decision == "not_retrieved" => {
+                ft_not_retrieved += 1;
+            }
+            Some((_, _, _, decision, _)) if decision == "include" => {
+                ft_included += 1;
+            }
+            Some((_, _, _, decision, reason_code)) if decision == "exclude" => {
+                let reason = reason_code
+                    .clone()
+                    .filter(|r| !r.is_empty())
+                    .unwrap_or_else(|| "unspecified".to_string());
+                *reasons.entry(reason).or_insert(0) += 1;
+            }
+            _ => {}
+        }
+    }
+    Ok(PrismaScreeningCounts {
+        ta_excluded,
+        ta_included,
+        ft_not_retrieved,
+        ft_excluded_reasons: reasons.into_iter().collect(),
+        ft_included,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -453,6 +736,156 @@ mod tests {
         // Non-checklist instruments and empty domain lists are rejected here.
         assert!(record_checklist_appraisal(&conn, "p1", "a", "rob2", &domains, "low", 1).is_err());
         assert!(record_checklist_appraisal(&conn, "p1", "a", "jbi", &[], "include", 1).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn prisma_and_extraction_helpers_read_seeded_rows() -> Result<(), DbError> {
+        let mut conn = crate::open_in_memory()?;
+        crate::migrate(&mut conn, 1)?;
+        ensure_project(&conn, "p", "P", 1)?;
+        for (id, source, dup_of) in [
+            ("a", "scopus", None),
+            ("b", "wos", Some("a")),
+            ("c", "scopus", None),
+        ] {
+            insert_paper(
+                &conn,
+                &PaperRow {
+                    id,
+                    project_id: "p",
+                    doi: None,
+                    source_db: source,
+                    title: id,
+                    abstract_text: None,
+                    authors_json: "[]",
+                    year: None,
+                    venue: None,
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )?;
+            if let Some(target) = dup_of {
+                conn.execute(
+                    "UPDATE res_papers SET is_duplicate_of = ?1 WHERE id = ?2",
+                    params![target, id],
+                )?;
+            }
+        }
+        assert_eq!(
+            source_counts(&conn, "p")?,
+            [("scopus".to_string(), 2), ("wos".to_string(), 1)]
+        );
+        assert_eq!(duplicate_count(&conn, "p")?, 1);
+        conn.execute(
+            "INSERT INTO prisma_overrides (project_id, removed_automation_count) VALUES ('p', 3)",
+            [],
+        )?;
+        let row = prisma_override_row(&conn, "p")?.expect("override row");
+        assert_eq!(row.removed_automation_count, 3);
+        assert_eq!(row.reports_sought_override, None);
+        assert_eq!(prisma_override_row(&conn, "missing")?, None);
+
+        conn.execute(
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) \
+             VALUES ('p', 'a', 'r', 'full_text', 'exclude', 'wrong_outcome', 1), \
+                    ('p', 'c', 'r', 'full_text', 'exclude', NULL, 1)",
+            [],
+        )?;
+        assert_eq!(
+            ft_reason_counts(&conn, "p")?,
+            [
+                ("unspecified".to_string(), 1),
+                ("wrong_outcome".to_string(), 1),
+            ]
+        );
+
+        conn.execute(
+            "INSERT INTO extraction_schema (id, project_id, field_key, label, field_type, sort_order) \
+             VALUES ('f2', 'p', 'n', 'Sample size', 'number', 2), \
+                    ('f1', 'p', 'outcome', 'Outcome', 'text', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO extraction_values (project_id, paper_id, field_key, value_json, updated_at_ms) \
+             VALUES ('p', 'a', 'outcome', '\"recovered\"', 1), \
+                    ('p', 'a', 'n', '42', 1), \
+                    ('p', 'c', 'n', '7', 1)",
+            [],
+        )?;
+        let matrix = extraction_matrix(&conn, "p")?;
+        assert_eq!(
+            matrix.fields,
+            [
+                ("outcome".to_string(), "Outcome".to_string()),
+                ("n".to_string(), "Sample size".to_string()),
+            ]
+        );
+        assert_eq!(matrix.rows.len(), 3);
+        assert_eq!(
+            matrix.rows[0],
+            (
+                "a".to_string(),
+                vec![Some("\"recovered\"".to_string()), Some("42".to_string())]
+            )
+        );
+        assert_eq!(matrix.rows[1].1, vec![None, None]);
+        assert_eq!(matrix.rows[2].1, vec![None, Some("7".to_string())]);
+        Ok(())
+    }
+
+    #[test]
+    fn prisma_screening_counts_resolve_effective_decisions() -> Result<(), DbError> {
+        let mut conn = crate::open_in_memory()?;
+        crate::migrate(&mut conn, 1)?;
+        ensure_project(&conn, "p", "P", 1)?;
+        for (id, dup_of) in [("a", None), ("b", Some("a")), ("c", None), ("d", None)] {
+            insert_paper(
+                &conn,
+                &PaperRow {
+                    id,
+                    project_id: "p",
+                    doi: None,
+                    source_db: "scopus",
+                    title: id,
+                    abstract_text: None,
+                    authors_json: "[]",
+                    year: None,
+                    venue: None,
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )?;
+            if let Some(target) = dup_of {
+                conn.execute(
+                    "UPDATE res_papers SET is_duplicate_of = ?1 WHERE id = ?2",
+                    params![target, id],
+                )?;
+            }
+        }
+        // a: TA include (primary), FT exclude wrong_outcome.
+        // b: duplicate of a; its decisions must not count.
+        // c: TA exclude by secondary, but primary said include (primary wins).
+        // d: TA include by secondary only; no FT decision (pending).
+        conn.execute(
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) \
+             VALUES ('p', 'a', 'primary', 'title_abstract', 'include', NULL, 1), \
+                    ('p', 'a', 'primary', 'full_text', 'exclude', 'wrong_outcome', 2), \
+                    ('p', 'b', 'primary', 'title_abstract', 'exclude', NULL, 1), \
+                    ('p', 'c', 'second', 'title_abstract', 'exclude', NULL, 5), \
+                    ('p', 'c', 'primary', 'title_abstract', 'include', NULL, 1), \
+                    ('p', 'd', 'second', 'title_abstract', 'include', NULL, 1)",
+            [],
+        )?;
+        let counts = prisma_screening_counts(&conn, "p")?;
+        assert_eq!(counts.ta_excluded, 0);
+        assert_eq!(counts.ta_included, 3);
+        assert_eq!(counts.ft_not_retrieved, 0);
+        assert_eq!(
+            counts.ft_excluded_reasons,
+            [("wrong_outcome".to_string(), 1)]
+        );
+        assert_eq!(counts.ft_included, 0);
         Ok(())
     }
 }

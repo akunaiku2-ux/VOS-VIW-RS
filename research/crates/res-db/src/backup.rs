@@ -314,6 +314,28 @@ fn dump_table(
     Ok(out)
 }
 
+/// Dump rows of `table` belonging to `project_id` as a JSON array string
+/// (same generic shape as [`export_project_neutral`] tables). Used by the
+/// reproducibility-package assembly (T2-10) to emit per-file payloads.
+pub fn dump_project_table(
+    conn: &Connection,
+    table: &str,
+    project_id: &str,
+) -> Result<String, DbError> {
+    dump_table(conn, table, "\"project_id\" = ?1", project_id)
+}
+
+/// Dump rows of `table` matching a custom single-parameter `WHERE` clause
+/// (`?1` binds `key`) as a JSON array string.
+pub fn dump_table_where(
+    conn: &Connection,
+    table: &str,
+    where_sql: &str,
+    key: &str,
+) -> Result<String, DbError> {
+    dump_table(conn, table, where_sql, key)
+}
+
 /// Export one project to neutral JSON: the project row plus every table
 /// carrying a `project_id` column, dumped generically from the live schema
 /// so the export stays valid across migrations. Format version 1.
