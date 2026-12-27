@@ -137,20 +137,20 @@ fn slr_to_model(err: res_slr::SlrError) -> ModelError {
         res_slr::SlrError::InvalidInput(message) => ModelError::InvalidInput(message),
         other => ModelError::InvalidInput(other.to_string()),
     }
+}
 
-    /// Render one stored extraction `value_json` as a CSV cell: JSON strings
-    /// unwrap to their text, other JSON values keep their compact form, and
-    /// unparseable stored values pass through verbatim. Formula injection is
-    /// neutralised by [`res_corpus::qualcoding::csv_field`] at render time.
-    fn extraction_cell(raw: Option<&str>) -> String {
-        match raw {
-            None => String::new(),
-            Some(raw) => match serde_json::from_str::<serde_json::Value>(raw) {
-                Ok(serde_json::Value::String(text)) => text,
-                Ok(value) => value.to_string(),
-                Err(_) => raw.to_string(),
-            },
-        }
+/// Render one stored extraction `value_json` as a CSV cell: JSON strings
+/// unwrap to their text, other JSON values keep their compact form, and
+/// unparseable stored values pass through verbatim. Formula injection is
+/// neutralised by [`res_corpus::qualcoding::csv_field`] at render time.
+fn extraction_cell(raw: Option<&str>) -> String {
+    match raw {
+        None => String::new(),
+        Some(raw) => match serde_json::from_str::<serde_json::Value>(raw) {
+            Ok(serde_json::Value::String(text)) => text,
+            Ok(value) => value.to_string(),
+            Err(_) => raw.to_string(),
+        },
     }
 }
 
@@ -2637,7 +2637,7 @@ mod tests {
         assert_eq!(params["seed"], 7);
         assert_eq!(params["project_id"], "p");
 
-        assert!(payload("dedup_log.json").contains(""b""));
+        assert!(payload("dedup_log.json").contains("\"b\""));
         assert!(payload("screening_decisions.json").contains("wrong_outcome"));
 
         let token = CancellationToken::new();
