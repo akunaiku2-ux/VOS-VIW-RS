@@ -33,7 +33,7 @@ pub fn cache_get(conn: &Connection, key: &str, now_ms: i64) -> Result<Option<Str
         |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?)),
     );
     match row {
-        Ok((value, Some(expires))) if expires <= now_ms => {
+        Ok((_value, Some(expires))) if expires <= now_ms => {
             conn.execute("DELETE FROM res_cache_kv WHERE key = ?1", params![key])?;
             Ok(None)
         }
