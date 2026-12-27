@@ -393,11 +393,11 @@ fn fnv1a_update(hash: &mut u64, bytes: &[u8]) {
 }
 
 fn fingerprint_u64(hash: &mut u64, value: u64) {
-    fnv1a_update(&mut hash, &value.to_le_bytes());
+    fnv1a_update(hash, &value.to_le_bytes());
 }
 
 fn fingerprint_f64(hash: &mut u64, value: f64) {
-    fnv1a_update(&mut hash, &value.to_bits().to_le_bytes());
+    fnv1a_update(hash, &value.to_bits().to_le_bytes());
 }
 
 fn finish_hashing(hash: u64) -> String {
