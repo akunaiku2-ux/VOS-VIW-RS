@@ -1180,6 +1180,7 @@ name = "res-ffi"
 version = "1.0.0"
 dependencies = [
  "res-core",
+ "res-model",
  "serde_json",
  "thiserror",
  "uniffi",
