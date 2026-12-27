@@ -102,7 +102,9 @@ pub fn chart_alt_text(
     y_title: Option<&str>,
     lang: Lang,
 ) -> String {
-    let field = |v: Option<&str>| v.unwrap_or("value");
+    fn field<'a>(v: Option<&'a str>) -> &'a str {
+        v.unwrap_or("value")
+    }
     match lang {
         Lang::En => format!(
             "Chart of type {kind}: horizontal axis shows {}, vertical axis shows {}.",
