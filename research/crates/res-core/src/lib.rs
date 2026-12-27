@@ -451,6 +451,19 @@ impl ResearchEngine {
             detail: "deterministic SVG document".into(),
         });
 
+        let png_ok = res_svg::render::svg_to_png(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#440154"/></svg>"##,
+            96,
+            &CancellationToken::new(),
+            &mut |_| {},
+        )
+        .map(|png| png.starts_with(&[0x89, b'P', b'N', b'G']));
+        items.push(SelfCheckItem {
+            name: "resvg_png_render".into(),
+            ok: matches!(png_ok, Ok(true)),
+            detail: "resvg rasterises to a PNG signature".into(),
+        });
+
         items.push(SelfCheckItem {
             name: "contract_version".into(),
             ok: CONTRACT_VERSION == "0.1.0",
@@ -552,7 +565,7 @@ mod tests {
         let engine = ResearchEngine::new().expect("engine");
         let report = engine.self_check();
         assert!(report.all_ok(), "{report:?}");
-        assert_eq!(report.items.len(), 10);
+        assert_eq!(report.items.len(), 11);
     }
 
     #[test]
