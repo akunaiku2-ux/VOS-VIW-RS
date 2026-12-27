@@ -145,11 +145,8 @@ jobs:
               printf '%s\n' "$output" | head -n 500
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            printf '%s\n' "$output" | head -n 100 | while IFS= read -r line; do
-              escaped="${line//%/%25}"
-              escaped="${escaped//$'\r'/%0D}"
-              printf '::error::%s\n' "$escaped"
-            done
+            encoded="$(printf '%s' "$output" | base64 | tr -d '\n')"
+            printf '::error::fmt-diff-base64:%s\n' "$encoded"
           fi
           printf '%s\n' "$output"
           exit "$status"
