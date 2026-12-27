@@ -65,12 +65,24 @@ CI hijau yang dapat ditautkan.
   Android `52090052628`, dan Windows `52090052634`.
 - Integrasi `main` `f92706d` hijau: Rust `52094346036`, FFI `52094345980`, dan
   Windows `52094345966` (termasuk release build, smoke, CRT check, dan packaging).
-- API kandidat audit FFI melalui ADR-0029 tersedia untuk handoff #83; konsumsi
-  Android tetap belum diklaim sampai #83/#69 diverifikasi. Fixture tersebut
-  tersedia untuk konsumsi research, tetapi konsumsi aktual oleh AGENT-RESEARCH
-  tetap belum diklaim sampai issue #9 diverifikasi. Acceptance UI/device pada
-  #4/#12/#14/#69 dan full master §26 performance gate serta fuzzing kontinu
-  tetap terbuka/`not-started`.
+- PR #85 di-merge sebagai `f854b3e6b575ba77347b5a82317ddc8702f584f0`.
+  Integrasi `main` pada commit tersebut hijau untuk Rust `52099836649`, FFI
+  `52099836763`, Android `52099836734`, dan Windows `52099836771`.
+- API kandidat audit FFI melalui ADR-0029 telah menutup handoff CORE #83;
+  konsumsi Android tetap belum diklaim sampai #69 diverifikasi.
+- PR research #86 di-merge sebagai `ecf806287863ea3a794bc8e796b677ed8a63019e`.
+  Salinan `core_exporter_papers.json` byte-identical dengan fixture CORE
+  (SHA-256 `8de6e4c61fa436143fff99823267cc4e0ba8e8d99086854d63a0368db63de69d`).
+  Test non-ignored `core_exporter_fixture_imports_and_resolves` termasuk dalam
+  `cargo test --workspace --locked` pada run Research Extensions `52100942331`
+  yang **SUCCESS**: dua record diimpor, referensi p1 ter-resolve ke p2 melalui
+  DOI, dan `issn_not_carried=1` dilaporkan eksplisit. Pemetaan unit tetap
+  `publication_year` → `year` dan `abstract_text` → `abstract_text` (JSON
+  `abstract`); raw reference hanya menjadi ID lokal melalui DOI yang unik.
+  Issue #9 ditutup dengan batas bahwa DTO research belum menyimpan ISSN. CORE
+  tidak mengedit `research/**`.
+- Acceptance UI/device pada #4/#12/#14/#69 dan full master §26 performance gate
+  serta fuzzing kontinu tetap terbuka/`not-started`.
 
 ## Keterbatasan yang dinyatakan (bukan stub)
 
@@ -183,8 +195,9 @@ CI hijau yang dapat ditautkan.
   preservasi envelope legacy, mapping, parameter/seed, dan validasi error.
   Kontrak saat increment export tersebut `1.5.0`; kontrak aditif saat ini
   `1.11.0`. Implementasi export netral telah di-merge melalui PR #3, dan fixture
-  actual exporter ditambahkan melalui PR #77. Konsumsi adapter oleh
-  AGENT-RESEARCH tetap belum diklaim sampai integrasi aktual selesai pada #9.
+  actual exporter ditambahkan melalui PR #77. Konsumsi actual exporter oleh
+  AGENT-RESEARCH telah diverifikasi melalui PR #86; batas ISSN yang tidak
+  disimpan DTO research dicatat pada update verifikasi di atas.
 - Lisensi/atribusi fixture Karate dan kandidat real-graph telah diaudit tanpa
   menyetujui atau mengganti dataset. Tidak ada kandidat yang telah melewati
   full clearance review; detail dan sumber ada di
