@@ -1407,6 +1407,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "res-qualviz"
+version = "1.0.0"
+dependencies = [
+ "res-studio",
+ "thiserror",
+]
+
+[[package]]
 name = "res-studio"
 version = "1.0.0"
 dependencies = [

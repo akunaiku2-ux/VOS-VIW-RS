@@ -18,4 +18,5 @@ members = [
     "crates/res-uniffi-bindgen",
     "crates/res-tabular",
     "crates/res-studio",
+    "crates/res-qualviz",
 ]
