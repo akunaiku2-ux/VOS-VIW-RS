@@ -56,6 +56,22 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   di perangkat — keduanya tetap belum terukur. Push `07be4d9` gagal
   `fmt/clippy/test` (E0382 use-after-move); diperbaiki pada `0eccccd`. Tidak
   ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
+- Benchmark opt-in `resource_graph_matrix` di `bibsna-core` kini juga
+  mengukur tiga kasus baru (master §26.3): `betweenness_exact_20k` (exact
+  all-sources Brandes, ring tak berarah 20.000 node, `normalized=true`,
+  seed `42`), `leiden_ring_50k` (`resolution=1.0`, seed `42`), dan
+  `export_vosviewer_map_50k` (jalur positions, ring 50k/50k). Gate CI opt-in
+  `resource=true` kini **33 measured samples/11 cases** dengan awk
+  `cpu/rss_supported` pada seluruh sampel. Dispatch aktual `52173639358`
+  (head `b9f47e2`, job `161335801224`) **SUCCESS**; mean instrumented
+  betweenness 31.608967 s (cpu user 111.68 s; 400.481.673 allocation events
+  / 48,9 GB bytes, deterministic persis), Leiden 50k 3.889961 s, Louvain
+  50k 3.902552 s; annotation export `.map` terpotong oleh limit 10
+  annotation per step GitHub (hanya gate + artifact yang menjadi bukti;
+  artifact `benchmark-resource-graph-log` ID `18001159438`,
+  `expired=false`). Detail di `docs/benchmarks/resource-graph-matrix.md`.
+  Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau research
+  change.
 - Benchmark opt-in `resource_graph_matrix` di `bibsna-core` mengukur resource
   per operasi untuk workload graf/viewport/render (master §26): delapan kasus
   pada fixture sintetis deterministik (Louvain ring 50k, probe Louvain

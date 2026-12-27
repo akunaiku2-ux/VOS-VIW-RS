@@ -1,12 +1,13 @@
-//! Opt-in operation-isolated resource matrix for graph and render workloads
-//! (master §26). Every measured operation runs in a fresh child process after
-//! fixture construction. Allocator counters are process-wide and enabled only
-//! around the measured call; CPU/RSS come from Linux procfs.
+//! Opt-in operation-isolated resource matrix for graph, render, and analysis
+//! workloads (master §26). Every measured operation runs in a fresh child
+//! process after fixture construction. Allocator counters are process-wide and
+//! enabled only around the measured call; CPU/RSS come from Linux procfs.
 //!
 //! The instrumented wall times include allocator instrumentation and are not a
 //! replacement for the uninstrumented `scale_*` timing matrices. Graph
-//! construction (including the 50k/200k viewport fixture) and engine creation
-//! happen before the measurement boundary inside the child.
+//! construction (including the 50k/200k viewport fixture and the export
+//! positions vector) and engine creation happen before the measurement
+//! boundary inside the child.
 //!
 //! `louvain_ring_50k_precancelled` measures the cooperative-cancellation
 //! handshake on an already-cancelled token: `detect` checks the token before
@@ -14,14 +15,20 @@
 //! `AlgoError::Cancelled` with near-zero footprint. It does not measure
 //! cancellation latency (see the cancellation latency matrices for that).
 //!
+//! `betweenness_exact_20k` uses the same fixture as the analysis cancellation
+//! matrix (exact all-sources Brandes on a 20k undirected ring, normalized,
+//! seed `42`); `leiden_ring_50k` reuses the 50k ring fixture with
+//! `resolution=1.0`, seed `42`; `export_vosviewer_map_50k` measures the
+//! VOSviewer `.map` positions path through the cooperative cancellable writer.
+//!
 //! This file intentionally mirrors `resource_operation_matrix.rs` instead of
 //! sharing a helper module so each matrix stays self-contained; the unsafe
 //! allocator implementation is test-only and audited in
 //! `docs/benchmarks/resource-graph-matrix.md`.
 
 use bibsna_algo::{
-    force_atlas2, fruchterman_reingold, louvain, vos_mapping, ForceAtlas2Params, Layout,
-    LayoutParams, VosParams,
+    betweenness, force_atlas2, fruchterman_reingold, leiden, louvain, vos_mapping,
+    BetweennessParams, ForceAtlas2Params, Layout, LayoutParams, VosParams,
 };
 use bibsna_core::{BibSnaEngine, MapFormat, ViewportBounds, ViewportQueryOptions};
 use bibsna_model::{AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge};
@@ -82,6 +89,8 @@ enum GraphKind {
     FruchtermanRing1k,
     ViewportGrid50k200k,
     RenderGrid256,
+    BetweennessRing20k,
+    ExportMapRing50k,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -93,6 +102,9 @@ enum OperationKind {
     FruchtermanReingold,
     ViewportQuery,
     RenderPng { dpi: u32 },
+    Betweenness,
+    Leiden,
+    ExportMap,
 }
 
 impl OperationKind {
@@ -105,6 +117,9 @@ impl OperationKind {
             Self::FruchtermanReingold => "fruchterman_reingold",
             Self::ViewportQuery => "viewport_query",
             Self::RenderPng { .. } => "render_png",
+            Self::Betweenness => "betweenness",
+            Self::Leiden => "leiden",
+            Self::ExportMap => "export_vosviewer_map",
         }
     }
 }
@@ -184,6 +199,30 @@ fn case_specs() -> Vec<GraphCaseSpec> {
             nodes: 256,
             edges: 512,
             expected_output_items: 1_000, // placeholder: asserted as >= 1_000
+        },
+        GraphCaseSpec {
+            name: "betweenness_exact_20k",
+            kind: GraphKind::BetweennessRing20k,
+            operation: OperationKind::Betweenness,
+            nodes: 20_000,
+            edges: 20_000,
+            expected_output_items: 20_000,
+        },
+        GraphCaseSpec {
+            name: "leiden_ring_50k",
+            kind: GraphKind::LouvainRing50k,
+            operation: OperationKind::Leiden,
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 50_000,
+        },
+        GraphCaseSpec {
+            name: "export_vosviewer_map_50k",
+            kind: GraphKind::ExportMapRing50k,
+            operation: OperationKind::ExportMap,
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 50_001, // header line + one line per node
         },
     ]
 }
@@ -523,6 +562,32 @@ fn finish_render(bytes: Vec<u8>, dpi: u32) -> ChildResult {
     }
 }
 
+fn finish_vector_f64(values: &[f64], node_count: usize) -> ChildResult {
+    assert_eq!(values.len(), node_count);
+    assert!(values
+        .iter()
+        .all(|value| value.is_finite() && *value >= 0.0));
+    let mut hash = 0xcbf29ce484222325u64;
+    for value in values {
+        fingerprint_f64(&mut hash, *value);
+    }
+    ChildResult {
+        output_items: values.len() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
+fn finish_export(document: &str) -> ChildResult {
+    let lines = document.lines().count() as u64;
+    assert!(lines >= 2, "export must contain a header and node rows");
+    let mut hash = 0xcbf29ce484222325u64;
+    fnv1a_update(&mut hash, document.as_bytes());
+    ChildResult {
+        output_items: lines,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 struct GraphFixture {
     graph: Graph,
     positions: Vec<(f64, f64)>,
@@ -595,6 +660,31 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters,
                 weights,
                 engine: Some(BibSnaEngine::new()),
+            }
+        }
+        GraphKind::BetweennessRing20k => {
+            let graph = build_ring(case.nodes);
+            assert_eq!(graph.edge_count(), case.edges);
+            GraphFixture {
+                graph,
+                positions: Vec::new(),
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                engine: None,
+            }
+        }
+        GraphKind::ExportMapRing50k => {
+            let graph = build_ring(case.nodes);
+            assert_eq!(graph.edge_count(), case.edges);
+            let positions: Vec<(f64, f64)> = (0..case.nodes)
+                .map(|index| ((index % 250) as f64, (index / 250) as f64))
+                .collect();
+            GraphFixture {
+                graph,
+                positions,
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                engine: None,
             }
         }
     }
@@ -681,6 +771,32 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
                 )
                 .expect("measured PNG render must succeed");
             finish_render(bytes, dpi)
+        }
+        OperationKind::Betweenness => {
+            let params = BetweennessParams {
+                weighted: false,
+                sample_sources: None,
+                seed: 42,
+                normalized: true,
+            };
+            let values = betweenness(graph, &params, &token, &None)
+                .expect("measured betweenness run must succeed");
+            finish_vector_f64(&values, graph.node_count())
+        }
+        OperationKind::Leiden => {
+            let communities =
+                leiden(graph, 1.0, 42, &token).expect("measured Leiden run must succeed");
+            finish_louvain(graph, communities)
+        }
+        OperationKind::ExportMap => {
+            let document = bibsna_render::export_vosviewer_map_cancellable(
+                graph,
+                Some(&fixture.positions),
+                None,
+                &token,
+            )
+            .expect("measured export must succeed");
+            finish_export(&document)
         }
     }
 }
@@ -924,7 +1040,7 @@ fn print_summary(case: &GraphCaseSpec, samples: &[ChildSample]) {
 #[test]
 fn resource_graph_matrix_covers_expected_cases() {
     let cases = case_specs();
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 11);
     for operation in [
         OperationKind::Louvain,
         OperationKind::LouvainPrecancelled,
@@ -934,6 +1050,9 @@ fn resource_graph_matrix_covers_expected_cases() {
         OperationKind::ViewportQuery,
         OperationKind::RenderPng { dpi: 300 },
         OperationKind::RenderPng { dpi: 600 },
+        OperationKind::Betweenness,
+        OperationKind::Leiden,
+        OperationKind::ExportMap,
     ] {
         assert!(
             cases.iter().any(|case| case.operation == operation),
@@ -943,8 +1062,8 @@ fn resource_graph_matrix_covers_expected_cases() {
     }
 }
 
-/// Opt-in operation-isolated resource matrix for graph, viewport, and render
-/// workloads. Each measured operation runs in a fresh child process.
+/// Opt-in operation-isolated resource matrix for graph, render, analysis, and
+/// export workloads. Each measured operation runs in a fresh child process.
 /// Allocator counters are process-wide and enabled only around the measured
 /// call; CPU/RSS come from procfs. Instrumented wall times include allocator
 /// instrumentation and are not a replacement for the uninstrumented `scale_*`
@@ -952,7 +1071,11 @@ fn resource_graph_matrix_covers_expected_cases() {
 /// `max_iterations=10` recorded here as bounded, parameter-explicit resource
 /// probes, not as convergence evidence. Render cases measure the engine
 /// facade `render_map_with_dpi` path with default `PngOptions`, which is the
-/// path used by callers that render at an explicit DPI.
+/// path used by callers that render at an explicit DPI. Betweenness uses the
+/// exact all-sources Brandes routine (20k ring, `normalized=true`, seed
+/// `42`); Leiden uses `resolution=1.0`, seed `42`; the export case measures
+/// the VOSviewer `.map` positions path end to end including document string
+/// allocation.
 #[test]
 #[ignore = "operation-isolated graph resource matrix: run explicitly with --ignored"]
 fn resource_graph_matrix() {
