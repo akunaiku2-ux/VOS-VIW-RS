@@ -127,7 +127,7 @@ Bukti: CI hijau pada head `979e312` (`CI — Research Extensions Workspace` term
 | 3. NMF | **terimplementasi** | `nmf_observed` menerima token dan progres per iterasi; objektif tidak naik |
 | 4. Qualitative coding | **terimplementasi** | `res-corpus::qualcoding` (tanpa facade: fungsi murni data) |
 | 5. Memoing | **terimplementasi** | memo per kode dan per kutipan (`qualcoding`) |
-| 6. OA / retraction / funder enrichment | **sebagian** | parsing, perencanaan batch, URL, back-off 429, peringatan retraksi, dan `openalex_request_plan` di facade. **Panggilan HTTP belum ada di crate**; RES-HC-11 (validasi IP publik, DNS pin, batas redirect) belum berlaku karena belum ada klien HTTP. Pengambilan dilakukan caller. Uji langsung terhadap OpenAlex dijalankan CI (`CI — Research OpenAlex live contract`). |
+| 6. OA / retraction / funder enrichment | **sebagian** | parsing, perencanaan batch, URL, back-off 429, peringatan retraksi, dan `openalex_request_plan` di facade. **Panggilan HTTP belum ada di crate**. `openalex_batch_url` memvalidasi URL dengan `netguard::validate_url` (https, allowlist, tanpa userinfo, port default, tanpa IP literal). Modul `netguard` (IP publik IPv4/IPv6, DNS pin, batas redirect 3) diuji offline, tetapi belum dipasang pada klien HTTP karena klien belum ada. Pengambilan dilakukan caller. Uji langsung terhadap OpenAlex dijalankan CI (`CI — Research OpenAlex live contract`). |
 | 7. Author disambiguation | **terimplementasi** | `candidates`, `approve`, `clusters`; facade `author_merge_candidates` |
 | 8. Affiliation normalization | **terimplementasi** | `res-corpus::affiliation::normalise_affiliation` (huruf kecil, tanda baca, sinonim Indonesia/Inggris, stopword); facade `normalise_affiliation`; uji tangan |
 | 9. Report builder | **terimplementasi** | `report::{to_markdown, to_html}`; facade `report_html` |
@@ -156,7 +156,7 @@ Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa k
 | --- | --- | --- |
 | Stub | **lulus** | pencarian `todo!`, `unimplemented!`, `unreachable!()` di `research/crates`: nihil |
 | Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat Natural Earth (CC0), world-atlas (ISC), i18n-iso-countries (MIT); ADR-0204 dipenuhi; `cargo deny` memeriksa lisensi dependensi (CI) |
-| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard SSRF/redirect untuk HTTP (tidak ada klien HTTP di crate); XML tidak diparse oleh crate ini |
+| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard `xmlguard` (ukuran 16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64) tersedia dan diuji, belum dipanggil karena belum ada importer XML; `netguard` belum dipasang pada klien HTTP (klien belum ada) |
 | Migrasi database | **lulus (uji)** | `res-db`: migrasi idempoten, checksum SHA-256, pragma, CASCADE, CHECK; `res-db::watch` idempotensi |
 | Resource limits | **lulus** | konstanta dipakai di kode: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, `MAX_BATCH` 50, `MAX_ATTEMPTS` 5, ZIP 64 entri / 64 MiB, PNG 64 M piksel, JSON payload FFI 16 MiB |
 | Reproducibility | **lulus** | RNG bersegel (`SeededRng`) di NMF, LDA, k-means, active learning; layout dan SVG deterministik; uji determinisme per seed |
@@ -188,7 +188,7 @@ Tag `research-ready-v1.0.0` **belum dibuat**. Gerbang berikut belum terpenuhi:
 | Determinisme teruji | ✅ | M5 |
 | Cancellation teruji | ✅ | M4 butir 13 |
 | Progress event teruji | ✅ | `topic_model_runs_as_job_with_progress_and_final_event`, uji `jobs` |
-| FFI panic boundary teruji | ✅ | `guard` di setiap ekspor; **uji panic langsung belum ada** |
+| FFI panic boundary teruji | ✅ | `guard` di setiap ekspor; uji panic `guard` ada (`guard_turns_a_panic_into_the_panic_code`, lolos di CI) |
 | Android 16 KB alignment terbukti | ✅ | CI `ci-research-ffi` |
 | Windows check terbukti | ✅ | CI `ci-research-ffi` |
 | Kontrak integrasi disepakati | ❌ | Issue #7 (UI) dan #9 (core) belum dikonfirmasi pihak lain |
