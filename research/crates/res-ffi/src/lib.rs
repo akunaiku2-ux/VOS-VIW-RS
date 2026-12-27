@@ -302,6 +302,7 @@ impl ResearchEngineHandle {
             .map_err(|_| FfiError::Internal("engine lock poisoned".into()))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn topic_model_on(
         &self,
         method: &str,
@@ -435,6 +436,7 @@ impl ResearchEngineHandle {
     }
 
     /// [`Self::topic_model_json`] with a progress listener.
+    #[allow(clippy::too_many_arguments)]
     pub fn topic_model_with_progress(
         &self,
         method: String,
