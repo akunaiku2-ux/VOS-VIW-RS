@@ -131,8 +131,13 @@ pub fn backup_to(conn: &Connection, path: &Path) -> Result<(), DbError> {
 /// Flush the WAL into the main database file (`wal_checkpoint(TRUNCATE)`).
 /// Returns the number of frames remaining in the WAL (0 when fully
 /// flushed). Safe to call before closing the application or copying
-/// diagnostics; on non-WAL databases this is a no-op returning 0.
+/// diagnostics; on non-WAL databases (where SQLite reports -1 frames)
+/// this is a no-op returning 0.
 pub fn checkpoint_wal(conn: &Connection) -> Result<i64, DbError> {
+    let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+    if mode != "wal" {
+        return Ok(0);
+    }
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
         r.get::<_, i64>(1)
     })
