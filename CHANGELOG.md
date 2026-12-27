@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_analysis_cancellation_latency` di `bibsna-algo`
+  mengukur cancellation latency untuk permukaan analisis
+  non-import/non-layout/non-Louvain (master §26): exact all-sources Brandes
+  betweenness pada ring 20.000 node (`normalized`, seed `42`) dan Leiden pada
+  ring 50.000 node (`resolution=1.0`, seed `42`), delay 1/5/20 ms × 3 sampel +
+  1 warm-up, mencocokkan metodologi matrix Louvain/layout/import. Job CI opt-in
+  `cancellation=true` kini menjalankan dan menggerbang matrix ini ( completeness
+  **18 samples/6 cases**, artifact `benchmark-analysis-cancellation-latency-log`).
+  Dispatch aktual `52132673197` (head `29bfad7`, job `161204295591`) **SUCCESS**;
+  angka per kasus ada di `docs/benchmarks/analysis-cancellation-matrix.md`.
+  Betweenness 10k selesai dalam ~18–21 ms pada run pertama, sehingga fixture
+  diperlebar menjadi 20k
+  (commit `29bfad7`) agar kasus delay 20 ms tetap cancellable pada runner yang
+  lebih cepat. Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research change.
 - Benchmark opt-in `resource_graph_matrix` di `bibsna-core` mengukur resource
   per operasi untuk workload graf/viewport/render (master §26): delapan kasus
   pada fixture sintetis deterministik (Louvain ring 50k, probe Louvain

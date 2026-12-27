@@ -95,7 +95,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   lihat `docs/benchmarks/resource-graph-matrix.md`); operasi lain di luar
   workload skala, fixture nyata berskala, dan cakupan §26 lainnya tetap
   `not-started`; peta lengkap gap ada di
-  `docs/benchmarks/section26-coverage.md`. Resource usage process-level RIS
-  import dicatat di `docs/benchmarks/resource-usage.md`. Audit lisensi/atribusi
-  fixture dan dataset real-graph tidak menyetujui atau mengganti dataset; lihat
-  `docs/core-audit/license-and-attribution.md`.
+  `docs/benchmarks/section26-coverage.md`. Cancellation untuk permukaan
+  analisis non-import/non-layout/non-Louvain (exact Brandes betweenness ring
+  20k dan Leiden ring 50k) diverifikasi pada dispatch `52132673197`
+  (head `29bfad7`, job `161204295591`) dengan 18 measured samples/6 cases;
+  detail di `docs/benchmarks/analysis-cancellation-matrix.md`. Resource usage
+  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
+  Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
+  mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.
