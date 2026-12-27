@@ -25,11 +25,11 @@ historis pada §4.
   kode pada PR #89 (CI hijau penuh), setelah Bagian 1–9 menuntaskan kesepuluh modul
   yang semula "sebagian". Bagian 10 (tes properti/metamorfik deterministik §31) dan
   Bagian 11 (objek UniFFI `ResearchEngineHandle` + `shutdown()` §35.4/§12) menutup dua
-  butir lintas-modul terakhir yang bersifat kode, dan Bagian 12 menerbitkan matriks
+  butir lintas-modul terakhir yang bersifat kode, Bagian 12 menerbitkan matriks
   traceability §36 (`docs/research-traceability-matrix.md`: 77 butir, 56 teruji langsung,
-  21 parsial, 0 belum). Yang tersisa bersifat proses, bukan modul: golden-file test
-  formal + benchmark sungguhan §31, verifikasi visual legenda oleh manusia, dan —
-  sebagai proyek terpisah — addendum v1.1.
+  21 parsial, 0 belum), dan Bagian 13 menambahkan golden-file test + benchmark
+  representatif terukur §31. Yang tersisa bersifat proses, bukan modul: verifikasi
+  visual legenda oleh manusia, dan — sebagai proyek terpisah — addendum v1.1.
 - Terhadap **`ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md` (`T4-01..T4-10` + `X-01..X-12`, crate
   `res-tabular`, `res-studio`, `res-qualviz`, `res-quality`, `res-export-xlsx`, `res-cli`)**:
   **0 dari 22 modul dikerjakan** — tidak ada satu pun crate/binding tersebut di workspace.
@@ -110,7 +110,7 @@ butir lintas-modul §3 di bawah.
 | §21 Impor & dedup | Sebagian di research: adapter hanya JSON netral core (`core_adapter`, DOI-only resolution terbukti vs fixture PR #77) + parser OpenAlex untuk enrichment + paket ZIP SLR. Adapter berkas RIS/BibTeX/Scopus CSV/WoS/VOSviewer JSON (§1.2, §21.1) **ada di `AGENT-CORE`** (`bibsna-ingest::parse_ris/parse_bibtex`, parser VOSviewer) dan dikonsumsi research sebagai JSON netral — dapat diterima di tingkat sistem, menyimpang dari bunyi §1.2 bila dibaca per-crate. Pipeline dedup §21.3 (kandidat `is_duplicate_of` yang dapat diaudit) juga berada di sisi core; di research hanya ada penolakan ID duplikat saat insert. |
 | §22 Provider eksternal | **Selesai (Bagian 5 + 9b).** OpenAlex lengkap untuk jalur DOI (transport TLS, pin DNS, SNI, retry 429/5xx dengan `Retry-After` delta-seconds, batas ukuran saat membaca, User-Agent statis); adapter Crossref (JSON + XML unixref) dan Unpaywall, `mailto`/`api_key` opsional (RES-HC-13), polite rate limiter §22.2, cache `res_cache_kv` §22.4 (TTL 30 hari, envelope berintegritas). `xmlguard` kini **terpasang**: intake XML Crossref unixref memeriksa payload dengan `check_xml` (RES-HC-11) sebelum parsing `roxmltree` (Bagian 9b). |
 | §28 Report & reproducibility | HTML laporan memenuhi §28.4 (tanpa JS/eksternal, escape pengguna); PDF vektor tersedia (Bagian 4). Manifest SHA-256 §28.5 kini juga mencakup paket proyek T2-10 yang dirakit dari DB (Bagian 9): sembilan berkas + `manifest.json` ber-hash per berkas. |
-| §31 Lapisan pengujian | Unit (**394** `#[test]`), integrasi (`e2e_pipeline.rs`, tanpa OpenAlex hidup), security regression, database, provider-mock, FFI (termasuk uji panic guard), perf-budget `#[ignore]`, dan kini **17 tes properti/metamorfik deterministik terseed** (Bagian 10: cosine/Salton, invarian rank/seed, determinisme k-means, distribusi LDA/NMF, invarians skala TF-IDF, batas kappa, 300 aliran PRISMA seimbang, round-trip paket, preservasi-data saat cancellation, ekuivalensi backup/restore) — tanpa dependensi baru (`proptest` tidak dipakai; invarian §31.3–§31.7 diuji sebagai unit deterministik yang dapat direproduksi). **Masih terbuka:** golden-file test formal dan benchmark sungguhan ("Performance benchmark untuk beban representatif" §31.1.9 hanya terpenuhi sebagai budget kasar). |
+| §31 Lapisan pengujian | Unit (**397** `#[test]`), integrasi (`e2e_pipeline.rs`, tanpa OpenAlex hidup), security regression, database, provider-mock, FFI (termasuk uji panic guard), perf-budget `#[ignore]`, dan kini **17 tes properti/metamorfik deterministik terseed** (Bagian 10: cosine/Salton, invarian rank/seed, determinisme k-means, distribusi LDA/NMF, invarians skala TF-IDF, batas kappa, 300 aliran PRISMA seimbang, round-trip paket, preservasi-data saat cancellation, ekuivalensi backup/restore) — tanpa dependensi baru (`proptest` tidak dipakai; invarian §31.3–§31.7 diuji sebagai unit deterministik yang dapat direproduksi). "Performance benchmark untuk beban representatif" §31.1.9 kini terukur: harness std-only `benches/representative` (res-discovery + res-meta) berjalan di job CI `performance` dengan angka terekam di `docs/benchmarks/representative.md` (Bagian 13b), di samping budget kasar `perf_budget`. Golden-file test formal juga selesai (Bagian 13a): tiga keluaran SVG deterministik dibandingkan byte-for-byte terhadap berkas di `tests/golden/` pada res-discovery/res-meta/res-corpus. |
 | §35.4 Integrasi & FFI | **Selesai (Bagian 11).** Facade `res-core` mencakup jalur Tier 1 live (Bagian 6), laporan+PDF (Bagian 4), provider Crossref/Unpaywall/XML (Bagian 5/9b), backup (Bagian 8), perakitan paket (Bagian 9), topic model, CA/PCA/MDS/MCA, afiliasi, disambiguasi, OpenAlex, dan kini `meta_leave_one_out` (T3-10) sebagai facade bertoken+progres. Objek UniFFI stateful `ResearchEngineHandle` (kontrak v0.3.0) memiliki `new_in_memory`/`open`, token root bersama, `cancel_running_work()` dari thread mana pun, dan `shutdown()` idempoten yang menolak panggilan berikut (`InvalidInput`) — listener berumur per panggilan sehingga tidak ada callback yang menyala setelah shutdown (§12). Ekspor bebas lama tetap ada. Binding Kotlin ter-generate dan Android 16 KB + Windows check terbukti CI. |
 | §36 Matriks edge case | **Selesai (Bagian 12).** `docs/research-traceability-matrix.md` memetakan seluruh 77 butir §36.1–§36.5 ke nama tes persis: 56 teruji langsung, 21 parsial (jalur terkait teruji, kasus eksplisit belum), 0 belum. Tiga micro-test penutup ditambahkan untuk celah nyata (satu dokumen, bobot sangat kecil, matriks hampir singular); butir parsial yang tersisa didokumentasikan eksplisit beserta jalur buktinya. |
 | §37.4 `self_check()` | 12 item sesuai §12/§37.4: termasuk `resvg_png_render` dan `hedges_g_reference` (keduanya nyata di kode — lihat koreksi dokumen di §4). |
@@ -140,13 +140,24 @@ dan §3 di atas — terutama SVG T1-06 dan T3-11, PDF T3-18, proyeksi T3-02, cac
 rate-limiter T3-14, backup §20.4, dan objek FFI penuh. Koreksi dokumen pada PR ini tidak
 mengubah status butir-butir itu; hanya meluruskan teks agar tidak mengklaim lebih dari kode.
 
+### 4.4 Pembaruan Bagian 13 (PR #89)
+
+Bagian 13a menambahkan golden-file test (§31): harness tanpa dependensi baru
+(`assert_golden`, segarkan via `GOLDEN_UPDATE=1`) untuk bubble map, forest plot, dan
+stacked area; berkas golden di-bootstrap dari output CI aktual dan terverifikasi
+byte-for-byte pada run berikutnya. Bagian 13b menambahkan benchmark representatif
+std-only (`harness=false`) untuk jalur Tier 1 dan meta, dijalankan job CI
+`performance` setiap PR dengan angka terekam di
+`docs/benchmarks/representative.md`. Dengan ini seluruh lapisan pengujian §31
+(unit + properti + golden + benchmark representatif) terpenuhi; yang tersisa pada
+evaluasi ini hanyalah verifikasi visual oleh manusia dan addendum v1.1.
+
 ### 4.3 Pembaruan Bagian 12 (PR #89)
 
 Bagian 12 menerbitkan matriks traceability §36 dan menambahkan tiga micro-test penutup
 (`single_document_corpus_is_accepted`, `tiny_positive_weights_are_accepted`,
-`pca_handles_nearly_singular_data`); hitsungan tes naik 391 → 394. Yang tersisa setelah
-Bagian 12: golden-file test formal + benchmark sungguhan §31, verifikasi visual manusia,
-dan addendum v1.1.
+`pca_handles_nearly_singular_data`); hitungan tes naik 391 → 394. Yang tersisa setelah
+Bagian 12 ditutup oleh Bagian 13: golden-file test formal + benchmark sungguhan §31.
 
 ### 4.2 Pembaruan Bagian 10–11 (PR #89)
 
@@ -178,16 +189,15 @@ Versi jujur hari ini (dibanding tabel ✅ di audit §8):
 
 - ✅ Benar-benar terpenuhi: 36/36 modul v1.0 selesai di kode (PR #89, Bagian 1–9),
   lapisan properti §31 (Bagian 10), dan objek FFI penuh + `shutdown()` §35.4 (Bagian 11);
-  tidak ada stub, seluruh tes wajib lulus (394), seluruh CI hijau pada `4aa7869`
+  tidak ada stub, seluruh tes wajib lulus (397), seluruh CI hijau pada `0582346`
   (termasuk `lint-test-audit`, `deny`, Android 16 KB, Windows check), audit lisensi,
   versi SQLite, migrasi teruji, invarian PRISMA, statistik meta, determinisme,
   cancellation, progress event (facade + FFI topic model + handle), panic boundary FFI,
   backup/restore §20.4, cache §22.4, kontrak integrasi Issue #7/#9 (ditutup dengan
   bukti repo), dokumentasi & release notes tersedia.
 - ⚠️ Parsial (lintas-modul): "Audit keamanan selesai" (cakupan crate lulus; diagnostic
-  tooling belum), "Visualisasi diekspor dan diverifikasi" (ekspor+tes ✅, verifikasi
-  visual legenda oleh manusia belum — proses manusia), lapisan pengujian §31
-  (properti ✅; golden-file formal + benchmark sungguhan belum).
+  tooling belum), "Visualisasi diekspor dan diverifikasi" (ekspor+tes+golden ✅,
+  verifikasi visual legenda oleh manusia belum — proses manusia).
 - ⚠️ Proses: "Tidak ada merge branch sesi aktif oleh agen" — dilanggar historis atas
   instruksi pengguna (diakui di audit §8); rilis ini tidak mengubah fakta itu.
 
@@ -214,14 +224,14 @@ paragraf penutup bagian ini.)*
    sama sekali dan tidak boleh diklaim masuk `research-ready-v1.0.0`.
 
 Butir 1–6 di atas telah dikerjakan pada PR #89 (Bagian 1–9), Bagian 10–11 menutup
-(a) lapisan properti §31 dan (b) objek FFI penuh §35.4, dan Bagian 12 menutup
-(c) matriks traceability §36. Tersisa, sesuai urutan prioritas berikutnya:
-(d) golden-file test formal + benchmark sungguhan §31; (e) verifikasi visual legenda
-oleh manusia; (f) addendum v1.1 sebagai proyek terpisah ber-tag `research-ready-v1.1.0`.
+(a) lapisan properti §31 dan (b) objek FFI penuh §35.4, Bagian 12 menutup
+(c) matriks traceability §36, dan Bagian 13 menutup (d) golden files + benchmark
+representatif §31. Tersisa: (e) verifikasi visual legenda oleh manusia;
+(f) addendum v1.1 sebagai proyek terpisah ber-tag `research-ready-v1.1.0`.
 
 Jawaban jujur terkini atas pertanyaan pengguna: **seluruh 36 modul master prompt v1.0
-telah selesai di kode dan terverifikasi CI hijau (PR #89), termasuk lapisan properti §31,
-siklus hidup FFI §35.4, dan matriks traceability §36; yang belum adalah golden files +
-benchmark formal §31, verifikasi visual manusia, dan seluruh addendum v1.1 (0/22) —
-sehingga klaim "semua yang tertulis di master prompt termasuk addendum selesai" tetap
-belum benar.**
+telah selesai di kode dan terverifikasi CI hijau (PR #89), termasuk seluruh lapisan
+pengujian §31 (unit + properti + golden + benchmark), siklus hidup FFI §35.4, dan
+matriks traceability §36; yang belum adalah verifikasi visual manusia dan seluruh
+addendum v1.1 (0/22) — sehingga klaim "semua yang tertulis di master prompt termasuk
+addendum selesai" tetap belum benar.**
