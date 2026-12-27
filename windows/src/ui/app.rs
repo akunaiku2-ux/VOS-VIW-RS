@@ -17,7 +17,6 @@ use bibsna_core::MapFormat;
 use bibsna_ingest::DedupAuditEntry;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_stats::{Quadrant, ThemeMetrics};
-use std::path::Path;
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -403,21 +402,19 @@ impl App {
         let lang = self.lang;
         let mut received = 0usize;
         for file in dropped {
-            let (name, text) = match (&file.path, &file.bytes) {
-                (Some(path), _) => match std::fs::read_to_string(path) {
-                    Ok(text) => (path.display().to_string(), text),
-                    Err(e) => {
+            let path = file.path().to_path_buf();
+            let name = path.display().to_string();
+            let text = match std::fs::read_to_string(&path) {
+                Ok(text) => text,
+                Err(e) => match file.bytes() {
+                    Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                    Err(_) => {
                         self.status = fill(t(lang, "error.read"), &[("detail", &e.to_string())]);
                         continue;
                     }
                 },
-                (None, Some(bytes)) => (
-                    file.name.clone(),
-                    String::from_utf8_lossy(bytes).into_owned(),
-                ),
-                (None, None) => continue,
             };
-            let Some(format) = bridge::format_index_for_path(Path::new(&name)) else {
+            let Some(format) = bridge::format_index_for_path(&path) else {
                 self.status = fill(t(lang, "drop.unsupported"), &[("name", &name)]);
                 continue;
             };
