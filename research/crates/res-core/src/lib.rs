@@ -803,7 +803,7 @@ impl ResearchEngine {
             let total: i64 = citations.iter().sum();
             let mut h = 0i64;
             for (i, c) in citations.iter().enumerate() {
-                if *c >= (i as i64) + 1 {
+                if *c > (i as i64) {
                     h = (i as i64) + 1;
                 }
             }
@@ -1397,7 +1397,7 @@ impl ResearchEngine {
         &self,
         appraisals: &[res_slr::appraisal::ChecklistAppraisal],
     ) -> Result<String, CoreError> {
-        res_slr::appraisal::checklist_summary_svg(appraisals).map_err(slr_to_model)
+        Ok(res_slr::appraisal::checklist_summary_svg(appraisals).map_err(slr_to_model)?)
     }
 
     /// Create a consistent backup of the engine database at `path`
