@@ -1253,6 +1253,9 @@ mod tests {
                 let id = format!("record-{index}-{suffix}");
                 let mut record =
                     paper(&id, &format!("Title {index} {suffix}"), 2020, "Smith, Jane");
+                record.title = None;
+                record.publication_year = None;
+                record.authors.clear();
                 record.doi = Some(format!("10.1000/{index}"));
                 records.push(record);
             }
