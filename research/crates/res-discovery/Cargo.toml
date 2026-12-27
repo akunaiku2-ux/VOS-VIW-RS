@@ -11,3 +11,7 @@ publish = false
 res-model = { path = "../res-model", version = "1.0.0" }
 res-svg = { path = "../res-svg", version = "1.0.0" }
 thiserror = "2"
+
+[[bench]]
+name = "representative"
+harness = false
