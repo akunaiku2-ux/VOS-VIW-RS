@@ -401,8 +401,8 @@ impl ResearchEngine {
         res_corpus::report::to_html(report).map_err(CoreError::from)
     }
 
-    /// OpenAlex request URLs for a DOI list (T3-14 planning; the HTTP fetch is
-    /// performed by the caller, see `docs/research-audit.md` §6).
+    /// OpenAlex request URLs for a DOI list (T3-14 planning; pure and
+    /// offline, see `docs/research-audit.md` §6).
     pub fn openalex_request_plan(
         &self,
         dois: &[String],
@@ -410,6 +410,29 @@ impl ResearchEngine {
         cancel: &CancellationToken,
     ) -> Result<Vec<String>, CoreError> {
         res_corpus::enrich::plan_requests(dois, batch_size, cancel).map_err(CoreError::from)
+    }
+
+    /// Fetch OpenAlex enrichment for a DOI list (T3-14, ADR-0206). This is
+    /// the only facade entry point that performs network I/O, and only when
+    /// the caller invokes it explicitly: requests go through the validated
+    /// pipeline (URL guard, DNS pin to a public address, TLS with SNI and
+    /// certificate verification, redirect revalidation, size cap, retry on
+    /// 429/5xx). Cancellation is honoured before every batch and retry.
+    pub fn openalex_fetch(
+        &self,
+        dois: &[String],
+        batch_size: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        let resolver = res_corpus::fetch::SystemResolver;
+        let transport =
+            res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
+                .map_err(CoreError::from)?;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_openalex_works(
+            dois, batch_size, cancel, &resolver, &transport, &sleeper,
+        )
+        .map_err(CoreError::from)
     }
 
     /// Run the offline self-check suite in a fixed order.
@@ -697,6 +720,12 @@ mod tests {
             .expect("plan");
         assert_eq!(urls.len(), 1);
         assert!(urls[0].starts_with("https://api.openalex.org/works"));
+        // A cancelled token must stop `openalex_fetch` before any network I/O.
+        token.cancel();
+        let err = engine
+            .openalex_fetch(&["10.1000/a".to_string()], 50, &token)
+            .expect_err("cancelled fetch must fail");
+        assert!(matches!(err, CoreError::Model(ModelError::Cancelled)));
     }
 
     const CORE_FIXTURE: &str = include_str!("../tests/fixtures/core_papers.json");

@@ -10,8 +10,11 @@
 //!   otherwise exponential back-off with a ceiling is used.
 //! * Retracted records produce an explicit warning text for SLR/meta-analysis corpora.
 //!
-//! Fetching and JSON parsing are deliberately not part of this module.
+//! [`fetch_openalex_works`] performs the actual fetching through the
+//! validated pipeline in [`crate::fetch`] (URL guard, DNS pin, TLS transport,
+//! retry on 429/5xx); planning stays pure and never touches the network.
 
+use crate::fetch::{Resolver, Sleeper, Transport, fetch_validated_retry};
 use res_model::{CancellationToken, ModelError, ModelResult};
 use serde_json::Value;
 
@@ -216,6 +219,37 @@ pub fn parse_openalex_works(json: &str) -> ModelResult<Vec<WorkEnrichment>> {
     Ok(out)
 }
 
+/// Fetch enrichment for `dois` from OpenAlex: plan batches, download each
+/// batch through the validated pipeline (retrying transient statuses), and
+/// parse the responses. Cancellation is checked before every batch.
+pub fn fetch_openalex_works(
+    dois: &[String],
+    batch_size: usize,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<WorkEnrichment>> {
+    let urls = plan_requests(dois, batch_size, cancel)?;
+    let mut all = Vec::new();
+    for url in &urls {
+        cancel.checkpoint()?;
+        let body = fetch_validated_retry(
+            url,
+            resolver,
+            transport,
+            MAX_RESPONSE_BYTES,
+            cancel,
+            sleeper,
+        )?;
+        let text = String::from_utf8(body).map_err(|e| {
+            ModelError::InvalidInput(format!("OpenAlex response is not UTF-8: {e}"))
+        })?;
+        all.extend(parse_openalex_works(&text)?);
+    }
+    Ok(all)
+}
+
 /// DOIs of retracted works, for [`retraction_warning`].
 pub fn retracted_dois(works: &[WorkEnrichment]) -> Vec<String> {
     works
@@ -341,6 +375,75 @@ mod parse_tests {
         assert!(parse_openalex_works(r#"{"meta":{}}"#).is_err());
         let big = "x".repeat(MAX_RESPONSE_BYTES + 1);
         assert!(parse_openalex_works(&big).is_err());
+    }
+}
+
+#[cfg(test)]
+mod fetch_tests {
+    use super::*;
+    use crate::fetch::{HttpReply, Resolver, Sleeper, Transport};
+    use std::net::IpAddr;
+
+    struct OneResolver;
+
+    impl Resolver for OneResolver {
+        fn resolve(&self, _host: &str) -> ModelResult<Vec<IpAddr>> {
+            Ok(vec!["8.8.8.8".parse().expect("test address")])
+        }
+    }
+
+    struct StaticTransport(Vec<u8>);
+
+    impl Transport for StaticTransport {
+        fn get(&self, _url: &crate::netguard::SafeUrl, _pinned: IpAddr) -> ModelResult<HttpReply> {
+            Ok(HttpReply {
+                status: 200,
+                location: None,
+                retry_after_s: None,
+                body: self.0.clone(),
+            })
+        }
+    }
+
+    struct NoopSleeper;
+
+    impl Sleeper for NoopSleeper {
+        fn sleep_ms(&self, _ms: u64) {}
+    }
+
+    #[test]
+    fn fetches_and_parses_one_batch() -> ModelResult<()> {
+        let dois = ["10.1000/abc".to_string()];
+        let body =
+            br#"{"results":[{"doi":"https://doi.org/10.1000/abc","is_retracted":true}]}"#.to_vec();
+        let works = fetch_openalex_works(
+            &dois,
+            50,
+            &CancellationToken::new(),
+            &OneResolver,
+            &StaticTransport(body),
+            &NoopSleeper,
+        )?;
+        assert_eq!(works.len(), 1);
+        assert_eq!(works[0].doi, "10.1000/abc");
+        assert!(works[0].is_retracted);
+        Ok(())
+    }
+
+    #[test]
+    fn fetch_stops_when_cancelled_before_any_request() {
+        let dois = ["10.1000/abc".to_string()];
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = fetch_openalex_works(
+            &dois,
+            50,
+            &token,
+            &OneResolver,
+            &StaticTransport(Vec::new()),
+            &NoopSleeper,
+        );
+        assert_eq!(result, Err(ModelError::Cancelled));
     }
 }
 

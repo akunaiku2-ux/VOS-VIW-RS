@@ -16,7 +16,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | --- | --- |
 | Verified (algoritma + tes CI) | T1-01..T1-08 (algoritma; pengambilan OpenAlex di caller), T2-01..T2-10, T3-09, T3-10, T3-17, T3-11 (algoritma), T3-12, T3-16, T3-18 |
 | Implemented (belum seluruh verifikasi) | T3-02 (legenda belum diverifikasi visual), T3-03 (CA/PCA/MDS/MCA), T3-01, T3-04..T3-08, T3-13, T3-15 (modul ada, verifikasi visual legenda belum) |
-| In Progress / sebagian | T3-14 (parsing dan perencanaan ada; HTTP belum di crate; guard RES-HC-11 belum berlaku) |
+| Implemented (verifikasi live menunggu CI) | T3-14 (perencanaan, pengambilan TLS `fetch::TlsTransport`, retry 429, parsing; guard RES-HC-11 berlaku pada pengambilan nyata) |
 | Belum (ditandai di audit §4) | Bagian rancangan v0.2.0 kontrak UI (progres ke UI, listener); item bertanda "belum" di `docs/research-audit.md` §4 |
 | Blocked | Rilis (`research-ready-v1.0.0`) menunggu konfirmasi core (#9) |
 
@@ -30,7 +30,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-slr | Verified | T2-01..T2-10; ZIP menerima token dan progres lewat `build_package_observed` (RES-HC-10); `build_package` tetap tanpa token |
 | res-meta | Verified | T3-09, T3-10, T3-17; leave-one-out dengan token |
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
-| res-corpus | Verified (sebagian T3-14) | T3-11, T3-12, T3-16, T3-18, affiliation; HTTP OpenAlex tidak di crate |
+| res-corpus | Verified (T3-14 terimplementasi) | T3-11, T3-12, T3-14 (fetch TLS ADR-0206), T3-16, T3-18, affiliation |
 | res-core | Verified | facade (termasuk CA/PCA/MDS/MCA dengan job), progres, self-check 12 item |
 | res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
@@ -47,6 +47,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 - ADR-0203 — desain active learning offline.
 - ADR-0204 — embedding peta Natural Earth (CC0), ISO codes.
 - ADR-0205 — facade `ResearchEngine`, registry job, dan batas FFI (baru di M4).
+- ADR-0206 — transport TLS nyata OpenAlex (`rustls`+`ring`+`webpki-roots`, HTTP/1.1 manual di atas pin DNS; menggantikan sebagian ADR-0205 keputusan 6).
 
 ## 6. Hasil CI (head `472c7be`)
 | Workflow | Run ID | Hasil |
@@ -68,7 +69,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 - `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI.
 - Advisory `zip` ditangani dengan `zip` 9.
 - Batas ZIP (64 entri, 64 MiB), PNG (64 M piksel), payload FFI (16 MiB), dan batas pohon/tahun dipakai di kode.
-- **Belum:** guard SSRF/redirect untuk HTTP (tidak ada klien HTTP di crate); uji panic FFI langsung.
+- **Selesai:** guard SSRF/redirect berlaku pada pengambilan nyata (`fetch::TlsTransport`: pin DNS publik, SNI + verifikasi sertifikat host asli, redirect ≤3 divalidasi ulang, batas header 64 KiB dan body saat membaca, tanpa proxy env). **Belum:** uji panic FFI langsung.
 
 ## 9. Hasil audit lisensi
 - Aset peta: Natural Earth 110m (CC0-1.0), world-atlas (ISC), i18n-iso-countries (MIT), tercatat di `NOTICE-RESEARCH.md` dan ADR-0204.
@@ -91,21 +92,21 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 
 ## 14. Daftar keterbatasan
 1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
-2. Pengambilan HTTP OpenAlex belum ada di crate. URL OpenAlex sudah divalidasi `netguard`, tetapi `netguard` belum dipasang pada klien HTTP karena klien belum ada.
+2. Pengambilan HTTP OpenAlex terimplementasi di crate (`enrich::fetch_openalex_works`, `fetch::TlsTransport`, ADR-0206) dan hanya berjalan bila dipanggil eksplisit (`res-core::openalex_fetch`). Batasnya: HTTP/1.1 saja, tanpa kompresi respons, bentuk `Retry-After` tanggal HTTP diabaikan, dan kesalahan transport/DNS tidak diulang.
 3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
 5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
 6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
 7. Self-check mencakup render resvg SVG→PNG dan sampel Hedges' g (12 item, PR #57 dan #61).
 8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
-9. Tidak ada `cargo` lokal (crates.io tidak terjangkau). Modul tanpa dependensi eksternal (`netguard`, `xmlguard`) dikompilasi dan diuji lokal dengan rustc 1.99; crate lain diverifikasi lewat CI.
+9. Kompilasi crate penuh tidak dapat dilakukan di sandbox (crates.io tidak terjangkau). Modul `fetch`/`netguard`/`enrich` dikompilasi dan diuji lokal dengan rustc 1.99 (harness stub untuk API eksternal; parser HTTP dan retry terverifikasi lokal); crate lain — termasuk build nyata `ring` — diverifikasi lewat CI.
 10. Perf budget hanya batas kasar (30 detik, data sintetis), bukan benchmark resmi; angka waktu tidak tercatat.
 11. Akses `api.openalex.org` dari sandbox diblokir; uji langsung OpenAlex dijalankan di CI runner.
 
 ## 15. Daftar pekerjaan lanjutan
 Status per item (diperbarui setelah PR #55, #57, #58, #61):
 1. **Menunggu pihak lain:** core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2. Agen tidak menutup #9 dan tidak membuat tag tanpa konfirmasi itu.
-2. **Keputusan produk:** klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect). Fitur ini belum dirilis; sandbox juga tidak punya akses ke `api.openalex.org`, sehingga tidak bisa diuji langsung.
+2. **Selesai:** klien HTTP OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect) terimplementasi sebagai `fetch::TlsTransport` (ADR-0206) dan dipanggil lewat `res-core::openalex_fetch`. Verifikasi live tetap hanya di CI karena sandbox tidak punya akses ke `api.openalex.org`.
 3. **Menunggu kesepakatan kontrak:** kontrak v0.2.0 (listener progres ke UI dan kode error) mengubah kontrak yang disepakati dengan UI (Issue #7) dan core; belum dikerjakan sepihak.
 4. **Selesai:** facade CA/PCA/MDS/MCA sebagai job (PR #55); ZIP dengan token pembatalan dan progres, `build_package_observed` (PR #58). Catatan: bootstrap tidak termasuk spesifikasi T3-10 (§9.2), dan T3-10 sudah lengkap sesuai spesifikasi.
 5. **Belum dapat diselesaikan di sandbox ini:** verifikasi visual legenda dan tata letak SVG memerlukan render dan tinjauan mata; sandbox tidak menjalankan crate Rust secara lokal, dan CI tidak menyimpan artefak visual.
