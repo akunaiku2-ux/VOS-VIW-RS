@@ -242,6 +242,76 @@ pub fn appraisal_counts(
     Ok(out)
 }
 
+/// Minimal JSON string escaping (res-db has no serde_json dependency);
+/// sufficient for the flat `domains_json` records written here.
+fn json_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Record (upsert) one checklist appraisal (CASP or JBI answer scale) in
+/// `appraisal_assessments`. `domains` are `(label, judgement, rationale)`
+/// triples in checklist order; for checklists the judgement is the answer
+/// label (`yes` / `no` / `unclear` / `cant_tell` / `not_applicable`), and
+/// `overall` is the screening outcome (`proceed` / `stop`) for CASP or the
+/// reviewer's decision for JBI. The JBI design is recoverable from the
+/// answer count (8 / 11 / 10), which is unique per design.
+pub fn record_checklist_appraisal(
+    conn: &Connection,
+    project_id: &str,
+    paper_id: &str,
+    instrument: &str,
+    domains: &[(String, String, String)],
+    overall: &str,
+    now_ms: i64,
+) -> Result<(), DbError> {
+    if !matches!(instrument, "casp" | "jbi") {
+        return Err(DbError::InvalidInput(format!(
+            "unknown checklist instrument '{instrument}'"
+        )));
+    }
+    if domains.is_empty() {
+        return Err(DbError::InvalidInput(
+            "checklist appraisal needs at least one domain".into(),
+        ));
+    }
+    let mut json = String::from("[");
+    for (i, (label, judgement, rationale)) in domains.iter().enumerate() {
+        if i > 0 {
+            json.push(',');
+        }
+        json.push_str(&format!(
+            "{{\"domain_id\":\"Q{}\",\"label\":\"{}\",\"judgement\":\"{}\",\"rationale\":\"{}\"}}",
+            i + 1,
+            json_escape(label),
+            json_escape(judgement),
+            json_escape(rationale)
+        ));
+    }
+    json.push(']');
+    conn.execute(
+        "INSERT INTO appraisal_assessments (project_id, paper_id, instrument, domains_json, overall_judgement, updated_at_ms) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+         ON CONFLICT(project_id, paper_id, instrument) DO UPDATE SET \
+           domains_json = excluded.domains_json, \
+           overall_judgement = excluded.overall_judgement, \
+           updated_at_ms = excluded.updated_at_ms",
+        params![project_id, paper_id, instrument, json, overall, now_ms],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,6 +405,54 @@ mod tests {
         )?);
         assert!(!contains_work(&conn, "other", Some("W999"), None)?);
         assert!(contains_work(&conn, "p1", None, None).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn checklist_appraisal_upserts_and_counts() -> Result<(), DbError> {
+        let conn = seeded()?;
+        let domains = vec![
+            (
+                "Was there a clear statement of the aims of the research?".to_string(),
+                "yes".to_string(),
+                "p.2 \"quoted\"".to_string(),
+            ),
+            (
+                "Is a qualitative methodology appropriate?".to_string(),
+                "cant_tell".to_string(),
+                String::new(),
+            ),
+        ];
+        record_checklist_appraisal(&conn, "p1", "a", "casp", &domains, "stop", 10)?;
+        assert_eq!(
+            appraisal_counts(&conn, "p1")?,
+            [("casp".to_string(), 1), ("rob2".to_string(), 1)]
+        );
+        let json: String = conn.query_row(
+            "SELECT domains_json FROM appraisal_assessments \
+             WHERE paper_id = 'a' AND instrument = 'casp'",
+            [],
+            |r| r.get(0),
+        )?;
+        assert!(json.contains("clear statement of the aims"));
+        assert!(json.contains("\"judgement\":\"cant_tell\""));
+        assert!(json.contains("p.2 \\\"quoted\\\""));
+        // Upsert replaces rather than duplicates.
+        record_checklist_appraisal(&conn, "p1", "a", "casp", &domains, "proceed", 20)?;
+        assert_eq!(
+            appraisal_counts(&conn, "p1")?,
+            [("casp".to_string(), 1), ("rob2".to_string(), 1)]
+        );
+        let overall: String = conn.query_row(
+            "SELECT overall_judgement FROM appraisal_assessments \
+             WHERE paper_id = 'a' AND instrument = 'casp'",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(overall, "proceed");
+        // Non-checklist instruments and empty domain lists are rejected here.
+        assert!(record_checklist_appraisal(&conn, "p1", "a", "rob2", &domains, "low", 1).is_err());
+        assert!(record_checklist_appraisal(&conn, "p1", "a", "jbi", &[], "include", 1).is_err());
         Ok(())
     }
 }

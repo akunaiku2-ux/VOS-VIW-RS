@@ -131,6 +131,14 @@ fn svg_to_model(err: res_svg::SvgError) -> ModelError {
     }
 }
 
+/// Map an SLR error onto the shared model error (jobs keep one type).
+fn slr_to_model(err: res_slr::SlrError) -> ModelError {
+    match err {
+        res_slr::SlrError::InvalidInput(message) => ModelError::InvalidInput(message),
+        other => ModelError::InvalidInput(other.to_string()),
+    }
+}
+
 /// Map a Tier 1 discovery error onto the shared model error.
 fn disc_to_model(err: res_discovery::DiscoveryError) -> ModelError {
     match err {
@@ -1323,6 +1331,75 @@ impl ResearchEngine {
     /// When the watch was checked before, results are limited to
     /// publications on/after the last check date. Provider failures are
     /// recorded on the watch (`record_error`) and returned as errors.
+    /// Official CASP qualitative-checklist questions (T2-09).
+    pub fn casp_questions(&self) -> Vec<String> {
+        res_slr::appraisal::casp_questions()
+    }
+
+    /// Official JBI checklist questions for `design`
+    /// (`cross_sectional` / `cohort` / `qualitative`, T2-09).
+    pub fn jbi_questions(&self, design: &str) -> Result<Vec<String>, CoreError> {
+        let design = res_slr::appraisal::JbiDesign::parse(design).map_err(slr_to_model)?;
+        Ok(res_slr::appraisal::jbi_questions(design))
+    }
+
+    /// Validate one CASP/JBI checklist appraisal and persist it for
+    /// (`project_id`, `paper_id`). `tool` is `casp`, `jbi_cross_sectional`,
+    /// `jbi_cohort`, or `jbi_qualitative`; `answers` are canonical answer
+    /// labels in question order; `decision` is required for JBI tools and
+    /// must be omitted for CASP. Returns the validated appraisal.
+    pub fn record_checklist_appraisal(
+        &mut self,
+        project_id: &str,
+        paper_id: &str,
+        tool: &str,
+        answers: &[&str],
+        decision: Option<&str>,
+        rationale: &str,
+    ) -> Result<res_slr::appraisal::ChecklistAppraisal, CoreError> {
+        let tool = res_slr::appraisal::ChecklistTool::parse(tool).map_err(slr_to_model)?;
+        let mut parsed = Vec::with_capacity(answers.len());
+        for answer in answers {
+            parsed.push(res_slr::appraisal::ChecklistAnswer::parse(answer).map_err(slr_to_model)?);
+        }
+        let decision = match decision {
+            Some(text) => Some(res_slr::appraisal::JbiDecision::parse(text).map_err(slr_to_model)?),
+            None => None,
+        };
+        let appraisal = res_slr::appraisal::appraise_checklist(paper_id, tool, parsed, decision)
+            .map_err(slr_to_model)?;
+        let domains: Vec<(String, String, String)> = tool
+            .questions()
+            .iter()
+            .zip(appraisal.answers.iter())
+            .map(|(question, answer)| {
+                (
+                    question.clone(),
+                    answer.as_str().to_string(),
+                    rationale.to_string(),
+                )
+            })
+            .collect();
+        res_db::papers::record_checklist_appraisal(
+            &self.conn,
+            project_id,
+            paper_id,
+            tool.instrument(),
+            &domains,
+            &appraisal.overall_label(),
+            now_ms(),
+        )?;
+        Ok(appraisal)
+    }
+
+    /// Per-question Yes/No/Unclear summary chart for one checklist tool.
+    pub fn checklist_summary_svg(
+        &self,
+        appraisals: &[res_slr::appraisal::ChecklistAppraisal],
+    ) -> Result<String, CoreError> {
+        res_slr::appraisal::checklist_summary_svg(appraisals).map_err(slr_to_model)
+    }
+
     pub fn check_watch_updates_live(
         &mut self,
         watch_id: &str,
@@ -2003,5 +2080,75 @@ mod tests {
             .expect("live bubble map");
         assert!(svg.starts_with("<svg "));
         assert!(svg.contains("<circle"));
+    }
+
+    #[test]
+    fn checklist_appraisals_record_casp_and_jbi() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        res_db::papers::insert_paper(
+            &engine.conn,
+            &res_db::papers::PaperRow {
+                id: "paper1",
+                project_id: "p",
+                doi: None,
+                source_db: "test",
+                title: "A paper",
+                abstract_text: None,
+                authors_json: "[]",
+                year: Some(2024),
+                venue: None,
+                references_json: "[]",
+                imported_at_ms: 1,
+            },
+        )
+        .expect("paper");
+        assert_eq!(engine.casp_questions().len(), 10);
+        assert_eq!(engine.jbi_questions("cohort").expect("jbi").len(), 11);
+        assert!(engine.jbi_questions("rct").is_err());
+
+        let casp_answers = [
+            "yes", "yes", "no", "yes", "yes", "yes", "yes", "yes", "no", "yes",
+        ];
+        let casp = engine
+            .record_checklist_appraisal("p", "paper1", "casp", &casp_answers, None, "checked")
+            .expect("casp");
+        assert_eq!(casp.overall_label(), "proceed");
+        assert_eq!(casp.yes_count(), 8);
+
+        let jbi_answers = ["yes"; 11];
+        let jbi = engine
+            .record_checklist_appraisal(
+                "p",
+                "paper1",
+                "jbi_cohort",
+                &jbi_answers,
+                Some("include"),
+                "",
+            )
+            .expect("jbi");
+        assert_eq!(jbi.overall_label(), "include");
+
+        let counts = res_db::papers::appraisal_counts(&engine.conn, "p").expect("counts");
+        assert!(counts.contains(&("casp".to_string(), 1)));
+        assert!(counts.contains(&("jbi".to_string(), 1)));
+
+        // Wrong count and off-scale answers are rejected before persistence.
+        let short = ["yes"; 9];
+        assert!(
+            engine
+                .record_checklist_appraisal("p", "paper1", "casp", &short, None, "")
+                .is_err()
+        );
+        let mut off_scale = casp_answers;
+        off_scale[0] = "not_applicable";
+        assert!(
+            engine
+                .record_checklist_appraisal("p", "paper1", "casp", &off_scale, None, "")
+                .is_err()
+        );
+
+        let svg = engine.checklist_summary_svg(&[casp]).expect("summary");
+        assert!(svg.contains("<rect"));
     }
 }
