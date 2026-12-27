@@ -743,3 +743,47 @@ mod thread_tests {
         set_threads(d);
     }
 }
+
+#[cfg(test)]
+mod bipartite_tests {
+    use super::*;
+
+    fn paper(id: &str, author: &[&str], index: &[&str]) -> PaperRecord {
+        let mut p = PaperRecord::new(id);
+        p.author_keywords = author.iter().map(|s| s.to_string()).collect();
+        p.index_keywords = index.iter().map(|s| s.to_string()).collect();
+        p
+    }
+
+    #[test]
+    fn bipartite_projects_keywords_only_with_raw_weight() {
+        // Kata kunci dinormalisasi (huruf kecil, dipangkas) dan tiap makalah
+        // hanya menyumbang satu tepi per kata kunci unik.
+        let papers = vec![
+            paper("p1", &["Graph", "network"], &["graph"]),
+            paper("p2", &["graph", " Network "], &[]),
+            paper("p3", &["graph"], &[]),
+        ];
+        let token = CancellationToken::new();
+        let g = bipartite_graph(&papers, ProjectionKind::Raw, &token).expect("projection");
+
+        let ids: BTreeSet<&str> = g.nodes.iter().map(|n| n.id.as_str()).collect();
+        assert!(ids.contains("graph") && ids.contains("network"), "{ids:?}");
+        assert!(
+            ids.iter().all(|id| *id != "p1" && *id != "p2" && *id != "p3"),
+            "simpul makalah tidak boleh muncul: {ids:?}"
+        );
+
+        // Raw = jumlah irisan makalah (p1 dan p2) dengan bobot 1 per tepi.
+        let w = g
+            .edges
+            .iter()
+            .find(|e| {
+                (e.source == "graph" && e.target == "network")
+                    || (e.source == "network" && e.target == "graph")
+            })
+            .map(|e| e.weight)
+            .expect("tepi graph-network");
+        assert!((w - 2.0).abs() < 1e-9, "bobot raw = {w}");
+    }
+}
