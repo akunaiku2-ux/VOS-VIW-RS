@@ -1140,6 +1140,7 @@ dependencies = [
  "res-corpus",
  "res-db",
  "res-discovery",
+ "res-meta",
  "res-model",
  "res-slr",
  "res-svg",
