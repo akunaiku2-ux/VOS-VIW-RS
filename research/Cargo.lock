@@ -1316,6 +1316,7 @@ dependencies = [
  "res-slr",
  "res-svg",
  "res-tabular",
+ "res-studio",
  "res-viz-adv",
  "serde",
  "serde_json",

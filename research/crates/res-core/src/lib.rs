@@ -115,6 +115,9 @@ pub enum CoreError {
     /// Tabular dataset import failure (T4-01).
     #[error(transparent)]
     Tabular(#[from] res_tabular::TabularError),
+    /// Chart Studio recipe/render failure (T4-03..06).
+    #[error(transparent)]
+    Studio(#[from] res_studio::StudioError),
 }
 
 /// Map a visualisation error onto the shared model error so that jobs keep
@@ -672,6 +675,26 @@ impl ResearchEngine {
         };
         let table = res_tabular::import_bytes(bytes, &options)?;
         Ok(table.to_json())
+    }
+
+    /// Render a chart from dataset bytes plus a ChartRecipe JSON
+    /// (T4-03..06): imports the table, parses/validates the recipe and
+    /// returns a deterministic SVG document.
+    pub fn render_chart_svg(
+        &self,
+        bytes: &[u8],
+        format: Option<&str>,
+        sheet: Option<&str>,
+        recipe_json: &str,
+    ) -> Result<String, CoreError> {
+        let options = res_tabular::ImportOptions {
+            format: format.map(str::to_string),
+            sheet: sheet.map(str::to_string),
+            ..Default::default()
+        };
+        let table = res_tabular::import_bytes(bytes, &options)?;
+        let recipe = res_studio::parse_recipe(recipe_json)?;
+        Ok(res_studio::render(&table, &recipe)?)
     }
 
     /// Leave-one-out sensitivity analysis for a meta-analysis (T3-10):
@@ -2892,6 +2915,21 @@ mod tests {
             .expect("import");
         assert!(json.contains("\"source_format\":\"csv\""), "got: {json}");
         assert!(json.contains("\"type\":\"integer\""), "got: {json}");
+    }
+
+    #[test]
+    fn render_chart_facade_scatter_svg() {
+        let engine = ResearchEngine::new().expect("engine");
+        let svg = engine
+            .render_chart_svg(
+                b"x,y\n1,2\n2,4\n3,6\n",
+                None,
+                None,
+                r#"{"schema_version":1,"chart_kind":"scatter","mapping":{"x":"x","y":"y"}}"#,
+            )
+            .expect("render");
+        assert!(svg.contains("<circle"), "expected scatter points");
+        assert!(svg.contains("<svg"), "expected svg document");
     }
 
     #[test]

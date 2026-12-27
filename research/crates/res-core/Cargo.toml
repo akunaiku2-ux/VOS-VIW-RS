@@ -17,6 +17,7 @@ res-viz-adv = { path = "../res-viz-adv", version = "1.0.0" }
 res-meta = { path = "../res-meta", version = "1.0.0" }
 res-discovery = { path = "../res-discovery", version = "1.0.0" }
 res-tabular = { path = "../res-tabular", version = "1.0.0" }
+res-studio = { path = "../res-studio", version = "1.0.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2"
