@@ -15,6 +15,7 @@ use res_db::SqliteConnection;
 use res_model::core_adapter::CoreImport;
 use res_model::{CONTRACT_VERSION, CancellationToken, ModelError, ModelResult, SeededRng};
 use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 use thiserror::Error;
 
@@ -119,6 +120,295 @@ fn viz_to_model(err: res_viz_adv::VizError) -> ModelError {
     match err {
         res_viz_adv::VizError::Model(m) => m,
         other => ModelError::InvalidInput(other.to_string()),
+    }
+}
+
+/// Map an SVG render error onto the shared model error (jobs keep one type).
+fn svg_to_model(err: res_svg::SvgError) -> ModelError {
+    match err {
+        res_svg::SvgError::Cancelled => ModelError::Cancelled,
+        other => ModelError::InvalidInput(other.to_string()),
+    }
+}
+
+/// Map a Tier 1 discovery error onto the shared model error.
+fn disc_to_model(err: res_discovery::DiscoveryError) -> ModelError {
+    match err {
+        res_discovery::DiscoveryError::InvalidInput(message) => ModelError::InvalidInput(message),
+    }
+}
+
+/// One validated provider session for the live Tier 1 paths: identity,
+/// polite rate limiter (§22.2), `res_cache_kv` cache (§22.4), and the
+/// production TLS transport behind the §22.3 pipeline. Created per facade
+/// call so limiter state never leaks between operations.
+struct ProviderSession<'a> {
+    config: res_corpus::enrich::ProviderConfig,
+    limiter: res_corpus::fetch::PoliteRateLimiter,
+    cache: DbResponseCache<'a>,
+    transport: res_corpus::fetch::TlsTransport,
+}
+
+impl<'a> ProviderSession<'a> {
+    fn new(
+        conn: &'a SqliteConnection,
+        config: res_corpus::enrich::ProviderConfig,
+    ) -> Result<Self, CoreError> {
+        config.validate().map_err(CoreError::from)?;
+        let limiter = res_corpus::fetch::PoliteRateLimiter::new(config.openalex_rps())
+            .map_err(CoreError::from)?;
+        let transport =
+            res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
+                .map_err(CoreError::from)?;
+        Ok(Self {
+            config,
+            limiter,
+            cache: DbResponseCache::new(conn),
+            transport,
+        })
+    }
+
+    fn works_by_filter(
+        &self,
+        filter: &str,
+        per_page: usize,
+        sort: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::OpenAlexWork>, CoreError> {
+        let resolver = res_corpus::fetch::SystemResolver;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_openalex_works_by_filter(
+            filter,
+            per_page,
+            sort,
+            &self.config,
+            Some(&self.limiter),
+            Some(&self.cache),
+            cancel,
+            &resolver,
+            &self.transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    fn works_by_ids(
+        &self,
+        ids: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::OpenAlexWork>, CoreError> {
+        let resolver = res_corpus::fetch::SystemResolver;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_openalex_works_by_ids(
+            ids,
+            &self.config,
+            Some(&self.limiter),
+            Some(&self.cache),
+            cancel,
+            &resolver,
+            &self.transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    fn works_by_dois(
+        &self,
+        dois: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::OpenAlexWork>, CoreError> {
+        let resolver = res_corpus::fetch::SystemResolver;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_openalex_works_by_dois(
+            dois,
+            &self.config,
+            Some(&self.limiter),
+            Some(&self.cache),
+            cancel,
+            &resolver,
+            &self.transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    fn search(
+        &self,
+        query: &str,
+        per_page: usize,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::OpenAlexWork>, CoreError> {
+        let resolver = res_corpus::fetch::SystemResolver;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_openalex_search(
+            query,
+            per_page,
+            &self.config,
+            Some(&self.limiter),
+            Some(&self.cache),
+            cancel,
+            &resolver,
+            &self.transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+}
+
+/// Resolve seed references (OpenAlex id, DOI, or title) to OpenAlex work
+/// ids, in first-seen order without duplicates.
+fn resolve_seed_ids(
+    session: &ProviderSession<'_>,
+    seeds: &[String],
+    cancel: &CancellationToken,
+) -> Result<Vec<String>, CoreError> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in seeds {
+        if let Some(id) = res_corpus::enrich::normalise_openalex_id(raw) {
+            if !out.contains(&id) {
+                out.push(id);
+            }
+        } else if res_corpus::enrich::normalise_doi(raw).is_some() {
+            let works = session.works_by_dois(std::slice::from_ref(raw), cancel)?;
+            let work = works.first().ok_or_else(|| {
+                CoreError::Model(ModelError::InvalidInput(format!(
+                    "seed DOI not found on OpenAlex: {raw}"
+                )))
+            })?;
+            if !out.contains(&work.id) {
+                out.push(work.id.clone());
+            }
+        } else {
+            let works = session.search(raw, 1, cancel)?;
+            let work = works.first().ok_or_else(|| {
+                CoreError::Model(ModelError::InvalidInput(format!(
+                    "seed title not found on OpenAlex: {raw}"
+                )))
+            })?;
+            if !out.contains(&work.id) {
+                out.push(work.id.clone());
+            }
+        }
+    }
+    if out.is_empty() {
+        return Err(CoreError::Model(ModelError::InvalidInput(
+            "at least one seed is required".into(),
+        )));
+    }
+    Ok(out)
+}
+
+/// Assemble topic-bubble clusters from retrieved works (T1-06): TF-IDF over
+/// title + keywords, seeded cosine k-means, top-3 keywords per cluster.
+/// Pure with respect to its inputs (no I/O), so it is unit-testable offline;
+/// retrieval happens in [`ResearchEngine::topic_bubble_map_live`].
+pub fn assemble_bubble_clusters(
+    works: &[res_corpus::enrich::OpenAlexWork],
+    k: usize,
+    seed: u64,
+) -> Result<Vec<res_discovery::svg::BubbleCluster>, CoreError> {
+    if works.is_empty() {
+        return Err(CoreError::Model(ModelError::InvalidInput(
+            "topic bubble map needs at least one retrieved work".into(),
+        )));
+    }
+    if k == 0 || k > works.len() {
+        return Err(CoreError::Model(ModelError::InvalidInput(
+            "k must be within 1..=number of works".into(),
+        )));
+    }
+    let docs: Vec<(String, Option<i32>, String)> = works
+        .iter()
+        .map(|w| {
+            (
+                w.id.clone(),
+                w.year,
+                format!("{} {}", w.title, w.keywords.join(" ")),
+            )
+        })
+        .collect();
+    let corpus = res_corpus::topics::build_corpus(&docs).map_err(CoreError::from)?;
+    let matrix = res_corpus::topics::tfidf(&corpus);
+    let mut vectors: BTreeMap<String, res_discovery::SparseVector> = BTreeMap::new();
+    for (row, id) in matrix.iter().zip(&corpus.doc_ids) {
+        let mut vector = res_discovery::SparseVector::new();
+        for (term, weight) in corpus.vocab.iter().zip(row.iter()) {
+            if *weight > 0.0 {
+                vector.insert(term.clone(), *weight);
+            }
+        }
+        vectors.insert(id.clone(), vector);
+    }
+    let assignments =
+        res_discovery::bubble::kmeans_cosine(&vectors, k, seed).map_err(disc_to_model)?;
+    let mut groups: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    for (id, cluster) in &assignments {
+        groups.entry(*cluster).or_default().push(id.clone());
+    }
+    let by_id: BTreeMap<&str, &res_corpus::enrich::OpenAlexWork> =
+        works.iter().map(|w| (w.id.as_str(), w)).collect();
+    let mut clusters: Vec<res_discovery::svg::BubbleCluster> = groups
+        .into_values()
+        .map(|members| {
+            let keywords = res_discovery::bubble::cluster_keywords(&vectors, &members, 3);
+            let docs = members
+                .iter()
+                .filter_map(|id| by_id.get(id.as_str()))
+                .map(|w| res_discovery::svg::BubbleDoc {
+                    title: if w.title.trim().is_empty() {
+                        w.id.clone()
+                    } else {
+                        w.title.clone()
+                    },
+                    oa_url: w.oa_url.clone(),
+                })
+                .collect();
+            res_discovery::svg::BubbleCluster { keywords, docs }
+        })
+        .collect();
+    clusters.sort_by(|a, b| {
+        b.docs
+            .len()
+            .cmp(&a.docs.len())
+            .then_with(|| a.keywords.join(" ").cmp(&b.keywords.join(" ")))
+            .then_with(|| {
+                a.docs
+                    .first()
+                    .map(|d| d.title.as_str())
+                    .unwrap_or("")
+                    .cmp(b.docs.first().map(|d| d.title.as_str()).unwrap_or(""))
+            })
+    });
+    Ok(clusters)
+}
+
+/// Output of [`ResearchEngine::seed_similarity_live`] (T1-01).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimilarityLiveOutput {
+    /// Resolved OpenAlex seed ids, in input order.
+    pub seed_ids: Vec<String>,
+    /// Ranked candidates `(work id, similarity score)`, best first.
+    pub ranked: Vec<(String, f64)>,
+    /// Similarity graph SVG (seeds ringed, radius by citations).
+    pub svg: String,
+}
+
+/// Output of [`ResearchEngine::check_watch_updates_live`] (T1-08).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WatchCheckOutput {
+    /// New alerts stored by this check.
+    pub new_items: usize,
+    /// `NewAlertsDetected` event when `new_items > 0`.
+    pub event: Option<res_discovery::ResearchEvent>,
+}
+
+/// Node id at a position in the merged seeds-then-ranked ordering used by
+/// [`ResearchEngine::seed_similarity_live`].
+fn seed_ids_or_node<'a>(seeds: &'a [String], ranked: &'a [(String, f64)], index: usize) -> &'a str {
+    if index < seeds.len() {
+        &seeds[index]
+    } else {
+        &ranked[index - seeds.len()].0
     }
 }
 
@@ -772,6 +1062,370 @@ impl ResearchEngine {
         ))
     }
 
+    /// Live seed-similarity graph (T1-01, §7.1): resolve the seeds on
+    /// OpenAlex, gather their referenced works plus the works citing them
+    /// (capped at one 200-result page per `cites:` batch), merge any local
+    /// corpus adjacency the caller supplies, then rank candidates with
+    /// [`res_discovery::seed_similarity`] and render the similarity SVG.
+    /// Network I/O happens only inside this explicit call, through the
+    /// validated, rate-limited, cached provider session.
+    #[allow(clippy::too_many_arguments)]
+    pub fn seed_similarity_live(
+        &self,
+        seeds: &[String],
+        local_references: &res_discovery::Adjacency,
+        metric: res_discovery::SimilarityMetric,
+        alpha: f64,
+        max_nodes: usize,
+        layout_seed: u64,
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<SimilarityLiveOutput, CoreError> {
+        let session = ProviderSession::new(&self.conn, config.clone())?;
+        let seed_ids = resolve_seed_ids(&session, seeds, cancel)?;
+        let seed_set: BTreeSet<&str> = seed_ids.iter().map(String::as_str).collect();
+
+        let seed_works = session.works_by_ids(&seed_ids, cancel)?;
+        let mut candidate_ids: BTreeSet<String> = BTreeSet::new();
+        for work in &seed_works {
+            for reference in &work.referenced_works {
+                if !seed_set.contains(reference.as_str()) {
+                    candidate_ids.insert(reference.clone());
+                }
+            }
+        }
+        let seed_refs: Vec<&str> = seed_ids.iter().map(String::as_str).collect();
+        let filters =
+            res_discovery::derivative::cites_filters(&seed_refs).map_err(disc_to_model)?;
+        let mut citing_works = Vec::new();
+        for filter in &filters {
+            cancel.checkpoint()?;
+            citing_works.extend(session.works_by_filter(filter, 200, None, cancel)?);
+        }
+        for work in &citing_works {
+            if !seed_set.contains(work.id.as_str()) {
+                candidate_ids.insert(work.id.clone());
+            }
+        }
+
+        let candidate_works = if candidate_ids.is_empty() {
+            Vec::new()
+        } else {
+            let ids: Vec<String> = candidate_ids.into_iter().collect();
+            session.works_by_ids(&ids, cancel)?
+        };
+        let mut by_id: BTreeMap<String, &res_corpus::enrich::OpenAlexWork> = BTreeMap::new();
+        for work in seed_works
+            .iter()
+            .chain(citing_works.iter())
+            .chain(candidate_works.iter())
+        {
+            by_id.entry(work.id.clone()).or_insert(work);
+        }
+
+        // Reference adjacency: local corpus first, then everything fetched.
+        let mut references: res_discovery::Adjacency = local_references.clone();
+        for work in by_id.values() {
+            let entry = references.entry(work.id.clone()).or_default();
+            entry.extend(work.referenced_works.iter().cloned());
+        }
+        let mut citers: res_discovery::Adjacency = BTreeMap::new();
+        for (paper, refs) in &references {
+            for reference in refs {
+                citers
+                    .entry(reference.clone())
+                    .or_default()
+                    .insert(paper.clone());
+            }
+        }
+
+        let mut scores: Vec<(String, f64)> = Vec::new();
+        for work in by_id.values() {
+            if seed_set.contains(work.id.as_str()) {
+                continue;
+            }
+            let score = res_discovery::seed_similarity(
+                &work.id,
+                &seed_refs,
+                &references,
+                &citers,
+                metric,
+                alpha,
+            )
+            .map_err(disc_to_model)?;
+            scores.push((work.id.clone(), score));
+        }
+        let ranked = res_discovery::rank_candidates(&scores, max_nodes).map_err(disc_to_model)?;
+
+        let mut nodes: Vec<res_discovery::svg::GraphNode> = Vec::new();
+        let mut node_index: BTreeMap<String, usize> = BTreeMap::new();
+        let mut add_node =
+            |id: &str, is_seed: bool, nodes: &mut Vec<res_discovery::svg::GraphNode>| {
+                if node_index.contains_key(id) {
+                    return;
+                }
+                let work = by_id.get(id);
+                node_index.insert(id.to_string(), nodes.len());
+                nodes.push(res_discovery::svg::GraphNode {
+                    label: work
+                        .map(|w| {
+                            if w.title.trim().is_empty() {
+                                w.id.clone()
+                            } else {
+                                w.title.clone()
+                            }
+                        })
+                        .unwrap_or_else(|| id.to_string()),
+                    year: work.and_then(|w| w.year).unwrap_or(0),
+                    citations: work.map_or(0, |w| w.cited_by_count),
+                    is_seed,
+                });
+            };
+        for seed in &seed_ids {
+            add_node(seed, true, &mut nodes);
+        }
+        for (id, _) in &ranked {
+            add_node(id, false, &mut nodes);
+        }
+        let mut edges: Vec<(usize, usize, f64)> = Vec::new();
+        for i in 0..nodes.len() {
+            for j in (i + 1)..nodes.len() {
+                let a = seed_ids_or_node(&seed_ids, &ranked, i);
+                let b = seed_ids_or_node(&seed_ids, &ranked, j);
+                let bc = res_discovery::bibliographic_coupling(&references, a, b);
+                let cc = res_discovery::co_citation(&citers, a, b);
+                let combined = alpha * bc + (1.0 - alpha) * cc;
+                if combined > 0.0 {
+                    edges.push((i, j, combined));
+                }
+            }
+        }
+        let pinned: Vec<usize> = (0..seed_ids.len()).collect();
+        let positions =
+            res_discovery::layout::force_layout(nodes.len(), &edges, &pinned, layout_seed)
+                .map_err(disc_to_model)?;
+        let svg = res_discovery::svg::similarity_svg(
+            &nodes,
+            &positions,
+            &edges,
+            "Seed similarity (live OpenAlex)",
+        )
+        .map_err(disc_to_model)?;
+        Ok(SimilarityLiveOutput {
+            seed_ids,
+            ranked,
+            svg,
+        })
+    }
+
+    /// Live derivative works (T1-02, §7.2): fetch works citing the seeds,
+    /// count their seed references from the provider record itself (never
+    /// from the filter that found them), flag local-corpus members from the
+    /// stored corpus, and rank with [`res_discovery::derivative_works`].
+    /// Citing retrieval is capped at one 200-result page per `cites:` batch.
+    pub fn derivative_works_live(
+        &self,
+        project_id: &str,
+        seed_openalex_ids: &[String],
+        min_overlap: usize,
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_discovery::derivative::CitingCandidate>, CoreError> {
+        let mut seed_ids: Vec<String> = Vec::new();
+        for raw in seed_openalex_ids {
+            let id = res_corpus::enrich::normalise_openalex_id(raw).ok_or_else(|| {
+                CoreError::Model(ModelError::InvalidInput(format!(
+                    "not an OpenAlex work id: {raw}"
+                )))
+            })?;
+            if !seed_ids.contains(&id) {
+                seed_ids.push(id);
+            }
+        }
+        if seed_ids.is_empty() {
+            return Err(CoreError::Model(ModelError::InvalidInput(
+                "at least one seed work id is required".into(),
+            )));
+        }
+        let session = ProviderSession::new(&self.conn, config.clone())?;
+        let seed_refs: Vec<&str> = seed_ids.iter().map(String::as_str).collect();
+        let filters =
+            res_discovery::derivative::cites_filters(&seed_refs).map_err(disc_to_model)?;
+        let seed_set: res_discovery::IdSet = seed_ids.iter().cloned().collect();
+        let mut candidates = Vec::new();
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        for filter in &filters {
+            cancel.checkpoint()?;
+            for work in session.works_by_filter(filter, 200, None, cancel)? {
+                if !seen.insert(work.id.clone()) {
+                    continue;
+                }
+                let references: res_discovery::IdSet =
+                    work.referenced_works.iter().cloned().collect();
+                let in_local = res_db::papers::contains_work(
+                    &self.conn,
+                    project_id,
+                    Some(&work.id),
+                    work.doi.as_deref(),
+                )?;
+                candidates.push(res_discovery::derivative::CitingCandidate {
+                    id: work.id.clone(),
+                    year: work.year.unwrap_or(0),
+                    cited_by: work.cited_by_count,
+                    seed_overlap: res_discovery::derivative::seed_overlap_count(
+                        &references,
+                        &seed_set,
+                    ),
+                    in_local_corpus: in_local,
+                    oa_url: work.oa_url.clone(),
+                    is_retracted: work.is_retracted,
+                });
+            }
+        }
+        res_discovery::derivative::derivative_works(&candidates, min_overlap)
+            .map_err(disc_to_model)
+            .map_err(CoreError::from)
+    }
+
+    /// Live instant topic bubble map (T1-06, §7.6): search OpenAlex for
+    /// `query`, cluster the top `top_n` results (30..=300) by TF-IDF cosine,
+    /// and render the interactive bubble SVG. Retrieval uses the polite,
+    /// cached provider session (rate limit + optional `api_key`/`mailto`).
+    pub fn topic_bubble_map_live(
+        &self,
+        query: &str,
+        top_n: usize,
+        k: usize,
+        seed: u64,
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<String, CoreError> {
+        if !(30..=300).contains(&top_n) {
+            return Err(CoreError::Model(ModelError::InvalidInput(
+                "top_n must be within 30..=300".into(),
+            )));
+        }
+        let session = ProviderSession::new(&self.conn, config.clone())?;
+        let works = session.search(query, top_n, cancel)?;
+        let clusters = assemble_bubble_clusters(&works, k, seed)?;
+        res_discovery::svg::bubble_map_svg(&clusters, &format!("Topic map: {query}"))
+            .map_err(disc_to_model)
+            .map_err(CoreError::from)
+    }
+
+    /// Check one stored watch against OpenAlex (T1-08, §7.8) and persist
+    /// only new alerts, in one transaction (`res-db::watch::record_check`).
+    ///
+    /// * `paper` watches fetch works citing the seed (DOI resolved first);
+    /// * `author` watches fetch by `authors.id:`/`authors.orcid:` filter;
+    /// * `query_oql` watches run the stored identifier as a search query.
+    ///
+    /// When the watch was checked before, results are limited to
+    /// publications on/after the last check date. Provider failures are
+    /// recorded on the watch (`record_error`) and returned as errors.
+    pub fn check_watch_updates_live(
+        &mut self,
+        watch_id: &str,
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<WatchCheckOutput, CoreError> {
+        let watch = res_db::watch::get_watch(&self.conn, watch_id)?.ok_or_else(|| {
+            CoreError::Model(ModelError::InvalidInput(format!(
+                "unknown watch {watch_id}"
+            )))
+        })?;
+        let session = ProviderSession::new(&self.conn, config.clone())?;
+        let since = watch
+            .last_checked_at_ms
+            .map(res_corpus::enrich::ymd_from_epoch_ms);
+        let fetched = (|| -> Result<Vec<res_corpus::enrich::OpenAlexWork>, CoreError> {
+            match watch.kind.as_str() {
+                "paper" => {
+                    let seed_id = if let Some(id) =
+                        res_corpus::enrich::normalise_openalex_id(&watch.identifier)
+                    {
+                        id
+                    } else if res_corpus::enrich::normalise_doi(&watch.identifier).is_some() {
+                        let works = session
+                            .works_by_dois(std::slice::from_ref(&watch.identifier), cancel)?;
+                        works.first().map(|w| w.id.clone()).ok_or_else(|| {
+                            CoreError::Model(ModelError::InvalidInput(format!(
+                                "watched DOI not found on OpenAlex: {}",
+                                watch.identifier
+                            )))
+                        })?
+                    } else {
+                        return Err(CoreError::Model(ModelError::InvalidInput(format!(
+                            "paper watch identifier is neither a DOI nor an OpenAlex id: {}",
+                            watch.identifier
+                        ))));
+                    };
+                    let mut filter = format!("cites:{seed_id}");
+                    if let Some(date) = &since {
+                        filter.push_str(&format!(",from_publication_date:{date}"));
+                    }
+                    session.works_by_filter(&filter, 25, Some("publication_date:desc"), cancel)
+                }
+                "author" => {
+                    let identifier = watch.identifier.trim();
+                    let base = if let Some(rest) = identifier.strip_prefix("A") {
+                        if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+                            format!("authors.id:{identifier}")
+                        } else {
+                            return Err(CoreError::Model(ModelError::InvalidInput(
+                                "author watch id must look like A<digits>".into(),
+                            )));
+                        }
+                    } else if identifier.contains("orcid.org/") {
+                        let orcid = identifier.rsplit('/').next().unwrap_or_default();
+                        format!("authors.orcid:{orcid}")
+                    } else {
+                        return Err(CoreError::Model(ModelError::InvalidInput(
+                            "author watch identifier must be an OpenAlex author id (A…) or ORCID URL"
+                                .into(),
+                        )));
+                    };
+                    let filter = match &since {
+                        Some(date) => format!("{base},from_publication_date:{date}"),
+                        None => base,
+                    };
+                    session.works_by_filter(&filter, 25, Some("publication_date:desc"), cancel)
+                }
+                "query_oql" => session.search(&watch.identifier, 25, cancel),
+                other => Err(CoreError::Model(ModelError::InvalidInput(format!(
+                    "unknown watch kind {other}"
+                )))),
+            }
+        })();
+        let works = match fetched {
+            Ok(works) => works,
+            Err(err) => {
+                let _ =
+                    res_db::watch::record_error(&self.conn, watch_id, &err.to_string(), now_ms());
+                return Err(err);
+            }
+        };
+        let items: Vec<res_db::watch::AlertItem> = works
+            .iter()
+            .map(|w| res_db::watch::AlertItem {
+                openalex_id: w.id.clone(),
+                title: if w.title.trim().is_empty() {
+                    w.id.clone()
+                } else {
+                    w.title.clone()
+                },
+                pub_date: w.year.map(|y| y.to_string()),
+                authors_summary: Some(w.authors_summary()),
+            })
+            .collect();
+        drop(session);
+        let new_items = res_db::watch::record_check(&mut self.conn, watch_id, &items, now_ms())?;
+        Ok(WatchCheckOutput {
+            new_items,
+            event: res_discovery::watch_event(watch_id, new_items),
+        })
+    }
+
     /// Run the offline self-check suite in a fixed order.
     pub fn self_check(&self) -> SelfCheckReport {
         let mut items = Vec::with_capacity(10);
@@ -1259,5 +1913,95 @@ mod tests {
         assert_eq!(engine.active_jobs(), 0);
 
         assert!(engine.build_report("nope", &[], None, None).is_err());
+    }
+
+    fn live_work(id: &str, title: &str, keywords: &[&str]) -> res_corpus::enrich::OpenAlexWork {
+        res_corpus::enrich::OpenAlexWork {
+            id: id.to_string(),
+            doi: None,
+            title: title.to_string(),
+            year: Some(2024),
+            cited_by_count: 1,
+            referenced_works: Vec::new(),
+            oa_url: None,
+            oa_status: None,
+            is_retracted: false,
+            keywords: keywords.iter().map(|k| k.to_string()).collect(),
+            authors: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn assemble_bubble_clusters_separates_topics_offline() {
+        let works = vec![
+            live_work("W1", "neural network deep learning", &["neural"]),
+            live_work("W2", "deep neural networks training", &["deep"]),
+            live_work("W3", "soil carbon climate warming", &["soil"]),
+            live_work("W4", "climate soil carbon storage", &["climate"]),
+        ];
+        let clusters = assemble_bubble_clusters(&works, 2, 7).expect("clusters");
+        assert_eq!(clusters.len(), 2);
+        assert_eq!(clusters.iter().map(|c| c.docs.len()).sum::<usize>(), 4);
+        let all_keywords: Vec<String> = clusters.iter().flat_map(|c| c.keywords.clone()).collect();
+        assert!(
+            all_keywords
+                .iter()
+                .any(|k| k.contains("neural") || k.contains("deep"))
+        );
+        assert!(
+            all_keywords
+                .iter()
+                .any(|k| k.contains("soil") || k.contains("climate"))
+        );
+        let svg = res_discovery::svg::bubble_map_svg(&clusters, "offline").expect("svg");
+        assert!(svg.contains("<circle"));
+        assert!(assemble_bubble_clusters(&works, 0, 1).is_err());
+        assert!(assemble_bubble_clusters(&[], 1, 1).is_err());
+        assert!(assemble_bubble_clusters(&works, 99, 1).is_err());
+    }
+
+    #[test]
+    fn watch_check_cancelled_records_error_without_network() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        let watch_id =
+            res_db::watch::add_watch(&engine.conn, "p", "paper", "10.1000/abc", "Seed", 1)
+                .expect("watch");
+        let token = CancellationToken::new();
+        token.cancel();
+        let err = engine
+            .check_watch_updates_live(
+                &watch_id,
+                &res_corpus::enrich::ProviderConfig::default(),
+                &token,
+            )
+            .expect_err("cancelled before any request");
+        assert!(
+            matches!(err, CoreError::Model(ModelError::Cancelled)),
+            "{err:?}"
+        );
+        let watch = res_db::watch::get_watch(&engine.conn, &watch_id)
+            .expect("query")
+            .expect("watch");
+        assert!(watch.last_error.is_some(), "failure must be recorded");
+    }
+
+    #[test]
+    #[ignore = "needs live network access to api.openalex.org (manual CI only)"]
+    fn live_topic_bubble_map_against_openalex() {
+        let engine = ResearchEngine::new().expect("engine");
+        let config = res_corpus::enrich::ProviderConfig::default();
+        let svg = engine
+            .topic_bubble_map_live(
+                "bibliometric analysis",
+                30,
+                3,
+                42,
+                &config,
+                &CancellationToken::new(),
+            )
+            .expect("live bubble map");
+        assert!(svg.starts_with("<svg "));
+        assert!(svg.contains("<circle"));
     }
 }

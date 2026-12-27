@@ -97,6 +97,29 @@ pub fn list_watches(conn: &Connection, project_id: &str) -> Result<Vec<WatchReco
     rows.collect::<Result<Vec<_>, _>>().map_err(DbError::from)
 }
 
+/// One watch by id, or `None` when it does not exist.
+pub fn get_watch(conn: &Connection, watch_id: &str) -> Result<Option<WatchRecord>, DbError> {
+    conn.query_row(
+        "SELECT id, project_id, kind, identifier, label, last_known_count, \
+         last_checked_at_ms, last_error FROM watched_seeds WHERE id = ?1",
+        params![watch_id],
+        |r| {
+            Ok(WatchRecord {
+                id: r.get(0)?,
+                project_id: r.get(1)?,
+                kind: r.get(2)?,
+                identifier: r.get(3)?,
+                label: r.get(4)?,
+                last_known_count: r.get(5)?,
+                last_checked_at_ms: r.get(6)?,
+                last_error: r.get(7)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(DbError::from)
+}
+
 fn ensure_watch_exists(conn: &Connection, watch_id: &str) -> Result<(), DbError> {
     let found: Option<i64> = conn
         .query_row(
@@ -219,6 +242,20 @@ mod tests {
         assert_eq!(list_watches(&conn, "p")?.len(), 1);
         assert!(add_watch(&conn, "p", "bogus", "x", "x", 1).is_err());
         assert!(add_watch(&conn, "p", "author", "  ", "x", 1).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn get_watch_roundtrip() -> Result<(), DbError> {
+        let conn = db();
+        assert_eq!(get_watch(&conn, "w-missing")?, None);
+        let id = add_watch(&conn, "p", "paper", "W42", "Seed", 5)?;
+        let got = get_watch(&conn, &id)?.expect("watch exists");
+        assert_eq!(got.id, id);
+        assert_eq!(got.project_id, "p");
+        assert_eq!(got.kind, "paper");
+        assert_eq!(got.identifier, "W42");
+        assert_eq!(got.last_checked_at_ms, None);
         Ok(())
     }
 

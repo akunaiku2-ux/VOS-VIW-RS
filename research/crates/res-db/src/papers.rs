@@ -117,6 +117,29 @@ pub fn project_title(conn: &Connection, project_id: &str) -> Result<Option<Strin
     }
 }
 
+/// True when the project corpus already holds a paper with the given
+/// OpenAlex id or DOI (either may be `None`, but not both). Used by the
+/// live derivative-works path to flag `in_local_corpus` (T1-02).
+pub fn contains_work(
+    conn: &Connection,
+    project_id: &str,
+    openalex_id: Option<&str>,
+    doi: Option<&str>,
+) -> Result<bool, DbError> {
+    if openalex_id.is_none() && doi.is_none() {
+        return Err(DbError::InvalidInput(
+            "contains_work needs an OpenAlex id or a DOI".into(),
+        ));
+    }
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM res_papers WHERE project_id = ?1 \
+         AND (openalex_id = ?2 OR doi = ?3)",
+        params![project_id, openalex_id, doi],
+        |r| r.get(0),
+    )?;
+    Ok(count > 0)
+}
+
 /// Aggregate corpus statistics for one project (report builder input, T3-18).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorpusStats {
@@ -292,6 +315,26 @@ mod tests {
             [("title_abstract".to_string(), "include".to_string(), 1)]
         );
         assert_eq!(appraisal_counts(&conn, "p1")?, [("rob2".to_string(), 1)]);
+        Ok(())
+    }
+
+    #[test]
+    fn contains_work_matches_openalex_id_or_doi() -> Result<(), DbError> {
+        let conn = seeded()?;
+        conn.execute(
+            "UPDATE res_papers SET openalex_id = 'W999', doi = '10.1000/abc' WHERE id = 'a'",
+            [],
+        )?;
+        assert!(contains_work(&conn, "p1", Some("W999"), None)?);
+        assert!(contains_work(&conn, "p1", None, Some("10.1000/abc"))?);
+        assert!(!contains_work(
+            &conn,
+            "p1",
+            Some("W000"),
+            Some("10.9999/nope")
+        )?);
+        assert!(!contains_work(&conn, "other", Some("W999"), None)?);
+        assert!(contains_work(&conn, "p1", None, None).is_err());
         Ok(())
     }
 }

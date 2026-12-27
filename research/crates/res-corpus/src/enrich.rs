@@ -655,6 +655,316 @@ pub fn fetch_unpaywall_works(
     Ok(all)
 }
 
+/// Normalise an OpenAlex work identifier (`W` + digits), accepting the
+/// canonical `https://openalex.org/W…` form as well.
+pub fn normalise_openalex_id(raw: &str) -> Option<String> {
+    let bare = raw
+        .trim()
+        .strip_prefix("https://openalex.org/")
+        .unwrap_or_else(|| raw.trim());
+    let valid =
+        bare.len() > 1 && bare.starts_with('W') && bare[1..].bytes().all(|b| b.is_ascii_digit());
+    valid.then(|| bare.to_string())
+}
+
+/// One OpenAlex work with the fields the Tier 1 retrieval paths need
+/// (T1-01/T1-02/T1-06/T1-08). Parsed defensively: absent fields become
+/// `None`/empty, never errors, because provider records are messy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenAlexWork {
+    /// Short OpenAlex work id (`W…`).
+    pub id: String,
+    /// Normalised DOI when present.
+    pub doi: Option<String>,
+    /// Display title.
+    pub title: String,
+    /// Publication year.
+    pub year: Option<i32>,
+    /// Global cited-by count (0 when unknown).
+    pub cited_by_count: u64,
+    /// Referenced work ids (short form, validated).
+    pub referenced_works: Vec<String>,
+    /// Open-access URL when known.
+    pub oa_url: Option<String>,
+    /// Open-access status when known.
+    pub oa_status: Option<String>,
+    /// Retraction flag.
+    pub is_retracted: bool,
+    /// Keyword display names.
+    pub keywords: Vec<String>,
+    /// First author display names (up to three stored by the parser).
+    pub authors: Vec<String>,
+}
+
+impl OpenAlexWork {
+    /// Comma-joined short author summary for alert storage (T1-08).
+    pub fn authors_summary(&self) -> String {
+        self.authors.join(", ")
+    }
+}
+
+/// Fields selected for retrieval requests (stable contract with the parser).
+const RETRIEVAL_SELECT: &str = "id,doi,display_name,publication_year,cited_by_count,referenced_works,open_access,is_retracted,keywords,authorships";
+
+fn parse_openalex_work(item: &Value) -> Option<OpenAlexWork> {
+    let id = item
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(normalise_openalex_id)?;
+    let title = item
+        .get("display_name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let referenced_works = item
+        .get("referenced_works")
+        .and_then(Value::as_array)
+        .map(|refs| {
+            refs.iter()
+                .filter_map(|r| r.as_str().and_then(normalise_openalex_id))
+                .collect()
+        })
+        .unwrap_or_default();
+    let keywords = item
+        .get("keywords")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|k| k.get("display_name").and_then(Value::as_str))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let authors = item
+        .get("authorships")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .take(3)
+                .filter_map(|a| {
+                    a.get("author")
+                        .and_then(|au| au.get("display_name"))
+                        .and_then(Value::as_str)
+                })
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let oa = item.get("open_access");
+    Some(OpenAlexWork {
+        id,
+        doi: item
+            .get("doi")
+            .and_then(Value::as_str)
+            .and_then(normalise_doi),
+        title,
+        year: item
+            .get("publication_year")
+            .and_then(Value::as_i64)
+            .map(|y| y as i32),
+        cited_by_count: item
+            .get("cited_by_count")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        referenced_works,
+        oa_url: oa
+            .and_then(|o| o.get("oa_url"))
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        oa_status: oa
+            .and_then(|o| o.get("oa_status"))
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        is_retracted: item
+            .get("is_retracted")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        keywords,
+        authors,
+    })
+}
+
+/// Parse an OpenAlex works list response into [`OpenAlexWork`] rows.
+/// Items without a valid work id are skipped.
+pub fn parse_openalex_work_list(json: &str) -> ModelResult<Vec<OpenAlexWork>> {
+    if json.len() > MAX_RESPONSE_BYTES {
+        return Err(ModelError::InvalidInput(
+            "response exceeds size limit".into(),
+        ));
+    }
+    let root: Value = serde_json::from_str(json)
+        .map_err(|e| ModelError::InvalidInput(format!("response is not valid JSON: {e}")))?;
+    let results = root
+        .get("results")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ModelError::InvalidInput("response has no results array".into()))?;
+    Ok(results.iter().filter_map(parse_openalex_work).collect())
+}
+
+/// Build a validated OpenAlex works URL from filter/search parts. `filter`
+/// and `search` are caller-composed but must pass the fixed-host netguard;
+/// the search text is percent-encoded here.
+pub fn openalex_works_url(
+    filter: Option<&str>,
+    search: Option<&str>,
+    per_page: usize,
+    sort: Option<&str>,
+    config: &ProviderConfig,
+) -> ModelResult<String> {
+    config.validate()?;
+    if !(1..=200).contains(&per_page) {
+        return Err(ModelError::InvalidInput(
+            "per-page must be within 1..=200".into(),
+        ));
+    }
+    let mut url = format!("{OPENALEX_WORKS}?per-page={per_page}&select={RETRIEVAL_SELECT}");
+    if let Some(filter) = filter {
+        url.push_str(&format!("&filter={filter}"));
+    }
+    if let Some(search) = search {
+        url.push_str(&format!("&search={}", encode_component(search)));
+    }
+    if let Some(sort) = sort {
+        url.push_str(&format!("&sort={sort}"));
+    }
+    if let Some(mailto) = &config.mailto {
+        url.push_str(&format!("&mailto={}", encode_component(mailto)));
+    }
+    if let Some(key) = &config.api_key {
+        url.push_str(&format!("&api_key={}", encode_component(key)));
+    }
+    crate::netguard::validate_url(&url)?;
+    Ok(url)
+}
+
+/// Calendar date (`YYYY-MM-DD`, UTC) for an epoch-milliseconds instant —
+/// the `from_publication_date` value used by watch checks (T1-08).
+/// Howard Hinnant's civil-from-days algorithm; correct for negative times.
+pub fn ymd_from_epoch_ms(epoch_ms: i64) -> String {
+    let days = epoch_ms.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// Fetch one page of works matching an OpenAlex `filter` (for example a
+/// `cites:W…` or `authors.id:A…` filter), with optional result sorting.
+#[allow(clippy::too_many_arguments)]
+pub fn fetch_openalex_works_by_filter(
+    filter: &str,
+    per_page: usize,
+    sort: Option<&str>,
+    config: &ProviderConfig,
+    limiter: Option<&PoliteRateLimiter>,
+    cache: Option<&dyn ResponseCache>,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<OpenAlexWork>> {
+    let url = openalex_works_url(Some(filter), None, per_page, sort, config)?;
+    let text = fetch_provider_text(
+        "openalex", &url, config, limiter, cache, cancel, resolver, transport, sleeper,
+    )?;
+    parse_openalex_work_list(&text)
+}
+
+/// Fetch works by OpenAlex ids, batching like the DOI enrichment path.
+#[allow(clippy::too_many_arguments)]
+pub fn fetch_openalex_works_by_ids(
+    ids: &[String],
+    config: &ProviderConfig,
+    limiter: Option<&PoliteRateLimiter>,
+    cache: Option<&dyn ResponseCache>,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<OpenAlexWork>> {
+    let mut normalised = Vec::with_capacity(ids.len());
+    for (index, raw) in ids.iter().enumerate() {
+        normalised.push(normalise_openalex_id(raw).ok_or_else(|| {
+            ModelError::InvalidInput(format!("id at index {index} is not an OpenAlex work id"))
+        })?);
+    }
+    normalised.sort();
+    normalised.dedup();
+    let mut all = Vec::new();
+    for chunk in normalised.chunks(MAX_BATCH) {
+        cancel.checkpoint()?;
+        let filter = format!("ids.openalex:{}", chunk.join("|"));
+        all.extend(fetch_openalex_works_by_filter(
+            &filter, MAX_BATCH, None, config, limiter, cache, cancel, resolver, transport, sleeper,
+        )?);
+    }
+    Ok(all)
+}
+
+/// Fetch works by DOI (one `doi:` filter request per batch of 50).
+#[allow(clippy::too_many_arguments)]
+pub fn fetch_openalex_works_by_dois(
+    dois: &[String],
+    config: &ProviderConfig,
+    limiter: Option<&PoliteRateLimiter>,
+    cache: Option<&dyn ResponseCache>,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<OpenAlexWork>> {
+    let mut all = Vec::new();
+    for batch in plan_batches(dois, MAX_BATCH)? {
+        cancel.checkpoint()?;
+        let filter = format!(
+            "doi:{}",
+            batch
+                .iter()
+                .map(|d| encode_component(d))
+                .collect::<Vec<String>>()
+                .join("|")
+        );
+        all.extend(fetch_openalex_works_by_filter(
+            &filter, MAX_BATCH, None, config, limiter, cache, cancel, resolver, transport, sleeper,
+        )?);
+    }
+    Ok(all)
+}
+
+/// Full-text search over OpenAlex works (T1-06 instant topic map input).
+#[allow(clippy::too_many_arguments)]
+pub fn fetch_openalex_search(
+    query: &str,
+    per_page: usize,
+    config: &ProviderConfig,
+    limiter: Option<&PoliteRateLimiter>,
+    cache: Option<&dyn ResponseCache>,
+    cancel: &CancellationToken,
+    resolver: &dyn Resolver,
+    transport: &dyn Transport,
+    sleeper: &dyn Sleeper,
+) -> ModelResult<Vec<OpenAlexWork>> {
+    if query.trim().is_empty() {
+        return Err(ModelError::InvalidInput(
+            "search query must not be empty".into(),
+        ));
+    }
+    let url = openalex_works_url(None, Some(query), per_page, None, config)?;
+    let text = fetch_provider_text(
+        "openalex", &url, config, limiter, cache, cancel, resolver, transport, sleeper,
+    )?;
+    parse_openalex_work_list(&text)
+}
+
 /// DOIs of retracted works, for [`retraction_warning`].
 pub fn retracted_dois(works: &[WorkEnrichment]) -> Vec<String> {
     works
@@ -1420,6 +1730,179 @@ mod provider_tests {
         assert!(!svg.contains("Fund <X>"));
         assert!(svg.contains("<line"));
         assert!(svg.contains("neural"));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod retrieval_tests {
+    use super::*;
+    use crate::fetch::{HttpReply, Resolver, Transport};
+    use std::cell::RefCell;
+    use std::net::IpAddr;
+
+    struct OneResolver;
+    impl Resolver for OneResolver {
+        fn resolve(&self, _host: &str) -> ModelResult<Vec<IpAddr>> {
+            Ok(vec!["8.8.8.8".parse().expect("test address")])
+        }
+    }
+
+    struct WorkTransport {
+        calls: RefCell<Vec<String>>,
+    }
+    impl Transport for WorkTransport {
+        fn get(&self, url: &crate::netguard::SafeUrl, _pinned: IpAddr) -> ModelResult<HttpReply> {
+            self.calls.borrow_mut().push(url.url.clone());
+            let body: &[u8] = br#"{"results":[
+              {"id":"https://openalex.org/W123","doi":"https://doi.org/10.1000/ABC","display_name":"Graph <Study>","publication_year":2021,"cited_by_count":42,"referenced_works":["https://openalex.org/W200","not-a-url","W201"],"open_access":{"oa_status":"gold","oa_url":"https://example.org/a.pdf"},"is_retracted":false,"keywords":[{"display_name":"Networks"},{"display_name":"Science"}],"authorships":[{"author":{"display_name":"Ada Lovelace"}},{"author":{"display_name":"Alan Turing"}},{"author":{"display_name":"Grace Hopper"}},{"author":{"display_name":"Fourth Author"}}]},
+              {"id":"W200","doi":null,"display_name":"Older cited work","publication_year":2015,"cited_by_count":7,"referenced_works":[],"open_access":null,"is_retracted":true,"keywords":[],"authorships":[]},
+              {"doi":"10.1000/noid"}
+            ]}"#;
+            Ok(HttpReply {
+                status: 200,
+                location: None,
+                retry_after_s: None,
+                body: body.to_vec(),
+            })
+        }
+    }
+
+    struct NoopSleeper;
+    impl crate::fetch::Sleeper for NoopSleeper {
+        fn sleep_ms(&self, _ms: u64) {}
+    }
+
+    #[test]
+    fn ids_and_dates_normalise() {
+        assert_eq!(
+            normalise_openalex_id("https://openalex.org/W123"),
+            Some("W123".to_string())
+        );
+        assert_eq!(normalise_openalex_id(" W42 "), Some("W42".to_string()));
+        assert_eq!(normalise_openalex_id("w42"), None);
+        assert_eq!(normalise_openalex_id("A123"), None);
+        assert_eq!(normalise_openalex_id("W"), None);
+        assert_eq!(ymd_from_epoch_ms(0), "1970-01-01");
+        assert_eq!(ymd_from_epoch_ms(1_704_067_200_000), "2024-01-01");
+        assert_eq!(ymd_from_epoch_ms(1_709_164_800_000), "2024-02-29");
+        assert_eq!(ymd_from_epoch_ms(-86_400_000), "1969-12-31");
+    }
+
+    #[test]
+    fn work_list_parses_defensively() -> ModelResult<()> {
+        let json = r#"{"results":[{"id":"https://openalex.org/W123","doi":"https://doi.org/10.1000/ABC","display_name":"Graph <Study>","publication_year":2021,"cited_by_count":42,"referenced_works":["https://openalex.org/W200","junk"],"open_access":{"oa_status":"gold","oa_url":"https://example.org/a.pdf"},"keywords":[{"display_name":"Networks"}],"authorships":[{"author":{"display_name":"Ada Lovelace"}}]},{"doi":"10.1000/noid"}]}"#;
+        let works = parse_openalex_work_list(json)?;
+        assert_eq!(works.len(), 1, "items without a valid id are skipped");
+        let w = &works[0];
+        assert_eq!(w.id, "W123");
+        assert_eq!(w.doi.as_deref(), Some("10.1000/abc"));
+        assert_eq!(w.year, Some(2021));
+        assert_eq!(w.cited_by_count, 42);
+        assert_eq!(w.referenced_works, ["W200"]);
+        assert_eq!(w.keywords, ["Networks"]);
+        assert_eq!(w.authors_summary(), "Ada Lovelace");
+        assert!(parse_openalex_work_list("{}").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn retrieval_fetchers_build_expected_urls() -> ModelResult<()> {
+        let resolver = OneResolver;
+        let transport = WorkTransport {
+            calls: RefCell::new(Vec::new()),
+        };
+        let sleeper = NoopSleeper;
+        let cfg = ProviderConfig::default();
+        let token = CancellationToken::new();
+
+        let by_ids = fetch_openalex_works_by_ids(
+            &[
+                "W123".to_string(),
+                "https://openalex.org/W200".to_string(),
+                "W123".to_string(),
+            ],
+            &cfg,
+            None,
+            None,
+            &token,
+            &resolver,
+            &transport,
+            &sleeper,
+        )?;
+        assert_eq!(by_ids.len(), 2);
+        assert_eq!(
+            by_ids[0].authors.len(),
+            3,
+            "parser keeps at most three authors"
+        );
+        assert!(transport.calls.borrow()[0].contains("filter=ids.openalex:W123|W200"));
+
+        let by_dois = fetch_openalex_works_by_dois(
+            &["10.1000/abc".to_string()],
+            &cfg,
+            None,
+            None,
+            &token,
+            &resolver,
+            &transport,
+            &sleeper,
+        )?;
+        assert_eq!(by_dois.len(), 2);
+        assert!(transport.calls.borrow()[1].contains("filter=doi:10.1000/abc"));
+
+        let citing = fetch_openalex_works_by_filter(
+            "cites:W123",
+            50,
+            Some("publication_date:desc"),
+            &cfg,
+            None,
+            None,
+            &token,
+            &resolver,
+            &transport,
+            &sleeper,
+        )?;
+        assert_eq!(citing.len(), 2);
+        assert!(transport.calls.borrow()[2].contains("filter=cites:W123"));
+        assert!(transport.calls.borrow()[2].contains("sort=publication_date:desc"));
+
+        let found = fetch_openalex_search(
+            "graph theory",
+            25,
+            &cfg,
+            None,
+            None,
+            &token,
+            &resolver,
+            &transport,
+            &sleeper,
+        )?;
+        assert_eq!(found.len(), 2);
+        assert!(transport.calls.borrow()[3].contains("search=graph%20theory"));
+        assert!(transport.calls.borrow()[3].contains("per-page=25"));
+
+        assert!(
+            fetch_openalex_works_by_ids(
+                &["bogus".to_string()],
+                &cfg,
+                None,
+                None,
+                &token,
+                &resolver,
+                &transport,
+                &sleeper
+            )
+            .is_err()
+        );
+        assert!(
+            fetch_openalex_search(
+                "  ", 25, &cfg, None, None, &token, &resolver, &transport, &sleeper
+            )
+            .is_err()
+        );
+        assert!(openalex_works_url(None, None, 0, None, &cfg).is_err());
+        assert!(openalex_works_url(None, None, 201, None, &cfg).is_err());
         Ok(())
     }
 }
