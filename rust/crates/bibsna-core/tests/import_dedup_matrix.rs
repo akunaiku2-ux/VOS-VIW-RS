@@ -83,9 +83,7 @@ fn build_cases() -> Vec<Case> {
 fn validate_papers(papers: &[PaperRecord], expected_count: usize, last_index: usize) {
     assert_eq!(papers.len(), expected_count);
     assert_eq!(
-        papers
-            .first()
-            .and_then(|paper| paper.title.as_deref()),
+        papers.first().and_then(|paper| paper.title.as_deref()),
         Some("Benchmark paper 0")
     );
     assert_eq!(
@@ -94,9 +92,7 @@ fn validate_papers(papers: &[PaperRecord], expected_count: usize, last_index: us
     );
     let expected_last_title = format!("Benchmark paper {last_index}");
     assert_eq!(
-        papers
-            .last()
-            .and_then(|paper| paper.title.as_deref()),
+        papers.last().and_then(|paper| paper.title.as_deref()),
         Some(expected_last_title.as_str())
     );
     let expected_last_doi = format!("10.1000/benchmark-{last_index}");
@@ -153,8 +149,8 @@ fn run_once(engine: &BibSnaEngine, case: &Case) -> Sample {
         .unwrap_or_else(|error| panic!("{} RIS deduplication must succeed: {error}", case.name));
     let dedup_secs = dedup_started.elapsed().as_secs_f64();
     validate_dedup(case, &deduped);
-    let deduped_json =
-        serde_json::to_string(&deduped.papers).expect("deduplicated paper serialization must succeed");
+    let deduped_json = serde_json::to_string(&deduped.papers)
+        .expect("deduplicated paper serialization must succeed");
     let audit_json =
         serde_json::to_string(&deduped.audit).expect("dedup audit serialization must succeed");
     let fingerprint = format!("{imported_json}\n{deduped_json}\n{audit_json}");
@@ -168,7 +164,10 @@ fn run_once(engine: &BibSnaEngine, case: &Case) -> Sample {
 }
 
 fn stats(values: &[f64]) -> Stats {
-    assert!(!values.is_empty(), "at least one measured sample is required");
+    assert!(
+        !values.is_empty(),
+        "at least one measured sample is required"
+    );
     let mut min = f64::INFINITY;
     let mut max = 0.0f64;
     let mut sum = 0.0f64;
@@ -208,7 +207,11 @@ fn scale_import_dedup_matrix() {
         for _ in 0..WARMUP_RUNS {
             let sample = run_once(&engine, case);
             if let Some(expected) = &reference {
-                assert_eq!(&sample.fingerprint, expected, "{} warm-up determinism", case.name);
+                assert_eq!(
+                    &sample.fingerprint, expected,
+                    "{} warm-up determinism",
+                    case.name
+                );
             } else {
                 reference = Some(sample.fingerprint);
             }
@@ -219,8 +222,7 @@ fn scale_import_dedup_matrix() {
         for repeat in 0..MEASURED_RUNS {
             let sample = run_once(&engine, case);
             assert_eq!(
-                &sample.fingerprint,
-                &reference,
+                &sample.fingerprint, &reference,
                 "{} measured determinism",
                 case.name
             );
