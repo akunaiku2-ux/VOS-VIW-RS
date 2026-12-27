@@ -455,11 +455,11 @@ pub fn radial_layout(
     };
     let mut rings: Vec<Vec<usize>> = vec![Vec::new(); overflow_ring + 1];
     rings[0].push(center);
-    for node in 0..n {
+    for (node, distance) in distances.iter().copied().enumerate() {
         if node == center {
             continue;
         }
-        let ring = match distances[node] {
+        let ring = match distance {
             Some(depth) if max_hops.map(|limit| depth <= limit).unwrap_or(true) => depth,
             _ => overflow_ring,
         };
@@ -490,8 +490,7 @@ pub fn radial_layout(
     )?;
     let direction = if params.clockwise { -1.0 } else { 1.0 };
     let mut placed = 1usize; // the center
-    for ring_index in 1..rings.len() {
-        let ring = &rings[ring_index];
+    for (ring_index, ring) in rings.iter().enumerate().skip(1) {
         if ring.is_empty() {
             continue;
         }
