@@ -11,6 +11,7 @@
 pub mod affiliation;
 pub mod disambiguation;
 pub mod enrich;
+pub mod netguard;
 pub mod qualcoding;
 pub mod report;
 pub mod topics;
