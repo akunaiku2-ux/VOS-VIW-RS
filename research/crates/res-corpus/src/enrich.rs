@@ -675,11 +675,11 @@ impl CrossrefWorkXml {
     }
 }
 
-fn xml_local(node: &roxmltree::Node<'_, '_>) -> &str {
+fn xml_local<'a, 'b>(node: &roxmltree::Node<'a, 'b>) -> &'b str {
     node.tag_name().name()
 }
 
-fn xml_parent_local(node: &roxmltree::Node<'_, '_>) -> Option<&str> {
+fn xml_parent_local<'a, 'b>(node: &roxmltree::Node<'a, 'b>) -> Option<&'b str> {
     node.parent().map(|parent| parent.tag_name().name())
 }
 
