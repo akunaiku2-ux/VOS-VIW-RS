@@ -79,6 +79,9 @@ pub struct OpenAlexFetchOutcome {
     pub partial: bool,
     pub pages_fetched: usize,
     pub total_count: Option<u64>,
+    /// Cursor for the next page (`execute_oql` only); `None` when exhausted.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
 }
 
 /// Percent-encode a query component (RFC 3986 unreserved kept literal).
@@ -329,6 +332,7 @@ impl OpenAlexClient {
                 partial: false,
                 pages_fetched: 0,
                 total_count: None,
+                next_cursor: None,
             });
         }
         let per_page = per_page.clamp(1, 100);
@@ -409,6 +413,7 @@ impl OpenAlexClient {
             partial,
             pages_fetched: pages,
             total_count,
+            next_cursor: None,
         })
     }
 
@@ -464,6 +469,7 @@ impl OpenAlexClient {
             records,
             pages_fetched: 1,
             total_count: meta.count,
+            next_cursor: meta.next_cursor,
         })
     }
 }
@@ -513,6 +519,7 @@ mod tests {
             partial: true,
             pages_fetched: 2,
             total_count: Some(3),
+            next_cursor: None,
         };
         let value = serde_json::to_value(&outcome).expect("outcome JSON");
         assert_eq!(value["partial"], true);
