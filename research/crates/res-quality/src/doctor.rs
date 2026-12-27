@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn clean_corpus_scores_100() {
-        let papers: Vec<HealthPaper> = (0..5).map(|i| paper(&format!("p{i}"))).collect();
+        let papers: Vec<HealthPaper> = (0..20).map(|i| paper(&format!("p{i}"))).collect();
         let report = doctor(&papers, 2026);
         assert_eq!(report.score, 100);
         assert!(report.findings.is_empty());
