@@ -17,6 +17,7 @@ use bibsna_core::MapFormat;
 use bibsna_ingest::DedupAuditEntry;
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
 use bibsna_stats::{Quadrant, ThemeMetrics};
+use std::path::Path;
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -72,6 +73,8 @@ struct RunningJob {
 struct PendingFile {
     name: String,
     text: String,
+    /// Indeks `PAPER_FORMATS` untuk berkas ini (dari ekstensi).
+    format: usize,
 }
 
 /// Keadaan utama aplikasi.
@@ -93,7 +96,8 @@ pub struct App {
     mode: ThemeMode,
     screen: Screen,
     import_format: usize,
-    pending: Option<PendingFile>,
+    /// Berkas siap diimpor (dari tombol Buka atau seret-berkas, W-01).
+    pending: Vec<PendingFile>,
     papers: Vec<PaperRecord>,
     import_log: Vec<String>,
     stats: Option<CorpusStatistics>,
@@ -172,7 +176,7 @@ impl App {
             mode: ThemeMode::Light,
             screen: Screen::Import,
             import_format: 0,
-            pending: None,
+            pending: Vec::new(),
             papers: Vec::new(),
             import_log: Vec::new(),
             stats: None,
@@ -374,17 +378,55 @@ impl App {
         };
         match std::fs::read_to_string(&path) {
             Ok(text) => {
-                if let Some(idx) = bridge::format_index_for_path(&path) {
-                    self.import_format = idx;
-                }
-                self.pending = Some(PendingFile {
+                let format = bridge::format_index_for_path(&path).unwrap_or(self.import_format);
+                self.import_format = format;
+                self.pending = vec![PendingFile {
                     name: path.display().to_string(),
                     text,
-                });
+                    format,
+                }];
             }
             Err(e) => {
                 self.status = fill(t(self.lang, "error.read"), &[("detail", &e.to_string())]);
             }
+        }
+    }
+
+    /// Seret-berkas (W-01): berkas yang dijatuhkan di jendela mana pun masuk
+    /// daftar siap impor, lalu layar pindah ke Import untuk ditinjau. Berkas
+    /// dengan ekstensi tak dikenal dilewati dengan pesan status.
+    fn accept_dropped_files(&mut self, ctx: &egui::Context) {
+        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+        if dropped.is_empty() {
+            return;
+        }
+        let lang = self.lang;
+        let mut received = 0usize;
+        for file in dropped {
+            let (name, text) = match (&file.path, &file.bytes) {
+                (Some(path), _) => match std::fs::read_to_string(path) {
+                    Ok(text) => (path.display().to_string(), text),
+                    Err(e) => {
+                        self.status = fill(t(lang, "error.read"), &[("detail", &e.to_string())]);
+                        continue;
+                    }
+                },
+                (None, Some(bytes)) => (
+                    file.name.clone(),
+                    String::from_utf8_lossy(bytes).into_owned(),
+                ),
+                (None, None) => continue,
+            };
+            let Some(format) = bridge::format_index_for_path(Path::new(&name)) else {
+                self.status = fill(t(lang, "drop.unsupported"), &[("name", &name)]);
+                continue;
+            };
+            self.pending.push(PendingFile { name, text, format });
+            received += 1;
+        }
+        if received > 0 {
+            self.screen = Screen::Import;
+            self.status = fill(t(lang, "drop.received"), &[("count", &received.to_string())]);
         }
     }
 
@@ -507,26 +549,36 @@ impl App {
                     }
                 });
         });
-        if let Some(pending) = &self.pending {
-            ui.label(fill(
-                t(lang, "import.pending_file"),
-                &[("name", &pending.name)],
-            ));
+        if !self.pending.is_empty() {
+            for p in &self.pending {
+                ui.label(fill(t(lang, "import.pending_file"), &[("name", &p.name)]));
+            }
             let idle = self.job.is_none();
             if ui
                 .add_enabled(idle, egui::Button::new(t(lang, "action.import")))
                 .clicked()
             {
-                if let Some(p) = self.pending.take() {
-                    let format = PAPER_FORMATS[self.import_format];
-                    self.start_job(p.name.clone(), move |token| match bridge::import_and_dedup(
-                        &p.text, format, &token,
-                    ) {
+                let files = std::mem::take(&mut self.pending);
+                let label = if files.len() == 1 {
+                    files[0].name.clone()
+                } else {
+                    fill(t(lang, "drop.batch_label"), &[("count", &files.len().to_string())])
+                };
+                let items: Vec<(String, _)> = files
+                    .into_iter()
+                    .map(|p| (p.text, PAPER_FORMATS[p.format]))
+                    .collect();
+                self.start_job(label, move |token| {
+                    let refs: Vec<(&str, _)> = items
+                        .iter()
+                        .map(|(text, format)| (text.as_str(), *format))
+                        .collect();
+                    match bridge::import_and_dedup_many(&refs, &token) {
                         Ok(summary) => JobOutput::Imported(summary),
                         Err(_) if token.is_cancelled() => JobOutput::Cancelled,
                         Err(e) => JobOutput::Failed(e),
-                    });
-                }
+                    }
+                });
             }
         }
         ui.add_space(8.0);
@@ -597,7 +649,7 @@ impl App {
             ui.label(line.as_str());
         }
         self.import_wizard(ui);
-        if self.papers.is_empty() && self.pending.is_none() {
+        if self.papers.is_empty() && self.pending.is_empty() {
             ui.label(t(lang, "common.empty"));
         }
     }
@@ -1734,6 +1786,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         theme::apply(&ctx, self.mode);
         self.poll_job(&ctx);
+        self.accept_dropped_files(&ctx);
 
         egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {

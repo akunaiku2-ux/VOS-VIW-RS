@@ -317,16 +317,32 @@ pub fn import_and_dedup(
     format: PaperImportFormat,
     token: &CancellationToken,
 ) -> Result<ImportSummary, String> {
+    import_and_dedup_many(&[(content, format)], token)
+}
+
+/// Impor beberapa berkas sekaligus (seret-banyak-berkas, W-01/W-02): setiap
+/// berkas diurai, hasilnya digabung, lalu deduplikasi dijalankan sekali.
+/// Dengan begitu impor berurutan tidak saling menimpa.
+pub fn import_and_dedup_many(
+    files: &[(&str, PaperImportFormat)],
+    token: &CancellationToken,
+) -> Result<ImportSummary, String> {
     let engine = engine();
-    let imported = engine
-        .import_papers(content, format, "scopus", token, &None)
-        .map_err(|e| e.to_string())?;
-    let rows_read = imported.report.rows_read;
-    let rejected = imported.report.records_rejected;
-    let parsed = imported.papers.len();
-    let pre_dedup = imported.papers.clone();
+    let mut all: Vec<PaperRecord> = Vec::new();
+    let mut rows_read = 0;
+    let mut rejected = 0;
+    for (content, format) in files {
+        let imported = engine
+            .import_papers(content, *format, "scopus", token, &None)
+            .map_err(|e| e.to_string())?;
+        rows_read += imported.report.rows_read;
+        rejected += imported.report.records_rejected;
+        all.extend(imported.papers);
+    }
+    let parsed = all.len();
+    let pre_dedup = all.clone();
     let deduped = engine
-        .deduplicate_papers(imported.papers, &DedupConfig::default(), token, &None)
+        .deduplicate_papers(all, &DedupConfig::default(), token, &None)
         .map_err(|e| e.to_string())?;
     Ok(ImportSummary {
         papers: deduped.papers,
@@ -786,5 +802,25 @@ mod bipartite_tests {
             .map(|e| e.weight)
             .expect("tepi graph-network");
         assert!((w - 2.0).abs() < 1e-9, "bobot raw = {w}");
+    }
+}
+
+#[cfg(test)]
+mod batch_import_tests {
+    use super::*;
+
+    const RIS_A: &str = "TY  - JOUR\nTI  - Co-word analysis of graph networks\nAU  - Doe, J.\nPY  - 2020\nJO  - Test Journal\nER  - \n";
+    const RIS_B: &str = "TY  - JOUR\nTI  - Bibliometric mapping of research fronts\nAU  - Roe, K.\nPY  - 2021\nJO  - Test Journal\nER  - \n";
+
+    #[test]
+    fn batch_import_keeps_records_from_every_file() {
+        let token = CancellationToken::new();
+        let files = [(RIS_A, PaperImportFormat::Ris), (RIS_B, PaperImportFormat::Ris)];
+        let s = import_and_dedup_many(&files, &token).expect("batch import");
+        assert_eq!(s.parsed, 2, "kedua berkas harus diurai");
+        assert_eq!(s.pre_dedup.len(), 2);
+        let titles: Vec<&str> = s.pre_dedup.iter().filter_map(|p| p.title.as_deref()).collect();
+        assert!(titles.iter().any(|t| t.contains("graph")), "{titles:?}");
+        assert!(titles.iter().any(|t| t.contains("mapping")), "{titles:?}");
     }
 }
