@@ -277,7 +277,9 @@ misalnya `{"layout":"circular","parameters":{...}}`,
 `{"layout":"radial","parameters":{...}}`, atau
 `{"layout":"auto","parameters":{...}}`. Request eksplisit juga tersedia untuk
 VOS, ForceAtlas2, dan Fruchterman–Reingold. Parameter yang hilang memakai
-default serde; parameter yang diberikan divalidasi. `LayoutOutcome` memuat
+default serde; parameter yang diberikan divalidasi. Request `{}` ditolak karena
+field `layout` wajib; gunakan `{"layout":"auto","parameters":{}}` untuk semua
+default. `LayoutOutcome` memuat
 `selected_preset`, `selection_reason` (hanya untuk auto), `layout`, dan
 `alter_alter_edges`. API `AnalyzeOptions`/`LayoutKind` legacy dan envelope
 analisis tidak berubah.
@@ -285,8 +287,11 @@ analisis tidak berubah.
 Circular mendukung index/degree/label/custom-attribute ordering dan
 cluster grouping. Radial mendukung selected center, max hops, cluster-aware
 ordering, collision spacing, dan display-only alter–alter edges. Node
-disconnected/terpotong tidak dihilangkan. Transformasi rotate/flip/normalize
-tersedia di `bibsna-algo` beserta varian cancellable. Auto-select memberikan
+disconnected/terpotong tidak dihilangkan. Progress BFS melaporkan node yang
+benar-benar diproses; pada `max_hops` atau komponen disconnected, stage BFS
+boleh berhenti di bawah 100%, sedangkan stage positioning mencakup seluruh node
+hingga 100%. Transformasi rotate/flip/normalize tersedia di `bibsna-algo`
+beserta varian cancellable. Auto-select memberikan
 alasan dan dapat dioverride; preset bukan jaminan kualitas universal.
 
 FFI aditif `layout_graph_json(graph_json, request_json)` dan varian

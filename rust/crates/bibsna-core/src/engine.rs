@@ -267,8 +267,9 @@ impl Default for AnalyzeOptions {
 ///
 /// The adjacently tagged JSON representation is, for example,
 /// `{"layout":"circular","parameters":{...}}` or
-/// `{"layout":"auto","parameters":{...}}`. Existing AnalyzeOptions and
-/// LayoutKind signatures are deliberately unchanged.
+/// `{"layout":"auto","parameters":{...}}`. A wholly empty `{}` request is
+/// invalid because `layout` is required. Existing AnalyzeOptions and LayoutKind
+/// signatures are deliberately unchanged.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "layout", content = "parameters", rename_all = "snake_case")]
 pub enum LayoutRequest {

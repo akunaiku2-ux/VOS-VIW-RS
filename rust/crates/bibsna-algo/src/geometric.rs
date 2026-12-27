@@ -22,9 +22,9 @@ fn invalid(message: impl Into<String>) -> AlgoError {
 
 fn validate_geometric_weights(graph: &Graph) -> Result<()> {
     for edge in &graph.edges {
-        if edge.weight < 0.0 {
+        if !edge.weight.is_finite() || edge.weight < 0.0 {
             return Err(AlgoError::InvalidWeight(format!(
-                "geometric layouts require non-negative edge weights ({} -> {})",
+                "geometric layouts require finite non-negative edge weights ({} -> {})",
                 edge.source, edge.target
             )));
         }
@@ -61,24 +61,6 @@ fn report(
             .with_counts(completed as u64, total as u64),
     );
     // A progress callback is allowed to request cancellation.
-    token.check()?;
-    Ok(())
-}
-
-fn report_complete(
-    token: &CancellationToken,
-    progress: &Option<ProgressCallback>,
-    stage: &str,
-    completed: usize,
-    total: usize,
-    message: &str,
-) -> Result<()> {
-    token.check()?;
-    emit_progress(
-        progress,
-        ProgressEvent::new("layout", stage, 1.0, message)
-            .with_counts(completed as u64, total as u64),
-    );
     token.check()?;
     Ok(())
 }
@@ -454,7 +436,10 @@ pub fn radial_layout(
             "traversing radial rings",
         )?;
     }
-    report_complete(
+    // A bounded BFS deliberately leaves overflow and disconnected nodes
+    // unprocessed. Keep the fraction and counts honest; the positioning
+    // stage below accounts for every node and reaches completion.
+    report(
         token,
         progress,
         "radial-bfs",
@@ -556,7 +541,15 @@ pub fn radial_layout(
             }
         }
     }
-    token.check()?;
+    debug_assert_eq!(placed, n);
+    report(
+        token,
+        progress,
+        "radial-position",
+        placed,
+        n,
+        "radial positioning complete",
+    )?;
     Ok(RadialLayoutOutcome {
         layout: closed_layout(positions),
         alter_alter_edges,
@@ -870,6 +863,7 @@ pub fn auto_select_layout(node_count: usize, context: &AutoSelectContext) -> Lay
 mod tests {
     use super::*;
     use bibsna_model::{GraphBuilder, GraphEdge};
+    use std::sync::{Arc, Mutex};
 
     fn graph() -> Graph {
         let mut builder = GraphBuilder::new(false);
@@ -1005,6 +999,52 @@ mod tests {
                 .0
                 .hypot(result.layout.positions[4].1),
         );
+    }
+
+    #[test]
+    fn radial_progress_counts_processed_nodes_without_false_completion() {
+        let graph = graph();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let callback: ProgressCallback = {
+            let events = Arc::clone(&events);
+            Arc::new(move |event| {
+                events.lock().expect("progress event lock").push(event);
+            })
+        };
+        radial_layout(
+            &graph,
+            &RadialParams {
+                center_node: Some("a".to_string()),
+                max_hops: Some(1),
+                ..Default::default()
+            },
+            &CancellationToken::new(),
+            &Some(callback),
+        )
+        .expect("bounded radial layout");
+
+        let events = events.lock().expect("progress event lock");
+        let bfs: Vec<_> = events
+            .iter()
+            .filter(|event| event.stage == "radial-bfs")
+            .collect();
+        assert!(!bfs.is_empty());
+        assert!(bfs
+            .windows(2)
+            .all(|pair| pair[0].fraction <= pair[1].fraction));
+        let bfs_end = bfs.last().expect("BFS completion event");
+        assert_eq!(bfs_end.processed, Some(3));
+        assert_eq!(bfs_end.total, Some(5));
+        close(bfs_end.fraction, 3.0 / 5.0);
+
+        let positioning_end = events
+            .iter()
+            .rev()
+            .find(|event| event.stage == "radial-position")
+            .expect("positioning completion event");
+        assert_eq!(positioning_end.processed, Some(5));
+        assert_eq!(positioning_end.total, Some(5));
+        close(positioning_end.fraction, 1.0);
     }
 
     #[test]

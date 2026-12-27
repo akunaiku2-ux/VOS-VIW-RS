@@ -1180,8 +1180,9 @@ impl FfiEngine {
     ///
     /// Examples use `{"layout":"circular","parameters":{...}}`,
     /// `{"layout":"radial","parameters":{...}}`, or
-    /// `{"layout":"auto","parameters":{...}}`. The result contains the
-    /// selected preset, positions, and optional display-only radial edges.
+    /// `{"layout":"auto","parameters":{...}}`. A wholly empty `{}` request is
+    /// rejected because `layout` is required. The result contains the selected
+    /// preset, positions, and optional display-only radial edges.
     pub fn layout_graph_json(
         &self,
         graph_json: &str,

@@ -19,6 +19,15 @@ fn graph_json() -> String {
 }
 
 #[test]
+fn layout_graph_json_rejects_a_wholly_empty_request_object() {
+    let engine = FfiEngine::new(1);
+    let error = engine
+        .layout_graph_json(&graph_json(), "{}")
+        .expect_err("empty layout request must be rejected");
+    assert!(matches!(error, FfiError::InvalidInput(_)));
+}
+
+#[test]
 fn layout_graph_json_supports_defaults_and_cancellation() {
     let engine = FfiEngine::new(1);
     let output = engine

@@ -108,9 +108,11 @@ toleransi terdokumentasi (ADR-0008).
   (directed edge dibaca dua arah untuk ego exploration). Selected node ada di
   origin, ring k pada radius yang direquest `inner_radius + k*ring_spacing`.
   `max_hops` membatasi ring yang ditampilkan; node disconnected atau terpotong
-  tetap ditempatkan pada ring overflow, tidak dibuang. Cluster-aware ordering
-  memakai cluster lalu BFS discovery order dan node index. Self-loop tidak
-  menciptakan hop baru.
+  tetap ditempatkan pada ring overflow, tidak dibuang. Progress BFS memakai
+  processed/total node aktual; batas `max_hops` atau node disconnected dapat
+  membuat stage BFS berhenti di bawah 100%, lalu stage positioning mencakup
+  seluruh node hingga 100%. Cluster-aware ordering memakai cluster lalu BFS
+  discovery order dan node index. Self-loop tidak menciptakan hop baru.
 - Collision-aware radial menghitung radius minimum agar jarak chord antar
   node yang berjarak sudut sama memenuhi `min_node_separation`; outer ring
   didorong keluar bila perlu agar urutan ring tetap. Optional alter–alter

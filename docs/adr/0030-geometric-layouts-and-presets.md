@@ -17,7 +17,9 @@ Add an additive `LayoutRequest`/`LayoutOutcome` API rather than changing the
 legacy analysis signature. The request supports explicit VOS, ForceAtlas2,
 Fruchterman–Reingold, circular, radial, and auto variants. JSON uses adjacent
 tags (`layout` and `parameters`). Missing parameter fields use documented
-defaults; supplied values are validated.
+defaults; supplied values are validated. A wholly empty `{}` request is invalid
+because `layout` is required; use `{"layout":"auto","parameters":{}}` when all
+defaults are desired.
 
 Circular layout provides index, descending-degree, label, and custom-attribute
 ordering, optional cluster grouping, deterministic ID/index tie-breaks, start
