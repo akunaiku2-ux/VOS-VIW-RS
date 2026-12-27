@@ -23,10 +23,14 @@
 //!
 //! Everything is pure and deterministic: no clocks, no ambient RNG.
 
+pub mod assumptions;
 pub mod captions;
+pub mod checkpoints;
+pub mod clusters;
 pub mod colorblind;
 pub mod doctor;
 pub mod drilldown;
+pub mod kwic;
 pub mod preflight;
 pub mod watchlist;
 
