@@ -52,13 +52,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     bench("leave_one_out_200", 10, || {
         let rows = leave_one_out_observed(&labels, &effects, &token, &mut |_| {});
-        std::hint::black_box(rows.map(|r| r.len()));
+        let _ = std::hint::black_box(rows.map(|r| r.len()));
     });
 
     bench("pool_and_heterogeneity_200", 20, || {
         let pooled = random_effects_dl(&effects);
         let het = heterogeneity(&effects);
-        std::hint::black_box((pooled.is_ok(), het.is_ok()));
+        let _ = std::hint::black_box((pooled.is_ok(), het.is_ok()));
     });
 
     // Forest plot rendering on the first 50 studies.
@@ -69,7 +69,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let het = heterogeneity(&effects50)?;
     bench("forest_svg_50", 20, || {
         let svg = forest_svg(&rows, &re, &het, ScaleKind::Linear, "Forest");
-        std::hint::black_box(svg.map(|s| s.len()));
+        let _ = std::hint::black_box(svg.map(|s| s.len()));
     });
 
     Ok(())

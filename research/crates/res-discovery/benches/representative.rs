@@ -54,7 +54,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     bench("k_core_5000", 5, || {
         let core = k_core(&graph, 3);
-        std::hint::black_box(core.map(|c| c.len()));
+        let _ = std::hint::black_box(core.map(|c| c.len()));
     });
 
     // 2 000 documents: tokenize + TF-IDF, then cosine k-means (k = 8).
@@ -68,12 +68,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     bench("tfidf_2000_docs", 5, || {
         let vectors = tfidf_vectors(&docs);
-        std::hint::black_box(vectors.len());
+        let _ = std::hint::black_box(vectors.len());
     });
     let vectors = tfidf_vectors(&docs);
     bench("kmeans_cosine_2000_k8", 5, || {
         let labels = kmeans_cosine(&vectors, 8, 7);
-        std::hint::black_box(labels.map(|l| l.len()));
+        let _ = std::hint::black_box(labels.map(|l| l.len()));
     });
 
     // 20 000 papers through the impact profiler.
@@ -86,7 +86,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     bench("impact_profile_20000", 10, || {
         let report = impact_profile(&impact, 2026);
-        std::hint::black_box(report.map(|r| r.total_papers));
+        let _ = std::hint::black_box(report.map(|r| r.total_papers));
     });
 
     // Bubble map SVG: 12 clusters x 10 documents.
@@ -103,7 +103,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     bench("bubble_map_svg_120_docs", 20, || {
         let svg = bubble_map_svg(&clusters, "Topics");
-        std::hint::black_box(svg.map(|s| s.len()));
+        let _ = std::hint::black_box(svg.map(|s| s.len()));
     });
 
     Ok(())
