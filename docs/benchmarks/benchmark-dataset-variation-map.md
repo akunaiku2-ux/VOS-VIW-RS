@@ -1,7 +1,8 @@
 # Benchmark dataset variation map (master §26.2)
 
 Status per 2026-12-27. Fixture dan parameter di bawah diverifikasi pada code
-head `c6af6c8` (dispatch `52170829691`; sebelumnya `0eccccd`/`52141760797`,
+head `b9f47e2722d1c007c1571a1129786814ec4b945b` (dispatch `52173639358`;
+sebelumnya `c6af6c8`/`52170829691`, `0eccccd`/`52141760797`,
 `e1bafa4`/`52128595542`).
 Dokumen ini memetakan setiap dimensi variasi dataset yang dipersyaratkan
 master §26.2 ke fixture sintetis yang benar-benar ada di repository, beserta

@@ -336,8 +336,9 @@ lain, dan baseline lintas-runner, ada di
 [`benchmarks/section26-coverage.md`](benchmarks/section26-coverage.md);
 metodologi dan batas klaim ada di ADR-0015 dan
 [`benchmarks/import-dedup-matrix.md`](benchmarks/import-dedup-matrix.md);
-resource terinstrumentasi per operasi untuk workload graf/viewport/render
-(dispatch `52128595542`) ada di
+resource terinstrumentasi per operasi untuk workload
+graf/viewport/render/analysis/export (dispatch `52173639358`, 33/11; sebelumnya
+`52128595542`, 24/8) ada di
 [`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md);
 cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
 (exact betweenness 20k, Leiden 50k; dispatch `52132673197`) ada di

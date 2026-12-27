@@ -1,6 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-27 pada head `c6af6c8` (dispatch `52170829691`; sebelumnya
+Status per 2026-12-27 pada head `b9f47e2722d1c007c1571a1129786814ec4b945b`
+(dispatch `52173639358`; sebelumnya `c6af6c8`/`52170829691`,
 `0eccccd`/`52141760797`, `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
 Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
@@ -19,9 +20,10 @@ run/dispatch CI aktual yang bisa ditautkan.
   besar kini **measured** pada dispatch `52141760797` (9/3); marshalling
   UniFFI asli ke/dari Kotlin-Android tetap tidak terukur dari Rust. Resource
   metrics kini **verified** untuk seluruh workload yang membawa klaim skala
-  (Louvain 50k, FA2/VOS/FR, viewport query 50k/200k, render 300/600 DPI,
-  cancellation path precancelled) pada dispatch `52128595542`; operasi lain
-  (betweenness/OQL/export/network build) belum.
+  (Louvain/Leiden 50k, FA2/VOS/FR, viewport query 50k/200k, render 300/600
+  DPI, betweenness exact 20k, export `.map` 50k, cancellation path
+  precancelled) pada dispatch `52173639358` (33/11) dan sebelumnya
+  `52128595542`; operasi lain (OQL/network build/ego) belum.
 - **Fixture nyata:** diblokir oleh `docs/core-audit/license-and-attribution.md`
   sampai rights chain dan atribusi tercatat; tidak boleh diganti dengan dataset
   yang belum jelas lisensinya.
@@ -72,9 +74,9 @@ lolos review. Tidak boleh diklaim sebagai real-scale coverage.
 | Metrik | Cakupan aktual | Status |
 |---|---|---|
 | Wall-clock time | Semua benchmark matrix (Louvain, FA2, viewport, DPI, import, dedup, import+dedup, cancellation) | Verified synthetic |
-| CPU utilization | GNU time process-level RIS; procfs operation-isolated import/dedup (11 cases); procfs operation-isolated graph/viewport/render (8 cases, dispatch `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render; **not-started** untuk antara lain betweenness/OQL/export/network build/ego |
-| Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render (8 cases, dispatch `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render; **not-started** untuk operasi lain |
-| Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render (dispatch `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render; **not-started** untuk operasi lain |
+| CPU utilization | GNU time process-level RIS; procfs operation-isolated import/dedup (11 cases); procfs operation-isolated graph/viewport/render/analysis/export (11 cases, dispatch `52173639358`; 8 cases pada `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export; **not-started** untuk OQL/network build/ego |
+| Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render/analysis/export (11 cases, dispatch `52173639358`; 8 cases pada `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export; **not-started** untuk OQL/network build/ego |
+| Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render/analysis/export (dispatch `52173639358`; `52128595542` sebelumnya) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export; **not-started** untuk OQL/network build/ego |
 | Throughput | Import records/s, FA2 node-iterations/s, viewport nodes/edges per s | Verified synthetic |
 | Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; 1/5/20 ms delay; export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`) | Verified synthetic untuk operasi tersebut; KDE belum |
 | Output correctness | Assertions di semua matrix: record/count/fingerprint/modularity/bounds/LOD/PNG chunks | Verified synthetic |
@@ -90,12 +92,20 @@ samples/8 cases** dengan `cpu_supported=true`/`rss_supported=true` pada
 seluruh sampel untuk graf/viewport/render (detail:
 [`resource-graph-matrix.md`](resource-graph-matrix.md)). Job RIS/dedup
 (`161191560225`) dan process-level RIS (`161191560362`) pada dispatch yang
-sama juga SUCCESS kembali.
+sama juga SUCCESS kembali. Dispatch `52173639358` (head
+`b9f47e2722d1c007c1571a1129786814ec4b945b`, job `161335801224`)
+memperluas matrix yang sama menjadi **33 measured samples/11 cases**
+(penambahan `betweenness_exact_20k`, `leiden_ring_50k`, dan
+`export_vosviewer_map_50k`; seluruh gate termasuk awk `cpu/rss_supported`
+lulus; seluruh jobs pada dispatch itu SUCCESS; annotation export `.map`
+terpotong oleh limit 10 annotation per step GitHub, lihat
+`resource-graph-matrix.md`).
 
 **26.3 status:** wall-clock/correctness/determinism hampir menyeluruh; resource
 metrics kini tersedia untuk seluruh workload yang membawa klaim skala master
-§26; operasi tersisa (betweenness/OQL/export/network build/ego/Leiden) belum
-memiliki resource isolation dan dicatat eksplisit sebagai gap.
+§26, termasuk analysis (betweenness exact 20k, Leiden 50k) dan export `.map`
+50k; operasi tersisa (OQL/network build/ego) belum memiliki resource
+isolation dan dicatat eksplisit sebagai gap.
 
 ## 26.4 Benchmark policy
 
@@ -119,7 +129,7 @@ smoke/regression gate, belum cukup untuk klaim performa universal atau SLO.
 | 1. Algorithmic complexity | Barnes–Hut path exact/BH; CSR/IndexedGraph; blocking dedup; LOD viewport; checked iterative algorithms | Implemented; profiling belum menyeluruh |
 | 2. Memory locality | CSR adjacency, 50k ring fixture, indexed graph, BTree determinism | Implemented; belum ada profile memory across all ops |
 | 3. Data representation | `Graph`, CSR, `AttrValue`, flat viewport positions, compact import reports | Implemented |
-| 4. Avoid repeated allocations | Layout/viewport paths engineered; CountingAllocator membuktikan alokasi per-op untuk import/dedup (11 cases) dan graf/viewport/render/precancelled (8 cases, dispatch `52128595542`); operasi lain belum | Verified untuk workload skala; partial untuk operasi lain |
+| 4. Avoid repeated allocations | Layout/viewport paths engineered; CountingAllocator membuktikan alokasi per-op untuk import/dedup (11 cases) dan graf/viewport/render/precancelled/analysis/export (11 cases, dispatch `52173639358`; `52128595542` sebelumnya); operasi lain belum | Verified untuk workload skala; partial untuk OQL/network build/ego |
 | 5. Parallelization | Instance-local Rayon 1–64/Android 1–4; pool used by betweenness; deterministic outputs | Implemented |
 | 6. Cache-friendly traversal | Indexed CSR traversal, viewport spatial filtering, exact/BH repulsion | Implemented |
 | 7. Serialization overhead | Fingerprint/serialisasi berada di luar region timing semua matrix; import matrix mengukur facade call (termasuk produksi `ImportReport`); setup fixture dan validasi dikecualikan dari measured region | Implemented/observed |
@@ -158,7 +168,28 @@ Artifact IDs: `17983310449` (50k), `17983117395` (Louvain matrix),
 `17982737208` (dedup), dan `17982218918` (import+dedup). Semua tercatat
 `expired=false` pada query `gh run ... artifacts`.
 
-### Dispatch terbaru: `52128595542` (head `e1bafa4f98d22d10088d45a60cc75da31b82e189`, job `161191560241`)
+### Dispatch terbaru: `52173639358` (head `b9f47e2722d1c007c1571a1129786814ec4b945b`, job `161335801224`)
+
+`Operation-isolated graph resource benchmark (opt-in)` **SUCCESS** — matrix
+diperluas menjadi **33 measured samples/11 cases** dengan tiga kasus baru
+(`betweenness_exact_20k` exact all-sources Brandes `normalized=true` seed
+`42`; `leiden_ring_50k` `resolution=1.0` seed `42`; `export_vosviewer_map_50k`
+jalur positions). Seluruh gate termasuk awk `cpu/rss_supported` lulus
+(dispatch pertama dengan 11 kasus; seluruh jobs dispatch itu SUCCESS; job
+`fmt/clippy/test/deny/audit` pada head yang sama juga SUCCESS). Annotation
+10 dari 11 ringkasan terlihat; annotation export `.map` terpotong oleh
+limit 10 annotation per step GitHub dan hanya gate + artifact yang menjadi
+bukti untuk kasus itu. Ringkasan: betweenness 20k mean 31.608967 s
+terinstrumentasi (cpu user 111.68 s, alloc events 400.481.673 / 48,9 GB
+bytes — deterministic persis); Leiden 50k mean 3.889961 s; Louvain 50k mean
+3.902552 s; viewport query mean 0.161714 s. Artifact
+`benchmark-resource-graph-log` ID `18001159438` (`expired=false`). Detail
+ada di [`resource-graph-matrix.md`](resource-graph-matrix.md). Job resource
+operation-isolated (33/11) dan process-level RIS pada dispatch yang sama
+juga SUCCESS (artifact `18001278546`, `18002631470`). Angka terinstrumentasi
+bukan baseline uninstrumented.
+
+### Dispatch `52128595542` (head `e1bafa4f98d22d10088d45a60cc75da31b82e189`, job `161191560241`)
 
 `Operation-isolated graph resource benchmark (opt-in)` **SUCCESS** — completeness
 gate **24 measured samples/8 cases**, seluruh sampel `cpu_supported=true` dan
@@ -231,8 +262,9 @@ lulus dari commit yang sama dan dapat ditautkan:
 2. Resource metrics (`CPU`, `RSS/HWM`, allocation count/bytes`) tersedia untuk
    minimal 50k Louvain, ForceAtlas2/VOS/FR layout, viewport query 50k/200k,
    render 300/600 DPI, dan cancellation path material. **Terpenuhi** pada
-   dispatch `52128595542` (24/8; lihat `resource-graph-matrix.md`); operasi
-   lain di luar daftar ini (betweenness/OQL/export/network build/ego/Leiden)
+   dispatch `52128595542` (24/8) dan diperluas pada dispatch `52173639358`
+   (33/11, termasuk betweenness exact 20k, Leiden 50k, dan export `.map`
+   50k; lihat `resource-graph-matrix.md`); operasi OQL/network build/ego
    tetap gap tercatat, bukan bagian dari klaim skala master §26.
 3. Cancellation latency mencakup operasi non-import/layout/Louvain yang masuk
    surface CORE, atau surface/document membatasi operasi yang disupport.
