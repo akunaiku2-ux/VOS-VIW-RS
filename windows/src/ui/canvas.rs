@@ -45,6 +45,25 @@ impl Overlay {
     }
 }
 
+/// Tampilan kanvas dari panel Inspector (W-06): skala node, opasitas edge,
+/// dan tampil/sembunyi label.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Appearance {
+    pub node_scale: f32,
+    pub edge_opacity: f32,
+    pub show_labels: bool,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            node_scale: 1.0,
+            edge_opacity: 0.35,
+            show_labels: true,
+        }
+    }
+}
+
 /// Keadaan kamera: geser dan zoom.
 #[derive(Debug, Clone, Copy)]
 pub struct View {
@@ -159,6 +178,7 @@ pub fn draw(
     pal: &Palette,
     selected: &mut Option<usize>,
     highlight: Option<&[bool]>,
+    look: &Appearance,
 ) {
     let size = ui.available_size();
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
@@ -248,7 +268,8 @@ pub fn draw(
     let sel: Option<usize> = *selected;
 
     // Edge.
-    let edge_color = palette::to_color32_a(pal.canvas_edge, 90);
+    let edge_alpha = (look.edge_opacity.clamp(0.0, 1.0) * 255.0) as u8;
+    let edge_color = palette::to_color32_a(pal.canvas_edge, edge_alpha);
     let hi_color = palette::to_color32_a(pal.canvas_edge_highlight, 200);
     for &(a, b, w) in &scene.edges {
         let (pa, pb) = (screen[a], screen[b]);
@@ -292,7 +313,7 @@ pub fn draw(
             }
             _ => color,
         };
-        let r = (3.0 + (scene.degree[i] as f32).sqrt() * 1.2).min(14.0);
+        let r = (3.0 + (scene.degree[i] as f32).sqrt() * 1.2).min(14.0) * look.node_scale;
         match palette::shape_for_cluster(cluster) {
             NodeShape::Circle => {
                 painter.circle_filled(p, r, color);
@@ -336,7 +357,7 @@ pub fn draw(
     }
 
     // Label (LOD: hanya zoom cukup, hanya node teratas).
-    if view.zoom >= 0.8 {
+    if view.zoom >= 0.8 && look.show_labels {
         for &i in scene.label_order.iter().take(25) {
             let p = screen[i];
             if !cull.contains(p) {
