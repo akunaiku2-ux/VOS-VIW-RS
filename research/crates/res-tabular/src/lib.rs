@@ -234,9 +234,9 @@ fn json_str(text: &str) -> String {
 /// (`PK\x03\x04`); `.xls` is an OLE2 compound file
 /// (`D0 CF 11 E0 A1 B1 1A E1`). Returns `None` for anything else.
 pub fn sniff_spreadsheet(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.len() >= 4 && &bytes[..4] == b"PK\x03\x04" {
+    if bytes.starts_with(b"PK\x03\x04") {
         Some("zip")
-    } else if bytes.len() >= 8 && bytes[..8] == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
+    } else if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
         Some("xls")
     } else {
         None
@@ -435,8 +435,7 @@ fn import_spreadsheet(
     let cursor = std::io::Cursor::new(bytes);
     // Calamine has no auto-detecting constructor: dispatch on the
     // container kind so the workbook type is concrete.
-    let is_ole2 =
-        bytes.len() >= 8 && bytes[..8] == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    let is_ole2 = bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
     let format_key = hint.as_deref().unwrap_or("xlsx");
     // Each arm builds (sheet names, rows) for the chosen sheet.
     let (sheet_names, raw_rows): (Vec<String>, Vec<Vec<String>>) = if is_ole2 {
