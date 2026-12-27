@@ -47,7 +47,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.10.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.11.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -107,7 +107,11 @@ exhaustif konsumen tetap kompatibel. Kontrak aditif `1.10.0` (ADR-0028)
 menambahkan review dedup per pasangan melalui
 `deduplicate_with_decisions_json` dan varian `*_cancellable`; decision JSON
 adalah `merge`, `split`, atau `defer`, sedangkan method dan schema legacy tetap
-tidak berubah.
+tidak berubah. Kontrak aditif `1.11.0` (ADR-0029) menambahkan
+`deduplicate_candidates_json` dan varian `*_cancellable` untuk menghasilkan
+kandidat `DedupAuditEntry` yang dapat diteruskan langsung sebagai `audit_json`
+review. Envelope barunya hanya memuat `audit`; method dan schema legacy tidak
+berubah.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -126,6 +130,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
 | `preview_csv_import_json(content, source_database, mapping_json?, max_preview_rows)` | preview header, resolved mapping, dan maksimal 1000 record; varian `*_cancellable`; ADR-0023 |
 | `import_papers_mapped_json(content, source_database, mapping_json)` | impor CSV dengan preset mapping; envelope legacy `paper_count`/`papers`/`report`; varian `*_cancellable`; ADR-0023 |
+| `deduplicate_candidates_json(papers_json, config_json?)` | kandidat dedup CORE dengan optional `DedupConfig` JSON; output hanya `audit` (`DedupAuditEntry[]`) untuk input review; varian `*_cancellable`; ADR-0029 |
 | `deduplicate_with_decisions_json(papers_json, audit_json, decisions_json, config_json?)` | review dedup per pasangan; input tiga JSON array plus optional `DedupConfig` JSON dan output `papers` + reviewed `audit`; varian `*_cancellable`; ADR-0028 |
 | `anonymize_papers_json(papers_json, anonymize_affiliations)` | structural pseudonymization; response memuat `papers` plus private `author_map`/`affiliation_map`; varian `*_cancellable`; ADR-0024 |
 | `restore_papers_json(papers_json, author_map_json, affiliation_map_json)` | restorasi label dengan private map; varian `*_cancellable`; ADR-0024 |
@@ -151,7 +156,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`–`1.10.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`–`1.11.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Pada kontrak `1.7.0`, entry point engine menjalankan
 closure melalui pool instance yang dikonfigurasi; signature dan envelope JSON
 tidak berubah. Ego/path mengembalikan indeks dan ID node; statistik

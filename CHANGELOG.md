@@ -7,6 +7,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.11.0` untuk handoff UI #83: FFI
+  `deduplicate_candidates_json` dan varian `*_cancellable` mengembalikan
+  envelope aditif `{"audit": [...]}` dari kandidat `DedupAuditEntry` CORE.
+  Config memakai parser yang sama dengan review per pasangan; array kandidat
+  dapat diteruskan langsung sebagai `audit_json`. Method, tipe, envelope, dan
+  schema legacy tetap tidak berubah. Detail ada di ADR-0029; konsumsi Android
+  dan verifikasi perangkat tetap menjadi tanggung jawab UI.
 - Kontrak aditif `1.10.0` untuk handoff UI #69: review dedup per pasangan
   (`merge`/`split`/`defer`) melalui ingest, facade
   `deduplicate_papers_with_decisions`, dan FFI
