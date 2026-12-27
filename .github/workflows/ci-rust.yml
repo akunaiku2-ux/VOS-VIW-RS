@@ -139,8 +139,16 @@ jobs:
           output="$(cargo fmt --all -- --check 2>&1)"
           status=$?
           if [ "$status" -ne 0 ]; then
-            printf '%s\n' "$output" | head -n 300 | while IFS= read -r line; do
-              printf '::error %s\n' "$line"
+            {
+              echo '## cargo fmt --check diff'
+              echo '```diff'
+              printf '%s\n' "$output" | head -n 500
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$output" | head -n 100 | while IFS= read -r line; do
+              escaped="${line//%/%25}"
+              escaped="${escaped//$'\r'/%0D}"
+              printf '::error::%s\n' "$escaped"
             done
           fi
           printf '%s\n' "$output"
