@@ -1406,6 +1406,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "res-studio"
+version = "1.0.0"
+dependencies = [
+ "res-model",
+ "res-tabular",
+ "res-svg",
+ "serde",
+ "serde_json",
+ "statrs",
+ "thiserror",
+]
+
+[[package]]
 name = "res-tabular"
 version = "1.0.0"
 dependencies = [
