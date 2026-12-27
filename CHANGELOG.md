@@ -7,6 +7,35 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `resource_graph_matrix` di `bibsna-core` mengukur resource
+  per operasi untuk workload graf/viewport/render (master §26): delapan kasus
+  pada fixture sintetis deterministik (Louvain ring 50k, probe Louvain
+  precancelled, ForceAtlas2 Barnes–Hut components 50k, VOS ring 2k,
+  Fruchterman–Reingold ring 1k, query viewport 50k node/200k edge, render PNG
+  300/600 DPI melalui facade `BibSnaEngine::render_map_with_dpi`). Child
+  process terpisah untuk warm-up dan measured runs; fixture/engine dibangun
+  sebelum measurement boundary; counter allocation test-only aktif hanya
+  sekitar operasi terukur; CPU/RSS dari procfs. Dispatch aktual
+  `52128595542` (head `e1bafa4`, job `161191560241`) lulus gate **24 measured
+  samples/8 cases** dengan correctness/determinism dan `cpu_supported=true`/
+  `rss_supported=true` pada seluruh sampel; angka mean per kasus ada di
+  `docs/benchmarks/resource-graph-matrix.md`. Wall time terinstrumentasi bukan
+  baseline uninstrumented. Tidak ada public API, envelope, `CONTRACT_VERSION`,
+  UI, atau research change.
+- ADR-0031 mengunci urutan prioritas optimasi performa (master §26.5) sebagai
+  aturan engineering: algorithmic complexity → memory locality → representation →
+  reuse alokasi → paralelisasi → traversal cache-friendly → serialization →
+  FFI transfer, dengan peta bukti/status per prioritas dan larangan unsafe
+  demi keuntungan minor tanpa audit. Peta fixture→matrix untuk dimensi
+  variasi dataset §26.2 (node/edge count, density, degree distribution,
+  connected components, directedness, weight distribution, attribute count,
+  label length) terdokumentasi di
+  `docs/benchmarks/benchmark-dataset-variation-map.md`. Audit cakupan master
+  §26 (`docs/benchmarks/section26-coverage.md`) diperbarui: resource metrics
+  kini verified untuk seluruh workload yang membawa klaim skala; fixture nyata
+  (license-blocked), baseline lintas-runner, dan FFI transfer tetap
+  `not-started`; full master §26 gate tetap `not-started`. Tidak ada public
+  API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Kontrak aditif `1.12.0` (ADR-0030): deterministic circular/radial layouts,
   layout transforms, explainable auto-selection, additive CORE
   `LayoutRequest`/`LayoutOutcome`, dan FFI `layout_graph_json` beserta varian
@@ -29,6 +58,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   hilang menjadi `defer`, kontradiksi transitive ditolak, dan output review
   memuat `papers` serta audit dengan keputusan. Detail dan batas konsumsi UI
   ada di ADR-0028.
+- Benchmark opt-in `scale_import_dedup_matrix` untuk dua kasus RIS sintetis
+  20.000 record (`unique_ris` dan `duplicate_ris`, 10.000 pasangan exact-DOI),
+  dengan import dan dedup diukur sebagai dua facade call terpisah, satu
+  warm-up, dan tiga measured samples per kasus. Dispatch aktual
+  `52125964389` (head `91fdc04`, job `161182170572`) lulus **6 measured
+  samples/2 cases** dengan correctness/determinism; angka mean per kasus ada
+  di `docs/benchmarks/import-dedup-matrix.md`. Tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
+- Audit cakupan master §26 menambahkan `docs/benchmarks/section26-coverage.md`,
+  yang memetakan §26.1–26.5 ke evidence aktual dan batas yang masih terbuka
+  (real fixture, resource metrics untuk operasi lain, baseline lintas-runner,
+  FFI transfer). Full master §26 gate tetap
+  `not-started`; tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research change.
 - Benchmark opt-in `resource_operation_matrix` diperluas menjadi 11 kasus:
   tujuh format import dan empat kasus dedup (unique, exact DOI, exact
   title+year, fuzzy title), dengan gate **33 measured samples/11 cases**.

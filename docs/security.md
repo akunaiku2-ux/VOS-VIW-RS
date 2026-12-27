@@ -85,14 +85,17 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   berjalan pada dispatch opt-in. Fuzzing berkelanjutan tetap di luar cakupan v1.
 - Benchmark ring 50k dan matrix enam dataset pada ADR-0015 mengukur wall-clock
   Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
-  relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
-  correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
-  penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
-  `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
+  relatif awal; dua run matrix (`51625827104` / `51626056955`) serta dispatch
+  `52125964389` mencatat correctness/determinism dan variasi lintas-run,
+  tetapi bukan gate performa penuh. Viewport node-filter 50k/200k telah
+  diverifikasi pada satu run `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
   `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
-  Metrik parser skala besar yang diisolasi, memory/CPU/allocation untuk workload
-  selain RIS import, fixture nyata berskala, dan cakupan §26 lainnya tetap
-  `not-started`. Resource usage process-level RIS import dicatat di
-  `docs/benchmarks/resource-usage.md`. Audit lisensi/atribusi fixture dan
-  dataset real-graph tidak menyetujui atau mengganti dataset; lihat
+  Resource terinstrumentasi untuk workload graf/viewport/render/cancellation
+  path tersedia pada dispatch `52128595542` (24 measured samples/8 cases,
+  lihat `docs/benchmarks/resource-graph-matrix.md`); operasi lain di luar
+  workload skala, fixture nyata berskala, dan cakupan §26 lainnya tetap
+  `not-started`; peta lengkap gap ada di
+  `docs/benchmarks/section26-coverage.md`. Resource usage process-level RIS
+  import dicatat di `docs/benchmarks/resource-usage.md`. Audit lisensi/atribusi
+  fixture dan dataset real-graph tidak menyetujui atau mengganti dataset; lihat
   `docs/core-audit/license-and-attribution.md`.

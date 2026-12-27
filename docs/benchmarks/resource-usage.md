@@ -25,6 +25,15 @@ import. Fixture generation, warm-up, dan harness termasuk dalam cakupan proses
 GNU time/Valgrind; hanya wall-clock measured import yang dikecualikan dari
 region timing seperti pada `import_matrix.rs`.
 
+## Operation-isolated graph matrix
+
+Dispatch `resource=true` juga menjalankan job terpisah
+`Operation-isolated graph resource benchmark (opt-in)` untuk
+`resource_graph_matrix` di `bibsna-core` (graf/viewport/render/precancelled,
+24 measured samples/8 cases, dispatch `52128595542` pada head `e1bafa4`).
+Metode isolasi identik; angka dan audit keselamatan allocator ada di
+[`resource-graph-matrix.md`](resource-graph-matrix.md).
+
 ## Operation-isolated matrix
 
 Dispatch `resource=true` juga menjalankan job terpisah
