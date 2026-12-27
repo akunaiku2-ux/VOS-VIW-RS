@@ -416,7 +416,7 @@ where
     };
     let range = workbook
         .worksheet_range(&sheet_name)
-        .map_err(|error| TabularError::Parse(format!("sheet '{sheet_name}': {error}")))?;
+        .map_err(|error| TabularError::Parse(format!("sheet '{sheet_name}': {error:?}")))?;
     let raw_rows = range
         .rows()
         .take(MAX_ROWS + 1)
@@ -557,10 +557,10 @@ fn build_table(
 
     let mut rows: Vec<Vec<Cell>> = Vec::with_capacity(kept.len());
     let mut columns: Vec<Column> = Vec::with_capacity(width);
-    for index in 0..width {
+    for (index, name) in names.iter().enumerate() {
         let column_type = detect_type(&kinds, index);
         columns.push(Column {
-            name: names[index].clone(),
+            name: name.clone(),
             column_type,
             missing_count: 0,
             distinct_count: 0,
