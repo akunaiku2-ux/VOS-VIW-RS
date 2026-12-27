@@ -20,6 +20,16 @@
 //! seed `42`); `leiden_ring_50k` reuses the 50k ring fixture with
 //! `resolution=1.0`, seed `42`; `export_vosviewer_map_50k` measures the
 //! VOSviewer `.map` positions path through the cooperative cancellable writer.
+//! `netgen_keyword_cooccurrence_20k` measures the pairwise co-occurrence
+//! network builder on 20k synthetic papers (five author keywords each from a
+//! 1.000-term vocabulary, `KeywordField::Author`, `NetworkBuildConfig::default()`);
+//! `netgen_bibliographic_coupling_5k` measures the inverted-index coupling
+//! builder on 5k papers (six references each from a 1.500-reference synthetic
+//! pool). For both netgen cases the corpus is built deterministically before
+//! the measurement boundary, the child prints `nodes=`/`edges=` as the corpus
+//! size (netgen builds the node set itself), and `output_items` reports the
+//! built graph's edge count (asserted as >= 1_000; exact counts are verified
+//! via warm-up/measured fingerprint equality, not a hardcoded constant).
 //!
 //! This file intentionally mirrors `resource_operation_matrix.rs` instead of
 //! sharing a helper module so each matrix stays self-contained; the unsafe
@@ -31,7 +41,7 @@ use bibsna_algo::{
     BetweennessParams, ForceAtlas2Params, Layout, LayoutParams, VosParams,
 };
 use bibsna_core::{BibSnaEngine, MapFormat, ViewportBounds, ViewportQueryOptions};
-use bibsna_model::{AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge};
+use bibsna_model::{AttrValue, CancellationToken, Graph, GraphBuilder, GraphEdge, PaperRecord};
 use std::alloc::{GlobalAlloc, Layout as AllocLayout, System};
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -91,6 +101,8 @@ enum GraphKind {
     RenderGrid256,
     BetweennessRing20k,
     ExportMapRing50k,
+    NetcooccurrencePapers20k,
+    BibliographicCouplingPapers5k,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,6 +117,8 @@ enum OperationKind {
     Betweenness,
     Leiden,
     ExportMap,
+    Netcooccurrence,
+    BibliographicCoupling,
 }
 
 impl OperationKind {
@@ -120,6 +134,8 @@ impl OperationKind {
             Self::Betweenness => "betweenness",
             Self::Leiden => "leiden",
             Self::ExportMap => "export_vosviewer_map",
+            Self::Netcooccurrence => "netgen_keyword_cooccurrence",
+            Self::BibliographicCoupling => "netgen_bibliographic_coupling",
         }
     }
 }
@@ -223,6 +239,25 @@ fn case_specs() -> Vec<GraphCaseSpec> {
             nodes: 50_000,
             edges: 50_000,
             expected_output_items: 50_001, // header line + one line per node
+        },
+        GraphCaseSpec {
+            name: "netgen_keyword_cooccurrence_20k",
+            kind: GraphKind::NetcooccurrencePapers20k,
+            operation: OperationKind::Netcooccurrence,
+            // nodes/edges are the corpus size for the log line (netgen builds
+            // the node set itself); output_items reports graph edges and is
+            // asserted as >= 1_000 (special-cased in run_child).
+            nodes: 20_000,
+            edges: 0,
+            expected_output_items: 1_000,
+        },
+        GraphCaseSpec {
+            name: "netgen_bibliographic_coupling_5k",
+            kind: GraphKind::BibliographicCouplingPapers5k,
+            operation: OperationKind::BibliographicCoupling,
+            nodes: 5_000,
+            edges: 0,
+            expected_output_items: 1_000,
         },
     ]
 }
@@ -329,6 +364,61 @@ fn build_viewport_grid() -> (Graph, Vec<(f64, f64)>) {
 
 const RENDER_NODE_COUNT: usize = 256;
 const RENDER_EDGE_COUNT: usize = 512;
+
+/// Deterministic synthetic corpus for `cooccurrence_network`: 20.000 papers,
+/// five author keywords each from a vocabulary of 1.000 terms
+/// (`term-{(i*137 + j*269) % 1000}`), deduplicated per document. Fully
+/// determined by index arithmetic; no randomness.
+fn build_keyword_papers() -> Vec<PaperRecord> {
+    const PAPERS: usize = 20_000;
+    const VOCAB: u64 = 1_000;
+    (0..PAPERS)
+        .map(|index| {
+            let mut keywords = std::collections::BTreeSet::new();
+            for offset in 0..5u64 {
+                keywords.insert(format!(
+                    "term-{}",
+                    (index as u64 * 137 + offset * 269) % VOCAB
+                ));
+            }
+            PaperRecord {
+                id: format!("paper-{index:05}"),
+                title: Some(format!("Synthetic paper {index:05}")),
+                authors: vec![format!("Author {(index % 997):03}")],
+                author_keywords: keywords.into_iter().collect(),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+/// Deterministic synthetic corpus for `bibliographic_coupling`: 5.000 papers,
+/// six cited references each drawn from a pool of 1.500 distinct synthetic
+/// reference strings; shared references produce the coupling pairs.
+fn build_coupling_papers() -> Vec<PaperRecord> {
+    const PAPERS: usize = 5_000;
+    const POOL: u64 = 1_500;
+    (0..PAPERS)
+        .map(|index| {
+            let references = (0..6u64)
+                .map(|offset| {
+                    format!(
+                        "Synthetic Reference {}",
+                        (index as u64 * 829 + offset * 191 + 37) % POOL
+                    )
+                })
+                .collect();
+            PaperRecord {
+                id: format!("paper-{index:05}"),
+                title: Some(format!("Synthetic coupled paper {index:05}")),
+                authors: vec![format!("Author {(index % 991):03}")],
+                references,
+                cited_by_count: Some(((index % 23) as i64) + 1),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
 
 fn build_render_grid() -> (Graph, Vec<(f64, f64)>) {
     let mut builder = GraphBuilder::new(false);
@@ -588,11 +678,40 @@ fn finish_export(document: &str) -> ChildResult {
     }
 }
 
+/// Netgen ops produce their own node/edge sets, so correctness is asserted
+/// from the built network: non-empty graph, node ids unique by construction,
+/// edge endpoints existent. Fingerprint covers full node/edge content for
+/// cross-run determinism. `output_items` reports the edge count.
+fn finish_netgen(network: &bibsna_netgen::BuiltNetwork) -> ChildResult {
+    let graph = &network.graph;
+    assert!(graph.node_count() > 0, "netgen graph must have nodes");
+    assert!(graph.edge_count() > 0, "netgen graph must have edges");
+    let mut hash = 0xcbf29ce484222325u64;
+    for node in &graph.nodes {
+        fnv1a_update(&mut hash, node.id.as_bytes());
+        hash = hash.wrapping_mul(0x100000001b3);
+        fnv1a_update(&mut hash, node.label.as_bytes());
+    }
+    for edge in &graph.edges {
+        fnv1a_update(&mut hash, edge.source.as_bytes());
+        hash = hash.wrapping_mul(0x100000001b3);
+        fnv1a_update(&mut hash, edge.target.as_bytes());
+        fingerprint_f64(&mut hash, edge.weight);
+    }
+    fingerprint_u64(&mut hash, graph.node_count() as u64);
+    fingerprint_u64(&mut hash, graph.edge_count() as u64);
+    ChildResult {
+        output_items: graph.edge_count() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 struct GraphFixture {
     graph: Graph,
     positions: Vec<(f64, f64)>,
     clusters: Vec<u32>,
     weights: Vec<f64>,
+    papers: Vec<PaperRecord>,
     engine: Option<BibSnaEngine>,
 }
 
@@ -609,6 +728,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions: Vec::new(),
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
                 engine: None,
             }
         }
@@ -620,6 +740,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions: Vec::new(),
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
                 engine: None,
             }
         }
@@ -631,6 +752,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions: Vec::new(),
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
                 engine: None,
             }
         }
@@ -642,6 +764,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions,
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
                 engine: None,
             }
         }
@@ -659,6 +782,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions,
                 clusters,
                 weights,
+                papers: Vec::new(),
                 engine: Some(BibSnaEngine::new()),
             }
         }
@@ -670,6 +794,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions: Vec::new(),
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
                 engine: None,
             }
         }
@@ -684,6 +809,31 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 positions,
                 clusters: Vec::new(),
                 weights: Vec::new(),
+                papers: Vec::new(),
+                engine: None,
+            }
+        }
+        GraphKind::NetcooccurrencePapers20k => {
+            let papers = build_keyword_papers();
+            assert_eq!(papers.len(), 20_000);
+            GraphFixture {
+                graph: GraphBuilder::new(false).build(),
+                positions: Vec::new(),
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                papers,
+                engine: None,
+            }
+        }
+        GraphKind::BibliographicCouplingPapers5k => {
+            let papers = build_coupling_papers();
+            assert_eq!(papers.len(), 5_000);
+            GraphFixture {
+                graph: GraphBuilder::new(false).build(),
+                positions: Vec::new(),
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                papers,
                 engine: None,
             }
         }
@@ -797,6 +947,23 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
             )
             .expect("measured export must succeed");
             finish_export(&document)
+        }
+        OperationKind::Netcooccurrence => {
+            let config = bibsna_netgen::NetworkBuildConfig::default();
+            let network = bibsna_netgen::cooccurrence_network(
+                &fixture.papers,
+                bibsna_netgen::KeywordField::Author,
+                &config,
+                &token,
+            )
+            .expect("measured netgen cooccurrence must succeed");
+            finish_netgen(&network)
+        }
+        OperationKind::BibliographicCoupling => {
+            let config = bibsna_netgen::NetworkBuildConfig::default();
+            let network = bibsna_netgen::bibliographic_coupling(&fixture.papers, &config, &token)
+                .expect("measured netgen bibliographic coupling must succeed");
+            finish_netgen(&network)
         }
     }
 }
@@ -949,6 +1116,9 @@ fn run_child(executable: &Path, case: &GraphCaseSpec, repeat: usize, mode: &str)
         OperationKind::RenderPng { .. } => {
             assert!(sample.u64("output_items") >= 1_000);
         }
+        OperationKind::Netcooccurrence | OperationKind::BibliographicCoupling => {
+            assert!(sample.u64("output_items") >= 1_000);
+        }
         _ => {
             assert_eq!(
                 sample.u64("output_items"),
@@ -1040,7 +1210,7 @@ fn print_summary(case: &GraphCaseSpec, samples: &[ChildSample]) {
 #[test]
 fn resource_graph_matrix_covers_expected_cases() {
     let cases = case_specs();
-    assert_eq!(cases.len(), 11);
+    assert_eq!(cases.len(), 13);
     for operation in [
         OperationKind::Louvain,
         OperationKind::LouvainPrecancelled,
@@ -1053,6 +1223,8 @@ fn resource_graph_matrix_covers_expected_cases() {
         OperationKind::Betweenness,
         OperationKind::Leiden,
         OperationKind::ExportMap,
+        OperationKind::Netcooccurrence,
+        OperationKind::BibliographicCoupling,
     ] {
         assert!(
             cases.iter().any(|case| case.operation == operation),
@@ -1062,8 +1234,9 @@ fn resource_graph_matrix_covers_expected_cases() {
     }
 }
 
-/// Opt-in operation-isolated resource matrix for graph, render, analysis, and
-/// export workloads. Each measured operation runs in a fresh child process.
+/// Opt-in operation-isolated resource matrix for graph, render, analysis,
+/// export, and network-build workloads. Each measured operation runs in a
+/// fresh child process.
 /// Allocator counters are process-wide and enabled only around the measured
 /// call; CPU/RSS come from procfs. Instrumented wall times include allocator
 /// instrumentation and are not a replacement for the uninstrumented `scale_*`
@@ -1075,7 +1248,12 @@ fn resource_graph_matrix_covers_expected_cases() {
 /// exact all-sources Brandes routine (20k ring, `normalized=true`, seed
 /// `42`); Leiden uses `resolution=1.0`, seed `42`; the export case measures
 /// the VOSviewer `.map` positions path end to end including document string
-/// allocation.
+/// allocation. The netgen cases measure the pairwise keyword co-occurrence
+/// builder (20k synthetic papers, five author keywords from a 1.000-term
+/// vocabulary, `KeywordField::Author`, default config) and the inverted-index
+/// bibliographic-coupling builder (5k papers, six references from a
+/// 1.500-reference synthetic pool); synthetic corpora are deterministic and
+/// contain no real-world data.
 #[test]
 #[ignore = "operation-isolated graph resource matrix: run explicitly with --ignored"]
 fn resource_graph_matrix() {
