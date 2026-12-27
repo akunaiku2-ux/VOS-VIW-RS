@@ -850,3 +850,135 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.3/§31.4 deterministic property and metamorphic tests for the
+    //! topic models: probability rows sum to one, runs are seed-deterministic,
+    //! and scaling one document's counts cannot change its cosines.
+    use super::*;
+    use res_model::CancellationToken;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+    }
+
+    fn synthetic_corpus() -> ModelResult<Corpus> {
+        const VOCAB: [&str; 12] = [
+            "alpha", "beta", "gamma", "delta", "omega", "sigma", "theta", "lambda", "mu", "nu",
+            "xi", "rho",
+        ];
+        let mut rng = Rng(0x5EED_0011);
+        let docs: Vec<(String, Option<i32>, String)> = (0..12)
+            .map(|d| {
+                let text: Vec<&str> = (0..18)
+                    .map(|_| VOCAB[rng.below(VOCAB.len() as u64) as usize])
+                    .collect();
+                (
+                    format!("doc{d}"),
+                    Some(2018 + (d % 4) as i32),
+                    text.join(" "),
+                )
+            })
+            .collect();
+        build_corpus(&docs)
+    }
+
+    fn cosine(a: &[f64], b: &[f64]) -> f64 {
+        let dot: f64 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+        let na: f64 = a.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let nb: f64 = b.iter().map(|x| x * x).sum::<f64>().sqrt();
+        if na == 0.0 || nb == 0.0 {
+            0.0
+        } else {
+            dot / (na * nb)
+        }
+    }
+
+    #[test]
+    fn lda_probabilities_sum_to_one_and_run_is_deterministic() -> ModelResult<()> {
+        let corpus = synthetic_corpus()?;
+        let token = CancellationToken::new();
+        let first = lda(&corpus, 3, 25, 42, &token)?;
+        for row in &first.theta {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "theta row sum {sum}");
+        }
+        for row in &first.phi {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "phi row sum {sum}");
+        }
+        let second = lda(&corpus, 3, 25, 42, &token)?;
+        assert_eq!(
+            first.theta, second.theta,
+            "same seed, same theta (§31.3 determinism)"
+        );
+        let years: Vec<Option<i32>> = (0..12).map(|d| Some(2018 + (d % 4) as i32)).collect();
+        for (_, row) in proportions_by_year(&years, &first.theta) {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "yearly proportions sum {sum}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn nmf_error_is_finite_nonnegative_and_deterministic() -> ModelResult<()> {
+        let corpus = synthetic_corpus()?;
+        let matrix = tfidf(&corpus);
+        let token = CancellationToken::new();
+        let first = nmf(&matrix, 3, 40, 7, &token)?;
+        assert!(
+            first.error.is_finite() && first.error >= 0.0,
+            "error {}",
+            first.error
+        );
+        assert!(
+            first
+                .w
+                .iter()
+                .flatten()
+                .chain(first.h.iter().flatten())
+                .all(|x| x.is_finite() && *x >= 0.0),
+            "factors stay non-negative and finite"
+        );
+        let second = nmf(&matrix, 3, 40, 7, &token)?;
+        assert_eq!(first, second, "same seed, same factors");
+        Ok(())
+    }
+
+    #[test]
+    fn tfidf_cosine_is_invariant_to_document_scaling() -> ModelResult<()> {
+        // §31.4: tripling every count of one document scales its tf-idf row
+        // uniformly (df unchanged), so normalised cosines cannot change.
+        let base: Vec<(String, Option<i32>, String)> = vec![
+            ("a".into(), Some(2020), "alpha beta gamma alpha beta".into()),
+            ("b".into(), Some(2021), "alpha beta delta gamma".into()),
+            ("c".into(), Some(2022), "omega sigma theta lambda".into()),
+        ];
+        let mut scaled = base.clone();
+        scaled[0].2 =
+            "alpha beta gamma alpha beta alpha beta gamma alpha beta alpha beta gamma alpha beta"
+                .into();
+        let before = tfidf(&build_corpus(&base)?);
+        let after = tfidf(&build_corpus(&scaled)?);
+        let cos_before = cosine(&before[0], &before[1]);
+        let cos_after = cosine(&after[0], &after[1]);
+        assert!(
+            (cos_before - cos_after).abs() < 1e-9,
+            "cos {cos_before} vs {cos_after}"
+        );
+        assert!((-1.0 - 1e-9..=1.0 + 1e-9).contains(&cos_before));
+        Ok(())
+    }
+}

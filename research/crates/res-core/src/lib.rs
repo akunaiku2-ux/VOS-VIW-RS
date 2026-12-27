@@ -135,6 +135,10 @@ fn svg_to_model(err: res_svg::SvgError) -> ModelError {
 fn slr_to_model(err: res_slr::SlrError) -> ModelError {
     match err {
         res_slr::SlrError::InvalidInput(message) => ModelError::InvalidInput(message),
+        // Cancellation (and any other shared model error) propagates
+        // faithfully instead of degrading to InvalidInput (§31.3: a
+        // cancelled job must not masquerade as a different outcome).
+        res_slr::SlrError::Model(model) => model,
         other => ModelError::InvalidInput(other.to_string()),
     }
 }
@@ -2646,5 +2650,182 @@ mod tests {
                 .build_project_package("missing", None, &token, &mut |_| {})
                 .is_err()
         );
+    }
+
+    #[test]
+    fn cancelled_package_build_fails_and_preserves_committed_data() {
+        // §31.3/§31.4: cancellation must never report fake success, and a
+        // cancelled job must not change already-committed data.
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        res_db::papers::insert_paper(
+            &engine.conn,
+            &res_db::papers::PaperRow {
+                id: "a",
+                project_id: "p",
+                doi: None,
+                source_db: "scopus",
+                title: "Alpha",
+                abstract_text: None,
+                authors_json: "[]",
+                year: Some(2021),
+                venue: None,
+                references_json: "[]",
+                imported_at_ms: 1,
+            },
+        )
+        .expect("paper");
+        engine
+            .conn
+            .execute(
+                "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) \
+                 VALUES ('p', 'a', 'primary', 'title_abstract', 'include', NULL, 1)",
+                [],
+            )
+            .expect("decision");
+        let papers_before = res_db::papers::corpus_stats(&engine.conn, "p")
+            .expect("stats before")
+            .papers;
+        let screening_before =
+            res_db::papers::screening_counts(&engine.conn, "p").expect("screening before");
+
+        let token = CancellationToken::new();
+        token.cancel();
+        let outcome = engine.build_project_package("p", None, &token, &mut |_| {});
+        assert!(
+            outcome.is_err(),
+            "pre-cancelled package build must not succeed"
+        );
+        if let Err(CoreError::Model(ModelError::Cancelled)) = &outcome {
+            // exact cancellation propagation
+        } else {
+            panic!("expected Cancelled, got {outcome:?}");
+        }
+        assert_eq!(
+            res_db::papers::corpus_stats(&engine.conn, "p")
+                .expect("stats after")
+                .papers,
+            papers_before
+        );
+        assert_eq!(
+            res_db::papers::screening_counts(&engine.conn, "p").expect("screening after"),
+            screening_before
+        );
+    }
+
+    #[test]
+    fn backup_restore_roundtrip_preserves_project_rows() {
+        // §31.4 export-import equivalence through the §20.4 backup path.
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        for (id, source) in [("a", "scopus"), ("b", "wos")] {
+            res_db::papers::insert_paper(
+                &engine.conn,
+                &res_db::papers::PaperRow {
+                    id,
+                    project_id: "p",
+                    doi: None,
+                    source_db: source,
+                    title: id,
+                    abstract_text: None,
+                    authors_json: "[]",
+                    year: None,
+                    venue: None,
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )
+            .expect("paper");
+        }
+        engine
+            .conn
+            .execute(
+                "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, reason_code, decided_at_ms) \
+                 VALUES ('p', 'a', 'primary', 'title_abstract', 'include', NULL, 1), \
+                        ('p', 'b', 'primary', 'full_text', 'exclude', 'wrong_outcome', 2)",
+                [],
+            )
+            .expect("decisions");
+        let screening_before =
+            res_db::papers::screening_counts(&engine.conn, "p").expect("screening before");
+        let sources_before =
+            res_db::papers::source_counts(&engine.conn, "p").expect("sources before");
+
+        let path = std::env::temp_dir().join(format!(
+            "vos-rs-test-backup-{}-{}.db",
+            std::process::id(),
+            now_ms()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let info = engine.backup_database(&path).expect("backup");
+        assert!(info.integrity_ok);
+        let mut restored = ResearchEngine::new().expect("fresh engine");
+        let report = restored.restore_database(&path).expect("restore");
+        assert!(report.integrity_ok);
+        assert_eq!(
+            res_db::papers::screening_counts(&restored.conn, "p").expect("screening after"),
+            screening_before
+        );
+        assert_eq!(
+            res_db::papers::source_counts(&restored.conn, "p").expect("sources after"),
+            sources_before
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn package_rebuild_readback_contents_are_stable() {
+        // §31.4: rebuilding the same project package yields the same
+        // payload contents (timestamps inside two JSON documents aside).
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        res_db::papers::insert_paper(
+            &engine.conn,
+            &res_db::papers::PaperRow {
+                id: "a",
+                project_id: "p",
+                doi: None,
+                source_db: "scopus",
+                title: "Alpha",
+                abstract_text: None,
+                authors_json: "[]",
+                year: Some(2021),
+                venue: None,
+                references_json: "[]",
+                imported_at_ms: 1,
+            },
+        )
+        .expect("paper");
+        let token = CancellationToken::new();
+        let strip_times = |mut value: serde_json::Value| -> serde_json::Value {
+            if let Some(obj) = value.as_object_mut() {
+                obj.remove("generated_at_ms_utc");
+                obj.remove("created_at_ms_utc");
+            }
+            value
+        };
+        let read_normalised = |bytes: &[u8]| -> Vec<(String, serde_json::Value)> {
+            res_slr::package::read_package(bytes)
+                .expect("read package")
+                .into_iter()
+                .map(|(name, data)| {
+                    let value = if name.ends_with(".json") {
+                        strip_times(
+                            serde_json::from_slice(&data).unwrap_or(serde_json::Value::Null),
+                        )
+                    } else {
+                        serde_json::Value::String(String::from_utf8_lossy(&data).into_owned())
+                    };
+                    (name, value)
+                })
+                .collect()
+        };
+        let first = engine
+            .build_project_package("p", Some(7), &token, &mut |_| {})
+            .expect("first package");
+        let second = engine
+            .build_project_package("p", Some(7), &token, &mut |_| {})
+            .expect("second package");
+        assert_eq!(read_normalised(&first), read_normalised(&second));
     }
 }

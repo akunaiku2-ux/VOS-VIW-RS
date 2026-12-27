@@ -468,3 +468,116 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.3/§31.4: randomly forward-generated balanced PRISMA flows always
+    //! compute, balance, and keep every count at its constructed value;
+    //! flows that remove more than was identified are rejected.
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+        /// Uniform in `0..=max`.
+        fn upto(&mut self, max: u64) -> u64 {
+            self.below(max + 1)
+        }
+    }
+
+    #[test]
+    fn random_balanced_flows_always_balance() {
+        let mut rng = Rng(0x5EED_0031);
+        for case in 0..300 {
+            let n_sources = 1 + rng.below(4) as usize;
+            let identified_by_source: Vec<(String, u64)> = (0..n_sources)
+                .map(|i| (format!("source{i}"), rng.upto(200)))
+                .collect();
+            let identified: u64 = identified_by_source.iter().map(|(_, n)| *n).sum();
+            let duplicates_removed = rng.upto(identified);
+            let after_dup = identified - duplicates_removed;
+            let removed_automation = rng.upto(after_dup);
+            let after_auto = after_dup - removed_automation;
+            let removed_other = rng.upto(after_auto);
+            let screened_ta = after_auto - removed_other;
+            let excluded_ta = rng.upto(screened_ta);
+            let pending_ta = rng.upto(screened_ta - excluded_ta);
+            let sought_ft = screened_ta - excluded_ta - pending_ta;
+            let not_retrieved = rng.upto(sought_ft);
+            let assessed_ft = sought_ft - not_retrieved;
+            let excluded_total = rng.upto(assessed_ft);
+            // Split the full-text exclusions into 1..=3 reason buckets.
+            let buckets = 1 + rng.below(3) as usize;
+            let mut reasons: Vec<(String, u64)> = Vec::new();
+            let mut remaining = excluded_total;
+            for b in 0..buckets {
+                let take = if b + 1 == buckets {
+                    remaining
+                } else {
+                    let v = rng.upto(remaining);
+                    remaining -= v;
+                    v
+                };
+                reasons.push((format!("reason{b}"), take));
+            }
+            let pending_ft = rng.upto(assessed_ft - excluded_total);
+            let included_final = assessed_ft - excluded_total - pending_ft;
+
+            let input = PrismaInput {
+                identified_by_source,
+                duplicates_removed,
+                removed_automation,
+                removed_other,
+                excluded_ta,
+                pending_ta,
+                not_retrieved,
+                excluded_ft_reasons: reasons,
+                pending_ft,
+            };
+            let flow = PrismaFlow::compute(&input)
+                .unwrap_or_else(|e| panic!("case {case}: balanced flow must compute: {e:?}"));
+            flow.check_balance().expect("flow balances");
+            assert_eq!(flow.identified_total, identified, "case {case}");
+            assert_eq!(flow.screened_ta, screened_ta, "case {case}");
+            assert_eq!(flow.sought_ft, sought_ft, "case {case}");
+            assert_eq!(flow.assessed_ft, assessed_ft, "case {case}");
+            assert_eq!(flow.excluded_ft, excluded_total, "case {case}");
+            assert_eq!(flow.included_final, included_final, "case {case}");
+            assert_eq!(
+                flow.draft_incomplete,
+                pending_ta > 0 || pending_ft > 0,
+                "case {case}"
+            );
+        }
+    }
+
+    #[test]
+    fn removals_beyond_identified_are_rejected() {
+        let input = PrismaInput {
+            identified_by_source: vec![("scopus".into(), 5)],
+            duplicates_removed: 6,
+            ..Default::default()
+        };
+        assert!(PrismaFlow::compute(&input).is_err());
+        let input = PrismaInput {
+            identified_by_source: vec![("scopus".into(), 5)],
+            excluded_ta: 4,
+            pending_ta: 2,
+            ..Default::default()
+        };
+        assert!(
+            PrismaFlow::compute(&input).is_err(),
+            "outcomes beyond screened"
+        );
+    }
+}

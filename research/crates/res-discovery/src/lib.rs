@@ -1111,3 +1111,287 @@ mod event_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.3/§31.4 deterministic property and metamorphic tests: seeded
+    //! pseudo-random cases assert invariants that must hold for every input
+    //! (ranges, symmetry, determinism) and relations that must survive
+    //! input permutation, positive scaling, renames and irrelevant
+    //! additions. No external crates; the generator is a fixed-seed
+    //! xorshift64*, so every run reproduces the same cases (§31.7).
+    use super::*;
+    use std::collections::BTreeSet;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+        fn unit(&mut self) -> f64 {
+            (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        }
+    }
+
+    fn normalised(v: &SparseVector) -> SparseVector {
+        let norm = v.values().map(|w| w * w).sum::<f64>().sqrt();
+        if norm == 0.0 {
+            return v.clone();
+        }
+        v.iter().map(|(t, w)| (t.clone(), w / norm)).collect()
+    }
+
+    fn random_vector(rng: &mut Rng, terms: usize, signed: bool) -> SparseVector {
+        let mut v = SparseVector::new();
+        for i in 0..terms {
+            if rng.below(3) != 0 {
+                let magnitude = rng.unit() * 2.0;
+                let value = if signed && rng.below(2) == 0 {
+                    -magnitude
+                } else {
+                    magnitude
+                };
+                v.insert(format!("t{i}"), value);
+            }
+        }
+        if v.is_empty() {
+            v.insert("t0".into(), 1.0);
+        }
+        v
+    }
+
+    #[test]
+    fn cosine_sparse_range_symmetry_and_scale_invariance() {
+        let mut rng = Rng(0x5EED_0001);
+        for _ in 0..300 {
+            let a = normalised(&random_vector(&mut rng, 12, true));
+            let b = normalised(&random_vector(&mut rng, 12, true));
+            let cos = cosine_sparse(&a, &b);
+            assert!(
+                cos.is_finite() && (-1.0 - 1e-9..=1.0 + 1e-9).contains(&cos),
+                "cos={cos}"
+            );
+            assert!((cos - cosine_sparse(&b, &a)).abs() < 1e-12, "symmetry");
+            let scaled_a: SparseVector = a.iter().map(|(t, w)| (t.clone(), w * 3.7)).collect();
+            let scaled_b: SparseVector = b.iter().map(|(t, w)| (t.clone(), w * 0.013)).collect();
+            let rescaled = cosine_sparse(&normalised(&scaled_a), &normalised(&scaled_b));
+            assert!(
+                (cos - rescaled).abs() < 1e-9,
+                "scale invariance: {cos} vs {rescaled}"
+            );
+            assert!(
+                (cosine_sparse(&a, &a) - 1.0).abs() < 1e-9,
+                "self cosine is 1"
+            );
+        }
+    }
+
+    #[test]
+    fn salton_range_symmetry_and_identity() {
+        let mut rng = Rng(0x5EED_0002);
+        let universe: Vec<String> = (0..30).map(|i| format!("p{i}")).collect();
+        let random_set = |rng: &mut Rng| -> IdSet {
+            let mut set = IdSet::new();
+            for name in &universe {
+                if rng.below(3) == 0 {
+                    set.insert(name.clone());
+                }
+            }
+            set
+        };
+        for _ in 0..300 {
+            let a = random_set(&mut rng);
+            let b = random_set(&mut rng);
+            let s = salton_cosine(&a, &b);
+            assert!((0.0..=1.0).contains(&s), "salton={s}");
+            assert!((s - salton_cosine(&b, &a)).abs() < 1e-12, "symmetry");
+            if !a.is_empty() {
+                assert!(
+                    (salton_cosine(&a, &a) - 1.0).abs() < 1e-12,
+                    "self salton is 1"
+                );
+            }
+            assert_eq!(salton_cosine(&a, &IdSet::new()), 0.0);
+        }
+    }
+
+    #[test]
+    fn rank_candidates_permutation_and_scale_invariance() {
+        let mut rng = Rng(0x5EED_0003);
+        // Quantised scores engineer many exact ties.
+        let scores: Vec<(PaperId, f64)> = (0..40)
+            .map(|i| (format!("p{i:02}"), rng.below(5) as f64))
+            .collect();
+        let baseline = rank_candidates(&scores, 10).expect("rank baseline");
+        assert_eq!(baseline.len(), 10);
+        for w in baseline.windows(2) {
+            assert!(
+                w[0].1 > w[1].1 || (w[0].1 == w[1].1 && w[0].0 < w[1].0),
+                "ordering (score desc, id asc): {w:?}"
+            );
+        }
+        // §31.4: input order must not change a deterministic ranking.
+        let mut permuted = scores.clone();
+        permuted.reverse();
+        for i in (1..permuted.len()).rev() {
+            let j = rng.below((i + 1) as u64) as usize;
+            permuted.swap(i, j);
+        }
+        assert_eq!(
+            rank_candidates(&permuted, 10).expect("rank permuted"),
+            baseline
+        );
+        // §31.4: scaling all scores by a positive factor keeps the ranking.
+        let scaled: Vec<(PaperId, f64)> =
+            scores.iter().map(|(id, s)| (id.clone(), s * 2.5)).collect();
+        let scaled_ranked = rank_candidates(&scaled, 10).expect("rank scaled");
+        let ids: Vec<&str> = scaled_ranked.iter().map(|(id, _)| id.as_str()).collect();
+        let base_ids: Vec<&str> = baseline.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, base_ids);
+    }
+
+    #[test]
+    fn seed_similarity_unrelated_addition_and_rename_invariance() {
+        let references: Adjacency = [
+            ("s1", ["r1", "r2", "r3"]),
+            ("s2", ["r2", "r4"]),
+            ("c1", ["r1", "r2", "r4"]),
+            ("c2", ["r5"]),
+        ]
+        .iter()
+        .map(|(id, refs)| {
+            (
+                id.to_string(),
+                refs.iter().map(|r| r.to_string()).collect::<IdSet>(),
+            )
+        })
+        .collect();
+        let citers: Adjacency = [
+            ("r1", ["s1", "c1"]),
+            ("r2", ["s1", "s2", "c1"]),
+            ("r3", ["s1"]),
+            ("r4", ["s2", "c1"]),
+            ("r5", ["c2"]),
+        ]
+        .iter()
+        .map(|(id, cs)| {
+            (
+                id.to_string(),
+                cs.iter().map(|c| c.to_string()).collect::<IdSet>(),
+            )
+        })
+        .collect();
+        let seeds = ["s1", "s2"];
+        let before = seed_similarity(
+            "c1",
+            &seeds,
+            &references,
+            &citers,
+            SimilarityMetric::CombinedSalton,
+            0.4,
+        )
+        .expect("similarity");
+        // §31.4: adding a fully unrelated paper changes no seed similarity.
+        let mut references2 = references.clone();
+        references2.insert("zzz".into(), BTreeSet::from(["unrelated".to_string()]));
+        let mut citers2 = citers.clone();
+        citers2.insert("unrelated".into(), BTreeSet::from(["zzz".to_string()]));
+        let after = seed_similarity(
+            "c1",
+            &seeds,
+            &references2,
+            &citers2,
+            SimilarityMetric::CombinedSalton,
+            0.4,
+        )
+        .expect("similarity after addition");
+        assert_eq!(before, after);
+        // §31.4: a consistent rename of identifiers changes nothing.
+        let rename = |set: &IdSet| -> IdSet { set.iter().map(|id| format!("x-{id}")).collect() };
+        let references3: Adjacency = references
+            .iter()
+            .map(|(id, refs)| (format!("x-{id}"), rename(refs)))
+            .collect();
+        let citers3: Adjacency = citers
+            .iter()
+            .map(|(id, cs)| (format!("x-{id}"), rename(cs)))
+            .collect();
+        let renamed = seed_similarity(
+            "x-c1",
+            &["x-s1", "x-s2"],
+            &references3,
+            &citers3,
+            SimilarityMetric::CombinedSalton,
+            0.4,
+        )
+        .expect("renamed similarity");
+        assert!((before - renamed).abs() < 1e-12, "rename invariance");
+    }
+
+    #[test]
+    fn kmeans_partition_is_deterministic_with_nonnegative_inertia() {
+        let mut rng = Rng(0x5EED_0004);
+        let words = ["alpha", "beta", "gamma", "delta", "omega", "sigma"];
+        let docs: Vec<(PaperId, Vec<String>)> = (0..12)
+            .map(|d| {
+                let tokens: Vec<String> = (0..9)
+                    .map(|_| words[rng.below(words.len() as u64) as usize].to_string())
+                    .collect();
+                (format!("doc{d}"), tokens)
+            })
+            .collect();
+        let vectors = tfidf_vectors(&docs);
+        let labels = kmeans_cosine(&vectors, 3, 7).expect("kmeans");
+        assert_eq!(
+            labels.len(),
+            vectors.len(),
+            "every document is labelled once"
+        );
+        assert!(
+            labels.values().all(|label| *label < 3),
+            "labels within range"
+        );
+        assert_eq!(
+            labels,
+            kmeans_cosine(&vectors, 3, 7).expect("kmeans rerun"),
+            "deterministic"
+        );
+        assert!(
+            kmeans_cosine(&vectors, 1, 7)
+                .expect("k=1")
+                .values()
+                .all(|label| *label == 0)
+        );
+        // §31.3 inertia: sum of (1 - cosine to own centroid) is never negative.
+        let mut inertia = 0.0;
+        for a in 0..3usize {
+            let members: Vec<&SparseVector> = labels
+                .iter()
+                .filter(|(_, label)| **label == a)
+                .map(|(id, _)| &vectors[id])
+                .collect();
+            if members.is_empty() {
+                continue;
+            }
+            let mut centroid = SparseVector::new();
+            for member in &members {
+                for (term, w) in member.iter() {
+                    *centroid.entry(term.clone()).or_insert(0.0) += w;
+                }
+            }
+            let centroid = normalised(&centroid);
+            for member in &members {
+                inertia += 1.0 - cosine_sparse(member, &centroid);
+            }
+        }
+        assert!(inertia >= -1e-6, "inertia must be non-negative: {inertia}");
+    }
+}
