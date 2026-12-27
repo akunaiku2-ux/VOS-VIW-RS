@@ -129,7 +129,7 @@ mod tests {
         let g = simulate_pixel([0, 255, 0], SimMode::Grayscale);
         assert_eq!(g[0], g[1]);
         assert_eq!(g[1], g[2]);
-        assert!((218..=222).contains(&g[0] as i32), "gray={g:?}");
+        assert!((218..=222).contains(&(g[0] as i32)), "gray={g:?}");
         let r = simulate_pixel([255, 0, 0], SimMode::Grayscale);
         assert!(r[0] < g[0], "red luma below green luma");
     }
