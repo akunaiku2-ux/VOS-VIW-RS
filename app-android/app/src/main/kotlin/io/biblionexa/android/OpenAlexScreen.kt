@@ -49,6 +49,8 @@ internal data class OaFetch(
     val total: Long?,
     /** Rekaman mentah (JSON array PaperRecord) untuk peta & statistik, maks [OA_MAX_NODES]. */
     val papersJson: String,
+    /** Cursor halaman berikutnya dari OpenAlex; null bila sudah habis. */
+    val nextCursor: String?,
 )
 
 private sealed interface OaState {
@@ -56,7 +58,7 @@ private sealed interface OaState {
     data object Busy : OaState
     data object Valid : OaState
     data class Failed(val reason: String) : OaState
-    data class Results(val data: OaFetch) : OaState
+    data class Results(val data: OaFetch, val query: String) : OaState
 }
 
 /** Membaca envelope `execute_oql_json` (serde snake_case). */
@@ -78,6 +80,25 @@ internal fun parseFetch(json: String): OaFetch {
         pages = doc.getInt("pages_fetched"),
         total = if (doc.isNull("total_count")) null else doc.getLong("total_count"),
         papersJson = capped.toString(),
+        nextCursor = if (doc.isNull("next_cursor")) null else doc.getString("next_cursor"),
+    )
+}
+
+/** Menggabungkan halaman berikutnya ke hasil sebelumnya; batas [OA_MAX_NODES] dijaga. */
+internal fun mergeFetch(prev: OaFetch, page: OaFetch): OaFetch {
+    val arr = JSONArray(prev.papersJson)
+    val add = JSONArray(page.papersJson)
+    for (i in 0 until add.length()) {
+        if (arr.length() >= OA_MAX_NODES) break
+        arr.put(add.get(i))
+    }
+    return OaFetch(
+        records = (prev.records + page.records).take(OA_MAX_NODES),
+        partial = prev.partial || page.partial,
+        pages = prev.pages + page.pages,
+        total = page.total ?: prev.total,
+        papersJson = arr.toString(),
+        nextCursor = page.nextCursor,
     )
 }
 
@@ -97,6 +118,21 @@ internal fun OpenAlexScreen(
     val scope = rememberCoroutineScope()
     val key: String? = apiKey.trim().ifEmpty { null }
     val busy = state == OaState.Busy
+
+    /** Halaman OpenAlex berikutnya (A-02) memakai cursor dari envelope sebelumnya. */
+    fun fetchNext(prev: OaFetch, q: String) {
+        state = OaState.Busy
+        scope.launch {
+            state = try {
+                val json = withContext(Dispatchers.IO) {
+                    EngineConfig.engine().executeOqlJson(q, OA_PER_PAGE, prev.nextCursor, key)
+                }
+                OaState.Results(mergeFetch(prev, parseFetch(json)), q)
+            } catch (t: Throwable) {
+                OaState.Failed(t.message ?: t::class.java.simpleName)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -150,7 +186,7 @@ internal fun OpenAlexScreen(
                             val json = withContext(Dispatchers.IO) {
                                 EngineConfig.engine().executeOqlJson(q, OA_PER_PAGE, null, key)
                             }
-                            OaState.Results(parseFetch(json))
+                            OaState.Results(parseFetch(json), q)
                         } catch (t: Throwable) {
                             OaState.Failed(t.message ?: t::class.java.simpleName)
                         }
@@ -176,13 +212,21 @@ internal fun OpenAlexScreen(
                 text = stringResource(R.string.openalex_failed, s.reason),
                 modifier = Modifier.padding(top = 16.dp),
             )
-            is OaState.Results -> OaResults(s.data, onImported)
+            is OaState.Results -> OaResults(
+                d = s.data,
+                onImported = onImported,
+                onNext = if (s.data.nextCursor != null && s.data.records.size < OA_MAX_NODES) {
+                    { fetchNext(s.data, s.query) }
+                } else {
+                    null
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun OaResults(d: OaFetch, onImported: (String) -> Unit) {
+private fun OaResults(d: OaFetch, onImported: (String) -> Unit, onNext: (() -> Unit)?) {
     var used by remember { mutableStateOf(false) }
     Column(modifier = Modifier.padding(top = 16.dp)) {
         Text(
@@ -210,6 +254,11 @@ private fun OaResults(d: OaFetch, onImported: (String) -> Unit) {
             ) { Text(stringResource(R.string.openalex_use)) }
             if (used) {
                 Text(text = stringResource(R.string.openalex_used), modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        onNext?.let { next ->
+            OutlinedButton(onClick = next, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(R.string.openalex_next))
             }
         }
         d.records.forEach { r ->

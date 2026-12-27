@@ -60,6 +60,7 @@
     <string name="openalex_key_note">Hanya di memori sesi ini. Tidak pernah disimpan.</string>
     <string name="openalex_validate">Validasi</string>
     <string name="openalex_fetch">Ambil halaman pertama</string>
+    <string name="openalex_next">Halaman berikutnya</string>
     <string name="openalex_idle">Masukkan kueri OQL, lalu validasi atau ambil. Permintaan ke OpenAlex hanya dikirim saat Anda menekan tombol.</string>
     <string name="openalex_busy">Menghubungi OpenAlex…</string>
     <string name="openalex_valid">Kueri valid.</string>
