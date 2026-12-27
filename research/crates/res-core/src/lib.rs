@@ -1400,6 +1400,48 @@ impl ResearchEngine {
         res_slr::appraisal::checklist_summary_svg(appraisals).map_err(slr_to_model)
     }
 
+    /// Create a consistent backup of the engine database at `path`
+    /// (§20.4, `VACUUM INTO`) and verify it. The target must not exist.
+    pub fn backup_database(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<res_db::backup::BackupInfo, CoreError> {
+        res_db::backup::backup_to(&self.conn, path)?;
+        Ok(res_db::backup::verify_backup(path)?)
+    }
+
+    /// Verify a backup file without touching the engine database (§20.4).
+    pub fn verify_backup_file(
+        path: &std::path::Path,
+    ) -> Result<res_db::backup::BackupInfo, CoreError> {
+        Ok(res_db::backup::verify_backup(path)?)
+    }
+
+    /// Restore a verified backup into the engine database (§20.4). The
+    /// backup's schema version and layout must match exactly; on error the
+    /// database is left unchanged.
+    pub fn restore_database(
+        &mut self,
+        path: &std::path::Path,
+    ) -> Result<res_db::backup::RestoreReport, CoreError> {
+        Ok(res_db::backup::restore_from(&mut self.conn, path)?)
+    }
+
+    /// Flush the WAL into the main database file; returns frames remaining.
+    pub fn checkpoint_wal(&self) -> Result<i64, CoreError> {
+        Ok(res_db::backup::checkpoint_wal(&self.conn)?)
+    }
+
+    /// Export one project (project row plus all project-scoped tables) as
+    /// neutral JSON (§20.4), dumped generically from the live schema.
+    pub fn export_project_neutral(&self, project_id: &str) -> Result<String, CoreError> {
+        Ok(res_db::backup::export_project_neutral(
+            &self.conn,
+            project_id,
+            now_ms(),
+        )?)
+    }
+
     pub fn check_watch_updates_live(
         &mut self,
         watch_id: &str,
@@ -2150,5 +2192,55 @@ mod tests {
 
         let svg = engine.checklist_summary_svg(&[casp]).expect("summary");
         assert!(svg.contains("<rect"));
+    }
+
+    #[test]
+    fn backup_verify_restore_and_neutral_export() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
+        res_db::papers::insert_paper(
+            &engine.conn,
+            &res_db::papers::PaperRow {
+                id: "paper1",
+                project_id: "p",
+                doi: Some("10.1000/xyz"),
+                source_db: "test",
+                title: "Backup me",
+                abstract_text: None,
+                authors_json: "[]",
+                year: Some(2023),
+                venue: None,
+                references_json: "[]",
+                imported_at_ms: 1,
+            },
+        )
+        .expect("paper");
+
+        let path = std::env::temp_dir().join(format!(
+            "vos-research-engine-backup-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let info = engine.backup_database(&path).expect("backup");
+        assert!(info.integrity_ok);
+        assert_eq!(info.schema_version, 1);
+        assert_eq!(
+            ResearchEngine::verify_backup_file(&path).expect("verify"),
+            info
+        );
+
+        engine
+            .conn
+            .execute("DELETE FROM res_papers WHERE id = 'paper1'", [])
+            .expect("wipe");
+        assert_eq!(engine.paper_count("p").expect("count"), 0);
+        let report = engine.restore_database(&path).expect("restore");
+        assert!(report.integrity_ok);
+        assert_eq!(engine.paper_count("p").expect("count"), 1);
+
+        let json = engine.export_project_neutral("p").expect("export");
+        assert!(json.contains("\"Backup me\""));
+        assert!(json.contains("\"res_papers\""));
+        let _ = std::fs::remove_file(&path);
     }
 }

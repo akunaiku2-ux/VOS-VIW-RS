@@ -244,7 +244,7 @@ pub fn appraisal_counts(
 
 /// Minimal JSON string escaping (res-db has no serde_json dependency);
 /// sufficient for the flat `domains_json` records written here.
-fn json_escape(text: &str) -> String {
+pub(crate) fn json_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     for ch in text.chars() {
         match ch {
