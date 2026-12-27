@@ -358,10 +358,7 @@ fn read_chunked_body<R: Read>(
         if size == 0 {
             // Trailers end at an empty line; a missing trailer terminator at
             // EOF is tolerated because the body itself is complete.
-            loop {
-                let Some(trailer) = read_line(reader)? else {
-                    break;
-                };
+            while let Some(trailer) = read_line(reader)? {
                 if trailer.iter().all(|&b| b == b'\r' || b == b'\n') {
                     break;
                 }
@@ -445,12 +442,12 @@ fn read_response<R: Read>(reader: R, max_bytes: usize) -> ModelResult<HttpReply>
             _ => {}
         }
     }
-    if let Some(encoding) = &content_encoding {
-        if encoding != "identity" {
-            return Err(rejected(&format!(
-                "unsupported Content-Encoding: {encoding}"
-            )));
-        }
+    if let Some(encoding) = &content_encoding
+        && encoding != "identity"
+    {
+        return Err(rejected(&format!(
+            "unsupported Content-Encoding: {encoding}"
+        )));
     }
 
     let body = if chunked {
@@ -472,6 +469,12 @@ fn read_response<R: Read>(reader: R, max_bytes: usize) -> ModelResult<HttpReply>
     })
 }
 
+// `ring::default_provider` is deprecated in rustls 0.23.48+ because the ring
+// provider offers no post-quantum key exchange. That limitation is accepted
+// deliberately (ADR-0206): classical TLS to the allowlisted scholarly APIs is
+// sufficient here, and avoiding aws-lc-rs keeps the Android/Windows builds
+// free of CMake/NASM. The provider is therefore requested explicitly.
+#[allow(deprecated)]
 fn client_config() -> ModelResult<Arc<rustls::ClientConfig>> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
