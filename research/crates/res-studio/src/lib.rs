@@ -623,16 +623,16 @@ pub fn render(table: &Table, recipe: &ChartRecipe) -> Result<String, StudioError
                 .and_then(|c| table.columns.get(c))
                 .map(|c| c.name.as_str()),
         );
-        if n_panels > 1 {
-            if let Some(fc) = cols.facet {
-                let label = format!("{} = {}", table.columns[fc].name, facet_value);
-                let _ = svg.text_centered(
-                    (plot.x0 + plot.x1) / 2.0,
-                    plot.y0 - font * 0.75,
-                    font * 0.85,
-                    &label,
-                );
-            }
+        if n_panels > 1
+            && let Some(fc) = cols.facet
+        {
+            let label = format!("{} = {}", table.columns[fc].name, facet_value);
+            let _ = svg.text_centered(
+                (plot.x0 + plot.x1) / 2.0,
+                plot.y0 - font * 0.75,
+                font * 0.85,
+                &label,
+            );
         }
         dispatch_geom(&mut svg, &ctx, kind, &cols, &rows, plot, xdom, ydom)?;
         draw_annotations(&mut svg, &ctx, recipe, plot, xdom, ydom)?;
@@ -680,6 +680,8 @@ fn legend_groups_for(
     group_rows(table, rows, cols.color.or(cols.fill))
 }
 
+type AxesResult = Result<((f64, f64), (f64, f64), Axis, Axis), StudioError>;
+
 #[allow(clippy::too_many_arguments)]
 fn compute_axes(
     kind: ChartKind,
@@ -690,7 +692,7 @@ fn compute_axes(
     ty: u8,
     recipe: &ChartRecipe,
     ctx: &Ctx,
-) -> Result<((f64, f64), (f64, f64), Axis, Axis), StudioError> {
+) -> AxesResult {
     let num_vals = |col: Option<usize>| -> Vec<f64> {
         match col {
             Some(c) => geoms::num_values(table, all_rows, c),
@@ -910,6 +912,7 @@ fn compute_axes(
     Ok((xdom, ydom, x_axis, y_axis))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn dispatch_geom(
     svg: &mut SvgDoc,
     ctx: &Ctx,
@@ -984,6 +987,7 @@ fn truncate_label(label: &str, max_chars: usize) -> String {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_frame(
     svg: &mut SvgDoc,
     ctx: &Ctx,
@@ -1034,20 +1038,20 @@ fn draw_frame(
             &truncate_label(label, 12),
         );
     }
-    if let Some(title) = x_title {
-        if !matches!(x_axis, Axis::None) {
-            let _ = svg.text_centered(
-                (plot.x0 + plot.x1) / 2.0,
-                plot.y1 + font * 2.1,
-                font * 0.95,
-                title,
-            );
-        }
+    if let Some(title) = x_title
+        && !matches!(x_axis, Axis::None)
+    {
+        let _ = svg.text_centered(
+            (plot.x0 + plot.x1) / 2.0,
+            plot.y1 + font * 2.1,
+            font * 0.95,
+            title,
+        );
     }
-    if let Some(title) = y_title {
-        if !matches!(y_axis, Axis::None) {
-            let _ = svg.text_sized(plot.x0, plot.y0 - font * 0.55, font * 0.95, title);
-        }
+    if let Some(title) = y_title
+        && !matches!(y_axis, Axis::None)
+    {
+        let _ = svg.text_sized(plot.x0, plot.y0 - font * 0.55, font * 0.95, title);
     }
 }
 
@@ -1251,7 +1255,7 @@ mod tests {
         let b = render(&table, &r).expect("render b");
         assert_eq!(a, b);
         assert!(a.contains("<circle"), "expected points");
-        assert!(a.contains("width="2055"") || a.contains("width="2055.00""), "canvas px");
+        assert!(a.contains(r#"width="2055""#), "canvas px: {a:.120}");
     }
 
     #[test]

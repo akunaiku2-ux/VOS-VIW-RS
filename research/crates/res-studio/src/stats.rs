@@ -188,8 +188,9 @@ pub fn t_crit_975(df: f64) -> f64 {
 
 /// Inverse standard-normal CDF (Acklam's rational approximation),
 /// used for normal Q-Q plots.
+#[allow(clippy::excessive_precision)]
 pub fn norm_ppf(p: f64) -> f64 {
-    if !(p > 0.0 && p < 1.0) {
+    if p <= 0.0 || p >= 1.0 || p.is_nan() {
         return 0.0;
     }
     const A: [f64; 6] = [
@@ -249,10 +250,10 @@ pub fn kde_bandwidth(xs: &[f64]) -> f64 {
     let sd = sd(xs);
     let iqr = quantile_sorted(&s, 0.75) - quantile_sorted(&s, 0.25);
     let mut bw = 0.9 * sd.min(iqr / 1.34) * (n as f64).powf(-0.2);
-    if !(bw.is_finite() && bw > 0.0) {
+    if !bw.is_finite() || bw <= 0.0 {
         bw = 0.9 * sd * (n as f64).powf(-0.2);
     }
-    if !(bw.is_finite() && bw > 0.0) {
+    if !bw.is_finite() || bw <= 0.0 {
         bw = 1.0;
     }
     bw
@@ -261,7 +262,7 @@ pub fn kde_bandwidth(xs: &[f64]) -> f64 {
 /// Evaluate a Gaussian KDE at the given points.
 pub fn kde_eval(xs: &[f64], at: &[f64], bw: f64) -> Vec<f64> {
     let n = xs.len() as f64;
-    if n == 0.0 || !(bw > 0.0) {
+    if n == 0.0 || bw <= 0.0 || bw.is_nan() {
         return vec![0.0; at.len()];
     }
     let scale = 1.0 / (n * bw * (2.0 * std::f64::consts::PI).sqrt());
@@ -380,8 +381,7 @@ pub fn loess(xs: &[f64], ys: &[f64], span: f64, grid: &[f64]) -> Vec<f64> {
             if denom.abs() <= f64::MIN_POSITIVE {
                 swy / sw
             } else {
-                let intercept = (swy * swxx - swx * swxy) / denom;
-                intercept
+                (swy * swxx - swx * swxy) / denom
             }
         };
         out.push(pred);

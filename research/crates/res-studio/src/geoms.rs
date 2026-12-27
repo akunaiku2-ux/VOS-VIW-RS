@@ -430,7 +430,7 @@ pub(crate) fn geom_histogram(
     let bins = ctx.recipe.options.bins.max(1);
     let lo = xdom.0;
     let width = (xdom.1 - xdom.0) / bins as f64;
-    if !(width > 0.0) {
+    if width <= 0.0 || width.is_nan() {
         return Ok(());
     }
     let mut counts = vec![0usize; bins];
@@ -537,23 +537,23 @@ fn box_path(
         (bx - ax).abs(),
         (by - ay).abs(),
         colour,
-        &crate::theme::INK,
+        crate::theme::INK,
     ))?;
     // Median line.
     let (mx0, my0) = v(stats.median, -half_width);
     let (mx1, my1) = v(stats.median, half_width);
-    ok(svg.line(mx0, my0, mx1, my1, &crate::theme::INK))?;
+    ok(svg.line(mx0, my0, mx1, my1, crate::theme::INK))?;
     // Whiskers.
     let (wx0, wy0) = v(stats.whisker_lo, 0.0);
     let (wx1, wy1) = v(stats.whisker_hi, 0.0);
-    ok(svg.line(wx0, wy0, wx1, wy1, &crate::theme::INK))?;
+    ok(svg.line(wx0, wy0, wx1, wy1, crate::theme::INK))?;
     // Whisker caps.
     let (c00, c01) = v(stats.whisker_lo, -half_width * 0.5);
     let (c10, c11) = v(stats.whisker_lo, half_width * 0.5);
-    ok(svg.line(c00, c01, c10, c11, &crate::theme::INK))?;
+    ok(svg.line(c00, c01, c10, c11, crate::theme::INK))?;
     let (d00, d01) = v(stats.whisker_hi, -half_width * 0.5);
     let (d10, d11) = v(stats.whisker_hi, half_width * 0.5);
-    ok(svg.line(d00, d01, d10, d11, &crate::theme::INK))?;
+    ok(svg.line(d00, d01, d10, d11, crate::theme::INK))?;
     Ok(())
 }
 
@@ -668,7 +668,7 @@ pub(crate) fn geom_violin(
             outline.push(p);
         }
         let d = format!("{}Z", polyline(&outline));
-        ok(svg.path(&d, &colour, &crate::theme::INK, 0.55))?;
+        ok(svg.path(&d, &colour, crate::theme::INK, 0.55))?;
         let med = stats::quantile_sorted(&stats::sorted(&values), 0.5);
         let (mx0, my0) = if horizontal {
             pt(plot, xdom, ydom, med, slot as f64 - 0.4)
@@ -680,7 +680,7 @@ pub(crate) fn geom_violin(
         } else {
             pt(plot, xdom, ydom, slot as f64 + 0.4, med)
         };
-        ok(svg.line(mx0, my0, mx1, my1, &crate::theme::INK))?;
+        ok(svg.line(mx0, my0, mx1, my1, crate::theme::INK))?;
     }
     Ok(())
 }
@@ -759,15 +759,13 @@ pub(crate) fn geom_tile(
     for &r in rows {
         let key = (cell_text(ctx.table, r, cx), cell_text(ctx.table, r, cy));
         let mut pushed = false;
-        if let Some(fc) = fill_col {
-            if let Some(row) = ctx.table.rows.get(r) {
-                if let Some(cell) = row.get(fc) {
-                    if let Some(v) = cell_number(cell) {
-                        cells.entry(key.clone()).or_default().push(v);
-                        pushed = true;
-                    }
-                }
-            }
+        if let Some(fc) = fill_col
+            && let Some(row) = ctx.table.rows.get(r)
+            && let Some(cell) = row.get(fc)
+            && let Some(v) = cell_number(cell)
+        {
+            cells.entry(key.clone()).or_default().push(v);
+            pushed = true;
         }
         if !pushed {
             cells.entry(key).or_default().push(1.0);
@@ -804,17 +802,16 @@ pub(crate) fn geom_tile(
                 (py1 - py0).abs(),
                 &colour,
             ))?;
-            if ctx.recipe.options.show_values {
-                if let Some(vs) = cells.get(&(xcat.clone(), ycat.clone())) {
-                    if !vs.is_empty() {
-                        let _ = svg.text_centered(
-                            (px0 + px1) / 2.0,
-                            (py0 + py1) / 2.0 + ctx.font * 0.3,
-                            ctx.font * 0.75,
-                            &format_num(stats::mean(vs)),
-                        );
-                    }
-                }
+            if ctx.recipe.options.show_values
+                && let Some(vs) = cells.get(&(xcat.clone(), ycat.clone()))
+                && !vs.is_empty()
+            {
+                let _ = svg.text_centered(
+                    (px0 + px1) / 2.0,
+                    (py0 + py1) / 2.0 + ctx.font * 0.3,
+                    ctx.font * 0.75,
+                    &format_num(stats::mean(vs)),
+                );
             }
         }
     }
@@ -892,14 +889,14 @@ pub(crate) fn geom_raincloud(
                 (bx - ax).abs(),
                 (by - ay).abs(),
                 "none",
-                &crate::theme::INK,
+                crate::theme::INK,
             ))?;
             let (mx0, my0) = v(bs.median, -hw);
             let (mx1, my1) = v(bs.median, hw);
-            ok(svg.line(mx0, my0, mx1, my1, &crate::theme::INK))?;
+            ok(svg.line(mx0, my0, mx1, my1, crate::theme::INK))?;
             let (wx0, wy0) = v(bs.whisker_lo, 0.0);
             let (wx1, wy1) = v(bs.whisker_hi, 0.0);
-            ok(svg.line(wx0, wy0, wx1, wy1, &crate::theme::INK))?;
+            ok(svg.line(wx0, wy0, wx1, wy1, crate::theme::INK))?;
         }
         // Jittered observations on the other side (seeded, capped).
         let mut sorted_members: Vec<f64> = values.clone();
@@ -962,7 +959,7 @@ pub(crate) fn geom_ridgeline(
             outline.push(pt(plot, xdom, ydom, x, base));
         }
         let d = format!("{}Z", polyline(&outline));
-        ok(svg.path(&d, &colour, &crate::theme::INK, 0.65))?;
+        ok(svg.path(&d, &colour, crate::theme::INK, 0.65))?;
         let (_, label_y) = pt(plot, xdom, ydom, xdom.0, base + step / 2.0);
         let _ = svg.text_centered(
             plot.x0 - ctx.font * 0.6,
@@ -1232,7 +1229,7 @@ pub(crate) fn geom_dumbbell(
             .collect();
         if pixels.len() >= 2 {
             let d = polyline(&pixels);
-            ok(svg.path(&d, "none", &crate::theme::INK, 1.0))?;
+            ok(svg.path(&d, "none", crate::theme::INK, 1.0))?;
         }
         for &(px, py) in &pixels {
             ok(svg.circle(px, py, (ctx.font * 0.09).max(1.2), &colour))?;

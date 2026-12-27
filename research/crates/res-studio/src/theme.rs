@@ -135,7 +135,7 @@ pub fn nice_ticks(lo: f64, hi: f64, target: usize) -> Vec<f64> {
         return Vec::new();
     }
     let raw = (hi - lo) / target.max(1) as f64;
-    if !(raw > 0.0) {
+    if raw <= 0.0 || raw.is_nan() {
         return Vec::new();
     }
     let mag = 10f64.powf(raw.log10().floor());
