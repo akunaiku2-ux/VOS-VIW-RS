@@ -20,6 +20,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +131,10 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
     var formatGuessed by remember { mutableStateOf(true) }
     var phase by remember { mutableStateOf<ImportPhase>(ImportPhase.Idle) }
     var activeToken by remember { mutableStateOf<FfiCancellationToken?>(null) }
+    // Pemetaan kolom CSV (A-01): kolom dan field per kolom, dari pratinjau FFI.
+    var csvHeaders by remember { mutableStateOf<List<String>>(emptyList()) }
+    var csvFields by remember { mutableStateOf<List<String?>>(emptyList()) }
+    var csvRowsRead by remember { mutableIntStateOf(-1) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -141,6 +146,24 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
         val text = readUtf8Strict(context, uri)
         content = text
         phase = if (text == null) ImportPhase.EncodingError else ImportPhase.Idle
+    }
+
+    // Pratinjau CSV: ambil header dan pemetaan otomatis saat berkas CSV dimuat.
+    LaunchedEffect(content, formatIndex) {
+        val text = content
+        if (text == null || FORMATS[formatIndex].second != "csv") {
+            csvHeaders = emptyList()
+            csvFields = emptyList()
+            csvRowsRead = -1
+            return@LaunchedEffect
+        }
+        val json = withContext(Dispatchers.Default) {
+            runCatching { EngineConfig.engine().previewCsvImportJson(text, "scopus", null, 5u) }.getOrNull()
+        } ?: return@LaunchedEffect
+        val (headers, fields) = parseCsvPreview(json)
+        csvHeaders = headers
+        csvFields = fields
+        csvRowsRead = JSONObject(json).getJSONObject("report").optInt("rows_read", -1)
     }
 
     Column(
@@ -197,24 +220,55 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
 
         val text = content
         val running = phase == ImportPhase.Running
+        if (csvHeaders.isNotEmpty()) {
+            CsvMappingEditor(
+                headers = csvHeaders,
+                fields = csvFields,
+                onFieldChange = { i, field ->
+                    csvFields = csvFields.toMutableList().also { it[i] = field }
+                },
+            )
+            if (csvRowsRead >= 0) {
+                Text(
+                    text = stringResource(R.string.import_csv_rows_read, csvRowsRead),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
         Row(modifier = Modifier.padding(top = 16.dp)) {
             Button(
                 enabled = text != null && !running,
                 onClick = {
                     val input = text ?: return@Button
                     val key = FORMATS[formatIndex].second
+                    // CSV: impor dengan pemetaan yang sedang dipilih; format lain: jalur otomatis.
+                    val mappingJson = if (key == "csv" && csvHeaders.isNotEmpty()) {
+                        buildCsvMappingJson(csvHeaders, csvFields)
+                    } else {
+                        null
+                    }
                     val token = FfiCancellationToken()
                     activeToken = token
                     phase = ImportPhase.Running
                     scope.launch {
                         val result = withContext(Dispatchers.Default) {
                             runCatching {
-                                EngineConfig.engine().importPapersSummaryJsonCancellable(
-                                    input,
-                                    key,
-                                    "scopus",
-                                    token,
-                                )
+                                if (mappingJson != null) {
+                                    EngineConfig.engine().importPapersMappedJsonCancellable(
+                                        input,
+                                        "scopus",
+                                        mappingJson,
+                                        token,
+                                    )
+                                } else {
+                                    EngineConfig.engine().importPapersSummaryJsonCancellable(
+                                        input,
+                                        key,
+                                        "scopus",
+                                        token,
+                                    )
+                                }
                             }
                         }
                         activeToken = null
