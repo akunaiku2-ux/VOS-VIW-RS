@@ -12,7 +12,7 @@ use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
 use crate::ui::canvas::{self, Overlay, Scene, View};
-use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics};
+use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics, PaperImportFormat};
 use bibsna_core::MapFormat;
 use bibsna_ingest::{DedupAuditEntry, DedupDecision};
 use bibsna_model::{CancellationToken, Graph, PaperRecord};
@@ -20,6 +20,9 @@ use bibsna_stats::{Quadrant, ThemeMetrics};
 use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 use std::time::Duration;
+
+/// Proyek contoh (W-01 §5.5): metadata OpenAlex berlisensi CC0, subset 200 karya.
+const SAMPLE_CSV: &str = include_str!("../../assets/sample/learning-styles-contoh.csv");
 
 /// Layar yang bisa dipilih dari navigasi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1613,6 +1616,18 @@ impl App {
             if ui.button(t(lang, "projects.quick_start")).clicked() {
                 self.oa_query = "title.search:bibliometrics".to_string();
                 self.screen = Screen::Import;
+            }
+            if ui.button(t(lang, "projects.sample")).clicked() && self.job.is_none() {
+                let label = t(lang, "projects.sample_label").to_string();
+                self.screen = Screen::Import;
+                self.start_job(label, move |token| {
+                    let files = [(SAMPLE_CSV, PaperImportFormat::Csv)];
+                    match bridge::import_and_dedup_many(&files, &token) {
+                        Ok(summary) => JobOutput::Imported(summary),
+                        Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                        Err(e) => JobOutput::Failed(e),
+                    }
+                });
             }
         });
         ui.add_space(8.0);
