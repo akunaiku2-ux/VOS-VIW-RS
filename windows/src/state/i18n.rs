@@ -276,6 +276,8 @@ pub const EN: &[(&str, &str)] = &[
     ("table.col.citations", "Citations"),
     ("projects.recent", "Recent projects"),
     ("projects.quick_start", "OpenAlex OQL quick start"),
+    ("projects.sample", "Open sample project (example)"),
+    ("projects.sample_label", "Sample (example): OpenAlex learning styles"),
     ("projects.not_found", "Not found — locate again"),
     ("projects.refresh", "Refresh list"),
     (
@@ -693,6 +695,8 @@ pub const ID: &[(&str, &str)] = &[
     ("table.col.citations", "Sitasi"),
     ("projects.recent", "Proyek terakhir"),
     ("projects.quick_start", "Mulai cepat OQL OpenAlex"),
+    ("projects.sample", "Buka proyek contoh (contoh)"),
+    ("projects.sample_label", "Contoh: OpenAlex learning styles"),
     ("projects.not_found", "Tidak ditemukan — cari ulang"),
     ("projects.refresh", "Muat ulang daftar"),
     (
