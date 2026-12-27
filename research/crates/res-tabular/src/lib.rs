@@ -871,7 +871,8 @@ mod tests {
         bytes.push(0xE9);
         bytes.extend_from_slice(b";x\na;y\n");
         let table = import_bytes(&bytes, &opts()).expect("import");
-        assert_eq!(table.rows[0][1], Cell::Text("caf\u{e9}".to_string()));
+        assert_eq!(table.rows[0][0], Cell::Text("caf\u{e9}".to_string()));
+        assert_eq!(table.rows[0][1], Cell::Text("x".to_string()));
     }
 
     #[test]
