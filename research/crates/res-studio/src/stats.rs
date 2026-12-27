@@ -411,12 +411,12 @@ mod tests {
         let r = pearson(&xs, &ys).expect("r");
         assert!((r - 1.0).abs() < 1e-12);
         assert_eq!(p_from_r(r, 5), 0.0);
-        // Uncorrelated alternating series: r ~ 0 -> p ~ 1.
-        let alt = [1.0, -1.0, 1.0, -1.0, 1.0, -1.0];
-        let xs2 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        // Symmetric pattern with exactly zero covariance: r = 0 -> p = 1.
+        let alt = [1.0, -1.0, -1.0, 1.0];
+        let xs2 = [1.0, 2.0, 3.0, 4.0];
         let r2 = pearson(&xs2, &alt).expect("r2");
         assert!(r2.abs() < 1e-9, "r2={r2}");
-        assert!(p_from_r(r2, 6) > 0.9);
+        assert!(p_from_r(r2, 4) > 0.9);
     }
 
     #[test]
