@@ -1,6 +1,7 @@
-//! SVG renderers for Tier 1: the seed-similarity graph (T1-01) and the
-//! chronological citation timeline (T1-03). Output is vector SVG that
-//! `res-svg` builds; PDF and PNG conversion is done by the caller.
+//! SVG renderers for Tier 1: the seed-similarity graph (T1-01), the
+//! chronological citation timeline (T1-03), and the interactive topic
+//! bubble map (T1-06). Output is vector SVG that `res-svg` builds; PDF and
+//! PNG conversion is done by the caller.
 
 use crate::layout::viridis;
 use crate::{DiscoveryError, DiscoveryResult, deterministic_jitter, normalized_log_citations};
@@ -219,6 +220,219 @@ pub fn citation_timeline_svg(
     Ok(doc.finish())
 }
 
+/// One document inside a topic bubble (T1-06).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BubbleDoc {
+    /// Document title shown in the tooltip and the side list.
+    pub title: String,
+    /// Open-access URL; linked only when it is an absolute `https://` URL.
+    pub oa_url: Option<String>,
+}
+
+/// One topic bubble: the cluster's top keywords plus its documents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BubbleCluster {
+    /// Top keywords (three are drawn inside the bubble when it is large
+    /// enough); may be empty, in which case a generic label is drawn.
+    pub keywords: Vec<String>,
+    /// Documents of the cluster; bubble radius is proportional to
+    /// `sqrt(documents.len())`. Must not be empty.
+    pub docs: Vec<BubbleDoc>,
+}
+
+const BUBBLE_W: f64 = 1400.0;
+const BUBBLE_H: f64 = 760.0;
+const BUBBLE_MAP_X0: f64 = 40.0;
+const BUBBLE_MAP_Y0: f64 = 80.0;
+const BUBBLE_MAP_W: f64 = 840.0;
+const BUBBLE_MAP_H: f64 = 640.0;
+const BUBBLE_PANEL_X: f64 = 910.0;
+
+/// Canvas-space bubble layout `(centre x, centre y, radius)` per cluster, in
+/// input order. Radii are proportional to `sqrt(document count)` and the
+/// packed circles are scaled and translated as one rigid group into the map
+/// area, so the non-overlap guarantee of [`crate::bubble::circle_pack`] is
+/// preserved exactly.
+pub fn bubble_layout(clusters: &[BubbleCluster]) -> DiscoveryResult<Vec<(f64, f64, f64)>> {
+    if clusters.is_empty() {
+        return Err(DiscoveryError::InvalidInput(
+            "topic bubble map needs at least one cluster".into(),
+        ));
+    }
+    if clusters.iter().any(|c| c.docs.is_empty()) {
+        return Err(DiscoveryError::InvalidInput(
+            "every bubble cluster needs at least one document".into(),
+        ));
+    }
+    let radii: Vec<f64> = clusters
+        .iter()
+        .map(|c| (c.docs.len() as f64).sqrt())
+        .collect();
+    let centres = crate::bubble::circle_pack(&radii)?;
+    let (mut min_x, mut min_y, mut max_x, mut max_y) =
+        (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for (&(cx, cy), &r) in centres.iter().zip(&radii) {
+        min_x = min_x.min(cx - r);
+        min_y = min_y.min(cy - r);
+        max_x = max_x.max(cx + r);
+        max_y = max_y.max(cy + r);
+    }
+    let (box_w, box_h) = ((max_x - min_x).max(f64::MIN_POSITIVE), (max_y - min_y).max(f64::MIN_POSITIVE));
+    let scale = (BUBBLE_MAP_W / box_w).min(BUBBLE_MAP_H / box_h);
+    let offset_x = BUBBLE_MAP_X0 + (BUBBLE_MAP_W - box_w * scale) / 2.0 - min_x * scale;
+    let offset_y = BUBBLE_MAP_Y0 + (BUBBLE_MAP_H - box_h * scale) / 2.0 - min_y * scale;
+    Ok(centres
+        .iter()
+        .zip(&radii)
+        .map(|(&(cx, cy), &r)| (cx * scale + offset_x, cy * scale + offset_y, r * scale))
+        .collect())
+}
+
+fn bubble_tooltip(index: usize, cluster: &BubbleCluster) -> String {
+    let mut tip = format!(
+        "Cluster {}: {} ({} documents)",
+        index + 1,
+        if cluster.keywords.is_empty() {
+            "no keywords".to_string()
+        } else {
+            cluster.keywords.join(", ")
+        },
+        cluster.docs.len()
+    );
+    for doc in cluster.docs.iter().take(10) {
+        tip.push('\n');
+        tip.push_str(&doc.title);
+        if let Some(url) = &doc.oa_url {
+            tip.push_str(" — ");
+            tip.push_str(url);
+        }
+    }
+    if cluster.docs.len() > 10 {
+        tip.push_str(&format!("\n… and {} more", cluster.docs.len() - 10));
+    }
+    tip
+}
+
+fn truncate_chars(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        text.to_string()
+    } else {
+        let kept: String = text.chars().take(max_chars.saturating_sub(1)).collect();
+        format!("{kept}…")
+    }
+}
+
+/// Interactive topic bubble map (T1-06) as a standalone SVG document.
+///
+/// Each bubble is sized by `sqrt(document count)`, coloured by cluster
+/// (Okabe–Ito), labelled with up to three top keywords, and carries a
+/// `<title>` tooltip listing its documents. The right-hand panel lists every
+/// cluster with its documents; open-access titles link to their `https://`
+/// URL. The layout is the deterministic [`bubble_layout`], so the same input
+/// always yields byte-identical SVG. PDF/PNG conversion is the caller's job
+/// via `res-svg`, exactly like the other Tier 1 renderers.
+pub fn bubble_map_svg(clusters: &[BubbleCluster], title: &str) -> DiscoveryResult<String> {
+    let layout = bubble_layout(clusters)?;
+    let mut doc = SvgDoc::new(BUBBLE_W, BUBBLE_H).map_err(svg_err)?;
+    doc.rect(0.0, 0.0, BUBBLE_W, BUBBLE_H, "#ffffff")
+        .map_err(svg_err)?;
+    doc.text_sized(20.0, 38.0, 20.0, title).map_err(svg_err)?;
+    doc.text_sized(
+        20.0,
+        62.0,
+        12.0,
+        "Bubble area is proportional to the document count. Hover a bubble for its documents; open-access titles in the panel are links.",
+    )
+    .map_err(svg_err)?;
+
+    for (i, ((cx, cy, r), cluster)) in layout.iter().zip(clusters).enumerate() {
+        let colour = GROUPS[i % GROUPS.len()];
+        doc.circle_linked(*cx, *cy, *r, colour, &bubble_tooltip(i, cluster), None)
+            .map_err(svg_err)?;
+        let shown = if *r >= 34.0 {
+            3
+        } else if *r >= 24.0 {
+            2
+        } else if *r >= 16.0 {
+            1
+        } else {
+            0
+        };
+        let size = (r * 0.32).clamp(8.0, 15.0);
+        for (line, keyword) in cluster.keywords.iter().take(shown).enumerate() {
+            doc.text_centered(*cx, cy + size * (f64::from(line) - 0.5), size, keyword)
+                .map_err(svg_err)?;
+        }
+        if *r >= 30.0 {
+            doc.text_centered(*cx, cy + r * 0.55, 11.0, &format!("{} docs", cluster.docs.len()))
+                .map_err(svg_err)?;
+        }
+    }
+
+    // Side panel: cluster legend + linked document list (space-guarded).
+    doc.text_sized(BUBBLE_PANEL_X, 62.0, 14.0, "Clusters")
+        .map_err(svg_err)?;
+    let mut y = 86.0;
+    let mut listed = 0usize;
+    for (i, cluster) in clusters.iter().enumerate() {
+        let block = 18.0 + 16.0 * (cluster.docs.len().min(4) as f64) + 10.0;
+        if y + block > BUBBLE_H - 16.0 {
+            break;
+        }
+        listed += 1;
+        let colour = GROUPS[i % GROUPS.len()];
+        doc.rect(BUBBLE_PANEL_X, y - 11.0, 12.0, 12.0, colour)
+            .map_err(svg_err)?;
+        let heading = format!(
+            "Cluster {} — {} ({} docs)",
+            i + 1,
+            if cluster.keywords.is_empty() {
+                "no keywords".to_string()
+            } else {
+                cluster.keywords.join(", ")
+            },
+            cluster.docs.len()
+        );
+        doc.text(BUBBLE_PANEL_X + 18.0, y, &heading).map_err(svg_err)?;
+        y += 16.0;
+        for d in cluster.docs.iter().take(4) {
+            doc.text_linked(
+                BUBBLE_PANEL_X + 18.0,
+                y,
+                11.0,
+                &truncate_chars(&d.title, 52),
+                d.oa_url.as_deref(),
+            )
+            .map_err(svg_err)?;
+            y += 16.0;
+        }
+        if cluster.docs.len() > 4 {
+            doc.text_sized(
+                BUBBLE_PANEL_X + 18.0,
+                y,
+                11.0,
+                &format!("… and {} more (see bubble tooltip)", cluster.docs.len() - 4),
+            )
+            .map_err(svg_err)?;
+            y += 16.0;
+        }
+        y += 8.0;
+    }
+    if listed < clusters.len() {
+        doc.text_sized(
+            BUBBLE_PANEL_X,
+            BUBBLE_H - 20.0,
+            11.0,
+            &format!(
+                "… and {} more clusters (see map tooltips)",
+                clusters.len() - listed
+            ),
+        )
+        .map_err(svg_err)?;
+    }
+    Ok(doc.finish())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +510,77 @@ mod tests {
             group: 0,
         }];
         assert!(citation_timeline_svg(&p, &[(0, 4)], 1, "t").is_err());
+    }
+
+    fn bubble_cluster(keywords: &[&str], docs: usize) -> BubbleCluster {
+        BubbleCluster {
+            keywords: keywords.iter().map(|k| k.to_string()).collect(),
+            docs: (0..docs)
+                .map(|i| BubbleDoc {
+                    title: format!("Doc {i} <b>x</b>"),
+                    oa_url: Some(format!("https://example.org/doc{i}")),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn bubble_layout_is_non_overlapping_with_sqrt_radii() -> DiscoveryResult<()> {
+        let clusters = vec![
+            bubble_cluster(&["a"], 1),
+            bubble_cluster(&["b"], 4),
+            bubble_cluster(&["c"], 9),
+            bubble_cluster(&["d"], 16),
+        ];
+        let layout = bubble_layout(&clusters)?;
+        assert_eq!(layout.len(), 4);
+        // Radius is proportional to sqrt(count): 4 docs -> 2x, 16 docs -> 4x.
+        let ratio = layout[1].2 / layout[0].2;
+        assert!((ratio - 2.0).abs() < 1e-9, "ratio {ratio}");
+        let ratio = layout[3].2 / layout[0].2;
+        assert!((ratio - 4.0).abs() < 1e-9, "ratio {ratio}");
+        for (i, (ax, ay, ar)) in layout.iter().enumerate() {
+            for (bx, by, br) in layout.iter().skip(i + 1) {
+                let dist = ((ax - bx).powi(2) + (ay - by).powi(2)).sqrt();
+                assert!(dist >= ar + br - 1e-6, "overlap between {i} and next");
+            }
+        }
+        assert_eq!(layout, bubble_layout(&clusters)?);
+        Ok(())
+    }
+
+    #[test]
+    fn bubble_map_svg_is_interactive_deterministic_and_escaped() -> DiscoveryResult<()> {
+        let clusters = vec![
+            bubble_cluster(&["neural", "deep", "learning"], 3),
+            BubbleCluster {
+                keywords: vec!["unsafe".into()],
+                docs: vec![BubbleDoc {
+                    title: "Evil".into(),
+                    oa_url: Some("javascript:alert(1)".into()),
+                }],
+            },
+        ];
+        let svg1 = bubble_map_svg(&clusters, "Topics <2024>")?;
+        let svg2 = bubble_map_svg(&clusters, "Topics <2024>")?;
+        assert_eq!(svg1, svg2);
+        assert!(svg1.contains("<title>Cluster 1: neural, deep, learning (3 documents)"));
+        assert!(svg1.contains("&lt;b&gt;x&lt;/b&gt;"));
+        assert!(!svg1.contains("<b>x</b>"));
+        assert!(svg1.contains("<a href=\"https://example.org/doc0\""));
+        assert!(!svg1.contains("javascript:"));
+        assert!(svg1.contains("neural"));
+        assert!(svg1.contains("3 docs"));
+        Ok(())
+    }
+
+    #[test]
+    fn bubble_map_rejects_empty_input() {
+        assert!(bubble_map_svg(&[], "t").is_err());
+        let empty = BubbleCluster {
+            keywords: vec!["x".into()],
+            docs: vec![],
+        };
+        assert!(bubble_map_svg(std::slice::from_ref(&empty), "t").is_err());
     }
 }

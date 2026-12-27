@@ -443,6 +443,205 @@ pub fn proportions_by_year(years: &[Option<i32>], theta: &[Vec<f64>]) -> BTreeMa
         .collect()
 }
 
+/// Okabe–Ito palette for the stacked-area topic trends (T3-11).
+const TREND_COLOURS: [&str; 8] = [
+    "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000",
+];
+
+fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Stacked-area SVG of mean topic proportions per year (T3-11).
+///
+/// `by_year` maps publication year to the mean `theta` row of that year
+/// (see [`proportions_by_year`]). Each year row is normalised to sum to 1
+/// for display; a row that is empty, has a different length than the others,
+/// contains negative or non-finite values, or sums to zero is an error.
+/// `labels` gives one legend label per topic (empty means `Topic 1..K`).
+/// Output is deterministic and self-contained (no scripts, no external
+/// references), matching the other renderers in this workspace.
+pub fn stacked_area_svg(
+    by_year: &BTreeMap<i32, Vec<f64>>,
+    labels: &[String],
+    title: &str,
+) -> ModelResult<String> {
+    if by_year.is_empty() {
+        return Err(ModelError::InvalidInput(
+            "stacked area needs at least one year".into(),
+        ));
+    }
+    let topics = by_year.values().next().map_or(0, Vec::len);
+    if topics == 0 {
+        return Err(ModelError::InvalidInput("topic rows must not be empty".into()));
+    }
+    if !labels.is_empty() && labels.len() != topics {
+        return Err(ModelError::InvalidInput(
+            "topic labels must match the number of topics".into(),
+        ));
+    }
+    let years: Vec<i32> = by_year.keys().copied().collect();
+    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(years.len());
+    for year in &years {
+        let row = &by_year[year];
+        if row.len() != topics {
+            return Err(ModelError::InvalidInput(
+                "all years must have the same number of topics".into(),
+            ));
+        }
+        if row.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(ModelError::InvalidInput(
+                "topic proportions must be finite and >= 0".into(),
+            ));
+        }
+        let sum: f64 = row.iter().sum();
+        if sum <= 0.0 {
+            return Err(ModelError::InvalidInput(
+                "a year with zero total topic proportion cannot be drawn".into(),
+            ));
+        }
+        rows.push(row.iter().map(|v| v / sum).collect());
+    }
+    let label_of = |k: usize| -> String {
+        if labels.is_empty() {
+            format!("Topic {}", k + 1)
+        } else {
+            labels[k].clone()
+        }
+    };
+
+    const W: f64 = 1000.0;
+    const H: f64 = 560.0;
+    const X0: f64 = 70.0;
+    const X1: f64 = 740.0;
+    const Y0: f64 = 64.0;
+    const Y1: f64 = 480.0;
+    let x_at = |i: usize| -> f64 {
+        if years.len() == 1 {
+            (X0 + X1) / 2.0
+        } else {
+            X0 + (X1 - X0) * (i as f64) / ((years.len() - 1) as f64)
+        }
+    };
+    let y_at = |cum: f64| Y1 - cum * (Y1 - Y0);
+
+    let mut out = String::new();
+    out.push_str(&format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{W:.2}\" height=\"{H:.2}\" viewBox=\"0 0 {W:.2} {H:.2}\">\n"
+    ));
+    out.push_str(&format!(
+        "  <rect x=\"0.00\" y=\"0.00\" width=\"{W:.2}\" height=\"{H:.2}\" fill=\"#ffffff\"/>\n"
+    ));
+    out.push_str(&format!(
+        "  <text x=\"20.00\" y=\"36.00\" font-family=\"sans-serif\" font-size=\"18\">{}</text>\n",
+        xml_escape(title)
+    ));
+    for pct in [0.0, 25.0, 50.0, 75.0, 100.0] {
+        let y = y_at(pct / 100.0);
+        out.push_str(&format!(
+            "  <line x1=\"{X0:.2}\" y1=\"{y:.2}\" x2=\"{X1:.2}\" y2=\"{y:.2}\" stroke=\"#cccccc\" stroke-width=\"0.6\"/>\n"
+        ));
+        out.push_str(&format!(
+            "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"11\" text-anchor=\"end\">{pct:.0}%</text>\n",
+            X0 - 8.0,
+            y + 4.0
+        ));
+    }
+    out.push_str(&format!(
+        "  <line x1=\"{X0:.2}\" y1=\"{Y0:.2}\" x2=\"{X0:.2}\" y2=\"{Y1:.2}\" stroke=\"#333333\" stroke-width=\"1.2\"/>\n"
+    ));
+    out.push_str(&format!(
+        "  <line x1=\"{X0:.2}\" y1=\"{Y1:.2}\" x2=\"{X1:.2}\" y2=\"{Y1:.2}\" stroke=\"#333333\" stroke-width=\"1.2\"/>\n"
+    ));
+
+    // Stacked bands, bottom topic first.
+    for k in 0..topics {
+        let mut lower: Vec<f64> = Vec::with_capacity(rows.len());
+        let mut upper: Vec<f64> = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let lo: f64 = row[..k].iter().sum();
+            lower.push(lo);
+            upper.push(lo + row[k]);
+        }
+        let mut d = String::new();
+        for (i, &up) in upper.iter().enumerate() {
+            d.push_str(&format!("{} {:.2} {:.2} ", if i == 0 { "M" } else { "L" }, x_at(i), y_at(up)));
+        }
+        for (i, &lo) in lower.iter().enumerate().rev() {
+            d.push_str(&format!("L {:.2} {:.2} ", x_at(i), y_at(lo)));
+        }
+        d.push_str("Z");
+        out.push_str(&format!(
+            "  <path d=\"{d}\" fill=\"{}\" fill-opacity=\"0.85\"><title>{}</title></path>\n",
+            TREND_COLOURS[k % TREND_COLOURS.len()],
+            xml_escape(&label_of(k))
+        ));
+    }
+
+    // Year labels: first, last, and a spread of at most eight positions.
+    let step = (years.len() / 8).max(1);
+    for (i, year) in years.iter().enumerate() {
+        if i % step == 0 || i + 1 == years.len() {
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"11\" text-anchor=\"middle\">{year}</text>\n",
+                x_at(i),
+                Y1 + 20.0
+            ));
+        }
+    }
+
+    // Legend, wrapped in columns of at most 22 entries.
+    out.push_str(&format!(
+        "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"13\">Topics</text>\n",
+        X1 + 24.0,
+        Y0 + 4.0
+    ));
+    for k in 0..topics {
+        let col = k / 22;
+        let row_in_col = k % 22;
+        let lx = X1 + 24.0 + (col as f64) * 150.0;
+        let ly = Y0 + 16.0 + (row_in_col as f64) * 20.0;
+        if lx + 140.0 > W {
+            break;
+        }
+        out.push_str(&format!(
+            "  <rect x=\"{lx:.2}\" y=\"{ly:.2}\" width=\"14.00\" height=\"14.00\" fill=\"{}\"/>\n",
+            TREND_COLOURS[k % TREND_COLOURS.len()]
+        ));
+        out.push_str(&format!(
+            "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"12\">{}</text>\n",
+            lx + 20.0,
+            ly + 12.0,
+            xml_escape(&label_of(k))
+        ));
+    }
+    out.push_str("</svg>\n");
+    Ok(out)
+}
+
+/// Convenience wrapper: mean proportions per year from a document-topic
+/// matrix, drawn as the T3-11 stacked-area SVG.
+pub fn topic_trends_svg(
+    years: &[Option<i32>],
+    theta: &[Vec<f64>],
+    labels: &[String],
+    title: &str,
+) -> ModelResult<String> {
+    let by_year = proportions_by_year(years, theta);
+    stacked_area_svg(&by_year, labels, title)
+}
+
 /// Normalise each row to sum to 1 (rows of zeros stay zero).
 pub fn normalise_rows(m: &[Vec<f64>]) -> Vec<Vec<f64>> {
     m.iter()
@@ -585,5 +784,59 @@ mod tests {
         assert_eq!(by_year.get(&2020), Some(&vec![0.5, 0.5]));
         assert_eq!(by_year.get(&2021), Some(&vec![1.0, 0.0]));
         assert_eq!(by_year.len(), 2);
+    }
+
+    #[test]
+    fn stacked_area_draws_one_band_per_topic_deterministically() -> ModelResult<()> {
+        let by_year: BTreeMap<i32, Vec<f64>> = [
+            (2020, vec![0.25, 0.75]),
+            (2021, vec![0.5, 0.5]),
+            (2022, vec![1.0, 0.0]),
+        ]
+        .into_iter()
+        .collect();
+        let labels = ["Alpha".to_string(), "Beta <script>".to_string()];
+        let svg1 = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        let svg2 = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        assert_eq!(svg1, svg2);
+        assert_eq!(svg1.matches("<path ").count(), 2);
+        assert!(svg1.contains(">Alpha<"));
+        assert!(svg1.contains("Beta &lt;script&gt;"));
+        assert!(!svg1.contains("<script>"));
+        assert!(svg1.contains("100%"));
+        assert!(svg1.contains("2020") && svg1.contains("2022"));
+        // Unnormalised rows are normalised for display (sum 2 -> same stack).
+        let doubled: BTreeMap<i32, Vec<f64>> = by_year
+            .iter()
+            .map(|(y, row)| (*y, row.iter().map(|v| v * 2.0).collect()))
+            .collect();
+        assert_eq!(stacked_area_svg(&doubled, &labels, "Topics per year")?, svg1);
+        Ok(())
+    }
+
+    #[test]
+    fn stacked_area_rejects_bad_rows() {
+        let one = |v: Vec<f64>| BTreeMap::from([(2020_i32, v)]);
+        assert!(stacked_area_svg(&BTreeMap::new(), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![-0.5, 1.5]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![f64::NAN, 1.0]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![0.0, 0.0]), &[], "t").is_err());
+        let ragged: BTreeMap<i32, Vec<f64>> =
+            BTreeMap::from([(2020, vec![1.0]), (2021, vec![0.5, 0.5])]);
+        assert!(stacked_area_svg(&ragged, &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![1.0]), &["a".into(), "b".into()], "t").is_err());
+    }
+
+    #[test]
+    fn topic_trends_svg_composes_proportions_and_stack() -> ModelResult<()> {
+        let years = [Some(2020), Some(2020), Some(2021)];
+        let theta = [vec![1.0, 0.0], vec![0.0, 1.0], vec![0.25, 0.75]];
+        let svg = topic_trends_svg(&years, &theta, &[], "Trend")?;
+        assert_eq!(svg.matches("<path ").count(), 2);
+        assert!(svg.contains("Topic 1"));
+        assert!(svg.contains("Topic 2"));
+        assert!(topic_trends_svg(&[], &[], &[], "t").is_err());
+        Ok(())
     }
 }
