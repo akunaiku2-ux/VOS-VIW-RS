@@ -31,7 +31,7 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-meta | Verified | T3-09, T3-10, T3-17; leave-one-out dengan token |
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
 | res-corpus | Verified (sebagian T3-14) | T3-11, T3-12, T3-16, T3-18, affiliation; HTTP OpenAlex tidak di crate |
-| res-core | Verified | facade, job, progres, self-check 10 item |
+| res-core | Verified | facade, job, progres, self-check 11 item |
 | res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
 
