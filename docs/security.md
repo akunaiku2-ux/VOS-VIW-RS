@@ -103,7 +103,12 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   boundary UniFFI JSON untuk payload besar terukur pada dispatch
   `52141760797` (head `0eccccd`, job `161232133360`) — 9 measured
   samples/3 cases, output boundary == output internal, tanpa perubahan
-  kontrak/envelope; detail di `docs/benchmarks/ffi-transfer-matrix.md`. Resource usage
+  kontrak/envelope; detail di `docs/benchmarks/ffi-transfer-matrix.md`.
+  Cancellation untuk export besar VOSviewer `.map` 50k (jalur positions
+  eksplisit dan jalur atribut `x`/`y`/`cluster`/`weight`) diverifikasi pada
+  dispatch `52170829691` (head `c6af6c8`, job `161325527146`) dengan 18
+  measured samples/6 cases; detail di
+  `docs/benchmarks/export-cancellation-matrix.md`. Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

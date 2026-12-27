@@ -124,7 +124,26 @@ CI hijau yang dapat ditautkan.
   (`expired=false`). Push `52132671077` pada head yang sama (fmt/clippy/test/
   deny/audit) berjalan pada commit yang sama. Perubahan hanya harness/test, CI
   opt-in, dan dokumentasi; tidak ada public API, envelope, `CONTRACT_VERSION`,
-  UI, atau research change. KDE/export besar masih belum tercakup; full
+  UI, atau research change. KDE belum tercakup (export besar kini tercakup;
+  lihat increment `section26-export-cancellation`); full master §26 gate tetap
+  `not-started`.
+- Increment `section26-export-cancellation` menambahkan
+  `scale_export_cancellation_latency` di `bibsna-render`: VOSviewer `.map`
+  export (master §26) pada ring 50.000 node/50.000 edge — jalur positions
+  eksplisit dan jalur atribut Number `x`/`y`/`cluster`/`weight` — dengan delay
+  1/5/20 ms, 1 warm-up, 3 sampel terukur per delay (loop kooperatif nyata:
+  token check per 256 node plus stride terbatas di incident strength; error
+  terstruktur `RenderError::Cancelled`). Job CI opt-in `cancellation=true`
+  menjalankan matrix ini dan menggerbang kelengkapannya (**18 samples/6
+  cases**). Dispatch aktual `52170829691` (head `c6af6c8`, job
+  `161325527146`) **SUCCESS**; mean cancel latency jalur positions
+  0.037627/0.034130/0.018424 s pada delay 1/5/20 ms; jalur atribut
+  0.065053/0.060520/0.045641 s; artifact
+  `benchmark-export-cancellation-latency-log` ID `18000436241`
+  (`expired=false`). Detail di
+  `docs/benchmarks/export-cancellation-matrix.md`. Perubahan hanya
+  harness/test, CI opt-in, dan dokumentasi; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup; full
   master §26 gate tetap `not-started`.
 - Increment `section26-graph-resource` menambahkan `resource_graph_matrix`
   di `bibsna-core` (delapan kasus: Louvain ring 50k, probe cooperative

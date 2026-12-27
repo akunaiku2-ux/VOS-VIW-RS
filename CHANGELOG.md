@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_export_cancellation_latency` di `bibsna-render`
+  mengukur cancellation latency untuk export dokumen besar (master §26):
+  VOSviewer `.map` pada ring 50.000 node/50.000 edge, dua kasus nyata
+  (positions eksplisit dan jalur atribut Number `x`/`y`/`cluster`/`weight`),
+  delay 1/5/20 ms × 3 sampel + 1 warm-up (loop kooperatif nyata: token check
+  per 256 node plus stride terbatas di `incident_strengths`; error terstruktur
+  `RenderError::Cancelled`). Job CI opt-in `cancellation=true` kini menjalankan
+  dan menggerbang matrix ini ( completeness **18 samples/6 cases**, artifact
+  `benchmark-export-cancellation-latency-log`). Dispatch aktual
+  `52170829691` (head `c6af6c8`, job `161325527146`) **SUCCESS**; mean cancel
+  latency positions 0.037627/0.034130/0.018424 s; atribut
+  0.065053/0.060520/0.045641 s pada delay 1/5/20 ms; seluruh kasus
+  `correctness=passed cancelled=true`; artifact ID `18000436241`
+  (`expired=false`). Detail di `docs/benchmarks/export-cancellation-matrix.md`.
+  Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `scale_analysis_cancellation_latency` di `bibsna-algo`
   mengukur cancellation latency untuk permukaan analisis
   non-import/non-layout/non-Louvain (master §26): exact all-sources Brandes

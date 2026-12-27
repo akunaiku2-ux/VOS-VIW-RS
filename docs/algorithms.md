@@ -345,4 +345,7 @@ cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
 overhead boundary UniFFI JSON untuk payload besar (viewport query / export
 VOSviewer / import edge-list CSV pada grid 50k/200k, boundary vs typed
 internal; dispatch `52141760797`) ada di
-[`benchmarks/ffi-transfer-matrix.md`](benchmarks/ffi-transfer-matrix.md).
+[`benchmarks/ffi-transfer-matrix.md`](benchmarks/ffi-transfer-matrix.md);
+cancellation untuk export besar VOSviewer `.map` 50k dua jalur
+(positions/atribut; dispatch `52170829691`) ada di
+[`benchmarks/export-cancellation-matrix.md`](benchmarks/export-cancellation-matrix.md).
