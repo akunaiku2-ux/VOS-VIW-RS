@@ -66,6 +66,10 @@ Aturan:
   parsing/validasi, selama kandidat/grup, setelah progress akhir, dan sebelum
   hasil dikembalikan. Varian FFI meneruskan token dan memetakan cancellation ke
   `FfiError::Cancelled`.
+- Kontrak `1.11.0` menambahkan checkpoint kandidat dedup FFI sebelum parsing,
+  selama pencocikan CORE, dan sebelum hasil JSON dikembalikan. Varian
+  `deduplicate_candidates_json_cancellable` meneruskan token dan memetakan
+  cancellation ke `FfiError::Cancelled` tanpa memublikasikan hasil parsial.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -120,6 +124,10 @@ Aturan keras:
   yang tidak valid, kontradiksi transitive, dan limit resource ke
   `FfiError::InvalidInput`; cancellation tetap `FfiError::Cancelled`. Tidak ada
   hasil parsial yang dipublikasikan sebagai keputusan final.
+- Kontrak `1.11.0` memetakan papers/config JSON kandidat yang malformed serta
+  invalid input dan limit dedup CORE ke `FfiError::InvalidInput`; cancellation
+  tetap `FfiError::Cancelled`. Envelope kandidat tidak mengubah error method
+  legacy review atau automatic dedup.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.

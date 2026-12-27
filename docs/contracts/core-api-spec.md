@@ -1,12 +1,13 @@
-# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.10.0
+# Core API Specification — baseline v0.1.0 / rilis v1.0.0 → kontrak branch v1.11.0
 
-Versi kontrak pada branch ini: **1.10.0**. Tag `core-ready-v1.0.0` tetap menjadi
+Versi kontrak pada branch ini: **1.11.0**. Tag `core-ready-v1.0.0` tetap menjadi
 baseline rilis sebelumnya; ekstensi DPI (ADR-0018), viewport (ADR-0019),
 export JSON netral (ADR-0020), OpenAlex facade/FFI (ADR-0011), paper-network
 FFI (ADR-0022), manual CSV mapping (ADR-0023), paper anonymization (ADR-0024),
 konfigurasi Rayon instance-local (ADR-0025), proyeksi bipartit facade/FFI
-(ADR-0026), penulis VOSviewer `.map` facade/FFI (ADR-0027), dan review dedup
-per pasangan (ADR-0028) bersifat aditif dan belum merupakan tag rilis baru.
+(ADR-0026), penulis VOSviewer `.map` facade/FFI (ADR-0027), review dedup
+per pasangan (ADR-0028), dan kandidat audit dedup FFI (ADR-0029) bersifat
+aditif dan belum merupakan tag rilis baru.
 Baseline awal `core-contract-v0.1.0` tidak diubah semantiknya secara breaking;
 perubahan dicatat di `CHANGELOG.md`.
 
@@ -142,6 +143,14 @@ jadi engine lain tidak mengubah pool proses secara diam-diam.
   mengatasi ambiguitas tersebut. Hanya `merge` yang digabung; keputusan yang
   hilang menjadi `defer`; kontradiksi transitive ditolak. Tipe dan envelope
   legacy tidak berubah.
+- Kontrak aditif `1.11.0` (ADR-0029) menambahkan FFI
+  `deduplicate_candidates_json(papers_json, config_json?)` dan varian
+  `*_cancellable`. Method menjalankan kandidat dedup CORE dengan parser dan
+  `DedupConfig` yang sama dengan review, lalu mengembalikan envelope aditif
+  `{"audit": [DedupAuditEntry...]}` tanpa `papers` atau envelope legacy baru.
+  Urutan array adalah urutan kandidat yang dipakai review; indeks array dapat
+  dipakai sebagai `audit_index` ketika stable ID berulang. API dan schema
+  legacy tetap tidak berubah.
 - OpenAlex: `OpenAlexClient::new(config)` (base `https://api.openalex.org`
   allowlist tetap; SSRF: hanya host itu, HTTPS, redirect tidak diikuti ke
   host lain, batas ukuran respons). Metode:
@@ -348,7 +357,7 @@ di bawah adalah JSON UTF-8; nama kunci persis nama field Rust (`snake_case`
 serde), kecuali alias netral yang secara eksplisit didokumentasikan
 (`raw_references`); urutan array objek mengikuti urutan node/record sumber;
 map selalu berurutan kunci menaik. Versi kontrak dibaca dari `contract_version()`
-(`"1.10.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
+(`"1.11.0"` pada branch ini) — dokumen JSON tidak membawa field versi sendiri,
 jadi pin konsumen adalah pasangan (format, contract_version). Skema JSON legacy
 tetap kompatibel dengan baseline `core-ready-v1.0.0`; ekstensi DPI dan export
 netral tidak mengubah envelope yang sudah dibekukan. Test pengunci skema
@@ -641,6 +650,11 @@ options_json)`; konsumsi shell UI masih diverifikasi melalui handoff.
 Non-breaking mengikuti SemVer yang disepakati; breaking wajib issue
 `handoff:core-to-ui` + `contract-change` dengan migrasi & contoh sebelum/sesudah.
 
+- **1.11.0**: aditif FFI kandidat audit dedup melalui
+  `deduplicate_candidates_json` dan varian `*_cancellable`, dengan envelope
+  `audit` saja, config yang sama dengan review, dan cancellation kooperatif.
+  Method, tipe, envelope, dan schema legacy tetap kompatibel. Detail:
+  [`docs/adr/0029-dedup-candidate-audit-ffi.md`](../adr/0029-dedup-candidate-audit-ffi.md).
 - **1.10.0**: aditif review dedup per pasangan melalui ingest, facade, dan FFI
   dengan keputusan `merge`/`split`/`defer`, validasi kontradiksi, cancellation,
   dan envelope review `papers` + `audit`. API dan schema legacy tetap
