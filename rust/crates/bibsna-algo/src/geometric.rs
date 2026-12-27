@@ -1048,6 +1048,16 @@ mod tests {
     }
 
     #[test]
+    fn progress_callback_cancellation_is_an_algorithm_error() {
+        let graph = graph();
+        let token = CancellationToken::new();
+        let callback_token = token.clone();
+        let callback: ProgressCallback = Arc::new(move |_| callback_token.cancel());
+        let result = circular_layout(&graph, &CircularParams::default(), &token, &Some(callback));
+        assert!(matches!(result, Err(AlgoError::Cancelled)));
+    }
+
+    #[test]
     fn transforms_have_analytic_oracles() {
         let positions = vec![(1.0, 0.0), (0.0, 2.0), (3.0, 3.0)];
         let rotated = rotate(&positions, 90.0).expect("rotate");

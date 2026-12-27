@@ -668,13 +668,19 @@ fn layout_graph_json_impl(
     request_json: &str,
     token: &CancellationToken,
 ) -> Result<String, FfiError> {
+    check_cancellation(token)?;
     let graph = parse_graph(graph_json)?;
+    check_cancellation(token)?;
     let request: LayoutRequest = serde_json::from_str(request_json)
         .map_err(|error| FfiError::InvalidInput(format!("layout request JSON: {error}")))?;
+    check_cancellation(token)?;
     let outcome = BibSnaEngine::new()
         .layout_graph(&graph, &request, token, &None)
         .map_err(map_layout_core_error)?;
-    to_json(&outcome)
+    check_cancellation(token)?;
+    let json = to_json(&outcome)?;
+    check_cancellation(token)?;
+    Ok(json)
 }
 
 fn ego_network_json_impl(
