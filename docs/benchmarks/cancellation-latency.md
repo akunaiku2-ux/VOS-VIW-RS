@@ -67,6 +67,26 @@ gate **18 sampel/6 kasus**; semua hasil berupa `Cancelled`. Angka, definisi
 metrik, reproduksi, dan batas satu-runner ada di
 [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
 
+## Export increment
+
+Job yang sama juga menjalankan `scale_export_cancellation_latency` untuk
+export dokumen besar: VOSviewer `.map` pada ring 50.000 node/50.000 edge,
+dua jalur nyata (positions eksplisit dan jalur atribut Number
+`x`/`y`/`cluster`/`weight`), dengan delay `1/5/20 ms`. Dispatch aktual
+`52170829691` pada head `c6af6c8` lulus completeness gate **18 sampel/6
+kasus**; semua hasil berupa `RenderError::Cancelled`. Angka, definisi metrik,
+reproduksi, dan batas satu-runner ada di
+[`export-cancellation-matrix.md`](export-cancellation-matrix.md).
+
+Job opt-in yang sama kini juga menjalankan `scale_analysis_cancellation_latency`
+untuk permukaan analisis non-import/non-layout/non-Louvain: exact all-sources
+Brandes betweenness pada ring 20.000 node (`normalized=true`, seed `42`) dan
+Leiden pada ring 50.000 node (`resolution=1.0`, seed `42`), dengan delay
+`1/5/20 ms`. Dispatch aktual `52132673197` pada head `29bfad7` lulus completeness
+gate **18 sampel/6 kasus**; semua hasil berupa `Cancelled`. Angka, definisi
+metrik, reproduksi, dan batas satu-runner ada di
+[`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
+
 ## Layout increment
 
 Job dispatch aktual `51942021308` pada head `ff83f28` lulus completeness gate
@@ -81,10 +101,13 @@ bukan SLO atau bukti performance gate §26 penuh.
 
 ## Yang masih belum diukur
 
-- Cancellation latency untuk KDE dan export besar (render PNG). Betweenness
-  exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada dispatch
-  `52132673197`; detail di
-  [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
+- Cancellation latency untuk KDE dan export non-`.map` (mis. render PNG).
+  Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
+  dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
+  tercakup pada dispatch `52170829691`; detail di
+  [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md) dan
+  [`export-cancellation-matrix.md`](export-cancellation-matrix.md). Pipeline
+  PNG/SVG/PDF belum diverifikasi cancellable.
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,
   dan EndNote Tagged) telah diverifikasi pada dispatch `52000771685`; detail
