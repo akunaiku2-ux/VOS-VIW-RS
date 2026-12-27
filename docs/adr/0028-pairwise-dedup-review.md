@@ -25,9 +25,9 @@ The legacy `deduplicate` function, `DedupAuditEntry`,
 
 - `DedupDecision::{Merge, Split, Defer}`, serialized as `merge`, `split`, and
   `defer`;
-- `DedupPairDecision { record_a, record_b, decision }`;
+- `DedupPairDecision { record_a, record_b, decision, audit_index? }`;
 - `DedupReviewedAuditEntry`, containing the original candidate fields plus
-  `decision`;
+  `decision`, `audit_index`, `record_a_index`, and `record_b_index`;
 - `DedupReviewOutcome { papers, audit }`;
 - `deduplicate_with_decisions(records, audit, decisions, config, limits, token,
   progress)`.
@@ -119,8 +119,10 @@ unchanged.
 
 Tests cover merge/split/defer output, reversed pair orientation, omitted
 decisions, deterministic fusion notes, duplicate/unknown/contradictory input,
-pre-cancellation, JSON schema decisions, and FFI cancellation. Verification is
-performed through GitHub Actions on the actual PR head; no local Cargo result is
-claimed. Actual Windows/Android consumption and device verification remain
-UI-owned. This ADR does not modify UI or research trees and does not claim that
-UI consumption is complete.
+duplicate decisions, out-of-bounds/mismatched audit indices, record limits,
+transitive groups, 200 independent pairs, pre-cancellation, JSON schema
+decisions, and FFI cancellation. Verification is performed through GitHub
+Actions on the actual PR head; no local Cargo result is claimed. Actual
+Windows/Android consumption and device verification remain UI-owned. This ADR
+does not modify UI or research trees and does not claim that UI consumption is
+complete.

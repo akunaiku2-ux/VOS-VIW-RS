@@ -2168,6 +2168,25 @@ mod tests {
         assert_eq!(document["audit"][0]["decision"], "merge");
         assert_eq!(document["audit"][1]["decision"], "defer");
 
+        let explicit_config = serde_json::to_string(&DedupConfig::default()).expect("config json");
+        for config in [
+            Some(String::new()),
+            Some("null".to_string()),
+            Some(explicit_config),
+        ] {
+            let text = engine
+                .deduplicate_with_decisions_json(
+                    papers_json.clone(),
+                    audit_json.clone(),
+                    decisions_json.clone(),
+                    config,
+                )
+                .expect("review JSON with optional config");
+            let document: serde_json::Value =
+                serde_json::from_str(&text).expect("review document");
+            assert_eq!(document["papers"].as_array().map(Vec::len), Some(2));
+        }
+
         let token = FfiCancellationToken::new();
         token.cancel();
         let cancelled = engine.deduplicate_with_decisions_json_cancellable(
