@@ -885,11 +885,7 @@ mod property_tests {
                 let text: Vec<&str> = (0..18)
                     .map(|_| VOCAB[rng.below(VOCAB.len() as u64) as usize])
                     .collect();
-                (
-                    format!("doc{d}"),
-                    Some(2018 + (d % 4)),
-                    text.join(" "),
-                )
+                (format!("doc{d}"), Some(2018 + (d % 4)), text.join(" "))
             })
             .collect();
         build_corpus(&docs)
