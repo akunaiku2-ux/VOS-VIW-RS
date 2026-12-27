@@ -44,6 +44,11 @@ enum JobOutput {
     /// Pesan singkat tanpa data (mis. vonis validasi OpenAlex).
     Notice(String),
     Mapped(Box<(Graph, AnalysisBundle)>),
+    /// Sorotan ego/jalur (W-05). `indices: None` = tidak ada sorotan baru.
+    Highlight {
+        indices: Option<Vec<usize>>,
+        status: String,
+    },
     Exported(String),
     Cancelled,
     Failed(String),
@@ -349,6 +354,12 @@ impl App {
                         );
                     }
                 }
+            }
+            JobOutput::Highlight { indices, status } => {
+                if let (Some(idx), Some(graph)) = (indices, self.graph.as_ref()) {
+                    self.highlight = Some(bridge::mark(graph.nodes.len(), &idx));
+                }
+                self.status = status;
             }
             JobOutput::Cancelled => {
                 self.builder_pending = None;
@@ -793,8 +804,9 @@ impl App {
                     ui.selectable_value(&mut self.ego_hops, h, h.to_string());
                 }
                 let has_sel = self.selected.is_some();
+                let idle = self.job.is_none();
                 if ui
-                    .add_enabled(has_sel, egui::Button::new(t(lang, "canvas.ego")))
+                    .add_enabled(has_sel && idle, egui::Button::new(t(lang, "canvas.ego")))
                     .clicked()
                 {
                     self.run_ego();
@@ -806,7 +818,7 @@ impl App {
                     self.path_start = self.selected;
                     self.status = t(lang, "canvas.start_set").to_string();
                 }
-                let can_path = has_sel && self.path_start.is_some();
+                let can_path = has_sel && idle && self.path_start.is_some();
                 if ui
                     .add_enabled(can_path, egui::Button::new(t(lang, "canvas.path_to")))
                     .clicked()
@@ -877,22 +889,34 @@ impl App {
         self.highlight = Some(bridge::mark(scene.labels.len(), &hits));
     }
 
-    /// Sorot ego network dari node terpilih (W-05).
+    /// Sorot ego network dari node terpilih (W-05), dihitung di job latar.
     fn run_ego(&mut self) {
         let lang = self.lang;
         let (Some(graph), Some(seed)) = (self.graph.as_ref(), self.selected) else {
             return;
         };
-        match bridge::ego_indices(graph, seed, self.ego_hops) {
-            Ok(indices) => {
-                self.highlight = Some(bridge::mark(graph.nodes.len(), &indices));
-                self.status = t(lang, "canvas.ego_done").to_string();
-            }
-            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+        if self.job.is_some() {
+            return;
         }
+        let graph = graph.clone();
+        let hops = self.ego_hops;
+        self.start_job(
+            "ego network".to_string(),
+            move |token| match bridge::ego_indices(&graph, seed, hops, &token) {
+                Ok(indices) => JobOutput::Highlight {
+                    indices: Some(indices),
+                    status: t(lang, "canvas.ego_done").to_string(),
+                },
+                Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                Err(e) => JobOutput::Highlight {
+                    indices: None,
+                    status: fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+                },
+            },
+        );
     }
 
-    /// Sorot jalur terpendek dari node awal ke node terpilih (W-05).
+    /// Sorot jalur terpendek dari node awal ke node terpilih (W-05), di job latar.
     fn run_path(&mut self) {
         let lang = self.lang;
         let (Some(graph), Some(start), Some(target)) =
@@ -900,15 +924,31 @@ impl App {
         else {
             return;
         };
-        match bridge::path_indices(graph, start, target) {
-            Ok(Some(path)) => {
-                let hops = path.len().saturating_sub(1).to_string();
-                self.highlight = Some(bridge::mark(graph.nodes.len(), &path));
-                self.status = fill(t(lang, "canvas.path_done"), &[("hops", &hops)]);
-            }
-            Ok(None) => self.status = t(lang, "canvas.unreachable").to_string(),
-            Err(e) => self.status = fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+        if self.job.is_some() {
+            return;
         }
+        let graph = graph.clone();
+        self.start_job(
+            "shortest path".to_string(),
+            move |token| match bridge::path_indices(&graph, start, target, &token) {
+                Ok(Some(path)) => {
+                    let hops = path.len().saturating_sub(1).to_string();
+                    JobOutput::Highlight {
+                        indices: Some(path),
+                        status: fill(t(lang, "canvas.path_done"), &[("hops", &hops)]),
+                    }
+                }
+                Ok(None) => JobOutput::Highlight {
+                    indices: None,
+                    status: t(lang, "canvas.unreachable").to_string(),
+                },
+                Err(_) if token.is_cancelled() => JobOutput::Cancelled,
+                Err(e) => JobOutput::Highlight {
+                    indices: None,
+                    status: fill(t(lang, "canvas.failed"), &[("reason", &e)]),
+                },
+            },
+        );
     }
 
     /// Inspector (W-06): layout, seed, resolusi komunitas, dan detail node.

@@ -699,7 +699,12 @@ pub fn export_graph_bytes(graph: &Graph, format: GraphExportFormat) -> Result<Ve
 }
 
 /// Indeks node dalam ego network (W-05) dari node `seed` sampai `hops` lompatan.
-pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>, String> {
+pub fn ego_indices(
+    graph: &Graph,
+    seed: usize,
+    hops: usize,
+    token: &CancellationToken,
+) -> Result<Vec<usize>, String> {
     let seed_id = graph
         .nodes
         .get(seed)
@@ -707,7 +712,7 @@ pub fn ego_indices(graph: &Graph, seed: usize, hops: usize) -> Result<Vec<usize>
         .id
         .as_str();
     engine()
-        .ego_network(graph, seed_id, hops, &CancellationToken::new(), &None)
+        .ego_network(graph, seed_id, hops, token, &None)
         .map(|ego| ego.nodes.iter().map(|n| n.index).collect())
         .map_err(|e| e.to_string())
 }
@@ -717,19 +722,13 @@ pub fn path_indices(
     graph: &Graph,
     source: usize,
     target: usize,
+    token: &CancellationToken,
 ) -> Result<Option<Vec<usize>>, String> {
     let (Some(src), Some(dst)) = (graph.nodes.get(source), graph.nodes.get(target)) else {
         return Err("node out of range".to_string());
     };
     engine()
-        .shortest_path(
-            graph,
-            &src.id,
-            &dst.id,
-            false,
-            &CancellationToken::new(),
-            &None,
-        )
+        .shortest_path(graph, &src.id, &dst.id, false, token, &None)
         .map(|p| p.reachable.then_some(p.path))
         .map_err(|e| e.to_string())
 }
@@ -829,5 +828,51 @@ mod batch_import_tests {
             .collect();
         assert!(titles.iter().any(|t| t.contains("graph")), "{titles:?}");
         assert!(titles.iter().any(|t| t.contains("mapping")), "{titles:?}");
+    }
+}
+
+#[cfg(test)]
+mod graph_query_tests {
+    use super::*;
+    use bibsna_model::{GraphEdge, GraphNode};
+
+    /// Graf a–b–c dengan node terisolasi d.
+    fn chain() -> Graph {
+        let mut g = Graph::new(false);
+        for id in ["a", "b", "c", "d"] {
+            g.nodes.push(GraphNode::new(id, id));
+        }
+        g.edges.push(GraphEdge::new("a", "b", 1.0));
+        g.edges.push(GraphEdge::new("b", "c", 1.0));
+        g
+    }
+
+    #[test]
+    fn shortest_path_follows_the_chain() {
+        let g = chain();
+        let token = CancellationToken::new();
+        let path = path_indices(&g, 0, 2, &token)
+            .expect("path query")
+            .expect("a dan c terhubung");
+        assert_eq!(path.first(), Some(&0));
+        assert_eq!(path.last(), Some(&2));
+        assert_eq!(path.len(), 3);
+    }
+
+    #[test]
+    fn shortest_path_reports_unreachable_as_none() {
+        let g = chain();
+        let token = CancellationToken::new();
+        let path = path_indices(&g, 0, 3, &token).expect("path query");
+        assert!(path.is_none(), "d terisolasi");
+    }
+
+    #[test]
+    fn ego_network_one_hop_contains_neighbours() {
+        let g = chain();
+        let token = CancellationToken::new();
+        let mut ego = ego_indices(&g, 1, 1, &token).expect("ego query");
+        ego.sort_unstable();
+        assert_eq!(ego, vec![0, 1, 2]);
     }
 }
