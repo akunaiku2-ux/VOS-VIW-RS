@@ -152,4 +152,12 @@
     <string name="projects_deleted">Proyek dihapus: %1$s</string>
     <string name="projects_not_found">Tidak ditemukan — muat ulang daftar atau impor lagi</string>
     <string name="projects_failed">Aksi proyek gagal: %1$s</string>
+    <string name="dedup_review_title">Tinjau duplikat</string>
+    <string name="dedup_review_status">Ditemukan %1$d pasangan kandidat. Pilih Gabung, Pisah, atau Tunda untuk tiap pasangan, lalu terapkan.</string>
+    <string name="dedup_pair">%1$s ↔ %2$s · %3$s</string>
+    <string name="dedup_merge">Gabung</string>
+    <string name="dedup_split">Pisah</string>
+    <string name="dedup_defer">Tunda</string>
+    <string name="dedup_apply">Terapkan keputusan</string>
+    <string name="dedup_limit_note">Menampilkan %1$d pasangan pertama. Pasangan selebihnya tetap digabung.</string>
 </resources>
