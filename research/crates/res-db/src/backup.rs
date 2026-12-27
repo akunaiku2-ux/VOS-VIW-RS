@@ -430,7 +430,7 @@ mod tests {
 
         let info = verify_backup(&path).expect("verify");
         assert!(info.integrity_ok);
-        assert_eq!(info.schema_version, 1);
+        assert_eq!(info.schema_version, crate::CURRENT_SCHEMA_VERSION);
         assert_eq!(info.sha256.len(), 64);
         assert_eq!(
             info.tables.iter().find(|(t, _)| t == "res_papers"),
@@ -439,7 +439,7 @@ mod tests {
 
         let mut dst = migrated();
         let report = restore_from(&mut dst, &path).expect("restore");
-        assert_eq!(report.schema_version, 1);
+        assert_eq!(report.schema_version, crate::CURRENT_SCHEMA_VERSION);
         assert!(report.rows_restored >= 2);
         assert!(report.integrity_ok);
         let papers: i64 = dst

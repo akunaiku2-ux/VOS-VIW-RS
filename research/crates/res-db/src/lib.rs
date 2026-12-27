@@ -25,6 +25,9 @@ pub const V002_SQL: &str = include_str!("../migrations/V002__studio_and_extras.s
 /// Maximum auto-checkpoints retained per project (X-12).
 pub const MAX_CHECKPOINTS_PER_PROJECT: i64 = 5;
 
+/// Highest schema version applied by [`migrate`].
+pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+
 /// Database-layer errors.
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -261,7 +264,7 @@ mod tests {
     fn migration_is_idempotent_and_recorded_once() {
         let mut conn = migrated();
         let version = migrate(&mut conn, 1).expect("second run");
-        assert_eq!(version, 2);
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
         let rows: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");

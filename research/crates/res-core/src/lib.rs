@@ -2549,7 +2549,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let info = engine.backup_database(&path).expect("backup");
         assert!(info.integrity_ok);
-        assert_eq!(info.schema_version, 1);
+        assert_eq!(info.schema_version, res_db::CURRENT_SCHEMA_VERSION);
         assert_eq!(
             ResearchEngine::verify_backup_file(&path).expect("verify"),
             info
