@@ -1,6 +1,5 @@
 use bibsna_ffi::{FfiCancellationToken, FfiEngine, FfiError};
 use serde_json::json;
-use std::sync::Arc;
 
 fn graph_json() -> String {
     json!({
@@ -41,7 +40,7 @@ fn layout_graph_json_supports_defaults_and_cancellation() {
     );
     assert!(value["selection_reason"].is_null());
 
-    let token = Arc::new(FfiCancellationToken::new());
+    let token = FfiCancellationToken::new();
     token.cancel();
     let error = engine
         .layout_graph_json_cancellable(
