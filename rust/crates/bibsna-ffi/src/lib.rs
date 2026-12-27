@@ -1777,11 +1777,7 @@ impl FfiEngine {
         token: Arc<FfiCancellationToken>,
     ) -> Result<String, FfiError> {
         self.guard(|| {
-            deduplicate_candidates_json_impl(
-                &papers_json,
-                config_json.as_deref(),
-                &token.token,
-            )
+            deduplicate_candidates_json_impl(&papers_json, config_json.as_deref(), &token.token)
         })
     }
 
@@ -2185,8 +2181,7 @@ mod tests {
         let text = engine
             .deduplicate_candidates_json(papers_json.clone(), None)
             .expect("candidate JSON");
-        let document: serde_json::Value =
-            serde_json::from_str(&text).expect("candidate document");
+        let document: serde_json::Value = serde_json::from_str(&text).expect("candidate document");
         assert_eq!(document.as_object().map(|object| object.len()), Some(1));
         assert!(document.get("papers").is_none());
         let audit = document["audit"].as_array().expect("candidate audit");
@@ -2206,8 +2201,7 @@ mod tests {
                 None,
             )
             .expect("review from candidate JSON");
-        let reviewed: serde_json::Value =
-            serde_json::from_str(&reviewed).expect("review document");
+        let reviewed: serde_json::Value = serde_json::from_str(&reviewed).expect("review document");
         assert_eq!(reviewed["papers"].as_array().map(Vec::len), Some(3));
         assert_eq!(reviewed["audit"][0]["decision"], "defer");
         assert_eq!(reviewed["audit"][0]["audit_index"].as_u64(), Some(0));
