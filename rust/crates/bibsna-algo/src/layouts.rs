@@ -8,6 +8,7 @@
 
 use crate::error::{AlgoError, Result};
 use bibsna_model::{emit_progress, CancellationToken, Graph, ProgressCallback, ProgressEvent, Rng};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const CANCELLATION_CHECK_STRIDE: usize = 256;
@@ -20,7 +21,7 @@ fn check_layout_cancellation(token: &CancellationToken, work_index: usize) -> Re
 }
 
 /// 2D layout result aligned with graph node order.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Layout {
     /// (x, y) per node in graph order.
     pub positions: Vec<(f64, f64)>,
@@ -33,7 +34,8 @@ pub struct Layout {
 }
 
 /// Layout hyperparameters.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LayoutParams {
     pub seed: u64,
     pub max_iterations: usize,
@@ -94,7 +96,8 @@ fn weighted_edges(
 // ---------------------------------------------------------------------------
 
 /// VOS mapping parameters.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct VosParams {
     pub seed: u64,
     pub max_iterations: usize,
@@ -335,7 +338,8 @@ fn mean_pairwise_distance(pos: &[(f64, f64)], token: &CancellationToken) -> Resu
 // ---------------------------------------------------------------------------
 
 /// ForceAtlas2 parameters (defaults follow the paper / Gephi).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ForceAtlas2Params {
     pub seed: u64,
     pub max_iterations: usize,

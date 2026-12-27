@@ -47,7 +47,7 @@ Objects (`#[derive(uniffi::Object)]`):
 | Fungsi | Perilaku |
 |---|---|
 | `core_version() -> String` | versi crate core |
-| `contract_version() -> String` | versi kontrak bersama (1.11.0 pada branch ini) |
+| `contract_version() -> String` | versi kontrak bersama (1.12.0 pada branch ini) |
 | `self_check() -> Result<FfiSelfCheck, FfiError>` | tanpa mengubah data proyek |
 | `parse_ris_sample(text: String) -> Result<String, FfiError>` | JSON `PaperRecord[]` (batas ukuran) |
 | `build_coauthor_network_json(papers_json: String, seed: u64, token: Arc<FfiCancellationToken>) -> Result<String, FfiError>` | JSON Graph; cancellation diteruskan |
@@ -111,7 +111,11 @@ tidak berubah. Kontrak aditif `1.11.0` (ADR-0029) menambahkan
 `deduplicate_candidates_json` dan varian `*_cancellable` untuk menghasilkan
 kandidat `DedupAuditEntry` yang dapat diteruskan langsung sebagai `audit_json`
 review. Envelope barunya hanya memuat `audit`; method dan schema legacy tidak
-berubah.
+berubah. Kontrak aditif `1.12.0` (ADR-0030) menambahkan
+`layout_graph_json(graph_json, request_json)` dan varian
+`layout_graph_json_cancellable` untuk circular/radial/auto serta layout eksplisit.
+Request memakai adjacent tags `layout`/`parameters`; output memuat selected
+preset, positions, dan display-only radial edges. Method legacy tidak berubah.
 
 Bagian target di atas tidak boleh dibaca sebagai klaim bahwa setiap API
 tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
@@ -125,6 +129,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `self_check_json() -> Result<String, FfiError>` | JSON `SelfCheckReport` |
 | `analyze_graph_json(...)` | envelope analisis legacy; signature tidak berubah |
 | `analyze_graph_json_cancellable(..., token: Arc<FfiCancellationToken>)` | analisis dengan cancellation kooperatif |
+| `layout_graph_json(graph_json, request_json)` | layout geometri/preset melalui LayoutRequest JSON; varian `*_cancellable`; ADR-0030 |
 | `import_graph_json(...)` | impor graph JSON + warnings |
 | `import_papers_summary_json(...)` | paper-list legacy; signature tidak berubah |
 | `import_papers_summary_json_cancellable(..., token: Arc<FfiCancellationToken>)` | impor dengan cancellation kooperatif |
@@ -156,7 +161,7 @@ tersebut sudah diekspor. Permukaan yang benar-benar tersedia pada
 | `execute_oql_json(query, per_page, cursor, api_key)` | satu halaman paper-list OpenAlex; varian `*_cancellable` tersedia |
 | `search_works_json(search, filter, per_page, max_records, api_key)` | cursor pagination paper-list; varian `*_cancellable` tersedia |
 
-Method kontrak `1.3.0`–`1.11.0` di atas memakai JSON string untuk input/output dan
+Method kontrak `1.3.0`–`1.12.0` di atas memakai JSON string untuk input/output dan
 panic boundary yang sama. Pada kontrak `1.7.0`, entry point engine menjalankan
 closure melalui pool instance yang dikonfigurasi; signature dan envelope JSON
 tidak berubah. Ego/path mengembalikan indeks dan ID node; statistik

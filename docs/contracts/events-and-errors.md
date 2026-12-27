@@ -70,6 +70,14 @@ Aturan:
   selama pencocikan CORE, dan sebelum hasil JSON dikembalikan. Varian
   `deduplicate_candidates_json_cancellable` meneruskan token dan memetakan
   cancellation ke `FfiError::Cancelled` tanpa memublikasikan hasil parsial.
+- Kontrak `1.12.0` menambahkan checkpoint awal, per node BFS/positioning,
+  setelah callback, dan sebelum hasil layout JSON dikembalikan. Progress BFS
+  radial memakai processed/total aktual; `max_hops` atau node disconnected
+  dapat membuat stage BFS berhenti di bawah 100%, sedangkan positioning
+  mencakup seluruh node hingga 100%. Varian
+  `layout_graph_json_cancellable` meneruskan token; invalid request/parameter
+  dan resource limit dipetakan ke `InvalidInput`, cancellation ke
+  `FfiError::Cancelled`. Tidak ada hasil parsial yang dipublikasikan.
 - Hasil batal adalah error khusus `Cancelled`, dapat dibedakan dari Failed.
   Hasil parsial tidak pernah dipublikasikan sebagai hasil final; khusus
   OpenAlex, hasil parsial server ditandai eksplisit `partial = true`.
@@ -128,6 +136,9 @@ Aturan keras:
   invalid input dan limit dedup CORE ke `FfiError::InvalidInput`; cancellation
   tetap `FfiError::Cancelled`. Envelope kandidat tidak mengubah error method
   legacy review atau automatic dedup.
+- Kontrak `1.12.0` memetakan layout request JSON/parameter dan limit graph ke
+  `FfiError::InvalidInput`; cancellation tetap `FfiError::Cancelled`. Error
+  method analyze legacy tidak diubah.
 - Metrik yang tidak terdefinisi dikembalikan sebagai `None` + status
   (`MetricResult.status`), bukan `0.0` palsu dan bukan error kecuali input
   memang tidak valid.

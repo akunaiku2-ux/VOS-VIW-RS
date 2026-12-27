@@ -10,6 +10,9 @@ pub mod error;
 pub mod export;
 pub mod viewport;
 
+pub use bibsna_algo::{
+    AutoSelectContext, CircularOrder, CircularParams, LayoutBounds, LayoutPreset, RadialParams,
+};
 pub use bibsna_ingest::{
     CsvColumnMapping, CsvImportPreview, DedupAuditEntry, DedupConfig, DedupDecision,
     DedupPairDecision, DedupReviewOutcome, DedupReviewedAuditEntry, OpenAlexFetchOutcome,
@@ -20,9 +23,9 @@ pub use bibsna_stats::AnonymizationResult;
 pub use engine::{
     AnalysisBundle, AnalyzeOptions, BibSnaEngine, CheckResult, CorpusStatistics, DedupOutcome,
     EgoEdge, EgoNetwork, EgoNode, EngineConfig, GraphImportFormat, GraphImportOutcome,
-    ImportOutcome, LayoutKind, MapFormat, MemoryEstimate, MemoryEstimateInput, NetworkKind,
-    PaperImportFormat, SelfCheckReport, ShortestPath, ViewportBounds, ANDROID_MAX_RAYON_THREADS,
-    MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
+    ImportOutcome, LayoutKind, LayoutOutcome, LayoutRequest, MapFormat, MemoryEstimate,
+    MemoryEstimateInput, NetworkKind, PaperImportFormat, SelfCheckReport, ShortestPath,
+    ViewportBounds, ANDROID_MAX_RAYON_THREADS, MAX_RAYON_THREADS, MIN_RAYON_THREADS, MIN_SQLITE,
 };
 pub use error::{CoreError, EngineConfigError, Result};
 pub use export::{
@@ -34,4 +37,4 @@ pub use viewport::{query as viewport_query, ViewportBuffer, ViewportQueryOptions
 pub const VERSION: &str = "1.0.0";
 
 /// Contract version shared with UI/FFI (`docs/contracts`).
-pub const CONTRACT_VERSION: &str = "1.11.0";
+pub const CONTRACT_VERSION: &str = "1.12.0";

@@ -7,6 +7,13 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Kontrak aditif `1.12.0` (ADR-0030): deterministic circular/radial layouts,
+  layout transforms, explainable auto-selection, additive CORE
+  `LayoutRequest`/`LayoutOutcome`, dan FFI `layout_graph_json` beserta varian
+  cancellable. Radial alterâ€“alter edges tetap display-only; API legacy tidak
+  berubah. Verifikasi build/test melalui GitHub Actions dan konsumsi UI/perangkat
+  tetap terpisah.
+
 - Kontrak aditif `1.11.0` untuk handoff UI #83: FFI
   `deduplicate_candidates_json` dan varian `*_cancellable` mengembalikan
   envelope aditif `{"audit": [...]}` dari kandidat `DedupAuditEntry` CORE.

@@ -97,10 +97,42 @@ toleransi terdokumentasi (ADR-0008).
 
 ## 7. Circular & Radial (ego) layout
 
-- Circular: urutan = indeks (atau degree/label dengan tie-break deterministik
-  pada ID); sudut seragam. Radial: ego di pusat, alter 1-hop radius r1,
-  2-hop radius r2; sudut alter diurutkan (cluster/degree lalu ID) dengan
-  spacing anti-tabrakan sederhana. Topologi tidak diubah.
+- Circular (`geometric::circular_layout`) memakai sudut seragam pada satu
+  lingkaran. `CircularOrder` mendukung index, degree descending (incident
+  degree; self-loop dihitung dua kali), label alphabetical, dan custom
+  attribute. Attribute numeric dibanding numerik; tipe lain mengikuti rank
+  Number/Text/Bool, missing attribute ditempatkan terakhir. Cluster dapat
+  menjadi primary key (`group_by_cluster`). Tie-break adalah stable node ID
+  lalu graph index; tidak ada urutan yang bergantung pada hash map.
+- Radial (`geometric::radial_layout`) memakai BFS pada adjacency weak
+  (directed edge dibaca dua arah untuk ego exploration). Selected node ada di
+  origin, ring k pada radius yang direquest `inner_radius + (k-1)*ring_spacing`;
+  dengan demikian ring 1 tepat pada `inner_radius`.
+  `max_hops` membatasi ring yang ditampilkan; node disconnected atau terpotong
+  tetap ditempatkan pada ring overflow, tidak dibuang. Progress BFS memakai
+  processed/total node aktual; batas `max_hops` atau node disconnected dapat
+  membuat stage BFS berhenti di bawah 100%, lalu stage positioning mencakup
+  seluruh node hingga 100%. Cluster-aware ordering memakai cluster lalu BFS
+  discovery order dan node index. Self-loop tidak menciptakan hop baru.
+- Collision-aware radial menghitung radius minimum agar jarak chord antar
+  node yang berjarak sudut sama memenuhi `min_node_separation`; outer ring
+  didorong keluar bila perlu agar urutan ring tetap. Optional alter–alter
+  edges hanya untuk true 1-hop ring, dikembalikan sebagai `alter_alter_edges`
+  display metadata dan tidak pernah ditambahkan ke `Graph::edges`.
+- Transformasi `rotate`, `flip_x` (negate x), `flip_y` (negate y), dan
+  `normalize_bounds` mengubah positions saja. Normalisasi tiap sumbu ke bounds;
+  sumbu konstan dipusatkan. Varian `*_cancellable` menyediakan checkpoint dan
+  progress per node.
+- Auto-select (`auto_select_layout`) memakai prioritas ego exploration →
+  bibliometric mapping → comparative display → small graph (`<2000` node oleh
+  default) → general SNA. Alasan dipulangkan dan pengguna dapat override dengan
+  request eksplisit; tidak ada klaim satu layout selalu terbaik.
+- Kompleksitas circular O(V log V) karena sorting dan O(V) untuk positioning;
+  radial O(V+E) untuk BFS ditambah sorting ring, memori O(V+E). Oracle test
+  mencakup geometri exact, deterministic repeat, disconnected/overflow nodes,
+  collision spacing, display-edge separation, transforms, empty/single graph,
+  invalid parameters, dan cancellation. Benchmark skala tetap dilaporkan secara
+  terpisah pada §26; test unit bukan bukti performa skala.
 
 ## 8. Louvain (`algo::community::louvain`)
 

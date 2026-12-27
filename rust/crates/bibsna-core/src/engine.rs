@@ -4,9 +4,11 @@
 
 use crate::error::{CoreError, EngineConfigError, Result};
 use bibsna_algo::{
-    betweenness, closeness, degree, force_atlas2, fruchterman_reingold, graph_metrics,
-    leiden_with_progress, louvain, vos_mapping, BetweennessParams, Communities, DegreeKind,
-    ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, VosParams,
+    auto_select_layout, betweenness, circular_layout, closeness, degree, force_atlas2,
+    fruchterman_reingold, graph_metrics, leiden_with_progress, louvain, radial_layout, vos_mapping,
+    AutoSelectContext, BetweennessParams, CircularParams, Communities, DegreeKind,
+    ForceAtlas2Params, GraphMetricParams, IndexedGraph, Layout, LayoutParams, LayoutPreset,
+    RadialParams, VosParams,
 };
 use bibsna_ingest::{
     CsvColumnMapping, CsvImportPreview, DedupAuditEntry, DedupConfig, DedupPairDecision,
@@ -259,6 +261,34 @@ impl Default for AnalyzeOptions {
             betweenness_exact: true,
         }
     }
+}
+
+/// Additive layout request used by [`BibSnaEngine::layout_graph`].
+///
+/// The adjacently tagged JSON representation is, for example,
+/// `{"layout":"circular","parameters":{...}}` or
+/// `{"layout":"auto","parameters":{...}}`. A wholly empty `{}` request is
+/// invalid because `layout` is required. Existing AnalyzeOptions and LayoutKind
+/// signatures are deliberately unchanged.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "layout", content = "parameters", rename_all = "snake_case")]
+pub enum LayoutRequest {
+    Vos(VosParams),
+    ForceAtlas2(ForceAtlas2Params),
+    FruchtermanReingold(LayoutParams),
+    Circular(CircularParams),
+    Radial(RadialParams),
+    Auto(AutoSelectContext),
+}
+
+/// Layout result with the selected preset and any display-only radial edges.
+#[derive(Debug, Clone, Serialize)]
+pub struct LayoutOutcome {
+    pub selected_preset: LayoutPreset,
+    /// Present for auto selection; explicit requests use `None`.
+    pub selection_reason: Option<String>,
+    pub layout: Layout,
+    pub alter_alter_edges: Vec<(usize, usize)>,
 }
 
 /// Full analysis bundle for one graph.
@@ -1080,6 +1110,91 @@ impl BibSnaEngine {
             emit_boundary_progress(progress, "term-network", "build", 1.0, "term network ready");
         }
         result
+    }
+
+    /// Compute a layout through the additive request API.
+    ///
+    /// Auto selection is explainable through `selection_reason`; callers can
+    /// override it by supplying an explicit request. Radial alter–alter edges
+    /// are display metadata and never modify the input graph.
+    pub fn layout_graph(
+        &self,
+        graph: &Graph,
+        request: &LayoutRequest,
+        token: &CancellationToken,
+        progress: &Option<ProgressCallback>,
+    ) -> Result<LayoutOutcome> {
+        self.limits()
+            .ensure_graph_size(graph.nodes.len(), graph.edges.len())?;
+        token.check()?;
+        if let LayoutRequest::Auto(context) = request {
+            let selection = auto_select_layout(graph.nodes.len(), context);
+            let seed = context.seed;
+            let explicit = match selection.preset {
+                LayoutPreset::Vos => LayoutRequest::Vos(VosParams {
+                    seed,
+                    ..VosParams::default()
+                }),
+                LayoutPreset::ForceAtlas2 => LayoutRequest::ForceAtlas2(ForceAtlas2Params {
+                    seed,
+                    ..ForceAtlas2Params::default()
+                }),
+                LayoutPreset::FruchtermanReingold => {
+                    LayoutRequest::FruchtermanReingold(LayoutParams {
+                        seed,
+                        ..LayoutParams::default()
+                    })
+                }
+                LayoutPreset::Radial => LayoutRequest::Radial(RadialParams::default()),
+                LayoutPreset::Circular => LayoutRequest::Circular(CircularParams::default()),
+            };
+            let mut outcome = self.layout_graph(graph, &explicit, token, progress)?;
+            outcome.selection_reason = Some(selection.reason);
+            return Ok(outcome);
+        }
+
+        let (selected_preset, layout, alter_alter_edges) = match request {
+            LayoutRequest::Vos(params) => (
+                LayoutPreset::Vos,
+                vos_mapping(graph, params, token, progress)?,
+                Vec::new(),
+            ),
+            LayoutRequest::ForceAtlas2(params) => (
+                LayoutPreset::ForceAtlas2,
+                force_atlas2(graph, params, token, progress)?,
+                Vec::new(),
+            ),
+            LayoutRequest::FruchtermanReingold(params) => (
+                LayoutPreset::FruchtermanReingold,
+                fruchterman_reingold(graph, params, token, progress)?,
+                Vec::new(),
+            ),
+            LayoutRequest::Circular(params) => (
+                LayoutPreset::Circular,
+                circular_layout(graph, params, token, progress)?,
+                Vec::new(),
+            ),
+            LayoutRequest::Radial(params) => {
+                let outcome = radial_layout(graph, params, token, progress)?;
+                (
+                    LayoutPreset::Radial,
+                    outcome.layout,
+                    outcome.alter_alter_edges,
+                )
+            }
+            LayoutRequest::Auto(_) => {
+                return Err(CoreError::InvalidInput(
+                    "auto layout request was not resolved".to_string(),
+                ));
+            }
+        };
+        token.check()?;
+        Ok(LayoutOutcome {
+            selected_preset,
+            selection_reason: None,
+            layout,
+            alter_alter_edges,
+        })
     }
 
     /// Analyze a graph: metrics, communities, layout, centralities.
