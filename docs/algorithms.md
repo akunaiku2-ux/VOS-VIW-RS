@@ -330,4 +330,12 @@ Dataset sintetis berlabel parameter (V 1k/10k/50k, E bervariasi, komponen
 terputus) diuji sebagai test yang diabaikan default (`--ignored`) yang
 dicatat developer di CI bila perlu; angka target master §26 adalah target
 engineering, bukan jaminan universal, dan tidak diklaim tanpa run aktual.
-Fungsi `estimate_memory` memakai checked arithmetic.
+Fungsi `estimate_memory` memakai checked arithmetic. Peta cakupan §26→evidence,
+termasuk gap eksplisit untuk fixture nyata, resource metrics untuk operasi
+lain, dan baseline lintas-runner, ada di
+[`benchmarks/section26-coverage.md`](benchmarks/section26-coverage.md);
+metodologi dan batas klaim ada di ADR-0015 dan
+[`benchmarks/import-dedup-matrix.md`](benchmarks/import-dedup-matrix.md);
+resource terinstrumentasi per operasi untuk workload graf/viewport/render
+(dispatch `52128595542`) ada di
+[`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md).

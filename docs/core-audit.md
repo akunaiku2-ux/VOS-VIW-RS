@@ -51,7 +51,7 @@ CI hijau yang dapat ditautkan.
 | M2 NLP/netgen/algo | ya | ya — fixture Zachary Karate Club terverifikasi (34 node/78 edge, Q dalam [0.35, 0.50]) + K5/C5/star/path analitik, determinisme | ya |
 | M3 stats/render/core/ffi | ya, termasuk `estimate_memory` checked-arithmetic dan pemeriksaan FTS5 di `self_check()` | ya — round-trip exporter, signature render, anonymizer | ya — Android arm64-v8a+16KB (ELF) dan Windows check ikut hijau di `ci-ffi-check` |
 | M4 handoff UI | Core-side cancellation/progress, viewport, PNG DPI byte payload, graph/NLP/OpenAlex facade dan FFI telah diimplementasikan melalui PR #3/#13/#18; kontrak aditif saat ini `1.11.0`, termasuk konfigurasi Rayon instance-local melalui ADR-0025, review dedup per pasangan melalui ADR-0028, dan kandidat audit dedup FFI melalui ADR-0029. Konsumsi UI sebagian telah dilaporkan AGENT-UI; acceptance perangkat/emulator dan layar tersisa tetap terbuka di issue #4/#12/#14 | test token/cancellation/viewport/DPI/network/OpenAlex + CI Rust/FFI/Windows/Android pada head final masing-masing PR | core-side implemented dan CI-verified; konsumsi UI sebagian, verifikasi device/emulator dan layar tersisa belum selesai |
-| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + layout VOS/ForceAtlas2 exact/Barnes–Hut/Fruchterman–Reingold + ForceAtlas2 Barnes–Hut scale + paper-import cancellation matrix (tujuh format sintetis) + seven-format import throughput matrix + deduplication matrix + PNG DPI 300/600 matrix + import RIS 20k matrix + process resource usage matrix + operation-isolated resource matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, satu run matrix cancellation, satu run layout cancellation, serta run PNG DPI, import RIS, dan deduplication matrix aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); parser coverage expansion CSV/EndNote Tagged/PubMed XML/EndNote XML **verified** pada dispatch `52008754175` (`18c1b4e`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); layout cancellation **verified** pada dispatch `51942021308` (`ff83f28`) dengan 36 sampel/12 cases; ForceAtlas2 Barnes–Hut scale **verified** pada dispatch `51942021308` (`ff83f28`) dengan 9 sampel/3 cases; paper-import cancellation tujuh format **verified** pada dispatch `52000771685` (`e1f30e9`) dengan 63 sampel/21 cases; seven-format import throughput **verified** pada dispatch `52006080266` (`88181ef`) dengan 21 measured samples/7 formats; deduplication matrix **verified** pada dispatch `52058925187` (`9d1f17e`) dengan 12 measured samples/4 cases; PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case; resource usage process-level **verified** pada dispatch `51936955870` (`c52006e`) dengan 3 measured samples/1 deterministic case; operation-isolated resource matrix **verified** pada dispatch `52074137417` (`6980c47`) dengan 9 measured samples/3 cases; matriks 11 kasus **verified** pada dispatch `52117962431` (`1f37b1b`, job `161157141192`) dengan 33 measured samples/11 cases, cakupan penuh master §26 **not-started** |
+| M5 hardening | `cargo deny` (skema ≥0.19, allowlist permissive) + `cargo audit` + stub/secret scan di CI; hardening XML/SSRF/CSV-injection di kode+test; fuzz-lite deterministik; harness cargo-fuzz/libFuzzer coverage-guided di `rust/fuzz` dengan job dispatch opt-in; benchmark opt-in ring 50k + baseline relatif + matrix enam dataset + viewport node-filter dan visible-edge/LOD 50k/200k + matrix cancellation Louvain + layout VOS/ForceAtlas2 exact/Barnes–Hut/Fruchterman–Reingold + ForceAtlas2 Barnes–Hut scale + paper-import cancellation matrix (tujuh format sintetis) + seven-format import throughput matrix + deduplication matrix + PNG DPI 300/600 matrix + import RIS 20k matrix + process resource usage matrix + operation-isolated resource matrix | fuzz-lite tested; cargo-fuzz build + tiga target smoke tested; ring, dua run matrix, run viewport node-filter, dua run viewport query, satu run matrix cancellation, satu run layout cancellation, serta run PNG DPI, import RIS, dan deduplication matrix aktual | gate CI hijau; coverage-guided fuzz **verified** pada run `51621041221` (`1c311cf`); parser coverage expansion CSV/EndNote Tagged/PubMed XML/EndNote XML **verified** pada dispatch `52008754175` (`18c1b4e`); gate regresi ring 50k awal **verified** pada run `51623072924` (`ee178da`); matrix variasi + variasi lintas-run **verified** pada run `51625827104`/`51626056955` (`c51dcba`); viewport node-filter **verified** pada run `51627690723` (`d7d5bb5`); viewport visible-edge/LOD **verified** pada run `51631880946`/`51632524346` (`b23cb4b`); matrix cancellation Louvain **verified** pada run `51629036032` (`5503d67`); layout cancellation **verified** pada dispatch `51942021308` (`ff83f28`) dengan 36 sampel/12 cases; ForceAtlas2 Barnes–Hut scale **verified** pada dispatch `51942021308` (`ff83f28`) dengan 9 sampel/3 cases; paper-import cancellation tujuh format **verified** pada dispatch `52000771685` (`e1f30e9`) dengan 63 sampel/21 cases; seven-format import throughput **verified** pada dispatch `52006080266` (`88181ef`) dengan 21 measured samples/7 formats; deduplication matrix **verified** pada dispatch `52058925187` (`9d1f17e`) dengan 12 measured samples/4 cases; PNG DPI **verified** pada run `51653982372` (`4da2f349`) dengan 6 sampel/2 cases; import RIS **verified** pada run `51658588958` (`0d0e5a9`) dengan 3 sampel/1 case; resource usage process-level **verified** pada dispatch `51936955870` (`c52006e`) dengan 3 measured samples/1 deterministic case; operation-isolated resource matrix **verified** pada dispatch `52074137417` (`6980c47`) dengan 9 measured samples/3 cases; matriks 11 kasus **verified** pada dispatch `52117962431` (`1f37b1b`, job `161157141192`) dengan 33 measured samples/11 cases; RIS import+dedup **verified** pada dispatch `52125964389` (`91fdc04`, job `161182170572`) dengan 6 measured samples/2 cases; resource terinstrumentasi graf/viewport/render/precancelled **verified** pada dispatch `52128595542` (`e1bafa4`, job `161191560241`) dengan 24 measured samples/8 cases; cakupan penuh master §26 **not-started** |
 | M6 release | CHANGELOG + audit ini; tag `core-ready-v1.0.0` hanya dari commit yang run CI-nya hijau penuh | — | bukti per run pada commit yang sama (Status Board) |
 
 ## Update verifikasi 2026-12-27
@@ -81,6 +81,42 @@ CI hijau yang dapat ditautkan.
   `abstract`); raw reference hanya menjadi ID lokal melalui DOI yang unik.
   Issue #9 ditutup dengan batas bahwa DTO research belum menyimpan ISSN. CORE
   tidak mengedit `research/**`.
+- Increment `section26-graph-resource` menambahkan `resource_graph_matrix`
+  di `bibsna-core` (delapan kasus: Louvain ring 50k, probe cooperative
+  cancellation `louvain_ring_50k_precancelled`, ForceAtlas2 Barnes–Hut
+  components 50k `theta=1.2`/`max_iterations=10`, VOS ring 2k dan
+  Fruchterman–Reingold ring 1k (`max_iterations=10`), query viewport 50k
+  node/200k edge `lod=0`, render PNG 300/600 DPI via facade
+  `render_map_with_dpi` dengan `PngOptions::default()`). Job CI opt-in
+  `resource-graph-benchmark` (dispatch `resource=true`) dengan gate **24
+  measured samples/8 cases**, `cpu_supported=true` dan `rss_supported=true`
+  wajib pada seluruh sampel. Dispatch aktual `52128595542` (head `e1bafa4`):
+  job `161191560241` **SUCCESS** (24/8, correctness/determinism), job
+  `161191560225` (RIS/dedup) dan `161191560362` (process-level RIS) juga
+  SUCCESS kembali, dan job `fmt/clippy/test/deny/audit` **SUCCESS**. Angka
+  mean (annotation GitHub) ada di `docs/benchmarks/resource-graph-matrix.md`;
+  wall terinstrumentasi bukan baseline uninstrumented. Increment yang sama
+  menambahkan ADR-0031 (urutan prioritas optimasi master §26.5), peta
+  variasi dataset §26.2 (`docs/benchmarks/benchmark-dataset-variation-map.md`),
+  audit keselamatan allocator graf-matrix, dan revisi
+  `docs/benchmarks/section26-coverage.md` (resource metrics kini verified
+  untuk workload yang membawa klaim skala). Perubahan hanya harness/test,
+  CI opt-in, dan dokumentasi; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change. Full master §26 performance
+  gate tetap `not-started` (real fixture blocked license review, baseline
+  lintas-runner, FFI transfer).
+- Increment `section26-benchmark-coverage` mendokumentasikan benchmark
+  `scale_import_dedup_matrix` yang sebelumnya belum memiliki evidence doc dan
+  menambahkan audit cakupan menyeluruh master §26
+  (`docs/benchmarks/section26-coverage.md`). Dispatch aktual
+  `52125964389` (head `91fdc04`, job `161182170572`) **SUCCESS**; gate
+  `import_dedup_matrix` menemukan **6 measured samples/2 cases** dengan
+  correctness/determinism, dan seluruh benchmark opt-in pada job tersebut
+  lulus completeness. Audit §26 secara eksplisit menyatakan bahwa full master
+  §26 gate belum selesai: fixture nyata diblokir license/provenance, resource
+  metrics belum mencakup workload graf/render/cancellation, dan baseline
+  lintas-runner belum ada. Tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
 - Increment `resource-benchmark` memperluas harness operation-isolated menjadi
   11 kasus (tujuh format import dan empat kasus dedup) dengan gate **33 measured
   samples/11 cases**, serta memperbarui test coverage cakupan dan dokumentasi.
@@ -143,8 +179,11 @@ CI hijau yang dapat ditautkan.
 - Import RIS sintetis 20.000 record (`scale_import_matrix`) telah diverifikasi
   pada dispatch aktual `51658588958` (head `0d0e5a9`) dengan satu warm-up dan
   tiga sampel: min/mean/max `0.190660124/0.194294952/0.199256087 s`, throughput
-  mean `102936.282 records/s`; correctness dan determinism lulus. Fixture nyata
-  tetap `not-started`.
+  mean `102936.282 records/s`; re-verified pada dispatch `52125964389`
+  (`91fdc04`) dengan mean `0.145979228 s` dan throughput `137005.794 records/s`.
+  Import+dedup terpisah **verified** pada dispatch `52125964389` dengan
+  **6 measured samples/2 cases**; detail ada di
+  `docs/benchmarks/import-dedup-matrix.md`. Fixture nyata tetap `not-started`.
   Resource usage process-level untuk RIS import telah diverifikasi pada dispatch
   `51936955870` (`c52006e`) dan re-verified pada dispatch `52117962431`
   (`1f37b1b`, job `161157141072`) dengan **3 measured samples/1 deterministic

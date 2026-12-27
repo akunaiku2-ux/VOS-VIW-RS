@@ -30,7 +30,7 @@ kepercayaan statistik; run gate ketiga tidak dimasukkan ke statistik baseline.
 
 ## Konfirmasi tambahan
 
-Tiga run berikut juga berasal dari annotation CI aktual dan lulus gate relatif
+Empat run berikut juga berasal dari annotation CI aktual dan lulus gate relatif
 yang sama. Nilainya tidak dimasukkan ke baseline dua run di atas:
 
 | Run CI | Commit | Louvain wall-clock |
@@ -38,6 +38,7 @@ yang sama. Nilainya tidak dimasukkan ke baseline dua run di atas:
 | [`51625243268`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51625243268) | `10ebe4b` | 8.351490918 s |
 | [`51625827104`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51625827104) | `c51dcba` | 5.313464528 s |
 | [`51626056955`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/51626056955) | `c51dcba` | 8.143811146 s |
+| [`52125964389`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/52125964389) | `91fdc04` | 6.028188070 s |
 
 Matrix enam dataset dan analisis variasi lintas-run dicatat di
 `docs/benchmarks/louvain-matrix.md`.
@@ -49,7 +50,9 @@ Matrix enam dataset dan analisis variasi lintas-run dicatat di
 Job benchmark opt-in membandingkan run berikutnya dengan baseline yang sama,
 memeriksa nodes/edges, dan gagal jika wall-clock melebihi limit. Run gate
 `51623072924` mencatat 5.716614290 s dan annotation
-`50k performance regression check passed`. Angka absolut tetap informasional
+`50k performance regression check passed`. Dispatch `52125964389` pada
+`91fdc04` mencatat 6.028188070 s dan juga lulus check relatif yang sama.
+Angka absolut tetap informasional
 sesuai ADR-0015; threshold ini bukan SLO universal dan perlu ditinjau setelah
 lebih banyak runner/dataset.
 
