@@ -374,8 +374,7 @@ mod tests {
         let actual: serde_json::Value =
             serde_json::from_str(&papers_json(&papers).expect("papers JSON"))
                 .expect("actual papers JSON");
-        let expected: serde_json::Value =
-            serde_json::from_str(fixture).expect("fixture JSON");
+        let expected: serde_json::Value = serde_json::from_str(fixture).expect("fixture JSON");
         // PaperRecord ignores the additive alias when reading the fixture;
         // papers_json recreates it from the canonical references field.
         assert_eq!(actual, expected);

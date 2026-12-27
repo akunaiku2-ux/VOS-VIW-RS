@@ -2878,8 +2878,7 @@ mod tests {
         let neutral = engine.papers_json(fixture).expect("neutral papers");
         let actual: serde_json::Value =
             serde_json::from_str(&neutral).expect("neutral papers JSON");
-        let expected: serde_json::Value =
-            serde_json::from_str(fixture).expect("fixture JSON");
+        let expected: serde_json::Value = serde_json::from_str(fixture).expect("fixture JSON");
         assert_eq!(actual, expected);
     }
 
