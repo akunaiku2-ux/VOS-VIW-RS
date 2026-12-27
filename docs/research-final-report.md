@@ -93,7 +93,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 1. Tag rilis `research-ready-v1.0.0` belum dibuat: menunggu konfirmasi core (#9).
 2. Pengambilan HTTP OpenAlex belum ada di crate; guard RES-HC-11 belum berlaku.
 3. Progres belum diekspos ke Kotlin/UI; kontrak v0.2.0 masih rancangan.
-4. Operasi tanpa token: bootstrap T3-10 (belum diimplementasi). ZIP sudah punya varian dengan token.
+4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
 5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
 6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
 7. Self-check belum mencakup render resvg SVG→PNG dan sampel Hedges' g.
@@ -106,7 +106,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 1. Core memberi konfirmasi di Issue #9 dengan referensi commit yang dapat diverifikasi; lalu buat tag `research-ready-v1.0.0` dan perbarui Status Board #2.
 2. Klien HTTP untuk OpenAlex dengan guard RES-HC-11 (IP publik, DNS pin, batas redirect), jika fitur ini dirilis.
 3. Kontrak v0.2.0: listener progres ke UI dan kode error.
-4. Bootstrap T3-10 (belum diimplementasi).
+4. Tidak ada pekerjaan T3-10 yang tersisa menurut §9.2. Bootstrap tidak termasuk spesifikasi T3-10; menambahkannya memerlukan keputusan produk.
 5. Verifikasi visual legenda dan tata letak SVG.
 6. Self-check tambahan (resvg, Hedges' g).
 
