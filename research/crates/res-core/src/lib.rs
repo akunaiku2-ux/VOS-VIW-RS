@@ -74,6 +74,18 @@ pub enum CoreError {
     /// SVG construction failure.
     #[error(transparent)]
     Svg(#[from] res_svg::SvgError),
+    /// Visualisation data preparation failure (ordination, correspondence).
+    #[error(transparent)]
+    Viz(#[from] res_viz_adv::VizError),
+}
+
+/// Map a visualisation error onto the shared model error so that jobs keep
+/// one error type: cancellation stays `Cancelled`, everything else is input.
+fn viz_to_model(err: res_viz_adv::VizError) -> ModelError {
+    match err {
+        res_viz_adv::VizError::Model(m) => m,
+        other => ModelError::InvalidInput(other.to_string()),
+    }
 }
 
 /// One named invariant evaluated by [`ResearchEngine::self_check`].
@@ -263,6 +275,57 @@ impl ResearchEngine {
         }
         self.jobs.finish(id);
         outcome.map_err(CoreError::from)
+    }
+
+    /// Correspondence analysis (T3-03) of a non-negative contingency table.
+    pub fn correspondence(
+        &mut self,
+        counts: &[Vec<f64>],
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<res_viz_adv::conceptual::Ca, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            res_viz_adv::conceptual::correspondence_observed(counts, cancel, progress)
+                .map_err(viz_to_model)
+        })
+    }
+
+    /// Principal component analysis (T3-03) keeping `k` components.
+    pub fn pca(
+        &mut self,
+        data: &[Vec<f64>],
+        k: usize,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<res_viz_adv::ordination::Pca, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            res_viz_adv::ordination::pca_observed(data, k, cancel, progress).map_err(viz_to_model)
+        })
+    }
+
+    /// Classical multidimensional scaling (T3-03) of a square distance matrix.
+    pub fn mds(
+        &mut self,
+        dist: &[Vec<f64>],
+        k: usize,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<res_viz_adv::ordination::Mds, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            res_viz_adv::ordination::mds_observed(dist, k, cancel, progress).map_err(viz_to_model)
+        })
+    }
+
+    /// Multiple correspondence analysis (T3-03) of a 0/1 indicator matrix.
+    pub fn mca(
+        &mut self,
+        indicator: &[Vec<f64>],
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<res_viz_adv::conceptual::Ca, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            res_viz_adv::ordination::mca_observed(indicator, cancel, progress).map_err(viz_to_model)
+        })
     }
 
     /// Topic model NMF (T3-11) over `(doc_id, year, text)` triples.
@@ -651,6 +714,52 @@ mod tests {
         assert!(engine.import_core_papers("p", "{}", 1).is_err());
         assert!(engine.import_core_papers("p", "not json", 1).is_err());
         assert_eq!(engine.paper_count("p").expect("count"), 0);
+    }
+
+    #[test]
+    fn ordination_facade_returns_shapes_and_validates_input() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let token = CancellationToken::new();
+        let data = vec![
+            vec![1.0, 2.0, 3.0],
+            vec![2.0, 1.0, 0.0],
+            vec![3.0, 5.0, 1.0],
+            vec![4.0, 2.0, 2.0],
+        ];
+        let pca = engine.pca(&data, 2, &token, &mut |_| {}).expect("pca");
+        assert_eq!(pca.components.len(), 2);
+        assert_eq!(pca.scores.len(), 4);
+
+        let dist = vec![
+            vec![0.0, 1.0, 2.0],
+            vec![1.0, 0.0, 1.0],
+            vec![2.0, 1.0, 0.0],
+        ];
+        let mds = engine.mds(&dist, 2, &token, &mut |_| {}).expect("mds");
+        assert_eq!(mds.coords.len(), 3);
+
+        let counts = vec![vec![10.0, 2.0], vec![3.0, 8.0]];
+        assert!(engine.correspondence(&counts, &token, &mut |_| {}).is_ok());
+
+        let bad = vec![vec![2.0, 0.0], vec![0.0, 1.0]];
+        let err = engine
+            .mca(&bad, &token, &mut |_| {})
+            .expect_err("non-indicator");
+        assert!(matches!(err, CoreError::Model(ModelError::InvalidInput(_))));
+        assert_eq!(engine.active_jobs(), 0);
+    }
+
+    #[test]
+    fn cancelled_ordination_maps_to_model_cancelled() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        let token = CancellationToken::new();
+        token.cancel();
+        let data = vec![vec![1.0, 2.0], vec![2.0, 1.0], vec![3.0, 3.0]];
+        let err = engine
+            .pca(&data, 1, &token, &mut |_| {})
+            .expect_err("cancelled");
+        assert!(matches!(err, CoreError::Model(ModelError::Cancelled)));
+        assert_eq!(engine.active_jobs(), 0);
     }
 
     #[test]
