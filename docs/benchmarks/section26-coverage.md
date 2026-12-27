@@ -1,7 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-27 pada head `e1bafa4f98d22d10088d45a60cc75da31b82e189`
-(dispatch `52128595542`). Dokumen ini adalah audit cakupan, bukan SLO atau
+Status per 2026-12-27 pada head `29bfad7cb594b32b69489ad40db8f40aacd2785b`
+(dispatch `52132673197`; sebelumnya `e1bafa4`/`52128595542`). Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
 run/dispatch CI aktual yang bisa ditautkan.
 
@@ -33,7 +33,7 @@ run/dispatch CI aktual yang bisa ditautkan.
 | 200.000 edge sebagai target viewport awal | **Verified secara sintetis.** Fixture 50k node/200k edge; node-filter matrix 15 samples/5 cases dan visible-edge/LOD matrix 36 samples/12 cases lulus correctness/determinism. | `docs/benchmarks/viewport-matrix.md`, `docs/benchmarks/viewport-query-evidence.md` |
 | Import puluhan ribu record | **Verified secara sintetis.** RIS 20k, tujuh format 20k/50k, dedup import/dedup 20k; semua lulus completeness pada dispatch `52125964389` kecuali cancellation yang berada di job `cancellation=true` terpisah dan resource pada job `resource=true`. | `docs/benchmarks/import-*.md`, `docs/benchmarks/import-dedup-matrix.md`, `docs/benchmarks/resource-usage.md` |
 | Export 300–600 DPI | **Verified secara sintetis.** 300 DPI mean 0.210447611 s; 600 DPI mean 0.808384954 s; output dimensions/pHYs dan determinism diperiksa. | `docs/benchmarks/dpi-matrix.md`; run `52125964389` |
-| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, dan tujuh format import.** Job `cancellation=true` terpisah; bukan SLO dan belum mencakup seluruh operasi CORE. | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md` |
+| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k dan Leiden 50k (dispatch `52132673197`).** Job `cancellation=true` terpisah; bukan SLO dan belum mencakup seluruh operasi CORE (KDE/export besar belum). | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md` |
 | Android batas thread/memori adaptif | **Partially implemented, not performance-verified.** Engine membatasi Android pool 1–4 worker dan test `job_pool_size()` memvalidasi; tidak ada benchmark latency/memory Android di emulator/device dalam increment ini. | ADR-0025, core-audit M4; gap eksplisit |
 
 **26.1 status:** target synthetic engineering terverifikasi untuk sebagian
@@ -73,7 +73,7 @@ lolos review. Tidak boleh diklaim sebagai real-scale coverage.
 | Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render (8 cases, dispatch `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render; **not-started** untuk operasi lain |
 | Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render (dispatch `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render; **not-started** untuk operasi lain |
 | Throughput | Import records/s, FA2 node-iterations/s, viewport nodes/edges per s | Verified synthetic |
-| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import; 1/5/20 ms delay | Verified synthetic untuk operasi tersebut; operasi lain belum |
+| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; 1/5/20 ms delay; analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`) | Verified synthetic untuk operasi tersebut; KDE/export besar belum |
 | Output correctness | Assertions di semua matrix: record/count/fingerprint/modularity/bounds/LOD/PNG chunks | Verified synthetic |
 | Variance antar-run | Ring 50k baseline/confirmation runs; Louvain cross-run ratios 1.306233–1.520147; range/stddev di semua summary terbaru | Verified observasional untuk beberapa workload; tidak cukup untuk SLO |
 
@@ -170,6 +170,20 @@ RIS pada dispatch yang sama juga SUCCESS kembali. Job `fmt/clippy/test/deny/audi
 pada head yang sama **SUCCESS**. Angka terinstrumentasi bukan baseline
 uninstrumented.
 
+### Dispatch `52132673197` (head `29bfad7cb594b32b69489ad40db8f40aacd2785b`, job `161204295591`)
+
+`Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix analysis baru
+(`scale_analysis_cancellation_latency`; exact Brandes betweenness 20k ring
+`normalized` seed `42`; Leiden 50k ring `resolution=1.0` seed `42`; delay
+1/5/20 ms × 3 sampel + 1 warm-up) lulus completeness gate **18 sampel/6
+kasus** dengan seluruh hasil `correctness=passed cancelled=true`. Mean cancel
+latency: betweenness 0.025084/0.032954/0.006019 s pada delay 1/5/20 ms;
+Leiden 0.091977/0.087081/0.073320 s. Matrix Louvain/layout/import pada job
+yang sama juga SUCCESS kembali (9/3, 36/12, 63/21). Artifact
+`benchmark-analysis-cancellation-latency-log` ID `17985995443`
+(`expired=false`). Detail di
+[`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
+
 ## Definisi “selesai 100%” untuk master §26
 
 Master §26 baru dapat disebut **verified/complete** bila seluruh butir berikut
@@ -186,6 +200,8 @@ lulus dari commit yang sama dan dapat ditautkan:
    tetap gap tercatat, bukan bagian dari klaim skala master §26.
 3. Cancellation latency mencakup operasi non-import/layout/Louvain yang masuk
    surface CORE, atau surface/document membatasi operasi yang disupport.
+   Sebagian terpenuhi: exact betweenness 20k dan Leiden 50k diverifikasi pada
+   dispatch `52132673197` (18/6); KDE/export besar belum tercakup.
 4. Baseline lintas-runner atau confidence/variance claim yang cukup untuk
    threshold pemulihan regresi; satu runner tidak cukup untuk SLO.
 5. FFI transfer overhead/large payload benchmark bila boundary UniFFI diklaim
@@ -196,6 +212,7 @@ lulus dari commit yang sama dan dapat ditautkan:
 **Saat ini butir 2 terpenuhi untuk workload yang membawa klaim skala; butir
 1, 3, 4, dan 5 belum terpenuhi; karena itu full master §26 tetap
 `not-started`/`partial`, bukan verified.** Butir 1 (fixture nyata) diblokir
-license clearance; butir 3 baru tercakup untuk Louvain/layout/import dan
-precancelled path — cancellation untuk operasi lain belum; butir 4 butuh lebih
-dari satu runner; butir 5 butuh boundary harness FFI yang belum ada.
+license clearance; butir 3 kini tercakup untuk
+Louvain/layout/import/exact betweenness/Leiden — KDE dan export besar belum;
+butir 4 butuh lebih dari satu runner; butir 5 butuh boundary harness FFI
+yang belum ada.

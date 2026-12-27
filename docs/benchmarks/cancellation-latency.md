@@ -56,6 +56,17 @@ progress, dan test pre/intermediate/final cancellation didokumentasikan pada
 [`import-cancellation-matrix.md`](import-cancellation-matrix.md). Bukti ini
 masih satu runner dengan fixture sintetis, bukan SLO atau cakupan §26 penuh.
 
+## Analysis increment
+
+Job opt-in yang sama kini juga menjalankan `scale_analysis_cancellation_latency`
+untuk permukaan analisis non-import/non-layout/non-Louvain: exact all-sources
+Brandes betweenness pada ring 20.000 node (`normalized=true`, seed `42`) dan
+Leiden pada ring 50.000 node (`resolution=1.0`, seed `42`), dengan delay
+`1/5/20 ms`. Dispatch aktual `52132673197` pada head `29bfad7` lulus completeness
+gate **18 sampel/6 kasus**; semua hasil berupa `Cancelled`. Angka, definisi
+metrik, reproduksi, dan batas satu-runner ada di
+[`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
+
 ## Layout increment
 
 Job dispatch aktual `51942021308` pada head `ff83f28` lulus completeness gate
@@ -70,7 +81,10 @@ bukan SLO atau bukti performance gate §26 penuh.
 
 ## Yang masih belum diukur
 
-- Cancellation latency untuk betweenness, KDE, dan export besar.
+- Cancellation latency untuk KDE dan export besar (render PNG). Betweenness
+  exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada dispatch
+  `52132673197`; detail di
+  [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,
   dan EndNote Tagged) telah diverifikasi pada dispatch `52000771685`; detail

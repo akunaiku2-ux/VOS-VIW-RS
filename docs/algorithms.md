@@ -338,4 +338,7 @@ metodologi dan batas klaim ada di ADR-0015 dan
 [`benchmarks/import-dedup-matrix.md`](benchmarks/import-dedup-matrix.md);
 resource terinstrumentasi per operasi untuk workload graf/viewport/render
 (dispatch `52128595542`) ada di
-[`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md).
+[`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md);
+cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
+(exact betweenness 20k, Leiden 50k; dispatch `52132673197`) ada di
+[`benchmarks/analysis-cancellation-matrix.md`](benchmarks/analysis-cancellation-matrix.md).
