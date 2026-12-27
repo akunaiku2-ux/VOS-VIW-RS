@@ -448,7 +448,7 @@ const TREND_COLOURS: [&str; 8] = [
     "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000",
 ];
 
-fn xml_escape(text: &str) -> String {
+pub(crate) fn xml_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {
@@ -484,7 +484,9 @@ pub fn stacked_area_svg(
     }
     let topics = by_year.values().next().map_or(0, Vec::len);
     if topics == 0 {
-        return Err(ModelError::InvalidInput("topic rows must not be empty".into()));
+        return Err(ModelError::InvalidInput(
+            "topic rows must not be empty".into(),
+        ));
     }
     if !labels.is_empty() && labels.len() != topics {
         return Err(ModelError::InvalidInput(
@@ -576,7 +578,12 @@ pub fn stacked_area_svg(
         }
         let mut d = String::new();
         for (i, &up) in upper.iter().enumerate() {
-            d.push_str(&format!("{} {:.2} {:.2} ", if i == 0 { "M" } else { "L" }, x_at(i), y_at(up)));
+            d.push_str(&format!(
+                "{} {:.2} {:.2} ",
+                if i == 0 { "M" } else { "L" },
+                x_at(i),
+                y_at(up)
+            ));
         }
         for (i, &lo) in lower.iter().enumerate().rev() {
             d.push_str(&format!("L {:.2} {:.2} ", x_at(i), y_at(lo)));
@@ -810,7 +817,10 @@ mod tests {
             .iter()
             .map(|(y, row)| (*y, row.iter().map(|v| v * 2.0).collect()))
             .collect();
-        assert_eq!(stacked_area_svg(&doubled, &labels, "Topics per year")?, svg1);
+        assert_eq!(
+            stacked_area_svg(&doubled, &labels, "Topics per year")?,
+            svg1
+        );
         Ok(())
     }
 

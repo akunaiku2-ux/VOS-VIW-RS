@@ -103,3 +103,195 @@ pub fn references_json(conn: &Connection, paper_id: &str) -> Result<Option<Strin
         Err(e) => Err(DbError::from(e)),
     }
 }
+
+/// Title of a project, or `None` when the project does not exist.
+pub fn project_title(conn: &Connection, project_id: &str) -> Result<Option<String>, DbError> {
+    match conn.query_row(
+        "SELECT title FROM res_projects WHERE id = ?1",
+        params![project_id],
+        |r| r.get::<_, String>(0),
+    ) {
+        Ok(v) => Ok(Some(v)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(DbError::from(e)),
+    }
+}
+
+/// Aggregate corpus statistics for one project (report builder input, T3-18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CorpusStats {
+    /// Papers stored for the project.
+    pub papers: i64,
+    /// Earliest publication year (ignores rows without a year).
+    pub year_min: Option<i32>,
+    /// Latest publication year (ignores rows without a year).
+    pub year_max: Option<i32>,
+    /// Distinct `source_db` labels.
+    pub sources: i64,
+    /// Retracted papers (`is_retracted = 1`).
+    pub retracted: i64,
+    /// Papers whose OA status is known (not `unknown`).
+    pub oa_known: i64,
+}
+
+/// Aggregate statistics over `res_papers` for the report builder. All values
+/// are computed from the stored rows only; a missing project yields zeros.
+pub fn corpus_stats(conn: &Connection, project_id: &str) -> Result<CorpusStats, DbError> {
+    conn.query_row(
+        "SELECT COUNT(*), MIN(year), MAX(year), \
+         COUNT(DISTINCT source_db), COALESCE(SUM(is_retracted), 0), \
+         COALESCE(SUM(CASE WHEN oa_status <> 'unknown' THEN 1 ELSE 0 END), 0) \
+         FROM res_papers WHERE project_id = ?1",
+        params![project_id],
+        |r| {
+            Ok(CorpusStats {
+                papers: r.get(0)?,
+                year_min: r.get(1)?,
+                year_max: r.get(2)?,
+                sources: r.get(3)?,
+                retracted: r.get(4)?,
+                oa_known: r.get(5)?,
+            })
+        },
+    )
+    .map_err(DbError::from)
+}
+
+/// `(cited_by_count, year)` for every paper of the project, in stored order.
+/// Negative citation counts from damaged sources are clamped to zero at the
+/// point of use (impact metrics), not silently rewritten here.
+pub fn citation_values(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<(i64, Option<i32>)>, DbError> {
+    let mut stmt = conn
+        .prepare("SELECT cited_by_count, year FROM res_papers WHERE project_id = ?1 ORDER BY id")?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i32>>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Screening decision counts as `(stage, decision, count)` rows sorted by
+/// stage then decision — the numbers behind the PRISMA section of a report.
+pub fn screening_counts(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<(String, String, i64)>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT stage, decision, COUNT(*) FROM screening_decisions \
+         WHERE project_id = ?1 GROUP BY stage, decision ORDER BY stage, decision",
+    )?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Appraisal counts as `(instrument, assessments)` rows (T2-09 coverage).
+pub fn appraisal_counts(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<(String, i64)>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT instrument, COUNT(*) FROM appraisal_assessments \
+         WHERE project_id = ?1 GROUP BY instrument ORDER BY instrument",
+    )?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::open_in_memory;
+
+    fn seeded() -> Result<Connection, DbError> {
+        let mut conn = open_in_memory()?;
+        crate::migrate(&mut conn, 1)?;
+        ensure_project(&conn, "p1", "Project One", 1)?;
+        for (id, source, year, citations) in [
+            ("a", "scopus", 2020_i32, 10_i64),
+            ("b", "wos", 2022, 3),
+            ("c", "scopus", 2022, 0),
+        ] {
+            insert_paper(
+                &conn,
+                &PaperRow {
+                    id,
+                    project_id: "p1",
+                    doi: None,
+                    source_db: source,
+                    title: id,
+                    abstract_text: None,
+                    authors_json: "[]",
+                    year: Some(year),
+                    venue: None,
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )?;
+            conn.execute(
+                "UPDATE res_papers SET cited_by_count = ?1 WHERE id = ?2",
+                params![citations, id],
+            )?;
+        }
+        conn.execute(
+            "UPDATE res_papers SET is_retracted = 1, oa_status = 'gold' WHERE id = 'a'",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, stage, decision, decided_at_ms) \
+             VALUES ('p1', 'a', 'primary', 'title_abstract', 'include', 1)",
+            [],
+        )?;
+        conn.execute(
+            "INSERT INTO appraisal_assessments (project_id, paper_id, instrument, domains_json, overall_judgement, updated_at_ms) \
+             VALUES ('p1', 'a', 'rob2', '[]', 'low', 1)",
+            [],
+        )?;
+        Ok(conn)
+    }
+
+    #[test]
+    fn report_stats_read_stored_rows() -> Result<(), DbError> {
+        let conn = seeded()?;
+        assert_eq!(project_title(&conn, "p1")?, Some("Project One".to_string()));
+        assert_eq!(project_title(&conn, "missing")?, None);
+        let stats = corpus_stats(&conn, "p1")?;
+        assert_eq!(stats.papers, 3);
+        assert_eq!(stats.year_min, Some(2020));
+        assert_eq!(stats.year_max, Some(2022));
+        assert_eq!(stats.sources, 2);
+        assert_eq!(stats.retracted, 1);
+        assert_eq!(stats.oa_known, 1);
+        assert_eq!(corpus_stats(&conn, "missing")?.papers, 0);
+        let values = citation_values(&conn, "p1")?;
+        assert_eq!(values.len(), 3);
+        assert!(values.contains(&(10, Some(2020))));
+        assert_eq!(
+            screening_counts(&conn, "p1")?,
+            [("title_abstract".to_string(), "include".to_string(), 1)]
+        );
+        assert_eq!(appraisal_counts(&conn, "p1")?, [("rob2".to_string(), 1)]);
+        Ok(())
+    }
+}

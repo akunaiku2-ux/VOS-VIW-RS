@@ -9,7 +9,7 @@ pub mod jobs;
 pub use jobs::{JobId, JobRegistry, ProgressThrottle};
 
 use res_corpus::disambiguation::{AuthorRecord, MergeCandidate};
-use res_corpus::report::Report;
+use res_corpus::report::{Report, Section};
 use res_corpus::topics::Topic;
 use res_db::SqliteConnection;
 use res_model::core_adapter::CoreImport;
@@ -30,6 +30,40 @@ pub struct CoreImportSummary {
 fn json_array(items: &[String]) -> Result<String, CoreError> {
     res_model::serde_json::to_string(items)
         .map_err(|e| CoreError::Model(ModelError::InvalidInput(e.to_string())))
+}
+
+/// Default provider-response cache lifetime: 30 days (spec §22.4; the
+/// envelope also records retrieval time so freshness stays auditable).
+const CACHE_TTL_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+
+/// [`res_corpus::enrich::ResponseCache`] backed by the engine's
+/// `res_cache_kv` table. Expiry is evaluated against the logical `now`
+/// captured when the adapter is created (one fetch operation = one `now`).
+struct DbResponseCache<'a> {
+    conn: &'a res_db::SqliteConnection,
+    now_ms: i64,
+}
+
+impl<'a> DbResponseCache<'a> {
+    fn new(conn: &'a res_db::SqliteConnection) -> Self {
+        Self {
+            conn,
+            now_ms: now_ms(),
+        }
+    }
+}
+
+impl res_corpus::enrich::ResponseCache for DbResponseCache<'_> {
+    fn get(&self, key: &str) -> ModelResult<Option<String>> {
+        res_db::cache::cache_get(self.conn, key, self.now_ms)
+            .map_err(|e| ModelError::InvalidInput(format!("response cache: {e}")))
+    }
+
+    fn put(&self, key: &str, envelope: &str) -> ModelResult<()> {
+        let expires = self.now_ms.checked_add(CACHE_TTL_MS);
+        res_db::cache::cache_put(self.conn, key, envelope, expires)
+            .map_err(|e| ModelError::InvalidInput(format!("response cache: {e}")))
+    }
 }
 
 fn now_ms() -> i64 {
@@ -401,6 +435,159 @@ impl ResearchEngine {
         res_corpus::report::to_html(report).map_err(CoreError::from)
     }
 
+    /// Deterministic report rendering to one SVG document (T3-18); the
+    /// layout source behind [`Self::report_pdf`].
+    pub fn report_svg(&self, report: &Report) -> Result<String, CoreError> {
+        res_corpus::report::to_svg(report).map_err(CoreError::from)
+    }
+
+    /// Deterministic report rendering to a vector PDF (T3-18), run as a
+    /// cancellable job with progress. The PDF is built from the same layout
+    /// as the HTML/Markdown outputs, so all four formats agree.
+    pub fn report_pdf(
+        &mut self,
+        report: &Report,
+        cancel: &CancellationToken,
+        on_progress: &mut dyn FnMut(f64),
+    ) -> Result<Vec<u8>, CoreError> {
+        self.run_job(cancel, on_progress, |progress| {
+            let svg = res_corpus::report::to_svg(report)?;
+            res_svg::render::svg_to_pdf(&svg, cancel, progress).map_err(svg_to_model)
+        })
+    }
+
+    /// Assemble a findings report from the stored project data (T3-18):
+    /// corpus summary, citation impact (`h`/`g` over the stored
+    /// `cited_by_count` values, §7.7 formulas), screening decision counts,
+    /// and appraisal coverage — each section present only when the
+    /// underlying data exists — plus a caller-supplied appendix (analysis
+    /// parameters and the RNG seed). Nothing is invented: every number is
+    /// counted from `res_papers` / `screening_decisions` /
+    /// `appraisal_assessments` at call time.
+    pub fn build_report(
+        &self,
+        project_id: &str,
+        appendix_rows: &[(String, String)],
+        seed: Option<u64>,
+        generated_utc: Option<String>,
+    ) -> Result<Report, CoreError> {
+        let title = res_db::papers::project_title(&self.conn, project_id)?
+            .ok_or_else(|| ModelError::InvalidInput(format!("project not found: {project_id}")))?;
+        let stats = res_db::papers::corpus_stats(&self.conn, project_id)?;
+        let mut sections = vec![Section {
+            heading: "Corpus summary".into(),
+            rows: vec![
+                ("Papers stored".into(), stats.papers.to_string()),
+                (
+                    "Publication years".into(),
+                    match (stats.year_min, stats.year_max) {
+                        (Some(lo), Some(hi)) => format!("{lo}–{hi}"),
+                        _ => "unknown".into(),
+                    },
+                ),
+                (
+                    "Distinct source databases".into(),
+                    stats.sources.to_string(),
+                ),
+                (
+                    "Papers with known OA status".into(),
+                    stats.oa_known.to_string(),
+                ),
+            ],
+            note: None,
+            svg: None,
+        }];
+
+        let values = res_db::papers::citation_values(&self.conn, project_id)?;
+        if stats.papers > 0 {
+            let mut citations: Vec<i64> = values.iter().map(|(c, _)| (*c).max(0)).collect();
+            citations.sort_by(|a, b| b.cmp(a));
+            let total: i64 = citations.iter().sum();
+            let mut h = 0i64;
+            for (i, c) in citations.iter().enumerate() {
+                if *c >= (i as i64) + 1 {
+                    h = (i as i64) + 1;
+                }
+            }
+            let mut running: i128 = 0;
+            let mut g = 0i64;
+            for (i, c) in citations.iter().enumerate() {
+                running += i128::from(*c);
+                let k = (i as i128) + 1;
+                if running >= k * k {
+                    g = i as i64 + 1;
+                }
+            }
+            sections.push(Section {
+                heading: "Citation impact".into(),
+                rows: vec![
+                    ("Total citations (stored)".into(), total.to_string()),
+                    ("h-index".into(), h.to_string()),
+                    ("g-index".into(), g.to_string()),
+                    (
+                        "Retracted papers in corpus".into(),
+                        stats.retracted.to_string(),
+                    ),
+                ],
+                note: Some(
+                    "Computed from stored cited_by_count values (§7.7); citations from damaged sources are clamped at zero."
+                        .into(),
+                ),
+                svg: None,
+            });
+        }
+
+        let screening = res_db::papers::screening_counts(&self.conn, project_id)?;
+        if !screening.is_empty() {
+            sections.push(Section {
+                heading: "Screening decisions".into(),
+                rows: screening
+                    .iter()
+                    .map(|(stage, decision, count)| {
+                        (format!("{stage} / {decision}"), count.to_string())
+                    })
+                    .collect(),
+                note: None,
+                svg: None,
+            });
+        }
+
+        let appraisal = res_db::papers::appraisal_counts(&self.conn, project_id)?;
+        if !appraisal.is_empty() {
+            sections.push(Section {
+                heading: "Quality appraisal coverage".into(),
+                rows: appraisal
+                    .iter()
+                    .map(|(instrument, count)| (instrument.clone(), count.to_string()))
+                    .collect(),
+                note: None,
+                svg: None,
+            });
+        }
+
+        let mut appendix: Vec<(String, String)> = appendix_rows.to_vec();
+        if let Some(seed) = seed {
+            appendix.push(("Random seed".into(), seed.to_string()));
+        }
+        appendix.push(("Engine contract version".into(), CONTRACT_VERSION.into()));
+        appendix.push((
+            "Report builder".into(),
+            "T3-18 deterministic (Markdown/HTML/SVG/PDF, no LLM)".into(),
+        ));
+        sections.push(Section {
+            heading: "Appendix: parameters and reproducibility".into(),
+            rows: appendix,
+            note: None,
+            svg: None,
+        });
+
+        Ok(Report {
+            title: format!("Findings report — {title}"),
+            generated_utc,
+            sections,
+        })
+    }
+
     /// OpenAlex request URLs for a DOI list (T3-14 planning; pure and
     /// offline, see `docs/research-audit.md` §6).
     pub fn openalex_request_plan(
@@ -413,26 +600,176 @@ impl ResearchEngine {
     }
 
     /// Fetch OpenAlex enrichment for a DOI list (T3-14, ADR-0206). This is
-    /// the only facade entry point that performs network I/O, and only when
-    /// the caller invokes it explicitly: requests go through the validated
-    /// pipeline (URL guard, DNS pin to a public address, TLS with SNI and
-    /// certificate verification, redirect revalidation, size cap, retry on
-    /// 429/5xx). Cancellation is honoured before every batch and retry.
+    /// one of the facade entry points that performs network I/O, and only
+    /// when the caller invokes it explicitly: requests go through the
+    /// validated pipeline (URL guard, DNS pin to a public address, TLS with
+    /// SNI and certificate verification, redirect revalidation, size cap,
+    /// retry on 429/5xx), are politely rate-limited (§22.2), and are cached
+    /// in `res_cache_kv` (§22.4). Cancellation is honoured before every
+    /// batch and retry.
     pub fn openalex_fetch(
         &self,
         dois: &[String],
         batch_size: usize,
         cancel: &CancellationToken,
     ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        self.openalex_fetch_with_config(
+            dois,
+            batch_size,
+            &res_corpus::enrich::ProviderConfig::default(),
+            cancel,
+        )
+    }
+
+    /// [`Self::openalex_fetch`] with a caller provider identity
+    /// (`mailto`/`api_key`, RES-HC-13). The rate ceiling follows the
+    /// identity: 10 requests/second unauthenticated, 30 with a key.
+    pub fn openalex_fetch_with_config(
+        &self,
+        dois: &[String],
+        batch_size: usize,
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        config.validate().map_err(CoreError::from)?;
+        let limiter = res_corpus::fetch::PoliteRateLimiter::new(config.openalex_rps())
+            .map_err(CoreError::from)?;
+        let cache = DbResponseCache::new(&self.conn);
         let resolver = res_corpus::fetch::SystemResolver;
         let transport =
             res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
                 .map_err(CoreError::from)?;
         let sleeper = res_corpus::fetch::SystemSleeper;
-        res_corpus::enrich::fetch_openalex_works(
-            dois, batch_size, cancel, &resolver, &transport, &sleeper,
+        res_corpus::enrich::fetch_openalex_works_full(
+            dois,
+            batch_size,
+            config,
+            Some(&limiter),
+            Some(&cache),
+            cancel,
+            &resolver,
+            &transport,
+            &sleeper,
         )
         .map_err(CoreError::from)
+    }
+
+    /// Fetch enrichment from Crossref, one request per DOI (T3-14), with
+    /// the default provider identity. See
+    /// [`Self::crossref_fetch_with_config`].
+    pub fn crossref_fetch(
+        &self,
+        dois: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        self.crossref_fetch_with_config(
+            dois,
+            &res_corpus::enrich::ProviderConfig::default(),
+            cancel,
+        )
+    }
+
+    /// Crossref enrichment with a caller identity, rate limiting derived
+    /// from the identity (Crossref polite pool), and `res_cache_kv` caching.
+    pub fn crossref_fetch_with_config(
+        &self,
+        dois: &[String],
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        config.validate().map_err(CoreError::from)?;
+        let limiter = res_corpus::fetch::PoliteRateLimiter::new(config.openalex_rps())
+            .map_err(CoreError::from)?;
+        let cache = DbResponseCache::new(&self.conn);
+        let resolver = res_corpus::fetch::SystemResolver;
+        let transport =
+            res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
+                .map_err(CoreError::from)?;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_crossref_works(
+            dois,
+            config,
+            Some(&limiter),
+            Some(&cache),
+            cancel,
+            &resolver,
+            &transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    /// Fetch open-access enrichment from Unpaywall (T3-14). Unpaywall
+    /// requires the caller's contact e-mail; it is sent only as the
+    /// documented `email` query parameter.
+    pub fn unpaywall_fetch(
+        &self,
+        dois: &[String],
+        mailto: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        let config = res_corpus::enrich::ProviderConfig {
+            mailto: Some(mailto.to_string()),
+            api_key: None,
+        };
+        self.unpaywall_fetch_with_config(dois, &config, cancel)
+    }
+
+    /// Unpaywall enrichment with a full provider identity config.
+    pub fn unpaywall_fetch_with_config(
+        &self,
+        dois: &[String],
+        config: &res_corpus::enrich::ProviderConfig,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<res_corpus::enrich::WorkEnrichment>, CoreError> {
+        config.validate().map_err(CoreError::from)?;
+        if config.mailto.is_none() {
+            return Err(CoreError::Model(ModelError::InvalidInput(
+                "Unpaywall requires a contact e-mail (mailto)".into(),
+            )));
+        }
+        let limiter = res_corpus::fetch::PoliteRateLimiter::new(config.openalex_rps())
+            .map_err(CoreError::from)?;
+        let cache = DbResponseCache::new(&self.conn);
+        let resolver = res_corpus::fetch::SystemResolver;
+        let transport =
+            res_corpus::fetch::TlsTransport::new(res_corpus::enrich::MAX_RESPONSE_BYTES)
+                .map_err(CoreError::from)?;
+        let sleeper = res_corpus::fetch::SystemSleeper;
+        res_corpus::enrich::fetch_unpaywall_works(
+            dois,
+            config,
+            Some(&limiter),
+            Some(&cache),
+            cancel,
+            &resolver,
+            &transport,
+            &sleeper,
+        )
+        .map_err(CoreError::from)
+    }
+
+    /// Funder × term network from enrichment results (T3-14). Pure.
+    pub fn funder_graph(
+        &self,
+        works: &[res_corpus::enrich::WorkEnrichment],
+        work_terms: &[Vec<String>],
+    ) -> Result<res_corpus::enrich::FunderGraph, CoreError> {
+        res_corpus::enrich::funder_keyword_graph(works, work_terms).map_err(CoreError::from)
+    }
+
+    /// SVG rendering of [`Self::funder_graph`] (T3-14). Pure.
+    pub fn funder_graph_svg(
+        &self,
+        works: &[res_corpus::enrich::WorkEnrichment],
+        work_terms: &[Vec<String>],
+        max_side: usize,
+        title: &str,
+    ) -> Result<String, CoreError> {
+        let graph = self.funder_graph(works, work_terms)?;
+        Ok(res_corpus::enrich::funder_graph_svg(
+            &graph, max_side, title,
+        ))
     }
 
     /// Run the offline self-check suite in a fixed order.
@@ -854,5 +1191,73 @@ mod tests {
         let token = engine.cancellation_token();
         token.cancel();
         assert!(engine.cancellation_token().is_cancelled());
+    }
+
+    #[test]
+    fn build_report_assembles_stored_data_and_pdf() {
+        let mut engine = ResearchEngine::new().expect("engine");
+        engine
+            .import_core_papers("proj-report", CORE_EXPORTER_FIXTURE, 1_000)
+            .expect("import");
+        let report = engine
+            .build_report(
+                "proj-report",
+                &[("Iterations".into(), "200".into())],
+                Some(42),
+                Some("2026-12-27T00:00:00Z".into()),
+            )
+            .expect("report");
+        report.validate().expect("valid report");
+        let headings: Vec<&str> = report.sections.iter().map(|s| s.heading.as_str()).collect();
+        assert!(headings.contains(&"Corpus summary"), "{headings:?}");
+        assert!(headings.contains(&"Citation impact"), "{headings:?}");
+        assert!(
+            headings.contains(&"Appendix: parameters and reproducibility"),
+            "{headings:?}"
+        );
+        // No screening data was stored, so that section must be absent
+        // rather than shown empty (§28.2).
+        assert!(!headings.contains(&"Screening decisions"));
+        let corpus = &report.sections[0];
+        assert!(
+            corpus
+                .rows
+                .iter()
+                .any(|(k, v)| k == "Papers stored" && v == "2")
+        );
+        let appendix = report.sections.last().expect("appendix");
+        assert!(
+            appendix
+                .rows
+                .contains(&("Random seed".to_string(), "42".to_string()))
+        );
+        assert!(
+            appendix
+                .rows
+                .contains(&("Iterations".to_string(), "200".to_string()))
+        );
+
+        let svg = engine.report_svg(&report).expect("svg");
+        assert!(svg.starts_with("<svg "));
+        assert!(svg.contains("Corpus summary"));
+
+        let token = CancellationToken::new();
+        let mut last = 0.0f64;
+        let pdf = engine
+            .report_pdf(&report, &token, &mut |f| last = f)
+            .expect("pdf");
+        assert!(pdf.starts_with(b"%PDF-"), "not a PDF");
+        assert!(last >= 0.99, "final progress {last}");
+        assert_eq!(engine.active_jobs(), 0);
+
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        let err = engine
+            .report_pdf(&report, &cancelled, &mut |_| {})
+            .expect_err("cancelled pdf");
+        assert!(matches!(err, CoreError::Model(ModelError::Cancelled)));
+        assert_eq!(engine.active_jobs(), 0);
+
+        assert!(engine.build_report("nope", &[], None, None).is_err());
     }
 }

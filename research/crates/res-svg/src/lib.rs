@@ -417,17 +417,35 @@ mod tests {
     #[test]
     fn linked_elements_only_link_https_and_escape_everything() {
         let mut doc = SvgDoc::new(200.0, 100.0).expect("doc");
-        doc.circle_linked(20.0, 20.0, 8.0, "#0072B2", "tip \"quoted\" <b>", Some("https://example.org/a?x=\"1\""))
-            .expect("linked circle");
-        doc.circle_linked(60.0, 20.0, 8.0, "#009E73", "plain", Some("javascript:alert(1)"))
-            .expect("unlinked circle");
-        doc.text_centered(100.0, 50.0, 12.0, "mid<dle>").expect("centered");
+        doc.circle_linked(
+            20.0,
+            20.0,
+            8.0,
+            "#0072B2",
+            "tip \"quoted\" <b>",
+            Some("https://example.org/a?x=\"1\""),
+        )
+        .expect("linked circle");
+        doc.circle_linked(
+            60.0,
+            20.0,
+            8.0,
+            "#009E73",
+            "plain",
+            Some("javascript:alert(1)"),
+        )
+        .expect("unlinked circle");
+        doc.text_centered(100.0, 50.0, 12.0, "mid<dle>")
+            .expect("centered");
         doc.text_linked(10.0, 80.0, 11.0, "site", Some("http://example.org"))
             .expect("http text");
         doc.text_linked(10.0, 95.0, 11.0, "secure", Some("https://example.org/ok"))
             .expect("https text");
         let out = doc.finish();
-        assert!(out.contains("<a href=\"https://example.org/a?x=&quot;1&quot;\""), "{out}");
+        assert!(
+            out.contains("<a href=\"https://example.org/a?x=&quot;1&quot;\""),
+            "{out}"
+        );
         assert!(out.contains("&quot;quoted&quot; &lt;b&gt;"));
         assert!(!out.contains("javascript:"));
         assert!(!out.contains("href=\"http://"));
@@ -439,7 +457,10 @@ mod tests {
     #[test]
     fn linked_elements_reject_bad_geometry() {
         let mut doc = SvgDoc::new(50.0, 50.0).expect("doc");
-        assert!(doc.circle_linked(1.0, 1.0, 0.0, "#0072B2", "t", None).is_err());
+        assert!(
+            doc.circle_linked(1.0, 1.0, 0.0, "#0072B2", "t", None)
+                .is_err()
+        );
         assert!(doc.circle_linked(1.0, 1.0, 1.0, "red", "t", None).is_err());
         assert!(doc.text_centered(1.0, 1.0, 0.0, "t").is_err());
         assert!(doc.text_linked(1.0, f64::NAN, 1.0, "t", None).is_err());

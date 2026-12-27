@@ -269,15 +269,22 @@ pub fn bubble_layout(clusters: &[BubbleCluster]) -> DiscoveryResult<Vec<(f64, f6
         .map(|c| (c.docs.len() as f64).sqrt())
         .collect();
     let centres = crate::bubble::circle_pack(&radii)?;
-    let (mut min_x, mut min_y, mut max_x, mut max_y) =
-        (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
     for (&(cx, cy), &r) in centres.iter().zip(&radii) {
         min_x = min_x.min(cx - r);
         min_y = min_y.min(cy - r);
         max_x = max_x.max(cx + r);
         max_y = max_y.max(cy + r);
     }
-    let (box_w, box_h) = ((max_x - min_x).max(f64::MIN_POSITIVE), (max_y - min_y).max(f64::MIN_POSITIVE));
+    let (box_w, box_h) = (
+        (max_x - min_x).max(f64::MIN_POSITIVE),
+        (max_y - min_y).max(f64::MIN_POSITIVE),
+    );
     let scale = (BUBBLE_MAP_W / box_w).min(BUBBLE_MAP_H / box_h);
     let offset_x = BUBBLE_MAP_X0 + (BUBBLE_MAP_W - box_w * scale) / 2.0 - min_x * scale;
     let offset_y = BUBBLE_MAP_Y0 + (BUBBLE_MAP_H - box_h * scale) / 2.0 - min_y * scale;
@@ -364,8 +371,13 @@ pub fn bubble_map_svg(clusters: &[BubbleCluster], title: &str) -> DiscoveryResul
                 .map_err(svg_err)?;
         }
         if *r >= 30.0 {
-            doc.text_centered(*cx, cy + r * 0.55, 11.0, &format!("{} docs", cluster.docs.len()))
-                .map_err(svg_err)?;
+            doc.text_centered(
+                *cx,
+                cy + r * 0.55,
+                11.0,
+                &format!("{} docs", cluster.docs.len()),
+            )
+            .map_err(svg_err)?;
         }
     }
 
@@ -393,7 +405,8 @@ pub fn bubble_map_svg(clusters: &[BubbleCluster], title: &str) -> DiscoveryResul
             },
             cluster.docs.len()
         );
-        doc.text(BUBBLE_PANEL_X + 18.0, y, &heading).map_err(svg_err)?;
+        doc.text(BUBBLE_PANEL_X + 18.0, y, &heading)
+            .map_err(svg_err)?;
         y += 16.0;
         for d in cluster.docs.iter().take(4) {
             doc.text_linked(

@@ -41,6 +41,7 @@ pub enum DbError {
     InvalidInput(String),
 }
 
+pub mod cache;
 pub mod papers;
 pub mod watch;
 
