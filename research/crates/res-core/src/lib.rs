@@ -112,6 +112,9 @@ pub enum CoreError {
     /// Visualisation data preparation failure (ordination, correspondence).
     #[error(transparent)]
     Viz(#[from] res_viz_adv::VizError),
+    /// Tabular dataset import failure (T4-01).
+    #[error(transparent)]
+    Tabular(#[from] res_tabular::TabularError),
 }
 
 /// Map a visualisation error onto the shared model error so that jobs keep
@@ -649,6 +652,26 @@ impl ResearchEngine {
             res_viz_adv::conceptual::correspondence_observed(counts, cancel, progress)
                 .map_err(viz_to_model)
         })
+    }
+
+    /// Import a user dataset from raw bytes (T4-01) and return the
+    /// table metadata JSON: source format, sheet, row count, and
+    /// per-column name/type/missing/distinct counts. Format and sheet
+    /// hints are optional; spreadsheets auto-detect from magic bytes,
+    /// delimited text sniffs its delimiter.
+    pub fn import_dataset(
+        &self,
+        bytes: &[u8],
+        format: Option<&str>,
+        sheet: Option<&str>,
+    ) -> Result<String, CoreError> {
+        let options = res_tabular::ImportOptions {
+            format: format.map(str::to_string),
+            sheet: sheet.map(str::to_string),
+            ..Default::default()
+        };
+        let table = res_tabular::import_bytes(bytes, &options)?;
+        Ok(table.to_json())
     }
 
     /// Leave-one-out sensitivity analysis for a meta-analysis (T3-10):
@@ -2859,6 +2882,16 @@ mod tests {
             .build_project_package("p", Some(7), &token, &mut |_| {})
             .expect("second package");
         assert_eq!(read_normalised(&first), read_normalised(&second));
+    }
+
+    #[test]
+    fn import_dataset_facade_detects_csv() {
+        let engine = ResearchEngine::new().expect("engine");
+        let json = engine
+            .import_dataset(b"id,name\n1,alpha\n", None, None)
+            .expect("import");
+        assert!(json.contains("\"source_format\":\"csv\""), "got: {json}");
+        assert!(json.contains("\"type\":\"integer\""), "got: {json}");
     }
 
     #[test]
