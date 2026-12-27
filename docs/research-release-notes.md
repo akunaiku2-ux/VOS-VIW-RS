@@ -17,9 +17,9 @@
 - CI hijau pada head `979e312` (lihat `docs/research-audit.md` §6–§8). Head sebelumnya: `ci-rust`, `ci-ffi-check`, `CI — Research Extensions Workspace` (tes unit, clippy `-D warnings`, rustfmt, tes integrasi `res-core/tests/e2e_pipeline.rs`), `CI — Research FFI Check` (Android arm64 16 KB, binding Kotlin, Windows x64).
 
 ## Batas yang diketahui (tidak diklaim sebagai selesai)
-1. **Pengambilan OpenAlex (T3-14, bagian T1):** `api.openalex.org` tidak ada di allowlist sandbox pengembangan. Parsing, perencanaan batch, dan logika retraksi sudah ada dan diuji; panggilan HTTP belum.
+1. **Pengambilan OpenAlex (T3-14, bagian T1):** `api.openalex.org` tidak ada di allowlist sandbox pengembangan. Parsing, perencanaan batch, logika retraksi, dan panggilan HTTP (transport TLS `fetch::TlsTransport`, ADR-0206) sudah terimplementasi dan diuji offline; panggilan live hanya terverifikasi di CI.
 2. **Performa:** hanya budget uji (`perf_budget`, 30 detik, data sintetis, release) di CI; bukan benchmark resmi.
-3. **Keamanan:** `cargo deny` hijau di CI untuk cakupan crate. Guard SSRF/redirect untuk HTTP belum berlaku karena klien HTTP belum ada.
+3. **Keamanan:** `cargo deny` hijau di CI untuk cakupan crate. Guard SSRF/redirect (RES-HC-11) berlaku pada pengambilan HTTP melalui `fetch::TlsTransport` (ADR-0206).
 4. **Kontrak UI (Issue #7)** dan **konsumsi core atas `papers.json` (Issue #9)** menunggu konfirmasi pihak lain.
 5. **Tag `research-ready-v1.0.0`** belum dibuat. Gerbang §44.3 "kontrak integrasi disepakati" menunggu konfirmasi Issue #7 (UI) dan Issue #9 (core).
 6. **Progres di FFI:** belum diekspos ke Kotlin (kontrak v0.2.0).
@@ -30,7 +30,7 @@
 - `res-corpus::netguard`: validasi URL keluar (https, allowlist OpenAlex/Crossref/Unpaywall), penolakan alamat non-publik IPv4/IPv6, DNS pin, dan batas redirect 3. `openalex_batch_url` kini memakai validasi ini.
 - `res-corpus::xmlguard`: guard struktural untuk XML (16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64). Belum dipakai karena belum ada importer XML.
 - Uji panic langsung untuk `guard` di `res-ffi`.
-- Batas: klien HTTP belum ada, sehingga `netguard` belum dipasang pada pengambilan data nyata.
+- `res-corpus::fetch::TlsTransport`: pengambilan nyata di atas pipeline guard — koneksi hanya ke alamat publik ter-pin port 443, SNI + verifikasi sertifikat untuk host asli, validasi ulang tiap redirect, batas header 64 KiB dan body yang ditegakkan saat membaca, retry hanya 429/5xx. Batas: HTTP/1.1 saja, tanpa kompresi respons, tanpa retry kesalahan transport/DNS.
 
 ## Tag
 - `research-contract-v0.1.0`: dibuat pada commit merge PR ini (kontrak `docs/contracts/research-*.md`, `CONTRACT_VERSION = 0.1.0`).
