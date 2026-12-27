@@ -2182,8 +2182,7 @@ mod tests {
                     config,
                 )
                 .expect("review JSON with optional config");
-            let document: serde_json::Value =
-                serde_json::from_str(&text).expect("review document");
+            let document: serde_json::Value = serde_json::from_str(&text).expect("review document");
             assert_eq!(document["papers"].as_array().map(Vec::len), Some(2));
         }
 
