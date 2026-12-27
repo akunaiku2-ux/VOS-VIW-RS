@@ -396,7 +396,7 @@ schema core:
 |---|---|---|
 | `id`, `doi`, `authors`, `source` | field dengan nama sama | Nilai `null` tetap `null` bila tidak diketahui. |
 | `publication_year` | `year` | Adapter membaca field core, bukan mengubah field core. |
-| `abstract_text` | `abstract_text` | Adapter research saat ini membaca field dengan nama sama; core tidak menambahkan alias `abstract`. |
+| `abstract_text` | `abstract` | Field Rust DTO research adalah `abstract_text`, tetapi serialisasi JSON DTO memakai kunci `abstract`; core tidak menambahkan alias `abstract`. |
 | `title` | `title` | `ResearchPaper.title` wajib non-null; record dengan title `null` harus ditolak atau ditangani eksplisit, bukan diganti string kosong. |
 | `references` / `raw_references` | `ResearchPaper.references` | String mentah tidak dapat langsung dianggap ID lokal. Adapter harus menyelesaikan/memetakan referensi; tanpa resolusi, field research tetap kosong dan kehilangan data harus dilaporkan. |
 
