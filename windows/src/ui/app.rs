@@ -1029,20 +1029,32 @@ impl App {
                 bridge::graph_format_label(*format),
             );
         }
+        // Pilihan terakhir: VOSviewer `.map` dengan tata letak dan klaster (W-09).
+        let vos_map_index = bridge::GRAPH_FORMATS.len();
+        ui.radio_value(&mut self.graph_format, vos_map_index, "VOSviewer .map");
         ui.add_space(8.0);
         let idle = self.job.is_none();
         if ui
             .add_enabled(idle, egui::Button::new(t(lang, "exp.save")))
             .clicked()
         {
-            let format = bridge::GRAPH_FORMATS[self.graph_format];
-            let ext = format.extension();
+            let vos_map = self.graph_format == vos_map_index;
+            let format = bridge::GRAPH_FORMATS.get(self.graph_format).copied();
+            let (ext, filter) = if vos_map {
+                ("map", "VOSviewer .map".to_string())
+            } else {
+                let format = bridge::GRAPH_FORMATS[self.graph_format];
+                (
+                    format.extension(),
+                    bridge::graph_format_label(format).to_string(),
+                )
+            };
             let picked = rfd::FileDialog::new()
-                .add_filter(bridge::graph_format_label(format), &[ext])
+                .add_filter(filter, &[ext])
                 .set_file_name(format!("graph.{ext}"))
                 .save_file();
             if let Some(path) = picked {
-                if let Some(graph) = self.graph.clone() {
+                if let (Some(graph), Some(analysis)) = (self.graph.clone(), self.analysis.clone()) {
                     let label = path.display().to_string();
                     let anonymize = self.export_anonymize;
                     let papers = self.papers.clone();
@@ -1051,12 +1063,17 @@ impl App {
                         .clone()
                         .unwrap_or_else(|| self.builder.clone());
                     self.start_job(label, move |token| {
-                        let graph = if anonymize {
-                            bridge::anonymized_map(&papers, &settings, &token).map(|(g, _)| g)
+                        // Pasangan (graf, analisis): analisis dipakai untuk `.map`.
+                        let pair = if anonymize {
+                            bridge::anonymized_map(&papers, &settings, &token)
                         } else {
-                            Ok(graph)
+                            Ok((graph, analysis))
                         };
-                        match graph.and_then(|g| bridge::export_graph_bytes(&g, format)) {
+                        let bytes = pair.and_then(|(g, a)| match format {
+                            Some(format) => bridge::export_graph_bytes(&g, format),
+                            None => bridge::export_vos_map_bytes(&g, &a),
+                        });
+                        match bytes {
                             Ok(bytes) => match bridge::write_atomic(&path, &bytes) {
                                 Ok(()) => JobOutput::Exported(path.display().to_string()),
                                 Err(e) => JobOutput::Failed(e),
