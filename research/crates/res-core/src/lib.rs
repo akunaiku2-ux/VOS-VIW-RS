@@ -2716,7 +2716,7 @@ mod tests {
     #[test]
     fn backup_restore_roundtrip_preserves_project_rows() {
         // §31.4 export-import equivalence through the §20.4 backup path.
-        let mut engine = ResearchEngine::new().expect("engine");
+        let engine = ResearchEngine::new().expect("engine");
         res_db::papers::ensure_project(&engine.conn, "p", "P", 1).expect("project");
         for (id, source) in [("a", "scopus"), ("b", "wos")] {
             res_db::papers::insert_paper(
