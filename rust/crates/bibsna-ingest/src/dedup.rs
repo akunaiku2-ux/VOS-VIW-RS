@@ -921,6 +921,7 @@ mod tests {
 
     #[test]
     fn reviewed_decisions_control_fusion_and_audit() {
+        let expected_abstract = "A longer abstract from the approved merge.";
         let mut records = vec![
             paper("a", "A", 2020, "Smith, Jane"),
             paper("b", "B", 2021, "Smith, Jane"),
@@ -929,7 +930,7 @@ mod tests {
             paper("e", "E", 2020, "Smith, Jane"),
             paper("f", "F", 2020, "Smith, Jane"),
         ];
-        records[1].abstract_text = Some("A longer abstract from the approved merge.".to_string());
+        records[1].abstract_text = Some(expected_abstract.to_string());
         for (a, b, doi) in [(0, 1, "a"), (2, 3, "c"), (4, 5, "e")] {
             records[a].doi = Some(format!("10.1000/{doi}"));
             records[b].doi = Some(format!("10.1000/{doi}"));
@@ -982,8 +983,7 @@ mod tests {
         assert!(outcome
             .papers
             .iter()
-            .any(|paper| paper.abstract_text.as_deref()
-                == Some("A longer abstract from the approved merge.")));
+            .any(|paper| paper.abstract_text.as_deref() == Some(expected_abstract)));
     }
 
     #[test]

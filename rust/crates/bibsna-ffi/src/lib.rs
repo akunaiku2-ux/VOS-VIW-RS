@@ -10,8 +10,8 @@
 use bibsna_core::{
     AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, DedupAuditEntry, DedupConfig,
     DedupPairDecision, EngineConfig, EngineConfigError, GraphImportFormat, LayoutKind, MapFormat,
-    NetworkKind,
-    NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds, ViewportQueryOptions,
+    NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds,
+    ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
 use bibsna_netgen::{
