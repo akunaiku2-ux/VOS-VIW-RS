@@ -338,7 +338,6 @@ pub fn render_png(
         options,
         &CancellationToken::new(),
     )
-    .expect("fresh cancellation token cannot be cancelled")
 }
 
 /// Cancellable PNG render (legacy dimensions). Cancellation is checked at
@@ -378,7 +377,6 @@ pub fn render_png_with_dpi(
         dpi,
         &CancellationToken::new(),
     )
-    .expect("fresh cancellation token cannot be cancelled")
 }
 
 /// Cancellable PNG render at an explicit DPI.

@@ -253,7 +253,6 @@ pub fn render_svg(
         options,
         &CancellationToken::new(),
     )
-    .expect("fresh cancellation token cannot be cancelled")
 }
 
 /// Cancellable SVG render. Cancellation is checked at the entry, per 256

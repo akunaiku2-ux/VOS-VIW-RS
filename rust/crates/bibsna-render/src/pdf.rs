@@ -76,7 +76,6 @@ pub fn render_pdf(
         options,
         &CancellationToken::new(),
     )
-    .expect("fresh cancellation token cannot be cancelled")
 }
 
 /// Cancellable PDF render. Cancellation is checked at the entry, per 1.024
