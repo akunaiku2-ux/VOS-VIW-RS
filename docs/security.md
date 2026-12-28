@@ -118,7 +118,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   untuk KDE heatmap (jalur unit/explicit weights) diverifikasi pada
   dispatch `52239169873` (head `c978db9`, job `161545123540`) dengan
   18 measured samples/6 cases; detail di
-  `docs/benchmarks/kde-cancellation-matrix.md`. Resource usage
+  `docs/benchmarks/kde-cancellation-matrix.md`. Cancellation untuk render
+  dokumen (SVG/PDF/PNG) diverifikasi pada dispatch `52242508545`
+  (head `6e43b46`, job `161555700040`) dengan 27 measured samples/9 cases;
+  detail di `docs/benchmarks/document-export-cancellation-matrix.md`.
+  Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

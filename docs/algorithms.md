@@ -353,4 +353,6 @@ cancellation untuk export besar VOSviewer `.map` 50k dua jalur
 cancellation untuk bipartite projection Raw/Cosine (dispatch `52231112628`) ada di
 [`benchmarks/bipartite-projection-cancellation-matrix.md`](benchmarks/bipartite-projection-cancellation-matrix.md);
 cancellation untuk KDE heatmap (dispatch `52239169873`) ada di
-[`benchmarks/kde-cancellation-matrix.md`](benchmarks/kde-cancellation-matrix.md).
+[`benchmarks/kde-cancellation-matrix.md`](benchmarks/kde-cancellation-matrix.md);
+cancellation untuk render dokumen SVG/PDF/PNG (dispatch `52242508545`) ada di
+[`benchmarks/document-export-cancellation-matrix.md`](benchmarks/document-export-cancellation-matrix.md).
