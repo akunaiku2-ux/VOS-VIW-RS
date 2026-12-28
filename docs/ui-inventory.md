@@ -53,4 +53,4 @@ sudah terbit. Tidak ada `preview-mock` pada build rilis (UI-HC-10).
 
 Status jujur: layar W-01…W-10 dan A-01…A-05 **implemented** pada
 branch ini; **tested/verified** hanya sejauh CI hijau (Run ID di PR);
-uji fisik (Lampiran F master) **belum** dikerjakan (user).
+uji fisik (Lampiran F master) **dilewati atas permintaan user**; verifikasi OpenAlex nyata juga belum dilakukan karena sandbox tidak punya akses ke host OpenAlex.
