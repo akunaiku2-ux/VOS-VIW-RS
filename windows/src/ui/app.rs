@@ -926,7 +926,7 @@ impl App {
     /// Dispatch pintasan keyboard (master §5.16). Tombol satu huruf dinonaktifkan
     /// saat input teks berfokus; Ctrl+kombinasi dan Esc tetap aktif.
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        let text_focus = ctx.wants_keyboard_input();
+        let text_focus = ctx.text_edit_focused();
         let hit = ctx.input_mut(|i| {
             let mods = i.modifiers;
             for b in shortcuts::BINDINGS {
