@@ -1,9 +1,9 @@
 //! SVG network-map rendering. See `docs/algorithms.md` §17.
 
 use crate::error::{RenderError, Result};
-use crate::kde::density_grid;
-use crate::labels::{place_labels, LabelAnchor, LabelRequest};
-use bibsna_model::Graph;
+use crate::kde::density_grid_cancellable;
+use crate::labels::{place_labels_cancellable, LabelAnchor, LabelRequest};
+use bibsna_model::{CancellationToken, Graph};
 use std::collections::HashMap;
 
 /// Categorical cluster palette (VOSviewer-like).
@@ -230,6 +230,13 @@ fn heat_color(t: f64) -> (String, f64) {
     )
 }
 
+fn check_svg_cancellation(token: &CancellationToken) -> Result<()> {
+    token.check().map_err(|error| match error {
+        bibsna_model::ModelError::Cancelled => RenderError::Cancelled,
+        other => RenderError::from(other),
+    })
+}
+
 /// Render a network map as SVG.
 pub fn render_svg(
     graph: &Graph,
@@ -238,6 +245,29 @@ pub fn render_svg(
     weights: Option<&[f64]>,
     options: &SvgOptions,
 ) -> Result<String> {
+    render_svg_cancellable(
+        graph,
+        positions,
+        clusters,
+        weights,
+        options,
+        &CancellationToken::new(),
+    )
+    .expect("fresh cancellation token cannot be cancelled")
+}
+
+/// Cancellable SVG render. Cancellation is checked at the entry, per 256
+/// edges, per 256 nodes, per 256 placed labels, per 1.024 heatmap points via
+/// `density_grid_cancellable`, and before returning.
+pub fn render_svg_cancellable(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &SvgOptions,
+    token: &CancellationToken,
+) -> Result<String> {
+    check_svg_cancellation(token)?;
     let prep = prepare(graph, positions, clusters, weights)?;
     let (w_px, h_px) = (options.width.max(1) as f64, options.height.max(1) as f64);
     let mut out = String::new();
@@ -258,12 +288,14 @@ pub fn render_svg(
             escape_xml(title)
         ));
     }
+    check_svg_cancellation(token)?;
     if positions.is_empty() {
         out.push_str("</svg>\n");
         return Ok(out);
     }
     let tr = Transform::new(positions, w_px, h_px);
     let pixels: Vec<(f64, f64)> = positions.iter().map(|&(x, y)| tr.to_pixel(x, y)).collect();
+    check_svg_cancellation(token)?;
     let (min_x, min_y) = (tr.min_x, tr.min_y);
     let max_x = positions
         .iter()
@@ -279,7 +311,7 @@ pub fn render_svg(
         let span_x = (max_x - min_x).max(1e-9);
         let span_y = (max_y - min_y).max(1e-9);
         let rows = ((cols as f64 * span_y / span_x) as usize).clamp(1, 200);
-        let grid = density_grid(
+        let grid = density_grid_cancellable(
             positions,
             &prep.weights,
             min_x,
@@ -289,7 +321,8 @@ pub fn render_svg(
             cols,
             rows,
             0.0,
-        );
+            token,
+        )?;
         let gmax = grid.iter().flatten().copied().fold(0.0f64, f64::max);
         if gmax > 0.0 {
             let cw = span_x / cols as f64;
@@ -332,7 +365,10 @@ pub fn render_svg(
             }
         })
         .fold(0.0f64, f64::max);
-    for e in &graph.edges {
+    for (edge_index, e) in graph.edges.iter().enumerate() {
+        if edge_index % 256 == 0 {
+            check_svg_cancellation(token)?;
+        }
         let (Some(&u), Some(&v)) = (prep.index.get(&e.source), prep.index.get(&e.target)) else {
             continue;
         };
@@ -358,7 +394,10 @@ pub fn render_svg(
             .total_cmp(&prep.weights[b])
             .then_with(|| a.cmp(&b))
     });
-    for &i in &order {
+    for (node_index, &i) in order.iter().enumerate() {
+        if node_index % 256 == 0 {
+            check_svg_cancellation(token)?;
+        }
         let node = &graph.nodes[i];
         let cluster = clusters.map(|c| c[i]).unwrap_or(0);
         let r = node_radius(prep.weights[i], prep.wmax);
@@ -387,7 +426,13 @@ pub fn render_svg(
                 font_size,
             })
             .collect();
-        for placed in place_labels(&requests) {
+        for (placed_index, placed) in place_labels_cancellable(&requests, token)?
+            .into_iter()
+            .enumerate()
+        {
+            if placed_index % 256 == 0 {
+                check_svg_cancellation(token)?;
+            }
             let (anchor_attr, text_x) = match placed.anchor {
                 LabelAnchor::Above | LabelAnchor::Below => ("middle", placed.x),
                 LabelAnchor::Right => ("start", placed.x - placed.width / 2.0),
@@ -403,6 +448,7 @@ pub fn render_svg(
             ));
         }
     }
+    check_svg_cancellation(token)?;
     out.push_str("</svg>\n");
     Ok(out)
 }

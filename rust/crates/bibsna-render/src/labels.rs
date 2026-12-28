@@ -70,8 +70,27 @@ fn overlaps(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64), pad: f64) -> bool 
         && (by - bh / 2.0 - pad) < (ay + ah / 2.0 + pad)
 }
 
+pub(crate) fn check_labels_cancellation(
+    token: &bibsna_model::CancellationToken,
+) -> crate::error::Result<()> {
+    token.check().map_err(|error| match error {
+        bibsna_model::ModelError::Cancelled => crate::error::RenderError::Cancelled,
+        other => crate::error::RenderError::from(other),
+    })
+}
+
 /// Place all labels greedily. Output preserves input order.
 pub fn place_labels(requests: &[LabelRequest]) -> Vec<PlacedLabel> {
+    place_labels_cancellable(requests, &bibsna_model::CancellationToken::new())
+        .expect("fresh cancellation token cannot be cancelled")
+}
+
+/// Cancellable label placement: token checked per 256 placements.
+pub(crate) fn place_labels_cancellable(
+    requests: &[LabelRequest],
+    token: &bibsna_model::CancellationToken,
+) -> crate::error::Result<Vec<PlacedLabel>> {
+    check_labels_cancellation(token)?;
     let mut order: Vec<usize> = (0..requests.len()).collect();
     order.sort_by(|&a, &b| {
         requests[b]
@@ -88,7 +107,10 @@ pub fn place_labels(requests: &[LabelRequest]) -> Vec<PlacedLabel> {
     ];
     let mut placed_rects: Vec<(f64, f64, f64, f64)> = Vec::new();
     let mut results: Vec<Option<PlacedLabel>> = (0..requests.len()).map(|_| None).collect();
-    for &idx in &order {
+    for (placement, &idx) in order.iter().enumerate() {
+        if placement % 256 == 0 {
+            check_labels_cancellation(token)?;
+        }
         let req = &requests[idx];
         let (w, h) = label_size(&req.label, req.font_size.max(1.0));
         let mut chosen: Option<(LabelAnchor, f64, f64)> = None;
@@ -115,7 +137,8 @@ pub fn place_labels(requests: &[LabelRequest]) -> Vec<PlacedLabel> {
             height: h,
         });
     }
-    results.into_iter().flatten().collect()
+    check_labels_cancellation(token)?;
+    Ok(results.into_iter().flatten().collect())
 }
 
 #[cfg(test)]
