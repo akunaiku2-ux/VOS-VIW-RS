@@ -110,7 +110,11 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   eksplisit dan jalur atribut `x`/`y`/`cluster`/`weight`) diverifikasi pada
   dispatch `52170829691` (head `c6af6c8`, job `161325527146`) dengan 18
   measured samples/6 cases; detail di
-  `docs/benchmarks/export-cancellation-matrix.md`. Resource usage
+  `docs/benchmarks/export-cancellation-matrix.md`. Cancellation untuk
+  bipartite projection (Raw/Cosine) diverifikasi pada dispatch
+  `52231112628` (head `6e403fe`, job `161519065934`) dengan 18
+  measured samples/6 cases; detail di
+  `docs/benchmarks/bipartite-projection-cancellation-matrix.md`. Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

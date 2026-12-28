@@ -349,4 +349,6 @@ internal; dispatch `52141760797`) ada di
 [`benchmarks/ffi-transfer-matrix.md`](benchmarks/ffi-transfer-matrix.md);
 cancellation untuk export besar VOSviewer `.map` 50k dua jalur
 (positions/atribut; dispatch `52170829691`) ada di
-[`benchmarks/export-cancellation-matrix.md`](benchmarks/export-cancellation-matrix.md).
+[`benchmarks/export-cancellation-matrix.md`](benchmarks/export-cancellation-matrix.md);
+cancellation untuk bipartite projection Raw/Cosine (dispatch `52231112628`) ada di
+[`benchmarks/bipartite-projection-cancellation-matrix.md`](benchmarks/bipartite-projection-cancellation-matrix.md).
