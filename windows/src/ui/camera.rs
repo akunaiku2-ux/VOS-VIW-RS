@@ -23,8 +23,16 @@ pub fn bounds_center(bounds: (f64, f64, f64, f64)) -> (f64, f64) {
 /// nol (satu node, atau semua node segaris) memakai 1.0 agar tidak membagi nol.
 pub fn base_scale(bounds: (f64, f64, f64, f64), viewport: Vec2) -> f64 {
     let (min_x, max_x, min_y, max_y) = bounds;
-    let w = if max_x - min_x > 1.0e-12 { max_x - min_x } else { 1.0 };
-    let h = if max_y - min_y > 1.0e-12 { max_y - min_y } else { 1.0 };
+    let w = if max_x - min_x > 1.0e-12 {
+        max_x - min_x
+    } else {
+        1.0
+    };
+    let h = if max_y - min_y > 1.0e-12 {
+        max_y - min_y
+    } else {
+        1.0
+    };
     let s = (f64::from(viewport.x) / w).min(f64::from(viewport.y) / h) * FIT_MARGIN;
     if s.is_finite() && s > 0.0 {
         s
@@ -139,8 +147,12 @@ mod tests {
 
     #[test]
     fn fit_is_finite_for_degenerate_graphs() {
-        let cases = [(0.0, 0.0, 0.0, 0.0), (5.0, 5.0, 5.0, 5.0), (0.0, 10.0, 3.0, 3.0)];
-    for bounds in cases {
+        let cases = [
+            (0.0, 0.0, 0.0, 0.0),
+            (5.0, 5.0, 5.0, 5.0),
+            (0.0, 10.0, 3.0, 3.0),
+        ];
+        for bounds in cases {
             let s = base_scale(bounds, VIEW);
             assert!(s.is_finite() && s > 0.0, "{bounds:?} -> {s}");
         }
