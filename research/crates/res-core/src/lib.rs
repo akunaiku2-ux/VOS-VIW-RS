@@ -2377,14 +2377,18 @@ fn assemble_workbook_data(
     let mut cumulative = 0i64;
     let mut source_export = Vec::with_capacity(source_rows.len());
     for (name, docs, cites) in source_rows {
-        cumulative += docs;
-        let zone = if total_docs == 0 || (cumulative as f64) <= (total_docs as f64) / 3.0 {
+        // Bradford zones by cumulative thirds: a source belongs to the zone
+        // its preceding cumulative count falls into, so a lone source is
+        // always zone 1 (core).
+        let before = cumulative as f64;
+        let zone = if total_docs == 0 || before < (total_docs as f64) / 3.0 {
             1
-        } else if (cumulative as f64) <= (2.0 * total_docs as f64) / 3.0 {
+        } else if before < (2.0 * total_docs as f64) / 3.0 {
             2
         } else {
             3
         };
+        cumulative += docs;
         source_export.push(res_export_xlsx::SourceExportRow {
             source: name,
             documents: docs,
