@@ -770,7 +770,10 @@ impl ResearchEngine {
                 (None, _) => paper.title.clone(),
             };
             let empty_values: Vec<Option<String>> = Vec::new();
-            let values = extracted.get(paper.id.as_str()).unwrap_or(&empty_values);
+            let values = extracted
+                .get(paper.id.as_str())
+                .copied()
+                .unwrap_or(&empty_values);
             out.push(res_export_xlsx::Table1Row {
                 study,
                 year: paper.year,

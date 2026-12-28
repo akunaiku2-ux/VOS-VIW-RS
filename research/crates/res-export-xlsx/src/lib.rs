@@ -1166,7 +1166,7 @@ pub fn export_table1_tsv(rows: &[Table1Row]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use calamine::{Data, Xlsx};
+    use calamine::{Data, Reader, Xlsx};
 
     fn sample_data() -> WorkbookData {
         WorkbookData {
