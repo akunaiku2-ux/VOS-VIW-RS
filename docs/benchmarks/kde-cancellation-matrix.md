@@ -112,6 +112,8 @@ scale_kde_cancellation_latency_summary: case=kde_grid_5k_uniform_weights points=
   hanya mengukur jalur `_cancellable`.
 - Varian `kde_density_cancellable` / `density_grid_cancellable` belum
   terhubung ke FFI/facade; integrasi UI (heatmap render) belum diklaim.
-- SVG/PDF/PNG export cancellation dan OQL/ego masih belum memiliki matrix
-  cancellation/resource — lihat daftar gap di
-  [`section26-coverage.md`](section26-coverage.md).
+- SVG/PDF/PNG export cancellation kini memiliki matrix (dispatch
+  `52242508545`; lihat
+  [`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md));
+  OQL/ego masih belum memiliki matrix cancellation/resource — lihat daftar
+  gap di [`section26-coverage.md`](section26-coverage.md).

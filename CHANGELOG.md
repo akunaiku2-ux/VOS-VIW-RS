@@ -7,6 +7,25 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_document_export_cancellation_latency` di
+  `bibsna-render` mengukur cancellation latency untuk permukaan render
+  dokumen: `render_svg_cancellable`, `render_pdf_cancellable`, dan
+  `render_png_cancellable` (master §26) pada ring sintetis 50.000
+  node/50.000 edge (posisi golden-angle spiral), opsi produksi default,
+  delay 1/5/20 ms × 3 sampel + 1 warm-up. Varian Rust baru (aditif; API
+  legacy dipertahankan dan mendelegasikan dengan token fresh):
+  `render_svg_cancellable`, `render_pdf_cancellable`,
+  `render_png_cancellable`, `render_png_with_dpi_cancellable`, dan
+  `place_labels_cancellable` (crate-internal). Job CI opt-in
+  `cancellation=true` kini menjalankan, mencatat, dan menggerbang matrix
+  ini ( completeness **27 samples/9 cases**, artifact
+  `benchmark-document-export-cancellation-latency-log`). Dispatch aktual
+  `52242508545` (head `6e43b46`, job `161555700040`) **SUCCESS**; ringkasan
+  per kasus tidak retrievable dari sandbox (annotation cap; artifact tidak
+  dapat diunduh); artifact ID `18029225865` (`expired=false`). Detail di
+  `docs/benchmarks/document-export-cancellation-matrix.md`. Perubahan
+  aditif; tidak ada envelope, `CONTRACT_VERSION`, UI, atau research
+  change.
 - Benchmark opt-in `scale_kde_cancellation_latency` di
   `bibsna-render` mengukur cancellation latency untuk permukaan KDE heatmap
   `density_grid_cancellable` (master §26): korpus sintetis deterministik

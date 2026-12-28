@@ -1114,10 +1114,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-render --locked --test kde_cancellation_matrix -- --ignored scale_kde_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+      - name: Run document export cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test document_export_cancellation_matrix -- --ignored scale_document_export_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log" "${RUNNER_TEMP}/benchmark-document-export-cancellation.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Cancellation benchmark output (${log##*/})"
@@ -1237,6 +1241,29 @@ jobs:
           grep 'scale_kde_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-kde-cancellation.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record document export cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Document export cancellation latency matrix'
+            echo '```'
+            grep 'scale_document_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_document_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-document-export-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check document export cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
+          samples=$(grep -c 'scale_document_export_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_document_export_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 3 document formats (SVG/PDF/PNG) x 3 delays x 3 measured samples = 27 samples/9 cases.
+          test "$samples" -eq 27
+          test "$summaries" -eq 9
+          echo "::notice::document export cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check KDE heatmap cancellation latency completeness
         if: success()
         run: |
@@ -1369,4 +1396,11 @@ jobs:
         with:
           name: benchmark-kde-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-kde-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload document export cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-document-export-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-document-export-cancellation.log
           if-no-files-found: ignore

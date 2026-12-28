@@ -94,6 +94,20 @@ retrievable dari sandbox (annotation cap 10; artifact tidak dapat diunduh);
 keberadaannya dijamin gate kelengkapan dan job hijau. Detail di
 [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md).
 
+## Document export increment (SVG/PDF/PNG)
+
+Job opt-in yang sama kini juga menjalankan
+`scale_document_export_cancellation_latency` untuk permukaan render dokumen
+di `bibsna-render`: `render_svg_cancellable`, `render_pdf_cancellable`, dan
+`render_png_cancellable` pada korpus sintetis ring 50.000 node/50.000 edge
+(posisi golden-angle spiral deterministik), dengan delay `1/5/20 ms`.
+Dispatch aktual `52242508545` pada head `6e43b46` lulus completeness gate
+**27 sampel/9 kasus**; semua hasil berupa `RenderError::Cancelled`. Angka
+ringkasan per kasus tidak diklaim verbatim (annotation cap 10; artifact
+tidak retrievable dari sandbox); keberadaan dan kelulusan seluruh ringkasan
+dijamin gate dan job hijau. Detail di
+[`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md).
+
 ## Export increment
 
 Job yang sama juga menjalankan `scale_export_cancellation_latency` untuk
@@ -137,8 +151,9 @@ bukan SLO atau bukti performance gate §26 penuh.
   [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md),
   [`export-cancellation-matrix.md`](export-cancellation-matrix.md),
   [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md) dan
-  [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md). Pipeline
-  PNG/SVG/PDF belum diverifikasi cancellable.
+  [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md); render dokumen
+  SVG/PDF/PNG kini tercakup pada dispatch `52242508545`; detail di
+  [`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md).
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,
   dan EndNote Tagged) telah diverifikasi pada dispatch `52000771685`; detail

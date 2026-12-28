@@ -22,12 +22,15 @@ pub use kde::{
     auto_bandwidth, density_grid, density_grid_cancellable, kde_density, kde_density_cancellable,
 };
 pub use labels::{place_labels, LabelAnchor, LabelRequest, PlacedLabel};
-pub use pdf::{render_pdf, PdfOptions};
-pub use png::{render_png, render_png_with_dpi, PngOptions};
+pub use pdf::{render_pdf, render_pdf_cancellable, PdfOptions};
+pub use png::{
+    render_png, render_png_cancellable, render_png_with_dpi, render_png_with_dpi_cancellable,
+    PngOptions,
+};
 
 /// Default logical resolution used by [`render_png_with_dpi`].
 pub const DEFAULT_PNG_DPI: f64 = 96.0;
-pub use svg::{render_svg, SvgOptions};
+pub use svg::{render_svg, render_svg_cancellable, SvgOptions};
 
 /// Crate version (matches workspace release version).
 pub const VERSION: &str = "1.0.0";

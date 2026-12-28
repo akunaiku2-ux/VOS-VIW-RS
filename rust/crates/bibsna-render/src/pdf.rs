@@ -2,9 +2,16 @@
 //! See `docs/algorithms.md` §17. Text uses the core Helvetica font with
 //! WinAnsi assumptions; non-ASCII glyphs degrade to `?` (documented).
 
-use crate::error::Result;
+use crate::error::{RenderError, Result};
 use crate::svg::{cluster_rgb, prepare};
-use bibsna_model::Graph;
+use bibsna_model::{CancellationToken, Graph};
+
+fn check_pdf_cancellation(token: &CancellationToken) -> Result<()> {
+    token.check().map_err(|error| match error {
+        bibsna_model::ModelError::Cancelled => RenderError::Cancelled,
+        other => RenderError::from(other),
+    })
+}
 
 /// PDF rendering options (page units are PostScript points).
 #[derive(Debug, Clone)]
@@ -61,6 +68,28 @@ pub fn render_pdf(
     weights: Option<&[f64]>,
     options: &PdfOptions,
 ) -> Result<Vec<u8>> {
+    render_pdf_cancellable(
+        graph,
+        positions,
+        clusters,
+        weights,
+        options,
+        &CancellationToken::new(),
+    )
+}
+
+/// Cancellable PDF render. Cancellation is checked at the entry, per 1.024
+/// points in the bounds scan, per 256 edges, per 256 nodes, per 256 labels,
+/// and before returning.
+pub fn render_pdf_cancellable(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &PdfOptions,
+    token: &CancellationToken,
+) -> Result<Vec<u8>> {
+    check_pdf_cancellation(token)?;
     let prep = prepare(graph, positions, clusters, weights)?;
     let pw = options.page_width.max(72.0);
     let ph = options.page_height.max(72.0);
@@ -78,7 +107,10 @@ pub fn render_pdf(
         f64::INFINITY,
         f64::NEG_INFINITY,
     );
-    for &(x, y) in positions {
+    for (index, &(x, y)) in positions.iter().enumerate() {
+        if index % 1024 == 0 {
+            check_pdf_cancellation(token)?;
+        }
         if x.is_finite() && y.is_finite() {
             min_x = min_x.min(x);
             max_x = max_x.max(x);
@@ -102,6 +134,7 @@ pub fn render_pdf(
         (off_x + (x - min_x) * scale, off_y + (y - min_y) * scale)
     };
     let pixels: Vec<(f64, f64)> = positions.iter().map(|&(x, y)| to_page(x, y)).collect();
+    check_pdf_cancellation(token)?;
 
     let mut content = String::new();
     content.push_str("1 1 1 rg 0 0 ");
@@ -111,7 +144,10 @@ pub fn render_pdf(
     content.push_str(" re f\n");
     // Edges.
     content.push_str("0.65 0.65 0.65 RG 0.7 w\n");
-    for e in &graph.edges {
+    for (edge_index, e) in graph.edges.iter().enumerate() {
+        if edge_index % 256 == 0 {
+            check_pdf_cancellation(token)?;
+        }
         let (Some(&u), Some(&v)) = (prep.index.get(&e.source), prep.index.get(&e.target)) else {
             continue;
         };
@@ -130,7 +166,10 @@ pub fn render_pdf(
             .total_cmp(&prep.weights[b])
             .then_with(|| a.cmp(&b))
     });
-    for &i in &order {
+    for (node_index, &i) in order.iter().enumerate() {
+        if node_index % 256 == 0 {
+            check_pdf_cancellation(token)?;
+        }
         let cluster = clusters.map(|c| c[i]).unwrap_or(0);
         let (r8, g8, b8) = cluster_rgb(cluster);
         let r = crate::svg::node_radius(prep.weights[i], prep.wmax);
@@ -154,6 +193,9 @@ pub fn render_pdf(
     // Labels (centered above each node, Helvetica 9pt).
     if options.show_labels {
         for (i, node) in graph.nodes.iter().enumerate() {
+            if i % 256 == 0 {
+                check_pdf_cancellation(token)?;
+            }
             let r = crate::svg::node_radius(prep.weights[i], prep.wmax);
             let tw = node.label.chars().count() as f64 * 9.0 * 0.5;
             let x = pixels[i].0 - tw / 2.0;
@@ -202,6 +244,7 @@ pub fn render_pdf(
     }
     xref.push_str("trailer\n<< /Size 6 /Root 1 0 R >>\n");
     xref.push_str(&format!("startxref\n{xref_pos}\n%%EOF\n"));
+    check_pdf_cancellation(token)?;
     out.extend_from_slice(xref.as_bytes());
     Ok(out)
 }
