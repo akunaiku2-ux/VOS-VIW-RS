@@ -723,12 +723,17 @@ fn finish_export(document: &str) -> ChildResult {
 /// connect two selected nodes. Fingerprint covers node ids, hop distances,
 /// and induced edge endpoint indices for cross-run determinism.
 fn finish_ego(network: &bibsna_core::EgoNetwork) -> ChildResult {
-    assert_eq!(network.nodes.len(), 7, "ring ego hop<=3 must select 7 nodes");
+    assert_eq!(
+        network.nodes.len(),
+        7,
+        "ring ego hop<=3 must select 7 nodes"
+    );
     let selected: std::collections::BTreeSet<usize> =
         network.nodes.iter().map(|node| node.index).collect();
-    assert!(network.edges.iter().all(|edge| {
-        selected.contains(&edge.source) && selected.contains(&edge.target)
-    }));
+    assert!(network
+        .edges
+        .iter()
+        .all(|edge| { selected.contains(&edge.source) && selected.contains(&edge.target) }));
     let mut hash = 0xcbf29ce484222325u64;
     for node in &network.nodes {
         fnv1a_update(&mut hash, node.id.as_bytes());
