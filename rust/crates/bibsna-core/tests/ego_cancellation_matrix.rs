@@ -178,7 +178,7 @@ fn run_once(engine: &BibSnaEngine, graph: &Graph, case: EgoCase, delay: Duration
 fn scale_ego_cancellation_latency() {
     let engine = BibSnaEngine::new();
     let build_started = Instant::now();
-    let ring = build_ring(RING_NODES);
+    let ring = build_ring(NODE_COUNT);
     let grid = build_viewport_grid();
     let build_elapsed = build_started.elapsed().as_secs_f64();
 
