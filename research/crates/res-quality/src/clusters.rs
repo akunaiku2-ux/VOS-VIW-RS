@@ -247,11 +247,14 @@ mod tests {
 
     #[test]
     fn ari_independent_partitions_near_zero() {
-        // Orthogonal splits of a 4x4 grid: ARI = 0 exactly-ish.
+        // Orthogonal splits of a 4x4 grid: every contingency cell is 1, so
+        // sum C(nij,2) = 0 while E = 24*24/120 = 4.8 and max = 24, giving
+        // ARI = (0 - 4.8) / (24 - 4.8) = -0.25 exactly (chance-level). The
+        // normalised mutual information is exactly 0.
         let a = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
         let b = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3];
         let ari = adjusted_rand_index(&a, &b);
-        assert!(ari.abs() < 1e-9, "ari={ari}");
+        assert!((ari + 0.25).abs() < 1e-9, "ari={ari}");
         let nmi = normalized_mutual_info(&a, &b);
         assert!(nmi < 1e-9, "nmi={nmi}");
     }
