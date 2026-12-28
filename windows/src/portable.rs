@@ -74,10 +74,21 @@ fn dirs_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Subfolder standar `data/` (master §5.18). `projects` dipakai proyek W-01.
+pub const DATA_SUBDIRS: [&str; 7] = [
+    "db",
+    "cache/openalex",
+    "thesaurus",
+    "snapshots",
+    "logs",
+    "settings",
+    "projects",
+];
+
 /// Buat direktori data (dan subdirektori standar) bila belum ada.
 /// Mengembalikan error sebagai string (tanpa panic).
 pub fn ensure_data_dirs(data_dir: &Path) -> Result<(), String> {
-    for sub in ["projects", "cache/openalex", "snapshots", "logs"] {
+    for sub in DATA_SUBDIRS {
         let dir = data_dir.join(sub);
         std::fs::create_dir_all(&dir)
             .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
@@ -135,10 +146,9 @@ mod tests {
         let dir = temp_dir("ensure");
         let data = dir.join("data");
         ensure_data_dirs(&data).expect("ensure dirs");
-        assert!(data.join("projects").is_dir());
-        assert!(data.join("cache/openalex").is_dir());
-        assert!(data.join("snapshots").is_dir());
-        assert!(data.join("logs").is_dir());
+        for sub in DATA_SUBDIRS {
+            assert!(data.join(sub).is_dir(), "{sub}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

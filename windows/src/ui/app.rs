@@ -169,7 +169,7 @@ pub struct App {
 }
 
 /// Jalankan jendela aplikasi.
-pub fn run(location: DataLocation) -> eframe::Result {
+pub fn run(location: DataLocation, files: Vec<std::path::PathBuf>) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Biblionexa")
@@ -180,7 +180,11 @@ pub fn run(location: DataLocation) -> eframe::Result {
     eframe::run_native(
         "Biblionexa",
         options,
-        Box::new(move |_cc| Ok(Box::new(App::new(location)))),
+        Box::new(move |_cc| {
+            let mut app = App::new(location);
+            app.queue_startup_files(&files);
+            Ok(Box::new(app))
+        }),
     )
 }
 
@@ -435,6 +439,32 @@ impl App {
     /// Seret-berkas (W-01): berkas yang dijatuhkan di jendela mana pun masuk
     /// daftar siap impor, lalu layar pindah ke Import untuk ditinjau. Berkas
     /// dengan ekstensi tak dikenal dilewati dengan pesan status.
+    /// Antrekan berkas dari argumen CLI (`<NamaApp>.exe FILE...`) ke layar impor.
+    fn queue_startup_files(&mut self, paths: &[std::path::PathBuf]) {
+        let lang = self.lang;
+        let mut received = 0usize;
+        for path in paths {
+            let name = path.display().to_string();
+            let Ok(text) = std::fs::read_to_string(path) else {
+                self.status = fill(t(lang, "error.read"), &[("detail", &name)]);
+                continue;
+            };
+            let Some(format) = bridge::format_index_for_path(path) else {
+                self.status = fill(t(lang, "drop.unsupported"), &[("name", &name)]);
+                continue;
+            };
+            self.pending.push(PendingFile { name, text, format });
+            received += 1;
+        }
+        if received > 0 {
+            self.screen = Screen::Import;
+            self.status = fill(
+                t(lang, "drop.received"),
+                &[("count", &received.to_string())],
+            );
+        }
+    }
+
     fn accept_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if dropped.is_empty() {
