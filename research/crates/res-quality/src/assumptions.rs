@@ -246,10 +246,10 @@ pub fn check_columns(table: &Table, group_col: Option<usize>) -> Vec<ColumnAssum
             match value {
                 Some(v) => {
                     values.push(v);
-                    if let Some(gc) = group_col {
-                        if let Some(gcell) = row.get(gc) {
-                            grouped.entry(gcell.display()).or_default().push(v);
-                        }
+                    if let Some(gc) = group_col
+                        && let Some(gcell) = row.get(gc)
+                    {
+                        grouped.entry(gcell.display()).or_default().push(v);
                     }
                 }
                 None => n_missing += 1,
