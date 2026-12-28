@@ -2131,19 +2131,34 @@ mod tests {
     fn esc_clears_in_order_before_job() {
         // Picker jalur lebih dulu dari sorotan, sorotan dari seleksi.
         assert_eq!(esc_step(true, true, true, true, true), EscStep::ClearPath);
-        assert_eq!(esc_step(false, true, true, true, true), EscStep::ClearHighlight);
-        assert_eq!(esc_step(false, false, true, true, true), EscStep::ClearSelection);
+        assert_eq!(
+            esc_step(false, true, true, true, true),
+            EscStep::ClearHighlight
+        );
+        assert_eq!(
+            esc_step(false, false, true, true, true),
+            EscStep::ClearSelection
+        );
     }
 
     #[test]
     fn esc_cancels_job_only_on_second_press() {
-        assert_eq!(esc_step(false, false, false, true, false), EscStep::ArmCancel);
-        assert_eq!(esc_step(false, false, false, true, true), EscStep::CancelJob);
+        assert_eq!(
+            esc_step(false, false, false, true, false),
+            EscStep::ArmCancel
+        );
+        assert_eq!(
+            esc_step(false, false, false, true, true),
+            EscStep::CancelJob
+        );
     }
 
     #[test]
     fn esc_without_anything_does_nothing() {
-        assert_eq!(esc_step(false, false, false, false, false), EscStep::Nothing);
+        assert_eq!(
+            esc_step(false, false, false, false, false),
+            EscStep::Nothing
+        );
         assert_eq!(esc_step(false, false, false, false, true), EscStep::Nothing);
     }
 
