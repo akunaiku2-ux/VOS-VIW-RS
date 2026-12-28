@@ -1281,7 +1281,7 @@ pub fn cmd_run(
             match res_discovery::bubble::kmeans_cosine(&vectors, clamped, seed) {
                 Ok(map) => order
                     .iter()
-                    .map(|id| map.get(*id).copied().unwrap_or(0))
+                    .map(|id| map.get(id).copied().unwrap_or(0))
                     .collect(),
                 Err(_) => vec![0; order.len()],
             }
