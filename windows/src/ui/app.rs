@@ -8,6 +8,7 @@ use crate::portable::DataLocation;
 use crate::state::bridge::{self, PAPER_FORMATS};
 use crate::state::builder::{BuilderSettings, Mode, ProjectionKind, Unit};
 use crate::state::i18n::{fill, t, Lang};
+use crate::state::shortcuts::{self, Action};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
@@ -128,6 +129,10 @@ pub struct App {
     selected: Option<usize>,
     /// Sorotan ego/path per node (W-05); None = tanpa sorotan.
     highlight: Option<Vec<bool>>,
+    /// Fokus ke kotak pencarian pada frame berikutnya (Ctrl+F).
+    focus_search: bool,
+    /// Esc pertama sudah ditekan; Esc kedua membatalkan job (master §5.16).
+    esc_armed: bool,
     /// Kueri pencarian node di kanvas (W-05).
     search: String,
     /// Lompatan ego network (1–3).
@@ -209,6 +214,8 @@ impl App {
             overlay: Overlay::Clusters,
             selected: None,
             highlight: None,
+            focus_search: false,
+            esc_armed: false,
             search: String::new(),
             ego_hops: 1,
             path_start: None,
@@ -849,11 +856,15 @@ impl App {
                     self.run_path();
                 }
                 ui.separator();
-                ui.add(
+                let search_box = ui.add(
                     egui::TextEdit::singleline(&mut self.search)
                         .hint_text(t(lang, "canvas.search_hint"))
                         .desired_width(160.0),
                 );
+                if self.focus_search {
+                    search_box.request_focus();
+                    self.focus_search = false;
+                }
                 if ui.button(t(lang, "canvas.search")).clicked() {
                     self.run_search();
                 }
@@ -910,6 +921,96 @@ impl App {
         let count = hits.len().to_string();
         self.status = fill(t(lang, "canvas.search_done"), &[("count", count.as_str())]);
         self.highlight = Some(bridge::mark(scene.labels.len(), &hits));
+    }
+
+    /// Dispatch pintasan keyboard (master §5.16). Tombol satu huruf dinonaktifkan
+    /// saat input teks berfokus; Ctrl+kombinasi dan Esc tetap aktif.
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let text_focus = ctx.text_edit_focused();
+        let hit = ctx.input_mut(|i| {
+            let mods = i.modifiers;
+            for b in shortcuts::BINDINGS {
+                if b.text_sensitive && text_focus {
+                    continue;
+                }
+                if b.command != mods.command {
+                    continue;
+                }
+                let pattern = if b.command {
+                    egui::Modifiers::COMMAND
+                } else {
+                    egui::Modifiers::NONE
+                };
+                if i.consume_key(pattern, b.key) {
+                    return Some(b.action);
+                }
+            }
+            None
+        });
+        let Some(action) = hit else {
+            return;
+        };
+        let lang = self.lang;
+        let on_canvas = self.screen == Screen::Canvas;
+        if action != Action::Escape {
+            self.esc_armed = false;
+        }
+        match action {
+            Action::OpenFile => self.pick_file(),
+            Action::Import => self.screen = Screen::Import,
+            Action::Export => self.screen = Screen::Export,
+            Action::Search => {
+                self.screen = Screen::Canvas;
+                self.focus_search = true;
+            }
+            Action::ResetView => self.view = View::default(),
+            Action::ZoomIn => self.view.zoom = (self.view.zoom * 1.2).clamp(0.2, 20.0),
+            Action::ZoomOut => self.view.zoom = (self.view.zoom / 1.2).clamp(0.2, 20.0),
+            Action::Ego => {
+                if on_canvas && self.selected.is_some() {
+                    self.run_ego();
+                }
+            }
+            Action::PathPicker => {
+                if on_canvas && self.selected.is_some() {
+                    self.path_start = self.selected;
+                    self.status = t(lang, "canvas.start_set").to_string();
+                }
+            }
+            Action::Escape => self.handle_escape(),
+        }
+    }
+
+    /// Urutan Esc: picker jalur → sorotan (ego/hasil) → seleksi → job (dua kali).
+    fn handle_escape(&mut self) {
+        let lang = self.lang;
+        if self.path_start.is_some() {
+            self.path_start = None;
+        } else if self.highlight.is_some() {
+            self.highlight = None;
+        } else if self.selected.is_some() {
+            self.selected = None;
+        } else if self.job.is_some() {
+            if self.esc_armed {
+                if let Some(job) = self.job.as_ref() {
+                    job.token.cancel();
+                }
+                self.esc_armed = false;
+            } else {
+                self.esc_armed = true;
+                self.status = t(lang, "shortcuts.esc_confirm").to_string();
+            }
+        }
+    }
+
+    /// Daftar pintasan untuk bantuan (ditampilkan di Settings).
+    fn shortcut_help(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.collapsing(t(lang, "shortcuts.title"), |ui| {
+            for b in shortcuts::BINDINGS {
+                ui.label(format!("{}  —  {}", b.label, t(lang, b.desc_key)));
+            }
+        });
     }
 
     /// Sorot ego network dari node terpilih (W-05), dihitung di job latar.
@@ -1849,6 +1950,8 @@ impl App {
         let lang = self.lang;
         ui.heading(t(lang, "nav.settings"));
         ui.add_space(8.0);
+        self.shortcut_help(ui);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label(t(lang, "settings.language"));
             ui.selectable_value(&mut self.lang, Lang::En, "English");
@@ -1922,6 +2025,7 @@ impl eframe::App for App {
         theme::apply(&ctx, self.mode);
         self.poll_job(&ctx);
         self.accept_dropped_files(&ctx);
+        self.handle_shortcuts(&ctx);
 
         egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {
