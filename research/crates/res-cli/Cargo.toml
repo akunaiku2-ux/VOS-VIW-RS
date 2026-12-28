@@ -1,0 +1,28 @@
+[package]
+name = "res-cli"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH X-08: headless reproducible pipeline CLI (validate / run / doctor / chart / export-xlsx / prisma) driven by pipeline.toml"
+publish = false
+
+[[bin]]
+name = "res-cli"
+path = "src/main.rs"
+
+[dependencies]
+res-core = { path = "../res-core", version = "1.0.0" }
+res-corpus = { path = "../res-corpus", version = "1.0.0" }
+res-db = { path = "../res-db", version = "1.0.0" }
+res-discovery = { path = "../res-discovery", version = "1.0.0" }
+res-export-xlsx = { path = "../res-export-xlsx", version = "1.0.0" }
+res-model = { path = "../res-model", version = "1.0.0" }
+res-quality = { path = "../res-quality", version = "1.0.0" }
+res-svg = { path = "../res-svg", version = "1.0.0" }
+res-tabular = { path = "../res-tabular", version = "1.0.0" }
+rusqlite = "0.41"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2"
+toml = "1"
