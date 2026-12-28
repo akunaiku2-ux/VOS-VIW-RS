@@ -12,6 +12,7 @@
 
 use crate::theme::colormaps::{self, Rgb};
 use crate::theme::palette::{self, NodeShape, Palette};
+use crate::ui::camera;
 use bibsna_core::engine::AnalysisBundle;
 use bibsna_model::Graph;
 use std::collections::HashMap;
@@ -193,31 +194,34 @@ pub fn draw(
     if response.dragged() {
         view.pan += response.drag_delta();
     }
+    let base = camera::base_scale(scene.bounds, rect.size());
+    let center_w = camera::bounds_center(scene.bounds);
+    let center_s = rect.center();
     if response.hovered() {
         let scroll = ui.input(|i| i.smooth_scroll_delta.y);
         if scroll != 0.0 {
-            view.zoom = (view.zoom * (1.0 + scroll * 0.002)).clamp(0.2, 20.0);
+            let factor = 1.0 + scroll * 0.002;
+            match ui.input(|i| i.pointer.hover_pos()) {
+                // Zoom di kursor (master §5.23): titik di bawah kursor tetap.
+                Some(p) => {
+                    let (zoom, pan) = camera::zoom_about(
+                        p, center_s, view.pan, center_w, base, view.zoom, factor,
+                    );
+                    view.zoom = zoom;
+                    view.pan = pan;
+                }
+                None => {
+                    view.zoom = (view.zoom * factor).clamp(camera::ZOOM_MIN, camera::ZOOM_MAX);
+                }
+            }
         }
     }
 
-    let (min_x, max_x, min_y, max_y) = scene.bounds;
-    let world_w = (max_x - min_x).max(1e-9);
-    let world_h = (max_y - min_y).max(1e-9);
-    let fit = (f64::from(rect.width()) / world_w).min(f64::from(rect.height()) / world_h)
-        * 0.9
-        * f64::from(view.zoom);
-    let center_w = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
-    let center_s = rect.center();
     let pan = view.pan;
     let screen: Vec<egui::Pos2> = scene
         .positions
         .iter()
-        .map(|&(x, y)| {
-            egui::pos2(
-                center_s.x + ((x - center_w.0) * fit) as f32 + pan.x,
-                center_s.y + ((y - center_w.1) * fit) as f32 + pan.y,
-            )
-        })
+        .map(|&w| camera::to_screen(w, center_w, base, view.zoom, pan, center_s))
         .collect();
 
     if response.clicked() {
