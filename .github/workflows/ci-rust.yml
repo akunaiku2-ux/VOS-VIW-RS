@@ -1431,3 +1431,10 @@ jobs:
           name: benchmark-document-export-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-document-export-cancellation.log
           if-no-files-found: ignore
+      - name: Upload ego network cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-ego-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-ego-cancellation.log
+          if-no-files-found: ignore

@@ -1,7 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-28 pada head `2ec191c`
-(dispatch `52250960578` resource graph + `52245018838` windows + `52242508545` ubuntu; sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
+Status per 2026-12-28 pada head `3fa4199`
+(dispatch `52253262295` ubuntu cancellation (termasuk ego) + `52253266332` windows 9-matrix + `52250960578` resource graph + `52245018838` windows 8-matrix (historis); sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
 `0eccccd`/`52141760797`, `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
 Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
@@ -41,7 +41,7 @@ run/dispatch CI aktual yang bisa ditautkan.
 | 200.000 edge sebagai target viewport awal | **Verified secara sintetis.** Fixture 50k node/200k edge; node-filter matrix 15 samples/5 cases dan visible-edge/LOD matrix 36 samples/12 cases lulus correctness/determinism. | `docs/benchmarks/viewport-matrix.md`, `docs/benchmarks/viewport-query-evidence.md` |
 | Import puluhan ribu record | **Verified secara sintetis.** RIS 20k, tujuh format 20k/50k, dedup import/dedup 20k; semua lulus completeness pada dispatch `52125964389` kecuali cancellation yang berada di job `cancellation=true` terpisah dan resource pada job `resource=true`. | `docs/benchmarks/import-*.md`, `docs/benchmarks/import-dedup-matrix.md`, `docs/benchmarks/resource-usage.md` |
 | Export 300–600 DPI | **Verified secara sintetis.** 300 DPI mean 0.210447611 s; 600 DPI mean 0.808384954 s; output dimensions/pHYs dan determinism diperiksa. | `docs/benchmarks/dpi-matrix.md`; run `52125964389` |
-| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL/ego belum). Bukti lintas-runner (ubuntu + windows-latest) untuk seluruh delapan matrix ini tersedia pada dispatch `52245018838`. | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md`, `windows-cancellation-matrix.md` |
+| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`), dan ego network (dispatch `52253262295`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL penuh melalui jaringan belum; ego kini tercakup). Bukti lintas-runner (ubuntu + windows-latest) untuk seluruh sembilan matrix ini tersedia pada dispatch `52253266332`. | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md`, `ego-cancellation-matrix.md`, `windows-cancellation-matrix.md` |
 | Android batas thread/memori adaptif | **Partially implemented, not performance-verified.** Engine membatasi Android pool 1–4 worker dan test `job_pool_size()` memvalidasi; tidak ada benchmark latency/memory Android di emulator/device dalam increment ini. | ADR-0025, core-audit M4; gap eksplisit |
 
 **26.1 status:** target synthetic engineering terverifikasi untuk sebagian
@@ -81,7 +81,7 @@ lolos review. Tidak boleh diklaim sebagai real-scale coverage.
 | Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (15 cases, dispatch `52250960578`; sebelumnya `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
 | Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (dispatch `52250960578`; sebelumnya `52180584439`, `52173639358`, `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
 | Throughput | Import records/s, FA2 node-iterations/s, viewport nodes/edges per s | Verified synthetic |
-| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; bipartite projection Raw/Cosine; KDE heatmap; render dokumen SVG/PDF/PNG; 1/5/20 ms delay; document-export completeness 27/9 (dispatch `52242508545`, job `161555700040`); KDE completeness 18/6 (dispatch `52239169873`, job `161545123540`); projection completeness 18/6 (dispatch `52231112628`, job `161519065934`); export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`) | Verified synthetic untuk operasi tersebut; OQL/ego belum |
+| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; bipartite projection Raw/Cosine; KDE heatmap; render dokumen SVG/PDF/PNG; ego network (dispatch `52253262295`/`52253266332`, 18/6); 1/5/20 ms delay; document-export completeness 27/9 (dispatch `52242508545`, job `161555700040`); KDE completeness 18/6 (dispatch `52239169873`, job `161545123540`); projection completeness 18/6 (dispatch `52231112628`, job `161519065934`); export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`); ego completeness 18/6 (dispatch `52253262295`, job `161589299958`) | Verified synthetic untuk operasi tersebut; ego kini tercakup; OQL penuh (jaringan) belum |
 | Output correctness | Assertions di semua matrix: record/count/fingerprint/modularity/bounds/LOD/PNG chunks | Verified synthetic |
 | Variance antar-run | Ring 50k baseline/confirmation runs; Louvain cross-run ratios 1.306233–1.520147; range/stddev di semua summary terbaru | Verified observasional untuk beberapa workload; tidak cukup untuk SLO |
 
@@ -129,7 +129,7 @@ pernah memanggil OpenAlex live); boundary cancellation OQL terukur
 | Warm-up dijelaskan dan dipisahkan | **Terpenuhi**: satu warm-up per kasus; measured samples dipisahkan. |
 | Bandingkan hasil ilmiah yang sama | **Terpenuhi untuk determinism/fingerprint**; grafik konfigurasi tidak dicampur. |
 | Correctness tidak dikorbankan | **Terpenuhi**: semua matrix menegakkan correctness/determinism; benchmark gagal bila salah. |
-| Baseline lintas-runner / confidence interval | **Partial.** Dua runner (ubuntu-latest + windows-latest) pada head yang sama: job opt-in `Cancellation latency cross-runner benchmark` di `ci-windows.yml` (dispatch `52245018838`) menjalankan seluruh delapan matrix cancellation dan seluruh gate lulus (9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9). Observasi awal: Leiden cancel latency ~1.9–2.2× lebih lambat di windows; projection sebanding. Masih bukan confidence interval dan bukan SLO. | `docs/benchmarks/windows-cancellation-matrix.md` |
+| Baseline lintas-runner / confidence interval | **Partial.** Dua runner (ubuntu-latest + windows-latest) pada head yang sama (`3fa4199`): job opt-in `Cancellation latency cross-runner benchmark` di `ci-windows.yml` (dispatch `52253266332`) menjalankan seluruh **sembilan** matrix cancellation dan seluruh gate lulus (9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9, 18/6). Observasi awal (dual-runner untuk delapan matrix pada `f7c2af7`): Leiden cancel latency ~1.9–2.2× lebih lambat di windows; projection sebanding. Masih bukan confidence interval dan bukan SLO. | `docs/benchmarks/windows-cancellation-matrix.md` |
 | Artifact retention | Sebagian tersedia (`expired=false`); download ZIP API/sandbox berulang gagal EOF; annotation dipakai sebagai bukti dan artifact ID dicatat. |
 
 **26.4 status:** metodologi dan reproducibility cukup untuk observational
@@ -181,7 +181,26 @@ Artifact IDs: `17983310449` (50k), `17983117395` (Louvain matrix),
 `17982737208` (dedup), dan `17982218918` (import+dedup). Semua tercatat
 `expired=false` pada query `gh run ... artifacts`.
 
-### Dispatch terbaru: `52250960578` (head `2ec191c`, job `161581895544`)
+### Dispatch terbaru: `52253262295` (head `3fa4199`, job `161589299958`) + windows `52253266332` (check-run `161589409324`)
+
+`Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix cancellation
+kini **sembilan**: `scale_ego_cancellation_latency` di `bibsna-core`
+(`BibSnaEngine::ego_network`; ring 50k seed `0` dan grid directed 50k/200k
+seed `12500`; `max_hops=3`; delay 1/5/20 ms; 18 sampel/6 kasus) lulus
+completeness gate **18/6** di ubuntu-latest; cross-runner windows-latest
+(`52253266332`) juga lulus sembilan gate termasuk ego (18/6; terlihat
+verbatim pada annotation windows). Temuan: `IndexedGraph` penuh dibangun
+sebelum token diperiksa; latency ego didominasi sisa pembangunan indeks
+(lihat [`ego-cancellation-matrix.md`](ego-cancellation-matrix.md)).
+Ringkasan per kasus ego tidak retrievable dari sandbox (annotation cap);
+kelulusan dijamin gate pada job hijau. `fmt/clippy/test/deny/audit` pada
+head yang sama juga SUCCESS. Job opt-in; tidak berjalan pada push/PR.
+Catatan proses: dispatch `52252501025` (head `a46a872`) gagal compile
+(`RING_NODES` tidak terdefinisi; diperbaiki di `3fa4199`); artifact ego
+ubuntu pada dispatch ini tidak tersedia (langkah upload belum ada;
+ditambahkan setelahnya).
+
+### Dispatch `52250960578` (head `2ec191c`, job `161581895544`)
 
 `Operation-isolated graph resource benchmark (opt-in)` **SUCCESS** — matrix
 graph resource kini **15 kasus/45 sampel**: dua kasus baru adalah
@@ -201,6 +220,22 @@ baru/netgen; `fmt/clippy/test/deny/audit` (`161581895171`),
 SUCCESS. Detail di
 [`resource-graph-matrix.md`](resource-graph-matrix.md). Job opt-in;
 tidak berjalan pada push/PR.
+
+### Dispatch `52253266332` (windows-latest, head `3fa4199`, check-run `161589409324`)
+
+`ci-windows.yml` job opt-in `Cancellation latency cross-runner benchmark
+(windows-latest, opt-in)` **SUCCESS** — matrix cancellation kini
+**sembilan**: seluruh delapan matrix sebelumnya lulus gate (9/3, 36/12,
+63/21, 18/6, 18/6, 18/6, 18/6, 27/9) dan `scale_ego_cancellation_latency`
+baru juga lulus gate **18/6**; annotation check-run menampilkan verbatim
+`windows-latest benchmark-ego-cancellation-windows.log completeness
+passed: 18 samples, 6 cases`. Artifact
+`benchmark-cancellation-windows-latency-logs` ID `18031084377`
+(`expired=false`). `Territory and purity guards` dan `Build, test,
+package (windows-latest)` juga SUCCESS pada dispatch yang sama. Job
+opt-in; tidak berjalan pada push/PR. Ringkasan per kasus per operasi
+ tetap retrievable hanya sebagian (cap annotation 10/check-run); tidak
+ dideklarasikan sebagai confidence interval ataupun SLO.
 
 ### Dispatch `52245018838` (head `f7c2af7`, job `161562990959`)
 
@@ -425,8 +460,9 @@ masing-masing; butir 1, 3, dan 4 belum terpenuhi; karena itu full master §26
 tetap `not-started`/`partial`, bukan verified.** Butir 1 (fixture nyata)
 diblokir license clearance; butir 3 kini tercakup untuk
 Louvain/layout/import/exact betweenness/Leiden/export `.map` besar/
-bipartite projection/KDE heatmap/render dokumen SVG/PDF/PNG —
-OQL/ego belum; butir 4 kini dua runner (ubuntu + windows; lihat
-`windows-cancellation-matrix.md`) namun tetap bukan confidence interval; butir 5 terpenuhi sebagai
+bipartite projection/KDE heatmap/render dokumen SVG/PDF/PNG/ego network —
+OQL penuh (jaringan) belum; butir 4 kini dua runner (ubuntu + windows; lihat
+`windows-cancellation-matrix.md` dan dispatch `52253266332` untuk sembilan
+matrix) namun tetap bukan confidence interval; butir 5 terpenuhi sebagai
 benchmark
 in-process JSON, bukan sebagai pengukuran marshalling UniFFI ke/dari Kotlin.

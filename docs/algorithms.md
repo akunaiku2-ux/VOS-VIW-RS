@@ -357,6 +357,8 @@ cancellation untuk KDE heatmap (dispatch `52239169873`) ada di
 [`benchmarks/kde-cancellation-matrix.md`](benchmarks/kde-cancellation-matrix.md);
 cancellation untuk render dokumen SVG/PDF/PNG (dispatch `52242508545`) ada di
 [`benchmarks/document-export-cancellation-matrix.md`](benchmarks/document-export-cancellation-matrix.md);
-bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh delapan matrix;
+cancellation untuk ego network (facade engine, seed `0`/`12500`, hop ≤3; dispatch `52253262295`, 18/6) ada di
+[`benchmarks/ego-cancellation-matrix.md`](benchmarks/ego-cancellation-matrix.md);
+bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sembilan matrix;
 dispatch `52245018838`) ada di
 [`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).

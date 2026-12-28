@@ -115,5 +115,7 @@ scale_kde_cancellation_latency_summary: case=kde_grid_5k_uniform_weights points=
 - SVG/PDF/PNG export cancellation kini memiliki matrix (dispatch
   `52242508545`; lihat
   [`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md));
-  OQL/ego masih belum memiliki matrix cancellation/resource — lihat daftar
-  gap di [`section26-coverage.md`](section26-coverage.md).
+  ego network kini tercakup (matrix cancellation dispatch
+  `52253262295`, 18/6; resource dispatch `52250960578`, 45/15); OQL penuh
+  melalui jaringan tetap gap — lihat daftar gap di
+  [`section26-coverage.md`](section26-coverage.md).

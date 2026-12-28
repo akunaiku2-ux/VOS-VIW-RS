@@ -147,6 +147,36 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-ego-cancellation` menambahkan
+  `scale_ego_cancellation_latency` di `bibsna-core`: facade
+  `BibSnaEngine::ego_network` (query ego 1–3 hop yang dipakai produk;
+  ring undirected 50k/50k seed `0` dan grid directed 50k/200k seed
+  `12500`, `max_hops=3`), delay 1/5/20 ms, satu warm-up, tiga sampel
+  terukur per delay/kasus (18 sampel/6 kasus). Token diperiksa per node
+  yang dikunjungi di dalam `bfs_tree_cancellable` dan sekali setelah BFS;
+  `IndexedGraph` penuh dibangun sebelum token diperiksa — cancel yang
+  diminta mendarat pada checkpoint BFS pertama, sehingga latency
+  didominasi sisa pembangunan indeks (bukan granularitas per node);
+  temuan ini didokumentasikan eksplisit di
+  `docs/benchmarks/ego-cancellation-matrix.md` dan menjadi kandidat
+  hardening/optimasi ADR-0031. Dispatch aktual `52253262295`
+  (head `3fa4199`, job `161589299958`) **SUCCESS**; completeness gate
+  **18 sampel/6 kasus** lulus; `fmt/clippy/test/deny/audit` pada head
+  yang sama juga SUCCESS. Cross-runner windows-latest (dispatch
+  `52253266332`, check-run `161589409324`) **SUCCESS** — sembilan matrix
+  termasuk ego lulus gate; `Territory and purity guards` dan `Build,
+  test, package (windows-latest)` juga SUCCESS; artifact
+  `benchmark-cancellation-windows-latency-logs` ID `18031084377`
+  (`expired=false`); artifact ego ubuntu pada dispatch `52253262295`
+  tidak tersedia (langkah upload belum ada — ditambahkan setelahnya).
+  Dispatch pendahulu `52252501025`/`52252504043` (head `a46a872`) gagal
+  compile (`RING_NODES` tidak terdefinisi); dispatch `b0b5463`..`db0b412`
+  gagal `cargo fmt --check` — tidak dipakai sebagai bukti. Detail di
+  `docs/benchmarks/ego-cancellation-matrix.md`. Perubahan hanya
+  harness/test, CI opt-in, dan dokumentasi; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change. Full master
+  §26 gate tetap `not-started`; OQL penuh melalui jaringan tetap
+  `not-started`.
 - Increment `section26-ego-oql-resource` memperluas
   `resource_graph_matrix` di `bibsna-core` menjadi **15 kasus/45 sampel**:
   `ego_network_3hop_ring_50k` (facade `BibSnaEngine::ego_network`, seed
