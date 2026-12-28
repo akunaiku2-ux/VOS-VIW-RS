@@ -99,4 +99,4 @@ scale_analysis_cancellation_latency_summary: case=leiden nodes=50000 edges=50000
 - Export besar `.map` 50k kini diukur cancellation-nya pada dispatch
   `52170829691` (dua jalur, 18/6); lihat
   [`export-cancellation-matrix.md`](export-cancellation-matrix.md). Export
-  non-`.map` (mis. render PNG) dan KDE belum diukur cancellation-nya.
+  non-`.map` (mis. render PNG) belum diukur cancellation-nya; KDE kini tercakup di dispatch `52239169873` — lihat [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md).

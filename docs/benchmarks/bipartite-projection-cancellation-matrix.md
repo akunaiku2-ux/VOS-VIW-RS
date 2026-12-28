@@ -104,6 +104,7 @@ scale_bipartite_projection_cancellation_latency_summary: case=projection_cosine_
 - `match_cited_references` (fuzzy reference matching) juga cancellable per
   referensi, tetapi belum memiliki matrix terukur; belum direncanakan karena
   pekerjaan per referensi sangat kecil (latency ≈ gap satu referensi).
-- KDE, SVG/PDF/PNG export, dan OQL/ego masih belum memiliki matrix
-  cancellation/resource — lihat daftar gap di
-  [`section26-coverage.md`](section26-coverage.md).
+- KDE heatmap kini memiliki matrix (dispatch `52239169873`; lihat
+  [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md)); SVG/PDF/PNG
+  export dan OQL/ego masih belum memiliki matrix cancellation/resource —
+  lihat daftar gap di [`section26-coverage.md`](section26-coverage.md).
