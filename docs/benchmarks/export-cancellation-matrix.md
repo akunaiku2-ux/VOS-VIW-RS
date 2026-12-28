@@ -86,8 +86,9 @@ scale_export_cancellation_latency_summary: case=export_vosviewer_map_attributes_
   lintas operasi harus membaca kedua metrik.
 - `export_vosviewer_map_cancellable` mencakup incident strength dan penulisan
   dokumen; jalur export non-cancellable (`export_graph` GEXF/GraphML/GML/
-  Pajek/edge-CSV/VOSviewer JSON, render SVG/PDF/PNG) dan KDE belum diukur
-  cancellation-nya. PNG dirender oleh pipeline yang sama dengan
+  Pajek/edge-CSV/VOSviewer JSON, render SVG/PDF/PNG) belum diukur
+  cancellation-nya; KDE kini tercakup di dispatch `52239169873` — lihat
+  [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md). PNG dirender oleh pipeline yang sama dengan
   `render_png_with_dpi` pada benchmark DPI opt-in; belum dipastikan
   cancellable.
 - Jalur atribut lebih lambat daripada jalur positions karena biaya validasi

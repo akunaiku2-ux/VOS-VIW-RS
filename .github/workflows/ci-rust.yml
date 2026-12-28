@@ -1110,10 +1110,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-netgen --locked --test bipartite_projection_cancellation_matrix -- --ignored scale_bipartite_projection_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log"
+      - name: Run KDE heatmap cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test kde_cancellation_matrix -- --ignored scale_kde_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-kde-cancellation.log"
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Cancellation benchmark output (${log##*/})"
@@ -1221,6 +1225,29 @@ jobs:
           grep 'scale_bipartite_projection_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record KDE heatmap cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## KDE heatmap cancellation latency matrix'
+            echo '```'
+            grep 'scale_kde_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_kde_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-kde-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check KDE heatmap cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+          samples=$(grep -c 'scale_kde_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_kde_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 KDE weight paths x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::KDE heatmap cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check bipartite projection cancellation latency completeness
         if: success()
         run: |
@@ -1335,4 +1362,11 @@ jobs:
         with:
           name: benchmark-bipartite-projection-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-bipartite-projection-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload KDE heatmap cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-kde-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-kde-cancellation.log
           if-no-files-found: ignore

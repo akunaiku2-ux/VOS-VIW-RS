@@ -79,6 +79,21 @@ tidak pernah selesai pada kasus terukur). Angka, definisi metrik,
 reproduksi, dan batas satu-runner ada di
 [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md).
 
+## KDE heatmap increment
+
+Job opt-in yang sama kini juga menjalankan `scale_kde_cancellation_latency`
+untuk permukaan KDE heatmap di `bibsna-render`: `density_grid_cancellable`
+pada korpus sintetis 5.000 titik (golden-angle spiral deterministik), grid
+128×128, bandwidth 2.5, jalur unit-weights dan explicit-weights, dengan
+delay `1/5/20 ms`. Dispatch aktual `52239169873` pada head `c978db9` lulus
+completeness gate **18 sampel/6 kasus**; semua hasil berupa
+`RenderError::Cancelled`. Angka yang terlihat verbatim (uniform weights):
+delay 1 ms → mean total 0.001148 s, mean cancel 0.000069 s; delay 5 ms →
+mean total 0.005098 s, mean cancel 0.000022 s; empat ringkasan lain tidak
+retrievable dari sandbox (annotation cap 10; artifact tidak dapat diunduh);
+keberadaannya dijamin gate kelengkapan dan job hijau. Detail di
+[`kde-cancellation-matrix.md`](kde-cancellation-matrix.md).
+
 ## Export increment
 
 Job yang sama juga menjalankan `scale_export_cancellation_latency` untuk
@@ -113,14 +128,16 @@ bukan SLO atau bukti performance gate §26 penuh.
 
 ## Yang masih belum diukur
 
-- Cancellation latency untuk KDE dan export non-`.map` (mis. render PNG).
+- Cancellation latency untuk export non-`.map` (mis. render PNG).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
   tercakup pada dispatch `52170829691`; bipartite projection (Raw/Cosine)
-  tercakup pada dispatch `52231112628`; detail di
+  tercakup pada dispatch `52231112628`; KDE heatmap kini tercakup pada
+  dispatch `52239169873`; detail di
   [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md),
-  [`export-cancellation-matrix.md`](export-cancellation-matrix.md) dan
-  [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md). Pipeline
+  [`export-cancellation-matrix.md`](export-cancellation-matrix.md),
+  [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md) dan
+  [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md). Pipeline
   PNG/SVG/PDF belum diverifikasi cancellable.
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,

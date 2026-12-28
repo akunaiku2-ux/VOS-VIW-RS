@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_kde_cancellation_latency` di
+  `bibsna-render` mengukur cancellation latency untuk permukaan KDE heatmap
+  `density_grid_cancellable` (master §26): korpus sintetis deterministik
+  5.000 titik golden-angle spiral, grid 128×128, bandwidth 2.5, jalur
+  unit/explicit weights, delay 1/5/20 ms × 3 sampel + 1 warm-up. Varian
+  Rust baru `kde_density_cancellable` / `density_grid_cancellable`
+  (aditif; API legacy dipertahankan dan mendelegasikan dengan token
+  fresh). Job CI opt-in `cancellation=true` kini menjalankan, mencatat,
+  dan menggerbang matrix ini ( completeness **18 samples/6 cases**,
+  artifact `benchmark-kde-cancellation-latency-log`). Dispatch aktual
+  `52239169873` (head `c978db9`, job `161545123540`) **SUCCESS**;
+  completeness gate 18/6; artifact ID `18027112156` (`expired=false`).
+  Detail di `docs/benchmarks/kde-cancellation-matrix.md`. Perubahan pada
+  KDE module bersifat aditif: API legacy tidak berubah; tidak ada public
+  API envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `scale_bipartite_projection_cancellation_latency` di
   `bibsna-netgen` mengukur cancellation latency untuk permukaan netgen
   `bipartite_projection_cancellable` (ADR-0026; master §26): korpus sintetis
