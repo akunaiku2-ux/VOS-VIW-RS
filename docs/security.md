@@ -121,8 +121,10 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   `docs/benchmarks/kde-cancellation-matrix.md`. Cancellation untuk render
   dokumen (SVG/PDF/PNG) diverifikasi pada dispatch `52242508545`
   (head `6e43b46`, job `161555700040`) dengan 27 measured samples/9 cases;
-  detail di `docs/benchmarks/document-export-cancellation-matrix.md`.
-  Resource usage
+  detail di `docs/benchmarks/document-export-cancellation-matrix.md`. Bukti
+  cancellation lintas-runner (ubuntu + windows-latest, seluruh delapan matrix;
+  dispatch `52245018838`) ada di
+  `docs/benchmarks/windows-cancellation-matrix.md`. Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

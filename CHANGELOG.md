@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- CI opt-in job `cancellation-windows-benchmark` di `ci-windows.yml`
+  (`workflow_dispatch` input `cancellation=true`) menjalankan seluruh
+  delapan matrix cancellation (Louvain, layout, import, analysis, export
+  `.map`, bipartite projection, KDE heatmap, document export SVG/PDF/PNG)
+  di `windows-latest` dengan fixture, delay, warm-up, dan sampel yang sama
+  dengan job ubuntu — bukti lintas-runner pertama untuk matrix
+  cancellation master §26. Completeness **9/3, 36/12, 63/21, 18/6, 18/6,
+  18/6, 18/6, 27/9**. Dispatch aktual `52245018838` (head `f7c2af7`, job
+  `161562990959`) **SUCCESS**. Observation dua-runner awal: Leiden mean
+  cancel latency ~1.9–2.2× lebih tinggi di windows-latest; artifact
+  `benchmark-cancellation-windows-latency-logs` ID `18028969015`
+  (`expired=false`). Detail di `docs/benchmarks/windows-cancellation-matrix.md`.
+  Windows menjalankan matrix cancellation saja (resource measurement
+  procfs-only); job opt-in; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `scale_document_export_cancellation_latency` di
   `bibsna-render` mengukur cancellation latency untuk permukaan render
   dokumen: `render_svg_cancellable`, `render_pdf_cancellable`, dan

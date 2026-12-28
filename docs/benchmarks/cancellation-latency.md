@@ -140,9 +140,26 @@ timing, reproduksi, artifact, dan batas satu-runner ada di
 termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
 bukan SLO atau bukti performance gate §26 penuh.
 
+## Cross-runner increment (windows-latest)
+
+Job opt-in `Cancellation latency cross-runner benchmark (windows-latest,
+opt-in)` pada `ci-windows.yml` (input `cancellation=true`) menjalankan seluruh
+delapan matrix cancellation yang sama pada `windows-latest` dengan fixture,
+delay, warm-up, dan sampel yang sama. Dispatch aktual `52245018838` pada head
+`f7c2af7` lulus seluruh gate kelengkapan **9/3, 36/12, 63/21, 18/6, 18/6,
+18/6, 18/6, 27/9**; semua hasil terukur `correctness=passed cancelled=true`.
+Perbandingan awal (Leiden ~1.9–2.2× lebih lambat di windows; projection raw
+sebanding), batas observasi dua-runner (bukan confidence interval, bukan SLO),
+artifact, dan detail ada di
+[`windows-cancellation-matrix.md`](windows-cancellation-matrix.md). Windows
+menjalankan matrix cancellation saja; satu runner per dispatch tetap bukan
+baseline untuk SLO.
+
 ## Yang masih belum diukur
 
-- Cancellation latency untuk export non-`.map` (mis. render PNG).
+- Cakupan cancellation core kini meliputi seluruh permukaan yang memiliki
+  varian cancellable; cross-runner windows untuk seluruh delapan matrix
+  tersedia (lihat bagian di atas).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
   tercakup pada dispatch `52170829691`; bipartite projection (Raw/Cosine)
@@ -159,7 +176,9 @@ bukan SLO atau bukti performance gate §26 penuh.
   dan EndNote Tagged) telah diverifikasi pada dispatch `52000771685`; detail
   ada di [`import-cancellation-matrix.md`](import-cancellation-matrix.md).
 - Peak memory, CPU utilization, allocation count untuk cancellation, dan variasi
-  statistik lintas beberapa run/runner tetap `not-started`. Resource usage
+  statistik lintas beberapa run/runner tetap `not-started` (dua-runner
+  observasional windows-latest tersedia; lihat di atas — bukan variasi
+  statistik). Resource usage
   process-level untuk import RIS non-cancellation dicatat di
   [`resource-usage.md`](resource-usage.md).
 - Fixture nyata berskala tetap `not-started`. Import RIS sintetis 20.000 record

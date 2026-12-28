@@ -147,6 +147,29 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-windows-cancellation` menambahkan job opt-in
+  `cancellation-windows-benchmark` di `ci-windows.yml` yang menjalankan
+  seluruh delapan matrix cancellation (Louvain, layout, paper-import tujuh
+  format, analysis betweenness/Leiden, export `.map`, bipartite projection,
+  KDE heatmap, document export SVG/PDF/PNG) pada `windows-latest` dengan
+  fixture, delay, warm-up, dan sampel yang sama dengan job ubuntu
+  (`ci-rust.yml`). Dispatch aktual `52245018838` (head `f7c2af7`, job
+  `161562990959`) **SUCCESS**; seluruh gate kelengkapan lulus (9/3, 36/12,
+  63/21, 18/6, 18/6, 18/6, 18/6, 27/9); `fmt/clippy/test/deny/audit` dan
+  `Android arm64-v8a + 16KB alignment + Kotlin bindings` pada head yang sama
+  juga SUCCESS. Observation dua-runner: Leiden mean cancel latency
+  0.156058/0.177379/0.177455 s (delay 20/5/1 ms) ~1.9–2.2× lebih tinggi
+  dibanding ubuntu; `betweenness_exact` lebih lambat pada delay kecil;
+  `projection_raw_2k` sebanding. Ringkasan selain itu tidak retrievable
+  dari sandbox (annotation cap; artifact `benchmark-cancellation-windows-latency-logs`
+  ID `18028969015`, `expired=false`). Detail di
+  `docs/benchmarks/windows-cancellation-matrix.md`. Windows menjalankan
+  matrix cancellation saja; resource measurement procfs tidak tersedia di
+  Windows; job opt-in; tidak berjalan pada push/PR. Timing dua runner tetap
+  bukan confidence interval, SLO, atau baseline regresi. Perubahan hanya
+  workflow CI opt-in dan dokumentasi; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change. Full master §26 gate
+  tetap `not-started`.
 - Increment `section26-document-export-cancellation` menambahkan
   `scale_document_export_cancellation_latency` di `bibsna-render`:
   `render_svg_cancellable`/`render_pdf_cancellable`/`render_png_cancellable`
