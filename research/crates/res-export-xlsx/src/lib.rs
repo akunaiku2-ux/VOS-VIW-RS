@@ -1323,12 +1323,17 @@ mod tests {
         let mut wb = read(&bytes);
         let summary = wb.worksheet_range("Summary").expect("summary sheet");
         assert_eq!(cell_text(&summary, 0, 0), "Item");
-        // Row 4 (1-based 5): Seed | 42 ; row 6: topics_k param; warnings rows.
+        // Rows: 1 title, 2 id, 3 generated, 4 seed, 5 total, 6 parameter,
+        // 7 warning count, 8 warning text (0-based, header is row 0).
         assert_eq!(cell_text(&summary, 4, 0), "Seed");
         assert_eq!(cell_text(&summary, 4, 1), "42");
-        assert_eq!(cell_text(&summary, 5, 0), "topics_k");
-        assert_eq!(cell_text(&summary, 6, 0), "Data Doctor warnings");
-        assert_eq!(cell_text(&summary, 7, 1), "2 records without DOI");
+        assert_eq!(cell_text(&summary, 5, 0), "Total records");
+        assert_eq!(cell_text(&summary, 6, 0), "topics_k");
+        assert_eq!(cell_text(&summary, 6, 1), "8");
+        assert_eq!(cell_text(&summary, 7, 0), "Data Doctor warnings");
+        assert_eq!(cell_text(&summary, 7, 1), "1");
+        assert_eq!(cell_text(&summary, 8, 0), "Data Doctor warning");
+        assert_eq!(cell_text(&summary, 8, 1), "2 records without DOI");
     }
 
     #[test]
