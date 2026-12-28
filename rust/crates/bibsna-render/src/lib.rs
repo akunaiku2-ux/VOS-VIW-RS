@@ -18,7 +18,9 @@ pub use export::{
     export_graph, export_vosviewer_map, export_vosviewer_map_cancellable,
     export_vosviewer_map_with_layout, GraphExportFormat,
 };
-pub use kde::{auto_bandwidth, density_grid, kde_density};
+pub use kde::{
+    auto_bandwidth, density_grid, density_grid_cancellable, kde_density, kde_density_cancellable,
+};
 pub use labels::{place_labels, LabelAnchor, LabelRequest, PlacedLabel};
 pub use pdf::{render_pdf, PdfOptions};
 pub use png::{render_png, render_png_with_dpi, PngOptions};
