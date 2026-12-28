@@ -3,5 +3,6 @@
 pub mod bridge;
 pub mod builder;
 pub mod i18n;
+pub mod selfcheck;
 pub mod shortcuts;
 pub mod table;

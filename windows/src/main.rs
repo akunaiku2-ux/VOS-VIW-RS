@@ -15,6 +15,35 @@ mod ui;
 
 use std::process::ExitCode;
 
+/// `--self-check`: pemeriksaan engine lalu pemeriksaan UI. Satu baris per
+/// pemeriksaan; kode keluar bukan nol bila ada yang gagal.
+fn self_check(location: &portable::DataLocation) -> ExitCode {
+    let engine = state::bridge::self_check();
+    let mut all_passed = engine.passed;
+    for check in &engine.checks {
+        println!(
+            "[{}] {}: {}",
+            if check.passed { "PASS" } else { "FAIL" },
+            check.name,
+            check.detail
+        );
+    }
+    for check in state::selfcheck::ui_checks(&location.data_dir) {
+        all_passed &= check.passed;
+        println!(
+            "[{}] {}: {}",
+            if check.passed { "PASS" } else { "FAIL" },
+            check.name,
+            check.detail
+        );
+    }
+    if all_passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -28,20 +57,7 @@ fn main() -> ExitCode {
     }
 
     if args.iter().any(|a| a == "--self-check") {
-        let report = state::bridge::self_check();
-        for check in &report.checks {
-            println!(
-                "[{}] {}: {}",
-                if check.passed { "PASS" } else { "FAIL" },
-                check.name,
-                check.detail
-            );
-        }
-        return if report.passed {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+        return self_check(&portable::current_data_location());
     }
 
     let location = portable::current_data_location();
@@ -50,7 +66,14 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    match ui::app::run(location) {
+    // Argumen non-flag adalah berkas yang dibuka saat start (CLI §5.19).
+    let files: Vec<std::path::PathBuf> = args
+        .iter()
+        .filter(|a| !a.starts_with("--"))
+        .map(std::path::PathBuf::from)
+        .collect();
+
+    match ui::app::run(location, files) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("Biblionexa: window failed: {e}");
