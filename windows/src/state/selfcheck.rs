@@ -19,7 +19,11 @@ const EMBEDDED_SAMPLE: &str = include_str!("../../assets/sample/learning-styles-
 
 /// Jalankan semua pemeriksaan UI terhadap folder data `data_dir`.
 pub fn ui_checks(data_dir: &Path) -> Vec<UiCheck> {
-    vec![i18n_parity(), embedded_sample(), data_dir_writable(data_dir)]
+    vec![
+        i18n_parity(),
+        embedded_sample(),
+        data_dir_writable(data_dir),
+    ]
 }
 
 /// Setiap kunci EN punya pasangan ID dan sebaliknya, tanpa kunci ganda.
