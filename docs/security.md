@@ -125,6 +125,9 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   cancellation lintas-runner (ubuntu + windows-latest, seluruh delapan matrix;
   dispatch `52245018838`) ada di
   `docs/benchmarks/windows-cancellation-matrix.md`. Resource usage
-  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
+  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`;
+  resource terinstrumentasi untuk ego network dan boundary cancellation
+  OpenAlex OQL dicatat di `docs/benchmarks/resource-graph-matrix.md`
+  (dispatch `52250960578`; CI tidak pernah memanggil OpenAlex live).
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

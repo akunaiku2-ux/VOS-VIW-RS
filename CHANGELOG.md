@@ -7,6 +7,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Resource graph matrix (`resource_graph_matrix` di `bibsna-core`) kini
+  **15 kasus/45 sampel**: `ego_network_3hop_ring_50k` (facade
+  `BibSnaEngine::ego_network`, seed `0`, `max_hops=3`, ring 50k;
+  `IndexedGraph` penuh dibangun di dalam operasi terukur) dan
+  `openalex_execute_oql_precancelled` (boundary cancellation; CI tidak
+  pernah memanggil OpenAlex live). Gate CI `resource=true` sekarang
+  memeriksa 45 sampel/15 kasus. Dispatch aktual `52250960578`
+  (head `2ec191c`, job `161581895544`) **SUCCESS**; ego wall mean
+  0.132660 s, 250.054 allocation events / ~20,3 MB; OQL boundary wall
+  mean 0.000010091 s, 2 events/40 byte. Detail di
+  `docs/benchmarks/resource-graph-matrix.md`. Eksekusi OQL penuh tetap
+  `not-started`. Perubahan hanya harness/test, CI opt-in, dan
+  dokumentasi; tidak ada public API, envelope, `CONTRACT_VERSION`, UI,
+  atau research change.
 - CI opt-in job `cancellation-windows-benchmark` di `ci-windows.yml`
   (`workflow_dispatch` input `cancellation=true`) menjalankan seluruh
   delapan matrix cancellation (Louvain, layout, import, analysis, export

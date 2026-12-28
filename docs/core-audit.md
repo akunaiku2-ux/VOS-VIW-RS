@@ -147,6 +147,44 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-ego-oql-resource` memperluas
+  `resource_graph_matrix` di `bibsna-core` menjadi **15 kasus/45 sampel**:
+  `ego_network_3hop_ring_50k` (facade `BibSnaEngine::ego_network`, seed
+  `0`, `max_hops=3`, ring 50k; `IndexedGraph` penuh 50k node/50k edge
+  dibangun di dalam operasi terukur sesuai perilaku panggilan publik;
+  tujuh node terpilih `0`, `1–3`, `49997–49999`; induced edges
+  dipertahankan; `output_items=7`) dan `openalex_execute_oql_precancelled`
+  (token sudah dicancel; `execute_oql` memeriksa token sebelum HTTP — CI
+  tidak pernah memanggil OpenAlex live; kasus ini hanya membuktikan
+  footprint boundary cancellation ~nol, bukan eksekusi OQL penuh).
+  Dispatch aktual `52250960578` (head `2ec191c`, job `161581895544`)
+  **SUCCESS**; completeness gate **45 measured samples/15 cases** dengan
+  `cpu_supported=true`/`rss_supported=true` pada seluruh sampel (gate
+  awk); `fmt/clippy/test/deny/audit` (`161581895171`), `Operation-isolated
+  resource benchmark` (`161581895329`) dan `Resource usage benchmark`
+  (`161581894885`) pada dispatch yang sama juga SUCCESS. Annotation
+  check-run: netgen cooccurrence wall mean 0.246929 s (alloc 796.907,
+  byte 20.916.912), coupling wall mean 0.604655 s (alloc 795.882, byte
+  72.682.232), ego wall mean 0.132660 s (alloc 250.054, byte 20.330.188;
+  peak RSS process mean 44.575 KiB; delta mean 16.357 KiB), OQL boundary
+  wall mean 0.000010091 s (2 alloc events / 40 byte; peak RSS process
+  mean 6.527 KiB; delta mean 640 KiB); seluruh `deterministic=true
+  correctness=passed`. Ringkasan 11 kasus lain tidak retrievable dari
+  sandbox (annotation cap; notice kini dibatasi ke 4 kasus; artifact
+  EOF); kelulusan dijamin gate 45/15. Increment ini menutup ego network
+  pada klaim resource §26 dan memberi bukti boundary untuk OQL;
+  **eksekusi OQL penuh melalui jaringan tetap `not-started`** — CI
+  sengaja tidak pernah memanggil OpenAlex live dan tidak boleh. Finding:
+  `IndexedGraph` dibangun ulang per panggilan `ego_network` (250.054
+  allocation events / ~20,3 MB untuk 7 node terpilih) — kandidat
+  optimasi untuk ADR-0031, bukan klaim performa. Dispatch pendahulu
+  `52248765202`/`52248761966` (head `b0b5463`) gagal `cargo fmt --check`
+  (dua blok di helper/test OQL); diperbaiki di `640dd3d`/`db0b412`/
+  `2ec191c` (format-only). Detail di
+  `docs/benchmarks/resource-graph-matrix.md`. Perubahan hanya
+  harness/test, CI opt-in, dan dokumentasi; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change. Full master
+  §26 gate tetap `not-started`.
 - Increment `section26-windows-cancellation` menambahkan job opt-in
   `cancellation-windows-benchmark` di `ci-windows.yml` yang menjalankan
   seluruh delapan matrix cancellation (Louvain, layout, paper-import tujuh

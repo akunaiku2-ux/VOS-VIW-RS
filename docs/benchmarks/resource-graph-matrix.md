@@ -2,22 +2,27 @@
 
 Dispatch opt-in `resource=true` pada `ci-rust` menjalankan job
 `Operation-isolated graph resource benchmark (opt-in)` untuk
-`resource_graph_matrix` di `bibsna-core`. Matrix ini mengukur **13 kasus**
-pada fixture sintetis: 50k Louvain ring, cooperative-cancellation probe
-(Louvain pada token yang sudah dicancel), 50k ForceAtlas2 Barnes–Hut
-(empat komponen ring; `theta=1.2`, `max_iterations=10`), 2k VOS ring
-(`max_iterations=10`), 1k Fruchterman–Reingold ring (`max_iterations=10`),
-query viewport 50k node/200k edge (bounds penuh, `lod=0`, atribut `kind`),
-render PNG 300/600 DPI melalui facade `BibSnaEngine::render_map_with_dpi`
-dengan `PngOptions::default()`, exact all-sources Brandes betweenness pada
-ring 20k (`normalized=true`, `sample_sources=None`, seed `42`), Leiden pada
+`resource_graph_matrix` di `bibsna-core`. Matrix ini mengukur **15 kasus**
+pada fixture sintetis: ego network 3-hop pada ring 50k lewat facade engine
+(`ego_network`, seed `0`; `IndexedGraph` dibangun di dalam operasi
+terukur), boundary cancellation OpenAlex OQL (`execute_oql` pada token
+sudah dicancel; engine memeriksa token sebelum HTTP — CI tidak pernah
+menjalankan request OpenAlex hidup), 50k Louvain ring,
+cooperative-cancellation probe (Louvain pada token yang sudah dicancel),
+50k ForceAtlas2 Barnes–Hut (empat komponen ring; `theta=1.2`,
+`max_iterations=10`), 2k VOS ring (`max_iterations=10`), 1k
+Fruchterman–Reingold ring (`max_iterations=10`), query viewport 50k
+node/200k edge (bounds penuh, `lod=0`, atribut `kind`), render PNG 300/600
+DPI melalui facade `BibSnaEngine::render_map_with_dpi` dengan
+`PngOptions::default()`, exact all-sources Brandes betweenness pada ring
+20k (`normalized=true`, `sample_sources=None`, seed `42`), Leiden pada
 ring 50k (`resolution=1.0`, seed `42`), dan export VOSviewer `.map` jalur
 positions pada ring 50k, dan dua kasus network-build (`netgen_keyword_cooccurrence_20k`
 pairwise keyword co-occurrence pada 20k papers sintetis, five author
 keywords each from a 1.000-term vocabulary; `netgen_bibliographic_coupling_5k`
 inverted-index coupling pada 5k papers, six references from a
 1.500-reference synthetic pool). Setiap kasus mempunyai satu warm-up
-referensi dan tiga measured runs; gate meminta **39 measured samples/13
+referensi dan tiga measured runs; gate meminta **45 measured samples/15
 cases**, correctness, dan determinism.
 
 Metode isolasi (identik dengan `resource_operation_matrix`, lihat
@@ -69,6 +74,20 @@ Metode isolasi (identik dengan `resource_operation_matrix`, lihat
   `nodes=`/`edges=` pada log melaporkan ukuran korpus, `output_items`
   melaporkan jumlah edge graf yang dibangun (diverifikasi >= 1.000 dan via
   fingerprint warm-up/measured, bukan konstanta yang di-hardcode).
+- Kasus ego mengukur facade `BibSnaEngine::ego_network` pada ring 50k
+  (seed `0`, `max_hops=3`): tujuh node terpilih (`0`, `1–3`, `49997–49999`),
+  induced edges dipertahankan; `IndexedGraph` penuh (50k node/50k edge)
+  dibangun **di dalam** operasi terukur sesuai perilaku panggilan publik —
+  biaya re-index ini mendominasi (250.054 allocation events / ~20,3 MB).
+  Output adalah 7 node; fingerprint mencakup id, hop distance, dan induced
+  edges.
+- Kasus OpenAlex OQL (`openalex_execute_oql_precancelled`) memakai token
+  yang sudah dicancel; `BibSnaEngine::execute_oql` memeriksa token sebagai
+  operasi pertama sehingga **tidak ada HTTP request yang dibuat** (CI
+  sengaja tidak pernah memanggil OpenAlex live). Kasus ini membuktikan
+  footprint boundary ~nol (2 allocation events / 40 byte) dan BUKAN
+  pengukuran eksekusi OQL penuh — eksekusi OQL melalui jaringan tetap
+  `not-started`.
 
 ## Safety audit (test-only `CountingAllocator`)
 
@@ -88,7 +107,44 @@ matrix tetap self-contained. Sifatnya identik dengan yang diaudit di
 
 ## Actual evidence
 
-Dispatch terbaru `52180584439` pada head
+Dispatch terbaru `52250960578` pada head `2ec191c` (commit `[CORE] Apply
+rustfmt to ego finish helper`; head dispatch sebelumnya `b0b5463` pada
+`[CORE] Add ego-network and OpenAlex OQL-boundary cases...` gagal
+`cargo fmt --check` — dua blok di helper/test OQL — dan head intermediate
+`db0b412`/`640dd3d` juga gagal fmt; `2ec191c` bersih dan
+`fmt/clippy/test/deny/audit` push-run `52250698049` juga SUCCESS), job
+`161581895544` (`Operation-isolated graph resource benchmark (opt-in)`)
+**SUCCESS**; completeness gate **45 measured samples/15 cases** dengan
+`cpu_supported=true` dan `rss_supported=true` pada seluruh sampel
+(diverifikasi oleh gate awk). Seluruh 45/15 sampel baru untuk dua kasus
+baru dan sebelas kasus lama di-run ulang pada dispatch ini; annotation
+`::notice::` kini dipancarkan untuk empat kasus yang belum punya bukti
+numerik (netgen ×2, ego, OQL boundary). Job `fmt/clippy/test/deny/audit`
+(`161581895171`), `Operation-isolated resource benchmark (opt-in)`
+(`161581895329`) dan `Resource usage benchmark (opt-in)`
+(`161581894885`) pada dispatch yang sama juga **SUCCESS**. Artifact
+`benchmark-resource-graph-log` (dispatch `52250960578`).
+
+Annotation empat kasus dari dispatch `52250960578`:
+
+```
+resource_graph_matrix_summary: case=netgen_keyword_cooccurrence_20k operation=netgen_keyword_cooccurrence nodes=20000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.246673532 wall_mean_secs=0.246929104 wall_max_secs=0.247179115 wall_range_secs=0.000505583 wall_stddev_secs=0.000206441 cpu_user_mean_secs=0.240000000 cpu_system_mean_secs=0.010000000 peak_rss_process_mean_kib=40615 peak_rss_delta_min_kib=9008 peak_rss_delta_mean_kib=9067 peak_rss_delta_max_kib=9176 allocation_events_min=796907 allocation_events_mean=796907.000 allocation_events_max=796907 allocated_bytes_mean=20916912 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=netgen_bibliographic_coupling_5k operation=netgen_bibliographic_coupling nodes=5000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.602005143 wall_mean_secs=0.604654515 wall_max_secs=0.608643031 wall_range_secs=0.006637888 wall_stddev_secs=0.002870583 cpu_user_mean_secs=0.586666667 cpu_system_mean_secs=0.020000000 peak_rss_process_mean_kib=43611 peak_rss_delta_min_kib=30028 peak_rss_delta_mean_kib=30084 peak_rss_delta_max_kib=30132 allocation_events_min=795882 allocation_events_mean=795882.000 allocation_events_max=795882 allocated_bytes_mean=72682232 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=ego_network_3hop_ring_50k operation=ego_network nodes=50000 edges=50000 runs=3 warmup_runs=1 wall_min_secs=0.120016771 wall_mean_secs=0.132660123 wall_max_secs=0.146955790 wall_range_secs=0.026939019 wall_stddev_secs=0.011059695 cpu_user_mean_secs=0.120000000 cpu_system_mean_secs=0.010000000 peak_rss_process_mean_kib=44575 peak_rss_delta_min_kib=16300 peak_rss_delta_mean_kib=16357 peak_rss_delta_max_kib=16428 allocation_events_min=250054 allocation_events_mean=250054.000 allocation_events_max=250054 allocated_bytes_mean=20330188 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=openalex_execute_oql_precancelled operation=openalex_execute_oql_precancelled nodes=0 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.000008913 wall_mean_secs=0.000010091 wall_max_secs=0.000011487 wall_range_secs=0.000002574 wall_stddev_secs=0.000001062 cpu_user_mean_secs=0.000000000 cpu_system_mean_secs=0.000000000 peak_rss_process_mean_kib=6527 peak_rss_delta_min_kib=576 peak_rss_delta_mean_kib=640 peak_rss_delta_max_kib=676 allocation_events_min=2 allocation_events_mean=2.000 allocation_events_max=2 allocated_bytes_mean=40 deterministic=true correctness=passed
+```
+
+Ringkasan sebelas kasus lain (Louvain, precancelled, FA2, VOS, FR,
+viewport, render ×2, betweenness, Leiden, export) tidak terlihat pada
+annotation check-run (limit 10/step; notice kini dibatasi ke 4 kasus di
+atas) dan tidak retrievable dari sandbox (artifact EOF); keberadaan dan
+kelulusan seluruh ringkasan dijamin gate 45/15 pada job hijau.
+
+Annotation di bawah ini dari dispatch lama `52180584439` dan tetap valid
+sebagai bukti historis (fixture kasus lama tidak berubah); angka netgen
+pada dispatch terbaru berada di atas.
+
+Dispatch `52180584439` pada head
 `ba81f14` (`[CORE] Fix inline format args in netgen resource fixtures`), job
 `161356826110` (`Operation-isolated graph resource benchmark (opt-in)`)
 **SUCCESS**; completeness gate **39 measured samples/13 cases** dengan
@@ -138,11 +194,24 @@ baris export `.map` tidak termuat di annotation dan dicatat di bawah):
 | `betweenness_exact_20k` | 31.608967 | 0.264251 | 111.683333 | 37005 | 24089 | 400481673 | 48893975617 |
 | `leiden_ring_50k` | 3.889961 | 0.009609 | 3.863333 | 51780 | 25460 | 5614074 | 665831673 |
 | `export_vosviewer_map_50k` | *annotation terpotong API (limit 10/step); lulus completeness gate 3 sampel + 1 summary dan awk cpu/rss untuk semua 11 kasus pada dispatch `52173639358`; angka ada di artifact `benchmark-resource-graph-log` (ID `18001159438`), unduhan ZIP dari sandbox gagal EOF* | – | – | – | – | – | – |
-| `netgen_keyword_cooccurrence_20k` | 0.293330 | 0.000866 | 0.290000 | 38093 | 8613 | 796907 | 20916912 |
-| `netgen_bibliographic_coupling_5k` | 0.691932 | 0.011503 | 0.670000 | 41060 | 29593 | 795882 | 72682232 |
+| `netgen_keyword_cooccurrence_20k` | 0.246929 | 0.000506 | 0.240000 | 40615 | 9067 | 796907 | 20916912 |
+| `netgen_bibliographic_coupling_5k` | 0.604655 | 0.006638 | 0.586667 | 43611 | 30084 | 795882 | 72682232 |
+| `ego_network_3hop_ring_50k` | 0.132660 | 0.026939 | 0.120000 | 44575 | 16357 | 250054 | 20330188 |
+| `openalex_execute_oql_precancelled` | 0.000010 | 0.000003 | 0.000000 | 6527 | 640 | 2 | 40 |
 
 Seluruh kasus: `runs=3`, `warmup_runs=1`, `deterministic=true`,
-`correctness=passed`, `cpu_supported=true`, `rss_supported=true`.
+`correctness=passed`, `cpu_supported=true`, `rss_supported=true`. Empat
+baris terakhir (dua netgen, `ego_network_3hop_ring_50k`,
+`openalex_execute_oql_precancelled`) dibaca dari annotation dispatch
+`52250960578`; baris sisanya dari dispatch `52173639358`. Perbandingan
+netgen lintas-dispatch: allocation counts persis sama (796907 / 795882);
+wall berbeda (cooccurrence 0.293330 → 0.246929 s; coupling 0.691932 →
+0.604655 s) — variasi runner material, konsisten dengan catatan
+`louvain-matrix.md`; bukan regresi/percepatan. `ego_network` membuka
+fingerprint temuan: `IndexedGraph` penuh dibangun ulang per panggilan
+(250.054 allocation events / ~20,3 MB untuk 7 node terpilih) — kandidat
+optimasi (mis. cache `IndexedGraph` di engine, lihat ADR-0031), bukan
+klaim performa.
 
 Catatan pembacaan: overshoot instrumentasi paling terlihat pada Louvain
 50k, Leiden 50k, dan betweenness 20k (alokasi per node/per source sangat
@@ -175,7 +244,10 @@ resource_graph_matrix_summary: case=render_png_300dpi operation=render_png nodes
 resource_graph_matrix_summary: case=render_png_600dpi operation=render_png nodes=256 edges=512 runs=3 warmup_runs=1 wall_min_secs=5.502906118 wall_mean_secs=5.513980385 wall_max_secs=5.520660707 wall_range_secs=0.017754589 wall_stddev_secs=0.007886124 cpu_user_mean_secs=5.376666667 cpu_system_mean_secs=0.126666667 peak_rss_process_mean_kib=399764 peak_rss_delta_min_kib=395480 peak_rss_delta_mean_kib=395511 peak_rss_delta_max_kib=395572 allocation_events_min=547 allocation_events_mean=547.000 allocation_events_max=547 allocated_bytes_mean=754479358 deterministic=true correctness=passed
 ```
 
-Annotation dua kasus netgen dari dispatch `52180584439` (head `ba81f14`, job `161356826110`):
+Annotation empat kasus dari dispatch `52250960578` ada di bagian
+"Actual evidence" di atas. Annotation dua kasus netgen dari dispatch
+lama `52180584439` (head `ba81f14`, job `161356826110`), disimpan sebagai
+bukti historis:
 
 ```
 resource_graph_matrix_summary: case=netgen_keyword_cooccurrence_20k operation=netgen_keyword_cooccurrence nodes=20000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.292785340 wall_mean_secs=0.293330461 wall_max_secs=0.293651658 wall_range_secs=0.000866318 wall_stddev_secs=0.000387499 cpu_user_mean_secs=0.290000000 cpu_system_mean_secs=0.010000000 peak_rss_process_mean_kib=38093 peak_rss_delta_min_kib=8612 peak_rss_delta_mean_kib=8613 peak_rss_delta_max_kib=8616 allocation_events_min=796907 allocation_events_mean=796907.000 allocation_events_max=796907 allocated_bytes_mean=20916912 deterministic=true correctness=passed
@@ -224,6 +296,15 @@ Pada dispatch `52173639358` artifact masing-masing ID `18002631470` /
   Korpus sintetis bukan data bibliographic nyata; count graf yang
   dibangun tidak di-hardcode dan hanya dibatasi >= 1.000 edge plus
   determinisme fingerprint.
+- Kasus ego hanya jalur 3 hop pada ring 50k (jalur produk W-05/A-03 1–3
+  hop); `IndexedGraph` dibangun ulang per panggilan sesuai perilaku
+  publik saat ini — footprint ini terukur (250.054 allocation events),
+  bukan sifat wajib desain.
+- OQL hanya boundary cancellation (token dicancel sebelum HTTP; CI
+  tidak pernah memanggil OpenAlex live). Eksekusi OQL penuh melalui
+  jaringan — termasuk latency, parse, dan alokasi record nyata — tetap
+  `not-started`; ini batas tegas, bukan pengukuran sebagian yang
+  dibesar-besarkan.
 
 ## Reproduction
 
