@@ -624,8 +624,8 @@ mod tests {
     }
 
     #[test]
-    fn contract_version_is_v0_2_0() {
-        assert_eq!(res_contract_version(), "0.2.0");
+    fn contract_version_is_v1_1_0() {
+        assert_eq!(res_contract_version(), "1.1.0");
     }
 
     #[test]
@@ -661,7 +661,7 @@ mod tests {
         let handle = ResearchEngineHandle::new_in_memory().expect("handle");
         assert!(!handle.is_shutdown());
         assert!(!handle.version().is_empty());
-        assert_eq!(handle.contract_version(), "0.2.0");
+        assert_eq!(handle.contract_version(), "1.1.0");
         let report = handle.self_check_json().expect("self check");
         assert!(report.contains("\"items\""), "{report}");
         let out = handle

@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
 
 /// Version of the `docs/contracts/research-*.md` data contract.
-pub const CONTRACT_VERSION: &str = "0.2.0";
+pub const CONTRACT_VERSION: &str = "1.1.0";
 
 /// Errors shared by every research crate. Messages never contain secrets.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
