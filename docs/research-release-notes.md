@@ -1,5 +1,29 @@
 # AGENT-RESEARCH — Catatan rilis (kandidat, branch `arena/7f33a1df-vos-viw-rs`)
 
+## Kontrak v1.1.0 — Studio + Fitur Penguat (addendum `ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md`)
+
+- **Tag:** `research-contract-v1.1.0` pada `0487118` (pembekuan kontrak), diikuti
+  `research-ready-v1.1.0` pada commit evaluasi penutup Bagian 22 di branch PR #89. `CONTRACT_VERSION` = `"1.1.0"` (bump dari `"0.2.0"`).
+- **Dokumen kontrak:** `docs/contracts/research-v1.1-api-spec.md` (facade + enam crate
+  baru + peta nama §10) dan `docs/contracts/research-v1.1-uniffi-contract.md`
+  (subset mobile tetap ringan, **tanpa ekspor baru, tanpa `readstat`**).
+- **Baru di `research/`:** `res-tabular` (T4-01/02), `res-studio` (T4-03..06),
+  `res-qualviz` (T4-07..10), `res-quality` (X-01..07, X-09, X-11, X-12),
+  `res-export-xlsx` (X-10), facade ekspor + `res-cli` (X-08); migrasi
+  `V002__studio_and_extras.sql` (10 tabel baru, total 29); facade `ResearchEngine`:
+  `import_dataset`, `render_chart_svg`, `export_xlsx_workbook`, `export_table1_html/tsv`.
+- **Deviasi tercatat:** ADR-0208 (renderer studio sendiri, bukan `ggplot-rs`);
+  Shapiro–Francia dengan p-value Monte-Carlo bersubin (bukan tabel Royston);
+  feature `readstat` tidak aktif di build mana pun (`.dta`/`.sav` ditolak);
+  sheet `Clusters`/`SNA_Metrics` pada facade ekspor Excel header-only.
+- **Verifikasi:** CI 8/8 hijau pada head pembekuan `0487118` (run
+  `52385599692`/`…99684`/`…99656`/`…99780`/`…99812` dan turunannya:
+  fmt/clippy/test/deny/audit, lint-test-audit, performance, deny, Android arm64 +
+  Kotlin, windows-res-core-check). Total `#[test]` workspace: 507.
+- **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
+  nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
+  (sebagian crate-level/CLI, bukan facade `ResearchEngine`).
+
 ## Kontrak v0.2.0 (FFI)
 - `ProgressListener` (callback interface) dan `res_topic_model_with_progress`: progres ke UI.
 - `FfiError` memiliki `InvalidInput` (`invalid_input`) dan `Cancelled` (`cancelled`). Dalam v0.1.0 keduanya dilaporkan sebagai `Internal`; konsumen yang mencocokkan varian harus menangani varian baru.

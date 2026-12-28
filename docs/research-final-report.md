@@ -116,8 +116,31 @@ Status per item (diperbarui setelah PR #55, #57, #58, #61):
 - `research-contract-v0.1.0` → `d5576ed` (ada).
 - `research-contract-v0.2.0` → dibuat setelah PR kontrak v0.2.0 di-merge dan CI hijau (lihat `docs/research-release-notes.md`).
 - `research-ready-v1.0.0` → dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau (lihat `docs/research-release-notes.md`).
+- `research-contract-v1.1.0` → `0487118` (pembekuan kontrak v1.1.0 Bagian 22; CI 8/8 hijau).
+- `research-ready-v1.1.0` → pada commit evaluasi penutup Bagian 22 di branch PR #89 (setelah CI hijau atas commit tersebut).
 
 ## 17. Bukti tidak ada perubahan di luar kepemilikan
 - File yang diubah PR #29 (24 file): seluruhnya di bawah `research/`, `docs/`, dan dua workflow `.github/workflows/ci-research-audit.yml` serta `ci-research-openalex-fixture.yml`. Tidak ada file di `rust/`, `AGENTS-CORE.md`, `.github/workflows/ci-rust.yml`, `windows/`, `app-android/`, atau `AGENTS-UI.md`.
 - Perbandingan `a5167cc` vs `origin/main` menunjukkan banyak file di luar kepemilikan, tetapi itu berasal dari PR core dan UI yang sudah di-merge ke `main` oleh pihak lain, bukan dari branch ini.
 - Commit trailer co-author agen sudah dihapus (riwayat ditulis ulang sebelumnya, lihat ringkasan sesi).
+
+## 18. Addendum v1.1.0 — Studio Visualisasi Data + Fitur Penguat (`T4-01..T4-10`, `X-01..X-12`)
+
+Sumber: `docs/prompts/ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md` Bagian A (`AGENT-RESEARCH`),
+dikerjakan pada PR #89 Bagian 14–22. Kontrak beku:
+`docs/contracts/research-v1.1-api-spec.md` + `research-v1.1-uniffi-contract.md`
+(tag `research-contract-v1.1.0` di `0487118`, CI 8/8 hijau).
+
+| Kelompok | Crate | Status |
+| --- | --- | --- |
+| T4-01/02 impor tabular | `res-tabular` | Verified (CSV `;`+BOM, sniff spreadsheet, guard 50 MiB, escape formula). `.dta`/`.sav` **beserta** `readstat` tidak aktif — deviasi tercatat. |
+| T4-03..06 Chart Studio | `res-studio` + facade `render_chart_svg` | Verified untuk geom yang teruji per nama + determinisme seed; renderer sendiri (ADR-0208, bukan `ggplot-rs`). |
+| T4-07..10 QualViz | `res-qualviz` | Verified (sunburst/treemap, code matrix, portrait, joint display). |
+| X-01..07, X-09, X-11, X-12 | `res-quality` | Verified (doctor, drilldown, watchlist, colorblind, preflight, captions, ARI/NMI+sweep, KWIC, asumsi statistik, undo/checkpoint). Deviasi: p-value Shapiro–Francia MC. |
+| X-10 ekspor Excel | `res-export-xlsx` + facade | Verified (9 sheet, string inert anti-formula, Table 1 HTML/TSV). |
+| X-08 CLI headless | `res-cli` | Verified (`validate`/`run`/`doctor`/`chart`/`export-xlsx`/`prisma` e2e di tempdir). |
+
+Persistensi: migrasi `V002` (10 tabel baru; total 29), `CURRENT_SCHEMA_VERSION = 2`.
+Bukti tes per butir wajib §14 addendum ada di
+`docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
+verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).
