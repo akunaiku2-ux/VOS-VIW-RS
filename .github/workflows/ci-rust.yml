@@ -1030,9 +1030,9 @@ jobs:
             echo 'Each measured operation runs in a fresh child process after fixture construction (graph, positions, render inputs, engine, synthetic paper corpora). Allocator counters are enabled only around the measured call; CPU and RSS come from procfs. Instrumented wall times include allocator overhead and are not uninstrumented performance baselines.'
           } >> "$GITHUB_STEP_SUMMARY"
           # GitHub surfaces at most 10 annotations per step; emit notices
-          # only for the two netgen cases (the other 13 are documented from
-          # earlier dispatches and remain in the step summary/artifact).
-          grep 'resource_graph_matrix_summary: case=netgen_' "$log" | while IFS= read -r line; do
+          # for the four cases not documented from earlier dispatches (the
+          # other 11 remain in the step summary/artifact).
+          grep -E 'resource_graph_matrix_summary: case=(netgen_|ego_network_3hop_ring_50k|openalex_execute_oql_precancelled)' "$log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
       - name: Check graph resource benchmark completeness
