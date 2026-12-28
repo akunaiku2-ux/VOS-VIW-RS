@@ -54,6 +54,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: research
+      - name: TEMP harvest lockfile diff (REMOVE)
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          git diff -- Cargo.lock
       - name: Tier 1 performance budget (release)
         run: cargo test --release -p res-discovery --test perf_budget -- --ignored --nocapture
       - name: Representative benchmarks (release)
