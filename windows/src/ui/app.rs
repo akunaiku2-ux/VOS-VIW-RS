@@ -984,22 +984,28 @@ impl App {
     /// Urutan Esc: picker jalur → sorotan (ego/hasil) → seleksi → job (dua kali).
     fn handle_escape(&mut self) {
         let lang = self.lang;
-        if self.path_start.is_some() {
-            self.path_start = None;
-        } else if self.highlight.is_some() {
-            self.highlight = None;
-        } else if self.selected.is_some() {
-            self.selected = None;
-        } else if self.job.is_some() {
-            if self.esc_armed {
+        let step = esc_step(
+            self.path_start.is_some(),
+            self.highlight.is_some(),
+            self.selected.is_some(),
+            self.job.is_some(),
+            self.esc_armed,
+        );
+        match step {
+            EscStep::ClearPath => self.path_start = None,
+            EscStep::ClearHighlight => self.highlight = None,
+            EscStep::ClearSelection => self.selected = None,
+            EscStep::ArmCancel => {
+                self.esc_armed = true;
+                self.status = t(lang, "shortcuts.esc_confirm").to_string();
+            }
+            EscStep::CancelJob => {
                 if let Some(job) = self.job.as_ref() {
                     job.token.cancel();
                 }
                 self.esc_armed = false;
-            } else {
-                self.esc_armed = true;
-                self.status = t(lang, "shortcuts.esc_confirm").to_string();
             }
+            EscStep::Nothing => {}
         }
     }
 
@@ -2059,6 +2065,43 @@ impl eframe::App for App {
     }
 }
 
+/// Langkah yang dilakukan Esc (master §5.16). Urutan: picker jalur, sorotan,
+/// seleksi, lalu job (Esc pertama mengaktifkan konfirmasi, Esc kedua membatalkan).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EscStep {
+    ClearPath,
+    ClearHighlight,
+    ClearSelection,
+    ArmCancel,
+    CancelJob,
+    Nothing,
+}
+
+/// Keputusan Esc sebagai fungsi murni agar urutannya bisa diuji.
+pub fn esc_step(
+    has_path: bool,
+    has_highlight: bool,
+    has_selection: bool,
+    has_job: bool,
+    armed: bool,
+) -> EscStep {
+    if has_path {
+        EscStep::ClearPath
+    } else if has_highlight {
+        EscStep::ClearHighlight
+    } else if has_selection {
+        EscStep::ClearSelection
+    } else if has_job {
+        if armed {
+            EscStep::CancelJob
+        } else {
+            EscStep::ArmCancel
+        }
+    } else {
+        EscStep::Nothing
+    }
+}
+
 /// Label kuadran Callon dalam bahasa aktif.
 fn quadrant_label(lang: Lang, quadrant: Quadrant) -> &'static str {
     match quadrant {
@@ -2077,5 +2120,71 @@ fn col_key(field: Field) -> &'static str {
         Field::Year => "table.col.year",
         Field::Source => "table.col.source",
         Field::Citations => "table.col.citations",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn esc_clears_in_order_before_job() {
+        // Picker jalur lebih dulu dari sorotan, sorotan dari seleksi.
+        assert_eq!(esc_step(true, true, true, true, true), EscStep::ClearPath);
+        assert_eq!(
+            esc_step(false, true, true, true, true),
+            EscStep::ClearHighlight
+        );
+        assert_eq!(
+            esc_step(false, false, true, true, true),
+            EscStep::ClearSelection
+        );
+    }
+
+    #[test]
+    fn esc_cancels_job_only_on_second_press() {
+        assert_eq!(
+            esc_step(false, false, false, true, false),
+            EscStep::ArmCancel
+        );
+        assert_eq!(
+            esc_step(false, false, false, true, true),
+            EscStep::CancelJob
+        );
+    }
+
+    #[test]
+    fn esc_without_anything_does_nothing() {
+        assert_eq!(
+            esc_step(false, false, false, false, false),
+            EscStep::Nothing
+        );
+        assert_eq!(esc_step(false, false, false, false, true), EscStep::Nothing);
+    }
+
+    #[test]
+    fn quadrant_labels_exist_in_both_languages() {
+        for lang in [Lang::En, Lang::Id] {
+            for q in [
+                Quadrant::Motor,
+                Quadrant::Basic,
+                Quadrant::Niche,
+                Quadrant::EmergingOrDeclining,
+            ] {
+                let label = quadrant_label(lang, q);
+                assert_ne!(label, "", "{lang:?} {q:?}");
+                assert!(!label.starts_with("stats."), "tak terterjemahkan: {label}");
+            }
+        }
+    }
+
+    #[test]
+    fn column_titles_exist_in_both_languages() {
+        for lang in [Lang::En, Lang::Id] {
+            for field in Field::ALL {
+                let key = col_key(field);
+                assert_ne!(t(lang, key), key, "{lang:?} {key} tidak ada");
+            }
+        }
     }
 }
