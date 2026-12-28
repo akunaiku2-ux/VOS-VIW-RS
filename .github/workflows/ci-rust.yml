@@ -1030,7 +1030,7 @@ jobs:
             echo 'Each measured operation runs in a fresh child process after fixture construction (graph, positions, render inputs, engine, synthetic paper corpora). Allocator counters are enabled only around the measured call; CPU and RSS come from procfs. Instrumented wall times include allocator overhead and are not uninstrumented performance baselines.'
           } >> "$GITHUB_STEP_SUMMARY"
           # GitHub surfaces at most 10 annotations per step; emit notices
-          # only for the two netgen cases (the other 11 are documented from
+          # only for the two netgen cases (the other 13 are documented from
           # earlier dispatches and remain in the step summary/artifact).
           grep 'resource_graph_matrix_summary: case=netgen_' "$log" | while IFS= read -r line; do
             echo "::notice::${line}"
@@ -1042,10 +1042,10 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-resource-graph.log"
           samples=$(grep -c 'resource_graph_matrix: case=' "$log" || true)
           summaries=$(grep -c 'resource_graph_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
-          # 13 cases x 3 measured samples.
-          test "$samples" -eq 39
-          test "$summaries" -eq 13
-          for case in louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k netgen_keyword_cooccurrence_20k netgen_bibliographic_coupling_5k; do
+          # 15 cases x 3 measured samples.
+          test "$samples" -eq 45
+          test "$summaries" -eq 15
+          for case in ego_network_3hop_ring_50k openalex_execute_oql_precancelled louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k netgen_keyword_cooccurrence_20k netgen_bibliographic_coupling_5k; do
             case_samples=$(grep -c "resource_graph_matrix: case=${case} " "$log" || true)
             case_summaries=$(grep -c "resource_graph_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
