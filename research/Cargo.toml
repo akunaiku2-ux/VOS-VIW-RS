@@ -20,4 +20,5 @@ members = [
     "crates/res-studio",
     "crates/res-qualviz",
     "crates/res-quality",
+    "crates/res-export-xlsx",
 ]

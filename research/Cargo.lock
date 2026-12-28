@@ -1311,6 +1311,7 @@ dependencies = [
  "res-corpus",
  "res-db",
  "res-discovery",
+ "res-export-xlsx",
  "res-meta",
  "res-model",
  "res-slr",
@@ -1349,6 +1350,15 @@ version = "1.0.0"
 dependencies = [
  "res-model",
  "res-svg",
+ "thiserror",
+]
+
+[[package]]
+name = "res-export-xlsx"
+version = "1.0.0"
+dependencies = [
+ "calamine",
+ "rust_xlsxwriter",
  "thiserror",
 ]
 
@@ -1551,6 +1561,15 @@ dependencies = [
  "fallible-streaming-iterator",
  "libsqlite3-sys",
  "smallvec",
+]
+
+[[package]]
+name = "rust_xlsxwriter"
+version = "0.106.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f"
+dependencies = [
+ "zip",
 ]
 
 [[package]]

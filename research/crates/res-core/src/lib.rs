@@ -118,6 +118,9 @@ pub enum CoreError {
     /// Chart Studio recipe/render failure (T4-03..06).
     #[error(transparent)]
     Studio(#[from] res_studio::StudioError),
+    /// Excel workbook export failure (X-10).
+    #[error(transparent)]
+    Xlsx(#[from] res_export_xlsx::ExportError),
 }
 
 /// Map a visualisation error onto the shared model error so that jobs keep
@@ -695,6 +698,91 @@ impl ResearchEngine {
         let table = res_tabular::import_bytes(bytes, &options)?;
         let recipe = res_studio::parse_recipe(recipe_json)?;
         Ok(res_studio::render(&table, &recipe)?)
+    }
+
+    /// Export the curated nine-sheet Excel workbook for a project (X-10):
+    /// Summary (caller-supplied generation date, seed and Data Doctor
+    /// warnings), Papers with effective screening decisions, author impact
+    /// profiles, sources with Bradford zones, countries (SCP/MCP), the
+    /// dedup audit trail, and the PRISMA 2020 flow. The Clusters and
+    /// SNA_Metrics sheets are header-only in this facade (no network run is
+    /// stored); populate them through `res-export-xlsx` directly when a
+    /// network analysis exists.
+    pub fn export_xlsx_workbook(
+        &self,
+        project_id: &str,
+        out_path: &std::path::Path,
+        seed: Option<u64>,
+        generated_on: &str,
+        doctor_warnings: &[String],
+    ) -> Result<(), CoreError> {
+        let data =
+            assemble_workbook_data(&self.conn, project_id, seed, generated_on, doctor_warnings)?;
+        res_export_xlsx::write_workbook(&data, out_path)?;
+        Ok(())
+    }
+
+    /// Descriptive Table 1 (HTML) for a project, built from the papers and
+    /// their extraction matrix: sample / method / quality columns are taken
+    /// from extraction fields whose key or label mentions those concepts
+    /// (blank when the schema has none). Ready to paste into Word.
+    pub fn export_table1_html(&self, project_id: &str) -> Result<String, CoreError> {
+        let rows = self.table1_rows(project_id)?;
+        Ok(res_export_xlsx::export_table1_html(&rows))
+    }
+
+    /// TSV variant of [`Self::export_table1_html`].
+    pub fn export_table1_tsv(&self, project_id: &str) -> Result<String, CoreError> {
+        let rows = self.table1_rows(project_id)?;
+        Ok(res_export_xlsx::export_table1_tsv(&rows))
+    }
+
+    fn table1_rows(&self, project_id: &str) -> Result<Vec<res_export_xlsx::Table1Row>, CoreError> {
+        let papers = res_db::papers::paper_export_rows(&self.conn, project_id)?;
+        let matrix = res_db::papers::extraction_matrix(&self.conn, project_id)?;
+        let field_index = |needles: &[&str]| -> Option<usize> {
+            matrix.fields.iter().position(|(key, label)| {
+                let haystack = format!("{key} {label}").to_lowercase();
+                needles.iter().any(|n| haystack.contains(n))
+            })
+        };
+        let sample_idx = field_index(&["sample", "participant", "respondent"]);
+        let method_idx = field_index(&["method", "design", "approach"]);
+        let quality_idx = field_index(&["quality", "risk", "appraisal", "rob"]);
+        let extracted: std::collections::HashMap<&str, &Vec<Option<String>>> = matrix
+            .rows
+            .iter()
+            .map(|(id, values)| (id.as_str(), values))
+            .collect();
+        let pick = |idx: Option<usize>, values: &[Option<String>]| -> String {
+            match idx {
+                Some(i) => values.get(i).cloned().flatten().unwrap_or_default(),
+                None => String::new(),
+            }
+        };
+        let mut out = Vec::new();
+        for paper in &papers {
+            let authors = parse_stored_authors(&paper.authors_json);
+            let first = authors.first();
+            let study = match (first, paper.year) {
+                (Some(author), Some(year)) => format!("{} {year}", author.name),
+                (Some(author), None) => author.name.clone(),
+                (None, _) => paper.title.clone(),
+            };
+            let empty_values: Vec<Option<String>> = Vec::new();
+            let values = extracted.get(paper.id.as_str()).unwrap_or(&empty_values);
+            out.push(res_export_xlsx::Table1Row {
+                study,
+                year: paper.year,
+                country: first
+                    .and_then(|a| a.country_iso.clone())
+                    .unwrap_or_default(),
+                sample: pick(sample_idx, values),
+                method: pick(method_idx, values),
+                quality: pick(quality_idx, values),
+            });
+        }
+        Ok(out)
     }
 
     /// Leave-one-out sensitivity analysis for a meta-analysis (T3-10):
@@ -2081,6 +2169,304 @@ impl ResearchEngine {
     }
 }
 
+/// One author entry parsed from the stored `authors_json` array.
+struct StoredAuthor {
+    name: String,
+    country_iso: Option<String>,
+}
+
+fn parse_stored_authors(authors_json: &str) -> Vec<StoredAuthor> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(authors_json) else {
+        return Vec::new();
+    };
+    let Some(items) = value.as_array() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let name = item.get("name")?.as_str()?.trim().to_string();
+            if name.is_empty() {
+                return None;
+            }
+            Some(StoredAuthor {
+                name,
+                country_iso: item
+                    .get("country_iso")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_uppercase())
+                    .filter(|s| !s.is_empty()),
+            })
+        })
+        .collect()
+}
+
+fn title_token_set(title: &str) -> std::collections::BTreeSet<String> {
+    title
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn title_similarity(a: &str, b: &str) -> f64 {
+    let set_a = title_token_set(a);
+    let set_b = title_token_set(b);
+    let union = set_a.union(&set_b).count();
+    if union == 0 {
+        return 1.0;
+    }
+    let intersection = set_a.intersection(&set_b).count();
+    intersection as f64 / union as f64
+}
+
+#[derive(Default)]
+struct CountryAcc {
+    documents: i64,
+    citations: i64,
+    scp: i64,
+    mcp: i64,
+}
+
+/// Assemble the nine-sheet workbook content for one project from the store:
+/// papers + effective screening, author impact profiles, Bradford-zoned
+/// sources, SCP/MCP countries, the dedup audit trail, and PRISMA counts.
+fn assemble_workbook_data(
+    conn: &res_db::SqliteConnection,
+    project_id: &str,
+    seed: Option<u64>,
+    generated_on: &str,
+    doctor_warnings: &[String],
+) -> Result<res_export_xlsx::WorkbookData, CoreError> {
+    use std::collections::{BTreeMap, BTreeSet};
+    let papers = res_db::papers::paper_export_rows(conn, project_id)?;
+    let stats = res_db::papers::corpus_stats(conn, project_id)?;
+    let prisma = res_db::papers::prisma_screening_counts(conn, project_id)?;
+    let duplicates = res_db::papers::duplicate_count(conn, project_id)?;
+    let project_title = res_db::papers::project_title(conn, project_id)?.unwrap_or_default();
+
+    let now_year = generated_on
+        .get(..4)
+        .and_then(|prefix| prefix.parse::<i32>().ok())
+        .filter(|year| (1900..=2100).contains(year))
+        .or(stats.year_max)
+        .unwrap_or(2000);
+
+    let mut paper_rows = Vec::with_capacity(papers.len());
+    let mut author_inputs: BTreeMap<String, Vec<res_discovery::ImpactInput>> = BTreeMap::new();
+    let mut countries: BTreeMap<String, CountryAcc> = BTreeMap::new();
+    let mut sources: BTreeMap<String, (i64, i64)> = BTreeMap::new();
+    for paper in &papers {
+        paper_rows.push(res_export_xlsx::PaperExportRow {
+            title: paper.title.clone(),
+            doi: paper.doi.clone(),
+            year: paper.year,
+            venue: paper.venue.clone(),
+            citations: paper.citations,
+            oa_status: paper.oa_status.clone(),
+            is_retracted: paper.is_retracted,
+            screening_ta: paper.screening_ta.clone(),
+            screening_ft: paper.screening_ft.clone(),
+            reason: paper.reason.clone(),
+        });
+        // Merged duplicates stay visible on the Papers sheet and the dedup
+        // audit, but bibliometric aggregations count canonical rows only.
+        if paper.is_duplicate_of.is_some() {
+            continue;
+        }
+        let authors = parse_stored_authors(&paper.authors_json);
+        let names: Vec<String> = authors.iter().map(|a| a.name.clone()).collect();
+        let input = res_discovery::ImpactInput {
+            year: paper.year.unwrap_or(0),
+            citations: u64::try_from(paper.citations).unwrap_or(0),
+            authors: names.clone(),
+        };
+        for author in &authors {
+            author_inputs
+                .entry(author.name.clone())
+                .or_default()
+                .push(input.clone());
+            if let Some(iso) = &author.country_iso {
+                countries.entry(iso.clone()).or_default();
+            }
+        }
+        let distinct_countries: BTreeSet<&str> = authors
+            .iter()
+            .filter_map(|a| a.country_iso.as_deref())
+            .collect();
+        for iso in &distinct_countries {
+            let Some(acc) = countries.get_mut(*iso) else {
+                continue;
+            };
+            acc.documents += 1;
+            acc.citations += paper.citations;
+            if distinct_countries.len() <= 1 {
+                acc.scp += 1;
+            } else {
+                acc.mcp += 1;
+            }
+        }
+        if let Some(venue) = paper
+            .venue
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            let entry = sources.entry(venue.to_string()).or_insert((0, 0));
+            entry.0 += 1;
+            entry.1 += paper.citations;
+        }
+    }
+
+    let mut author_rows = Vec::new();
+    for (name, inputs) in &author_inputs {
+        let report = res_discovery::impact_profile(inputs, now_year)
+            .map_err(|e| ModelError::InvalidInput(format!("author impact for {name}: {e}")))?;
+        author_rows.push(res_export_xlsx::AuthorExportRow {
+            author: name.clone(),
+            documents: inputs.len() as i64,
+            citations: i64::try_from(report.total_citations).unwrap_or(i64::MAX),
+            h: report.h_index as i64,
+            g: report.g_index as i64,
+            m: report.m_index,
+            e: report.e_index,
+            hi_norm: report.hi_norm as i64,
+            awcr: report.awcr,
+        });
+    }
+    author_rows.sort_by(|a, b| {
+        b.citations
+            .cmp(&a.citations)
+            .then_with(|| a.author.cmp(&b.author))
+    });
+
+    let mut country_rows: Vec<res_export_xlsx::CountryExportRow> = countries
+        .into_iter()
+        .map(|(iso, acc)| {
+            let total = acc.scp + acc.mcp;
+            res_export_xlsx::CountryExportRow {
+                country_iso: iso,
+                documents: acc.documents,
+                citations: acc.citations,
+                scp: acc.scp,
+                mcp: acc.mcp,
+                pct_mcp: if total > 0 {
+                    acc.mcp as f64 / total as f64
+                } else {
+                    0.0
+                },
+            }
+        })
+        .collect();
+    country_rows.sort_by(|a, b| {
+        b.documents
+            .cmp(&a.documents)
+            .then_with(|| a.country_iso.cmp(&b.country_iso))
+    });
+
+    let total_docs: i64 = sources.values().map(|(docs, _)| *docs).sum();
+    let mut source_rows: Vec<(String, i64, i64)> = sources
+        .into_iter()
+        .map(|(name, (d, c))| (name, d, c))
+        .collect();
+    source_rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut cumulative = 0i64;
+    let mut source_export = Vec::with_capacity(source_rows.len());
+    for (name, docs, cites) in source_rows {
+        cumulative += docs;
+        let zone = if total_docs == 0 || (cumulative as f64) <= (total_docs as f64) / 3.0 {
+            1
+        } else if (cumulative as f64) <= (2.0 * total_docs as f64) / 3.0 {
+            2
+        } else {
+            3
+        };
+        source_export.push(res_export_xlsx::SourceExportRow {
+            source: name,
+            documents: docs,
+            citations: cites,
+            bradford_zone: zone,
+            watchlist_badge: String::new(),
+        });
+    }
+
+    let by_id: BTreeMap<&str, &res_db::papers::PaperExportRow> =
+        papers.iter().map(|p| (p.id.as_str(), p)).collect();
+    let mut dedup_rows = Vec::new();
+    for paper in &papers {
+        let Some(kept_id) = paper.is_duplicate_of.as_deref() else {
+            continue;
+        };
+        let (similarity, reason) = match by_id.get(kept_id) {
+            Some(kept) if paper.doi.is_some() && paper.doi == kept.doi => (1.0, "DOI".to_string()),
+            Some(kept) => (
+                title_similarity(&paper.title, &kept.title),
+                "Title".to_string(),
+            ),
+            None => (0.0, "Title".to_string()),
+        };
+        dedup_rows.push(res_export_xlsx::DedupExportRow {
+            merged_id: paper.id.clone(),
+            kept_id: kept_id.to_string(),
+            similarity,
+            reason,
+        });
+    }
+
+    let mut prisma_stages: Vec<(String, i64)> = vec![
+        ("Records identified (stored)".to_string(), stats.papers),
+        ("Duplicate records removed".to_string(), duplicates),
+        (
+            "Records screened (title/abstract)".to_string(),
+            stats.papers - duplicates,
+        ),
+        ("Excluded at title/abstract".to_string(), prisma.ta_excluded),
+        (
+            "Reports sought for retrieval".to_string(),
+            prisma.ta_included,
+        ),
+        ("Reports not retrieved".to_string(), prisma.ft_not_retrieved),
+    ];
+    for (reason, count) in &prisma.ft_excluded_reasons {
+        prisma_stages.push((format!("Excluded at full text: {reason}"), *count));
+    }
+    prisma_stages.push(("Studies included".to_string(), prisma.ft_included));
+
+    let year_range = match (stats.year_min, stats.year_max) {
+        (Some(lo), Some(hi)) => format!("{lo}\u{2013}{hi}"),
+        (Some(only), None) | (None, Some(only)) => only.to_string(),
+        (None, None) => "unknown".to_string(),
+    };
+    Ok(res_export_xlsx::WorkbookData {
+        summary: res_export_xlsx::SummaryInfo {
+            project_title,
+            project_id: project_id.to_string(),
+            generated_on: generated_on.to_string(),
+            seed,
+            total_records: stats.papers,
+            parameters: vec![
+                ("Corpus year range".to_string(), year_range),
+                ("Retracted records".to_string(), stats.retracted.to_string()),
+                (
+                    "Records with known OA status".to_string(),
+                    stats.oa_known.to_string(),
+                ),
+            ],
+            doctor_warnings: doctor_warnings.to_vec(),
+        },
+        papers: paper_rows,
+        authors: author_rows,
+        sources: source_export,
+        countries: country_rows,
+        clusters: Vec::new(),
+        sna: Vec::new(),
+        dedup: dedup_rows,
+        prisma_stages,
+        meta_studies: Vec::new(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2905,6 +3291,120 @@ mod tests {
             .build_project_package("p", Some(7), &token, &mut |_| {})
             .expect("second package");
         assert_eq!(read_normalised(&first), read_normalised(&second));
+    }
+
+    #[test]
+    fn export_xlsx_workbook_assembles_all_sheets() {
+        let engine = ResearchEngine::new().expect("engine");
+        res_db::papers::ensure_project(&engine.conn, "wb", "Workbook Project", 1).expect("project");
+        let insert = |id: &str, title: &str, doi: Option<&str>, authors_json: &str| {
+            res_db::papers::insert_paper(
+                &engine.conn,
+                &res_db::papers::PaperRow {
+                    id,
+                    project_id: "wb",
+                    doi,
+                    source_db: "test",
+                    title,
+                    abstract_text: None,
+                    authors_json,
+                    year: Some(2024),
+                    venue: Some("Journal of Tests"),
+                    references_json: "[]",
+                    imported_at_ms: 1,
+                },
+            )
+            .expect("insert paper");
+        };
+        insert(
+            "p1",
+            "Alpha study",
+            Some("10.1/alpha"),
+            "[{\"name\":\"Doe, Jane\",\"country_iso\":\"ID\"},             {\"name\":\"Smith, John\",\"country_iso\":\"US\"}]",
+        );
+        insert(
+            "p2",
+            "Alpha study duplicate",
+            Some("10.1/alpha"),
+            "[{\"name\":\"Doe, Jane\",\"country_iso\":\"ID\"}]",
+        );
+        insert(
+            "p3",
+            "Gamma excluded",
+            None,
+            "[{\"name\":\"Lee, Kai\",\"country_iso\":\"ID\"}]",
+        );
+        for sql in [
+            "UPDATE res_papers SET cited_by_count = 17 WHERE id = 'p1'",
+            "UPDATE res_papers SET cited_by_count = 12 WHERE id = 'p2'",
+            "UPDATE res_papers SET is_duplicate_of = 'p1' WHERE id = 'p2'",
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, \
+             stage, decision, reason_code, decided_at_ms) \
+             VALUES ('wb', 'p1', 'primary', 'title_abstract', 'include', NULL, 1)",
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, \
+             stage, decision, reason_code, decided_at_ms) \
+             VALUES ('wb', 'p1', 'primary', 'full_text', 'include', NULL, 2)",
+            "INSERT INTO screening_decisions (project_id, paper_id, reviewer_id, \
+             stage, decision, reason_code, decided_at_ms) \
+             VALUES ('wb', 'p3', 'primary', 'title_abstract', 'exclude', 'off-topic', 1)",
+        ] {
+            engine.conn.execute(sql, []).expect("seed sql");
+        }
+
+        let warnings = vec!["synthetic warning".to_string()];
+        let data = assemble_workbook_data(&engine.conn, "wb", Some(7), "2026-12-28", &warnings)
+            .expect("assemble workbook");
+        // Papers sheet keeps every record, duplicates included, title order.
+        assert_eq!(data.papers.len(), 3);
+        assert_eq!(data.papers[0].screening_ta, "include");
+        assert_eq!(data.papers[0].screening_ft, "include");
+        assert_eq!(data.papers[2].reason, "off-topic");
+        // Dedup audit: same DOI as the canonical row.
+        assert_eq!(data.dedup.len(), 1);
+        assert_eq!(data.dedup[0].merged_id, "p2");
+        assert_eq!(data.dedup[0].kept_id, "p1");
+        assert_eq!(data.dedup[0].reason, "DOI");
+        assert!((data.dedup[0].similarity - 1.0).abs() < 1e-12);
+        // Authors exclude the merged duplicate (Doe: p1 only, h = 1).
+        let doe = data
+            .authors
+            .iter()
+            .find(|a| a.author == "Doe, Jane")
+            .expect("Doe row");
+        assert_eq!(doe.documents, 1);
+        assert_eq!(doe.citations, 17);
+        assert_eq!(doe.h, 1);
+        // Countries: ID = p1 (MCP with US) + p3 (SCP) -> pct_mcp 0.5.
+        let id_row = data
+            .countries
+            .iter()
+            .find(|c| c.country_iso == "ID")
+            .expect("ID row");
+        assert_eq!((id_row.scp, id_row.mcp), (1, 1));
+        assert!((id_row.pct_mcp - 0.5).abs() < 1e-12);
+        // Sources + PRISMA flow.
+        assert_eq!(data.sources.len(), 1);
+        assert_eq!(data.sources[0].documents, 2);
+        assert_eq!(data.sources[0].bradford_zone, 1);
+        assert_eq!(
+            data.prisma_stages.last(),
+            Some(&("Studies included".to_string(), 1))
+        );
+        assert_eq!(data.summary.seed, Some(7));
+        assert_eq!(data.summary.doctor_warnings, warnings);
+
+        // End-to-end file write + Table 1 facades.
+        let out_path = std::env::temp_dir().join("res_core_xlsx_facade_test.xlsx");
+        engine
+            .export_xlsx_workbook("wb", &out_path, Some(7), "2026-12-28", &warnings)
+            .expect("write workbook");
+        let len = std::fs::metadata(&out_path).expect("workbook file").len();
+        assert!(len > 2000, "workbook too small: {len}");
+        let _ = std::fs::remove_file(&out_path);
+        let html = engine.export_table1_html("wb").expect("table1 html");
+        assert!(html.contains("Doe, Jane 2024"), "html={html}");
+        let tsv = engine.export_table1_tsv("wb").expect("table1 tsv");
+        assert!(tsv.contains("Doe, Jane 2024\t2024\tID"), "tsv={tsv}");
     }
 
     #[test]

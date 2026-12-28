@@ -597,6 +597,94 @@ pub fn prisma_screening_counts(
     })
 }
 
+/// Flat paper row for workbook export (X-10): core bibliographic fields plus
+/// the *effective* screening decisions, ranked exactly like
+/// [`prisma_screening_counts`] (primary reviewer first, then latest).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaperExportRow {
+    /// Paper identifier.
+    pub id: String,
+    /// Paper title.
+    pub title: String,
+    /// DOI without resolver prefix, when known.
+    pub doi: Option<String>,
+    /// Publication year, when known.
+    pub year: Option<i32>,
+    /// Journal / venue display name, when known.
+    pub venue: Option<String>,
+    /// Citation count.
+    pub citations: i64,
+    /// Open-access status label.
+    pub oa_status: String,
+    /// Retraction flag.
+    pub is_retracted: bool,
+    /// Raw `authors_json` (array of `{name, orcid, affiliation, country_iso}`).
+    pub authors_json: String,
+    /// Canonical paper id when this row is a merged duplicate.
+    pub is_duplicate_of: Option<String>,
+    /// Effective title/abstract decision (`unscreened` when none recorded).
+    pub screening_ta: String,
+    /// Effective full-text decision (`unscreened` when none recorded).
+    pub screening_ft: String,
+    /// Effective exclusion reason (full-text first, then title/abstract).
+    pub reason: String,
+}
+
+/// Load every paper of a project (including merged duplicates) for export,
+/// ordered by title then id for deterministic output.
+pub fn paper_export_rows(
+    conn: &Connection,
+    project_id: &str,
+) -> Result<Vec<PaperExportRow>, DbError> {
+    let decision_subquery = |stage: &str, column: &str| -> String {
+        format!(
+            "(SELECT {column} FROM screening_decisions d \
+             WHERE d.project_id = p.project_id AND d.paper_id = p.id \
+             AND d.stage = '{stage}' \
+             ORDER BY (d.reviewer_id = 'primary') DESC, \
+             d.decided_at_ms DESC, d.reviewer_id DESC LIMIT 1)"
+        )
+    };
+    let ta_decision = decision_subquery("title_abstract", "decision");
+    let ft_decision = decision_subquery("full_text", "decision");
+    let sql = format!(
+        "SELECT p.id, p.title, p.doi, p.year, p.venue, p.cited_by_count, \
+         p.oa_status, p.is_retracted, p.authors_json, p.is_duplicate_of, \
+         COALESCE({ta_decision}, 'unscreened'), \
+         COALESCE({ft_decision}, 'unscreened'), \
+         COALESCE({ft_reason}, {ta_reason}, '') \
+         FROM res_papers p WHERE p.project_id = ?1 \
+         ORDER BY p.title, p.id",
+        ta_decision = ta_decision,
+        ft_decision = ft_decision,
+        ft_reason = decision_subquery("full_text", "reason_code"),
+        ta_reason = decision_subquery("title_abstract", "reason_code"),
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params![project_id], |r| {
+        Ok(PaperExportRow {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            doi: r.get(2)?,
+            year: r.get(3)?,
+            venue: r.get(4)?,
+            citations: r.get(5)?,
+            oa_status: r.get(6)?,
+            is_retracted: r.get::<_, i64>(7)? != 0,
+            authors_json: r.get(8)?,
+            is_duplicate_of: r.get(9)?,
+            screening_ta: r.get(10)?,
+            screening_ft: r.get(11)?,
+            reason: r.get(12)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
