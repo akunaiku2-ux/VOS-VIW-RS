@@ -950,7 +950,14 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
                 .expect("oql fixture must carry an engine");
             // The engine checks the cancellation token before any HTTP
             // request; CI intentionally makes no live OpenAlex request.
-            match engine.execute_oql("select id", 10, None, Some("test-only-secret"), &token, &None) {
+            match engine.execute_oql(
+                "select id",
+                10,
+                None,
+                Some("test-only-secret"),
+                &token,
+                &None,
+            ) {
                 Err(_) => finish_cancelled(),
                 Ok(_) => panic!("precancelled OQL execution unexpectedly succeeded"),
             }
