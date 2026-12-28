@@ -93,5 +93,7 @@ gate kelengkapan (27 sampel/9 kasus) dan mengunggah artifact
   dipertahankan dan mendelegasikan ke varian `_cancellable` dengan token
   fresh. Varian `_cancellable` belum terhubung ke FFI/facade; integrasi ke
   alur export UI belum diklaim.
-- OQL/ego masih belum memiliki matrix cancellation/resource — lihat daftar
-  gap di [`section26-coverage.md`](section26-coverage.md).
+- ego network kini tercakup (matrix cancellation dispatch
+  `52253262295`, 18/6; resource dispatch `52250960578`, 45/15); OQL penuh
+  melalui jaringan tetap gap — lihat daftar gap di
+  [`section26-coverage.md`](section26-coverage.md).

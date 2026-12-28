@@ -122,9 +122,13 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   dokumen (SVG/PDF/PNG) diverifikasi pada dispatch `52242508545`
   (head `6e43b46`, job `161555700040`) dengan 27 measured samples/9 cases;
   detail di `docs/benchmarks/document-export-cancellation-matrix.md`. Bukti
-  cancellation lintas-runner (ubuntu + windows-latest, seluruh delapan matrix;
-  dispatch `52245018838`) ada di
+  cancellation lintas-runner (ubuntu + windows-latest; delapan matrix pada
+  dispatch `52245018838`, sembilan matrix termasuk ego pada dispatch
+  `52253266332`) ada di
   `docs/benchmarks/windows-cancellation-matrix.md`. Resource usage
-  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`.
+  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`;
+  resource terinstrumentasi untuk ego network dan boundary cancellation
+  OpenAlex OQL dicatat di `docs/benchmarks/resource-graph-matrix.md`
+  (dispatch `52250960578`; CI tidak pernah memanggil OpenAlex live).
   Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
   mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

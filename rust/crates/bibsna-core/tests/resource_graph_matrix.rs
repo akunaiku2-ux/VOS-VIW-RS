@@ -15,6 +15,16 @@
 //! `AlgoError::Cancelled` with near-zero footprint. It does not measure
 //! cancellation latency (see the cancellation latency matrices for that).
 //!
+//! `ego_network_3hop_ring_50k` measures the engine facade `ego_network`
+//! (BFS within `max_hops=3` of node `0`) on the 50k ring. The operation's
+//! dominant cost is `IndexedGraph` construction over the full graph, which is
+//! part of the measured call; the selected node set is exactly seven nodes on
+//! this fixture. `openalex_execute_oql_precancelled` proves the OpenAlex OQL
+//! cancellation boundary with an already-cancelled token: the engine checks
+//! the token before any HTTP request, so the case returns the cancellation
+//! error with near-zero footprint. CI intentionally makes no live OpenAlex
+//! request; full OQL execution over the network is not measurable in CI and
+//! remains not-started.
 //! `betweenness_exact_20k` uses the same fixture as the analysis cancellation
 //! matrix (exact all-sources Brandes on a 20k undirected ring, normalized,
 //! seed `42`); `leiden_ring_50k` reuses the 50k ring fixture with
@@ -93,6 +103,8 @@ static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum GraphKind {
+    EgoNetworkRing50k,
+    OpenAlexPrecancelled,
     LouvainRing50k,
     ForceAtlas2Components50k,
     VosRing2k,
@@ -107,6 +119,8 @@ enum GraphKind {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OperationKind {
+    EgoNetwork,
+    OpenAlexOqlPrecancelled,
     Louvain,
     LouvainPrecancelled,
     ForceAtlas2,
@@ -124,6 +138,8 @@ enum OperationKind {
 impl OperationKind {
     fn as_str(self) -> &'static str {
         match self {
+            Self::EgoNetwork => "ego_network",
+            Self::OpenAlexOqlPrecancelled => "openalex_execute_oql_precancelled",
             Self::Louvain => "louvain",
             Self::LouvainPrecancelled => "louvain_precancelled",
             Self::ForceAtlas2 => "forceatlas2",
@@ -152,6 +168,24 @@ struct GraphCaseSpec {
 
 fn case_specs() -> Vec<GraphCaseSpec> {
     vec![
+        GraphCaseSpec {
+            name: "ego_network_3hop_ring_50k",
+            kind: GraphKind::EgoNetworkRing50k,
+            operation: OperationKind::EgoNetwork,
+            nodes: 50_000,
+            edges: 50_000,
+            // ring: seed "0", hops<=3 selects exactly {0, 49997, 49998,
+            // 49999, 1, 2, 3}; asserted below.
+            expected_output_items: 7,
+        },
+        GraphCaseSpec {
+            name: "openalex_execute_oql_precancelled",
+            kind: GraphKind::OpenAlexPrecancelled,
+            operation: OperationKind::OpenAlexOqlPrecancelled,
+            nodes: 0,
+            edges: 0,
+            expected_output_items: 0,
+        },
         GraphCaseSpec {
             name: "louvain_ring_50k",
             kind: GraphKind::LouvainRing50k,
@@ -684,6 +718,39 @@ fn finish_export(document: &str) -> ChildResult {
     }
 }
 
+/// Ego network correctness: the 50k undirected ring seeded at node "0" with
+/// `max_hops=3` selects exactly seven nodes, and every induced edge must
+/// connect two selected nodes. Fingerprint covers node ids, hop distances,
+/// and induced edge endpoint indices for cross-run determinism.
+fn finish_ego(network: &bibsna_core::EgoNetwork) -> ChildResult {
+    assert_eq!(
+        network.nodes.len(),
+        7,
+        "ring ego hop<=3 must select 7 nodes"
+    );
+    let selected: std::collections::BTreeSet<usize> =
+        network.nodes.iter().map(|node| node.index).collect();
+    assert!(network
+        .edges
+        .iter()
+        .all(|edge| { selected.contains(&edge.source) && selected.contains(&edge.target) }));
+    let mut hash = 0xcbf29ce484222325u64;
+    for node in &network.nodes {
+        fnv1a_update(&mut hash, node.id.as_bytes());
+        fingerprint_u64(&mut hash, node.hops as u64);
+    }
+    for edge in &network.edges {
+        fingerprint_u64(&mut hash, edge.source as u64);
+        fingerprint_u64(&mut hash, edge.target as u64);
+    }
+    fingerprint_u64(&mut hash, u64::from(network.directed));
+    fingerprint_u64(&mut hash, network.edges.len() as u64);
+    ChildResult {
+        output_items: network.nodes.len() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 /// Netgen ops produce their own node/edge sets, so correctness is asserted
 /// from the built network: non-empty graph, node ids unique by construction,
 /// edge endpoints existent. Fingerprint covers full node/edge content for
@@ -726,6 +793,26 @@ struct GraphFixture {
 /// measured metrics may include fixture construction or engine creation.
 fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
     match case.kind {
+        GraphKind::EgoNetworkRing50k => {
+            let graph = build_ring(case.nodes);
+            assert_eq!(graph.edge_count(), case.edges);
+            GraphFixture {
+                graph,
+                positions: Vec::new(),
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                papers: Vec::new(),
+                engine: Some(BibSnaEngine::new()),
+            }
+        }
+        GraphKind::OpenAlexPrecancelled => GraphFixture {
+            graph: GraphBuilder::new(false).build(),
+            positions: Vec::new(),
+            clusters: Vec::new(),
+            weights: Vec::new(),
+            papers: Vec::new(),
+            engine: Some(BibSnaEngine::new()),
+        },
         GraphKind::LouvainRing50k => {
             let graph = build_ring(case.nodes);
             assert_eq!(graph.edge_count(), case.edges);
@@ -850,6 +937,36 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
     let token = CancellationToken::new();
     let graph = &fixture.graph;
     match case.operation {
+        OperationKind::EgoNetwork => {
+            let engine = fixture
+                .engine
+                .as_ref()
+                .expect("ego fixture must carry an engine");
+            let network = engine
+                .ego_network(graph, "0", 3, &token, &None)
+                .expect("measured ego network must succeed");
+            finish_ego(&network)
+        }
+        OperationKind::OpenAlexOqlPrecancelled => {
+            token.cancel();
+            let engine = fixture
+                .engine
+                .as_ref()
+                .expect("oql fixture must carry an engine");
+            // The engine checks the cancellation token before any HTTP
+            // request; CI intentionally makes no live OpenAlex request.
+            match engine.execute_oql(
+                "select id",
+                10,
+                None,
+                Some("test-only-secret"),
+                &token,
+                &None,
+            ) {
+                Err(_) => finish_cancelled(),
+                Ok(_) => panic!("precancelled OQL execution unexpectedly succeeded"),
+            }
+        }
         OperationKind::Louvain => {
             let communities =
                 louvain(graph, 1.0, 42, &token).expect("measured Louvain run must succeed");
@@ -1216,8 +1333,10 @@ fn print_summary(case: &GraphCaseSpec, samples: &[ChildSample]) {
 #[test]
 fn resource_graph_matrix_covers_expected_cases() {
     let cases = case_specs();
-    assert_eq!(cases.len(), 13);
+    assert_eq!(cases.len(), 15);
     for operation in [
+        OperationKind::EgoNetwork,
+        OperationKind::OpenAlexOqlPrecancelled,
         OperationKind::Louvain,
         OperationKind::LouvainPrecancelled,
         OperationKind::ForceAtlas2,
@@ -1241,7 +1360,8 @@ fn resource_graph_matrix_covers_expected_cases() {
 }
 
 /// Opt-in operation-isolated resource matrix for graph, render, analysis,
-/// export, and network-build workloads. Each measured operation runs in a
+/// export, network-build, engine-facade (ego network), and OpenAlex-boundary
+/// workloads. Each measured operation runs in a
 /// fresh child process.
 /// Allocator counters are process-wide and enabled only around the measured
 /// call; CPU/RSS come from procfs. Instrumented wall times include allocator

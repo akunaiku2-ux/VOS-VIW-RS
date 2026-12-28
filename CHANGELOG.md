@@ -7,6 +7,38 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_ego_cancellation_latency` di `bibsna-core`
+  mengukur cancellation latency untuk facade `BibSnaEngine::ego_network`
+  (query ego 1–3 hop; ring 50k seed `0` dan grid directed 50k/200k seed
+  `12500`; `max_hops=3`; delay 1/5/20 ms; 18 sampel/6 kasus). Temuan:
+  `IndexedGraph` penuh dibangun sebelum token diperiksa — cancellation
+  dihormati pada checkpoint BFS pertama; latency didominasi sisa
+  pembangunan indeks (kandidat hardening ADR-0031). Job CI opt-in
+  `cancellation=true` di `ci-rust.yml` dan
+  `Cancellation latency cross-runner benchmark` di `ci-windows.yml` kini
+  menjalankan, mencatat, dan menggerbang matrix ini; langkah upload
+  artifact ego juga ditambahkan. Dispatch aktual `52253262295`
+  (head `3fa4199`, job `161589299958`) **SUCCESS** (18/6); windows
+  `52253266332` (18/6; sembilan matrix); dispatch lanjutan `52255317648`
+  (head `bb360b4`, job `161596608137`) **SUCCESS** dengan artifact ego
+  `benchmark-ego-cancellation-latency-log` ID `18033567207`. Detail di
+  `docs/benchmarks/ego-cancellation-matrix.md`. Perubahan hanya
+  harness/test, CI opt-in, dan dokumentasi; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change.
+- Resource graph matrix (`resource_graph_matrix` di `bibsna-core`) kini
+  **15 kasus/45 sampel**: `ego_network_3hop_ring_50k` (facade
+  `BibSnaEngine::ego_network`, seed `0`, `max_hops=3`, ring 50k;
+  `IndexedGraph` penuh dibangun di dalam operasi terukur) dan
+  `openalex_execute_oql_precancelled` (boundary cancellation; CI tidak
+  pernah memanggil OpenAlex live). Gate CI `resource=true` sekarang
+  memeriksa 45 sampel/15 kasus. Dispatch aktual `52250960578`
+  (head `2ec191c`, job `161581895544`) **SUCCESS**; ego wall mean
+  0.132660 s, 250.054 allocation events / ~20,3 MB; OQL boundary wall
+  mean 0.000010091 s, 2 events/40 byte. Detail di
+  `docs/benchmarks/resource-graph-matrix.md`. Eksekusi OQL penuh tetap
+  `not-started`. Perubahan hanya harness/test, CI opt-in, dan
+  dokumentasi; tidak ada public API, envelope, `CONTRACT_VERSION`, UI,
+  atau research change.
 - CI opt-in job `cancellation-windows-benchmark` di `ci-windows.yml`
   (`workflow_dispatch` input `cancellation=true`) menjalankan seluruh
   delapan matrix cancellation (Louvain, layout, import, analysis, export

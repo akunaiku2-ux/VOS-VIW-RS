@@ -140,11 +140,29 @@ timing, reproduksi, artifact, dan batas satu-runner ada di
 termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
 bukan SLO atau bukti performance gate §26 penuh.
 
+## Ego network increment
+
+Job opt-in yang sama kini juga menjalankan `scale_ego_cancellation_latency`
+untuk facade `BibSnaEngine::ego_network` (query ego 1–3 hop yang dipakai
+produk; ring 50k seed `0` dan grid directed 50k/200k seed `12500`,
+`max_hops=3`), dengan delay `1/5/20 ms`. Dispatch aktual `52253262295`
+pada head `3fa4199` lulus completeness gate **18 sampel/6 kasus**; seluruh
+hasil terukur `correctness=passed cancelled=true`. Annotation check-run
+tidak menampilkan ringkasan ego (annotation cap); angka per kasus tidak
+diklaim. Temuan jujur dari matrix ini: `IndexedGraph` penuh dibangun
+sebelum token diperiksa, sehingga cancellation dihormati pada checkpoint
+BFS pertama — latency didominasi sisa pembangunan indeks, bukan
+granularitas per node (lihat `ego-cancellation-matrix.md` dan
+`resource-graph-matrix.md`; kandidat hardening/optimasi ADR-0031).
+Cross-runner windows untuk matrix ini juga lulus pada dispatch
+`52253266332` (18/6). Detail, definisi metrik, dan batas ada di
+[`ego-cancellation-matrix.md`](ego-cancellation-matrix.md).
+
 ## Cross-runner increment (windows-latest)
 
 Job opt-in `Cancellation latency cross-runner benchmark (windows-latest,
 opt-in)` pada `ci-windows.yml` (input `cancellation=true`) menjalankan seluruh
-delapan matrix cancellation yang sama pada `windows-latest` dengan fixture,
+delapan (kini sembilan, termasuk ego) matrix cancellation pada `windows-latest` dengan fixture,
 delay, warm-up, dan sampel yang sama. Dispatch aktual `52245018838` pada head
 `f7c2af7` lulus seluruh gate kelengkapan **9/3, 36/12, 63/21, 18/6, 18/6,
 18/6, 18/6, 27/9**; semua hasil terukur `correctness=passed cancelled=true`.
@@ -158,7 +176,7 @@ baseline untuk SLO.
 ## Yang masih belum diukur
 
 - Cakupan cancellation core kini meliputi seluruh permukaan yang memiliki
-  varian cancellable; cross-runner windows untuk seluruh delapan matrix
+  varian cancellable; cross-runner windows untuk seluruh sembilan matrix
   tersedia (lihat bagian di atas).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
@@ -169,8 +187,11 @@ baseline untuk SLO.
   [`export-cancellation-matrix.md`](export-cancellation-matrix.md),
   [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md) dan
   [`kde-cancellation-matrix.md`](kde-cancellation-matrix.md); render dokumen
-  SVG/PDF/PNG kini tercakup pada dispatch `52242508545`; detail di
-  [`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md).
+  SVG/PDF/PNG kini tercakup pada dispatch `52242508545`; ego network kini
+  tercakup pada dispatch `52253262295` (18/6; windows `52253266332`, 18/6);
+  detail di
+  [`document-export-cancellation-matrix.md`](document-export-cancellation-matrix.md)
+  dan [`ego-cancellation-matrix.md`](ego-cancellation-matrix.md).
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,
   dan EndNote Tagged) telah diverifikasi pada dispatch `52000771685`; detail

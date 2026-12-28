@@ -337,8 +337,9 @@ lain, dan baseline lintas-runner, ada di
 metodologi dan batas klaim ada di ADR-0015 dan
 [`benchmarks/import-dedup-matrix.md`](benchmarks/import-dedup-matrix.md);
 resource terinstrumentasi per operasi untuk workload
-graf/viewport/render/analysis/export/network-build (dispatch `52180584439`,
-39/13; sebelumnya `52173639358` 33/11, `52128595542` 24/8) ada di
+graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary
+(dispatch `52250960578`, 45/15; sebelumnya `52180584439` 39/13,
+`52173639358` 33/11, `52128595542` 24/8) ada di
 [`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md);
 cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
 (exact betweenness 20k, Leiden 50k; dispatch `52132673197`) ada di
@@ -356,6 +357,8 @@ cancellation untuk KDE heatmap (dispatch `52239169873`) ada di
 [`benchmarks/kde-cancellation-matrix.md`](benchmarks/kde-cancellation-matrix.md);
 cancellation untuk render dokumen SVG/PDF/PNG (dispatch `52242508545`) ada di
 [`benchmarks/document-export-cancellation-matrix.md`](benchmarks/document-export-cancellation-matrix.md);
-bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh delapan matrix;
+cancellation untuk ego network (facade engine, seed `0`/`12500`, hop ≤3; dispatch `52253262295`, 18/6) ada di
+[`benchmarks/ego-cancellation-matrix.md`](benchmarks/ego-cancellation-matrix.md);
+bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sembilan matrix;
 dispatch `52245018838`) ada di
 [`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).

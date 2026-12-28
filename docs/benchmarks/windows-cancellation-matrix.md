@@ -1,6 +1,19 @@
 # Cross-runner cancellation latency — windows-latest (master §26.4)
 
-Status: **verified for one actual dispatch on a second runner environment.**
+Status: **verified for actual dispatches on a second runner environment.**
+
+**Update 2026-12-28 (sembilan matrix).** Dispatch `52253266332` (head
+`3fa4199`, job `161589409324` — job opt-in yang sama) menjalankan sembilan
+matrix cancellation termasuk `scale_ego_cancellation_latency` (18/6) dan
+lulus seluruh gate: `9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9,
+18/6`. Annotation check-run (terlihat verbatim): `windows-latest
+benchmark-ego-cancellation-windows.log completeness passed: 18 samples, 6
+cases`; demikian pula delapan notice completeness lainnya. `Territory and
+purity guards` dan `Build, test, package (windows-latest)` juga SUCCESS.
+Artifact `benchmark-cancellation-windows-latency-logs` ID `18031084377`
+(`expired=false`). Isi di bawah (delapan matrix, dispatch `52245018838`)
+tetap valid sebagai bukti historis untuk head `f7c2af7`.
+
 Dispatch [`52245018838`](https://github.com/akunaiku2-ux/VOS-VIW-RS/actions/runs/52245018838)
 pada head `f7c2af7` menjalankan seluruh delapan matrix cancellation yang
 terbukti di `ubuntu-latest` pada job opt-in baru `ci-windows.yml`
