@@ -7,6 +7,21 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_bipartite_projection_cancellation_latency` di
+  `bibsna-netgen` mengukur cancellation latency untuk permukaan netgen
+  `bipartite_projection_cancellable` (ADR-0026; master §26): korpus sintetis
+  deterministik 2.000 left entities / 25.000 edge terbobot (Raw dan Cosine),
+  delay 1/5/20 ms × 3 sampel + 1 warm-up, token check di entry, per 1.024
+  edge/node/offset, dan per loop pasangan `i`. Job CI opt-in
+  `cancellation=true` kini menjalankan, mencatat, dan menggerbang matrix ini
+  ( completeness **18 samples/6 cases**, artifact
+  `benchmark-bipartite-projection-cancellation-latency-log`). Dispatch aktual
+  `52231112628` (head `6e403fe`, job `161519065934`) **SUCCESS**; mean
+  cancel latency raw 0.001310/0.001586/0.003579 s dan cosine
+  0.001148/0.001360/0.003824 s pada delay 1/5/20 ms (operasi tidak pernah
+  selesai pada kasus terukur); artifact ID `18023559203` (`expired=false`).
+  Detail di `docs/benchmarks/bipartite-projection-cancellation-matrix.md`.
+  Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Benchmark opt-in `scale_export_cancellation_latency` di `bibsna-render`
   mengukur cancellation latency untuk export dokumen besar (master §26):
   VOSviewer `.map` pada ring 50.000 node/50.000 edge, dua kasus nyata

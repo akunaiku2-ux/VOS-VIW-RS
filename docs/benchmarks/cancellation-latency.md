@@ -67,6 +67,18 @@ gate **18 sampel/6 kasus**; semua hasil berupa `Cancelled`. Angka, definisi
 metrik, reproduksi, dan batas satu-runner ada di
 [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md).
 
+## Bipartite projection increment
+
+Job opt-in yang sama kini juga menjalankan `scale_bipartite_projection_cancellation_latency`
+untuk permukaan netgen: `bipartite_projection_cancellable` (ADR-0026) pada
+korpus sintetis 2.000 entitas kiri / 25.000 edge, mode Raw dan Cosine,
+dengan delay `1/5/20 ms`. Dispatch aktual `52231112628` pada head
+`6e403fe` lulus completeness gate **18 sampel/6 kasus**; semua hasil berupa
+`NetgenError::Cancelled` (mean cancel latency 0.0011–0.0038 s; operasi
+tidak pernah selesai pada kasus terukur). Angka, definisi metrik,
+reproduksi, dan batas satu-runner ada di
+[`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md).
+
 ## Export increment
 
 Job yang sama juga menjalankan `scale_export_cancellation_latency` untuk
@@ -104,9 +116,11 @@ bukan SLO atau bukti performance gate §26 penuh.
 - Cancellation latency untuk KDE dan export non-`.map` (mis. render PNG).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
-  tercakup pada dispatch `52170829691`; detail di
-  [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md) dan
-  [`export-cancellation-matrix.md`](export-cancellation-matrix.md). Pipeline
+  tercakup pada dispatch `52170829691`; bipartite projection (Raw/Cosine)
+  tercakup pada dispatch `52231112628`; detail di
+  [`analysis-cancellation-matrix.md`](analysis-cancellation-matrix.md),
+  [`export-cancellation-matrix.md`](export-cancellation-matrix.md) dan
+  [`bipartite-projection-cancellation-matrix.md`](bipartite-projection-cancellation-matrix.md). Pipeline
   PNG/SVG/PDF belum diverifikasi cancellable.
 - Cancellation latency untuk fixture import bibliographic nyata tetap
   `not-started`. Matrix sintetis tujuh format (termasuk BibTeX, MEDLINE NBIB,
