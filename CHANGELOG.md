@@ -19,7 +19,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
   menjalankan, mencatat, dan menggerbang matrix ini; langkah upload
   artifact ego juga ditambahkan. Dispatch aktual `52253262295`
   (head `3fa4199`, job `161589299958`) **SUCCESS** (18/6); windows
-  `52253266332` (18/6; sembilan matrix). Detail di
+  `52253266332` (18/6; sembilan matrix); dispatch lanjutan `52255317648`
+  (head `bb360b4`, job `161596608137`) **SUCCESS** dengan artifact ego
+  `benchmark-ego-cancellation-latency-log` ID `18033567207`. Detail di
   `docs/benchmarks/ego-cancellation-matrix.md`. Perubahan hanya
   harness/test, CI opt-in, dan dokumentasi; tidak ada public API,
   envelope, `CONTRACT_VERSION`, UI, atau research change.

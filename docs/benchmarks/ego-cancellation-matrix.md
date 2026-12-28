@@ -1,7 +1,9 @@
 # Ego-network cancellation latency matrix — master §26 increment
 
-Status: **verified for one actual CI dispatch on each of two runners**
-(ubuntu-latest dan windows-latest). Angka per kasus **tidak diklaim verbatim**:
+Status: **verified for actual CI dispatches on each of two runners**
+(ubuntu-latest dan windows-latest) — ubuntu: `52253262295` (head
+`3fa4199`) dan `52255317648` (head `bb360b4`, artifact ego tersedia);
+windows: `52253266332` (head `3fa4199`). Angka per kasus **tidak diklaim verbatim**:
 annotation check-run menampilkan ~10 notice per step dan notice ego tidak
 bertahan pada check-run dispatch `52253262295`; artifact tidak retrievable
 dari sandbox (EOF). Keberadaan dan kelulusan seluruh ringkasan dijamin gate
@@ -63,6 +65,14 @@ dengan correctness=passed.
   (9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9, **18/6**). Annotation
   windows: `windows-latest benchmark-ego-cancellation-windows.log
   completeness passed: 18 samples, 6 cases` (terlihat verbatim).
+- Dispatch `52255317648` (head `bb360b4`, ubuntu-latest, job
+  `161596608137` — `Cancellation latency benchmark (opt-in)`)
+  **SUCCESS**; langkah upload artifact ego kini ada, sehingga artifact
+  `benchmark-ego-cancellation-latency-log` ID `18033567207`
+  (`expired=false`, 1.531 byte) tersedia; ZIP tidak dapat diunduh dari
+  sandbox (EOF) — annotation ego tetap tidak muncul (cap 10/check-run),
+  gate adalah bukti. Head `bb360b4` hanya menambah langkah upload + docs
+  (tidak ada perubahan kode), sehingga observasi setara dengan `3fa4199`.
 - `52252501025`/`52252504043` (head `a46a872`) **gagal** (error compile
   `RING_NODES` pada test; diperbaiki di `3fa4199`) dan
   `52248765202`/`52250387388`/`52250469108` (head `b0b5463`..`db0b412`)
@@ -92,10 +102,11 @@ cargo test -p bibsna-core --locked --test ego_cancellation_matrix -- \
 
 ## Artefak dan audit
 
-- Artifact `benchmark-ego-cancellation-latency-log` (upload step ditambahkan
-  setelah dispatch `52253262295` — artifact ego ubuntu pada dispatch itu
-  tidak tersedia karena langkah upload belum ada; dispatch ulang di head
-  final mengisinya). Dispatch `52253266332` (windows) mengunggah glob
+- Artifact `benchmark-ego-cancellation-latency-log` ID `18033567207`
+  (dispatch `52255317648`, head `bb360b4`, `expired=false`, 1.531 byte) —
+  langkah upload ditambahkan di `bb360b4`; dispatch `52253262295`
+  (`3fa4199`) berjalan sebelum langkah itu ada sehingga tidak membawa
+  artifact ego. Dispatch `52253266332` (windows) mengunggah glob
   `benchmark-*-windows.log` termasuk ego: artifact
   `benchmark-cancellation-windows-latency-logs` ID `18031084377`
   (`expired=false`). ZIP tidak dapat diunduh dari sandbox (EOF), sehingga

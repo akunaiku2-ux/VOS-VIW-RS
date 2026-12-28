@@ -163,7 +163,10 @@ CI hijau yang dapat ditautkan.
   (head `3fa4199`, job `161589299958`) **SUCCESS**; completeness gate
   **18 sampel/6 kasus** lulus; `fmt/clippy/test/deny/audit` pada head
   yang sama juga SUCCESS. Cross-runner windows-latest (dispatch
-  `52253266332`, check-run `161589409324`) **SUCCESS** — sembilan matrix
+  `52253266332`, check-run `161589409324`) **SUCCESS**; dispatch lanjutan
+  `52255317648` (head `bb360b4`, job `161596608137`) **SUCCESS** dengan
+  artifact ego `benchmark-ego-cancellation-latency-log` ID `18033567207`
+  (`expired=false`; hanya menambah langkah upload + docs) — sembilan matrix
   termasuk ego lulus gate; `Territory and purity guards` dan `Build,
   test, package (windows-latest)` juga SUCCESS; artifact
   `benchmark-cancellation-windows-latency-logs` ID `18031084377`

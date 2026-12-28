@@ -1,7 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
 Status per 2026-12-28 pada head `3fa4199`
-(dispatch `52253262295` ubuntu cancellation (termasuk ego) + `52253266332` windows 9-matrix + `52250960578` resource graph + `52245018838` windows 8-matrix (historis); sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
+(dispatch `52255317648` ubuntu cancellation (termasuk ego + artifact) + `52253262295` ubuntu + `52253266332` windows 9-matrix + `52250960578` resource graph + `52245018838` windows 8-matrix (historis); sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
 `0eccccd`/`52141760797`, `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
 Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
@@ -198,7 +198,9 @@ head yang sama juga SUCCESS. Job opt-in; tidak berjalan pada push/PR.
 Catatan proses: dispatch `52252501025` (head `a46a872`) gagal compile
 (`RING_NODES` tidak terdefinisi; diperbaiki di `3fa4199`); artifact ego
 ubuntu pada dispatch ini tidak tersedia (langkah upload belum ada;
-ditambahkan setelahnya).
+ditambahkan setelahnya; dispatch `52255317648` head `bb360b4` (job
+`161596608137`) **SUCCESS** dengan artifact `benchmark-ego-cancellation-latency-log`
+ID `18033567207`, `expired=false`).
 
 ### Dispatch `52250960578` (head `2ec191c`, job `161581895544`)
 
