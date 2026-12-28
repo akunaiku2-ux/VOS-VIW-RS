@@ -3,4 +3,5 @@
 pub mod bridge;
 pub mod builder;
 pub mod i18n;
+pub mod shortcuts;
 pub mod table;
