@@ -70,8 +70,15 @@ mod tests {
 
     #[test]
     fn single_letter_keys_are_inactive_while_typing() {
-        for b in BINDINGS.iter().filter(|b| !b.command && b.action != Action::Escape) {
-            assert!(b.text_sensitive, "{} harus nonaktif saat input fokus", b.label);
+        for b in BINDINGS
+            .iter()
+            .filter(|b| !b.command && b.action != Action::Escape)
+        {
+            assert!(
+                b.text_sensitive,
+                "{} harus nonaktif saat input fokus",
+                b.label
+            );
         }
     }
 
