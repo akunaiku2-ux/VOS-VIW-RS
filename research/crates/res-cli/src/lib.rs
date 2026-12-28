@@ -509,7 +509,7 @@ fn load_health_papers(
     project_id: &str,
 ) -> CliResult<Vec<res_quality::doctor::HealthPaper>> {
     let mut stmt = conn.prepare(
-        "SELECT id, title, doi, year, abstract_text, references_json, authors_json, \\
+        "SELECT id, title, doi, year, abstract_text, references_json, authors_json, \
          is_retracted FROM res_papers WHERE project_id = ?1 ORDER BY id",
     )?;
     let rows = stmt.query_map(rusqlite::params![project_id], |row| {
@@ -798,7 +798,7 @@ fn fuzzy_dedupe(
     threshold: f64,
 ) -> CliResult<FuzzyOutcome> {
     let mut stmt = conn.prepare(
-        "SELECT id, title FROM res_papers \\
+        "SELECT id, title FROM res_papers \
          WHERE project_id = ?1 AND is_duplicate_of IS NULL ORDER BY id",
     )?;
     let rows: Vec<(String, String)> = stmt
@@ -1074,8 +1074,8 @@ pub fn cmd_run(
             if let Some(doi_value) = &doi {
                 let canonical: Option<String> = conn
                     .query_row(
-                        "SELECT id FROM res_papers \\
-                         WHERE project_id = ?1 AND doi = ?2 AND id != ?3 \\
+                        "SELECT id FROM res_papers \
+                         WHERE project_id = ?1 AND doi = ?2 AND id != ?3 \
                          ORDER BY id LIMIT 1",
                         rusqlite::params![project_id, doi_value, id],
                         |row| row.get(0),
@@ -1186,7 +1186,7 @@ pub fn cmd_run(
     let mut topic_docs: Vec<(String, Option<i32>, String)> = Vec::new();
     {
         let mut stmt = conn.prepare(
-            "SELECT id, year, title, COALESCE(abstract_text, '') FROM res_papers \\
+            "SELECT id, year, title, COALESCE(abstract_text, '') FROM res_papers \
              WHERE project_id = ?1 AND is_duplicate_of IS NULL ORDER BY id",
         )?;
         let rows = stmt.query_map(rusqlite::params![project_id], |row| {
@@ -1848,7 +1848,7 @@ Title,DOI,Year,Source title,Authors,Cited by,Abstract,Keywords\n\
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(19_723), (2024, 1, 1));
         assert_eq!(civil_from_days(20_815), (2026, 12, 28));
-        assert_eq!(civil_from_days(20_090), (2025, 1, 1));
+        assert_eq!(civil_from_days(20_089), (2025, 1, 1));
     }
 
     fn seed_db(dir: &Path) -> PathBuf {
@@ -1912,7 +1912,7 @@ Title,DOI,Year,Source title,Authors,Cited by,Abstract,Keywords\n\
         let recipe = dir.join("recipe.json");
         std::fs::write(
             &recipe,
-            r#"{"schema_version":1,"dataset_id":"data","chart_kind":"scatter","title":"Demo","mapping":{"x":"x","y":"y"},"export":{"width_mm":174.0,"height_mm":120.0,"dpi":300}}"#,
+            r#"{"schema_version":1,"dataset_id":"data","chart_kind":"scatter","title":"Demo","subtitle":null,"caption":null,"mapping":{"x":"x","y":"y","color":null,"fill":null,"size":null,"shape":null,"facet":null,"label":null},"export":{"width_mm":174.0,"height_mm":120.0,"dpi":300,"font_base_pt":9.0}}"#,
         )
         .expect("recipe");
         let out_svg = dir.join("chart.svg");
