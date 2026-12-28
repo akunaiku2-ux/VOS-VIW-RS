@@ -167,10 +167,9 @@ mod tests {
     fn checkpoint_retention_keeps_five() {
         let dir = std::env::temp_dir().join(format!("res-quality-ckpt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let conn = SqliteConnection::open_in_memory().expect("memory db");
-        res_db::migrate(&conn).expect("migrate");
+        let mut conn = SqliteConnection::open_in_memory().expect("memory db");
+        res_db::migrate(&mut conn, 1).expect("migrate");
         res_db::papers::ensure_project(&conn, "proj", "Project", 1).expect("project");
-        let mut conn = conn;
         let mut last_pruned: Vec<String> = Vec::new();
         for i in 0..7 {
             let outcome = ensure_checkpoint(&mut conn, "proj", &dir, "bulk-delete", 1000 + i)
