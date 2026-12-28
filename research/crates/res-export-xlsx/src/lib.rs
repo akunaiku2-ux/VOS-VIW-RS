@@ -1288,7 +1288,7 @@ mod tests {
     #[test]
     fn workbook_has_nine_sheets_in_spec_order() {
         let bytes = build_workbook(&sample_data()).expect("build");
-        let mut wb = read(&bytes);
+        let wb = read(&bytes);
         let names: Vec<String> = wb.sheet_names().iter().map(|s| s.to_string()).collect();
         let expected: Vec<String> = SHEET_NAMES.iter().map(|s| s.to_string()).collect();
         assert_eq!(names, expected);
