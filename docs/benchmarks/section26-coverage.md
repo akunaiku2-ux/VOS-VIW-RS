@@ -1,7 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-28 pada head `6e43b46`
-(dispatch `52242508545`; sebelumnya `c978db9`/`52239169873`, `6e403fe`/`52231112628`, `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`,
+Status per 2026-12-28 pada head `f7c2af7`
+(dispatch `52245018838` windows + `52242508545` ubuntu; sebelumnya `c978db9`/`52239169873`, `6e403fe`/`52231112628`, `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`,
 `0eccccd`/`52141760797`, `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
 Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
@@ -39,7 +39,7 @@ run/dispatch CI aktual yang bisa ditautkan.
 | 200.000 edge sebagai target viewport awal | **Verified secara sintetis.** Fixture 50k node/200k edge; node-filter matrix 15 samples/5 cases dan visible-edge/LOD matrix 36 samples/12 cases lulus correctness/determinism. | `docs/benchmarks/viewport-matrix.md`, `docs/benchmarks/viewport-query-evidence.md` |
 | Import puluhan ribu record | **Verified secara sintetis.** RIS 20k, tujuh format 20k/50k, dedup import/dedup 20k; semua lulus completeness pada dispatch `52125964389` kecuali cancellation yang berada di job `cancellation=true` terpisah dan resource pada job `resource=true`. | `docs/benchmarks/import-*.md`, `docs/benchmarks/import-dedup-matrix.md`, `docs/benchmarks/resource-usage.md` |
 | Export 300–600 DPI | **Verified secara sintetis.** 300 DPI mean 0.210447611 s; 600 DPI mean 0.808384954 s; output dimensions/pHYs dan determinism diperiksa. | `docs/benchmarks/dpi-matrix.md`; run `52125964389` |
-| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL/ego belum). | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md` |
+| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL/ego belum). Bukti lintas-runner (ubuntu + windows-latest) untuk seluruh delapan matrix ini tersedia pada dispatch `52245018838`. | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md`, `windows-cancellation-matrix.md` |
 | Android batas thread/memori adaptif | **Partially implemented, not performance-verified.** Engine membatasi Android pool 1–4 worker dan test `job_pool_size()` memvalidasi; tidak ada benchmark latency/memory Android di emulator/device dalam increment ini. | ADR-0025, core-audit M4; gap eksplisit |
 
 **26.1 status:** target synthetic engineering terverifikasi untuk sebagian
@@ -124,7 +124,7 @@ metrics kini tersedia untuk seluruh workload yang membawa klaim skala master
 | Warm-up dijelaskan dan dipisahkan | **Terpenuhi**: satu warm-up per kasus; measured samples dipisahkan. |
 | Bandingkan hasil ilmiah yang sama | **Terpenuhi untuk determinism/fingerprint**; grafik konfigurasi tidak dicampur. |
 | Correctness tidak dikorbankan | **Terpenuhi**: semua matrix menegakkan correctness/determinism; benchmark gagal bila salah. |
-| Baseline lintas-runner / confidence interval | **Not-started/partial.** Variasi runner 1.3–1.5× material; satu environment per dispatch. |
+| Baseline lintas-runner / confidence interval | **Partial.** Dua runner (ubuntu-latest + windows-latest) pada head yang sama: job opt-in `Cancellation latency cross-runner benchmark` di `ci-windows.yml` (dispatch `52245018838`) menjalankan seluruh delapan matrix cancellation dan seluruh gate lulus (9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9). Observasi awal: Leiden cancel latency ~1.9–2.2× lebih lambat di windows; projection sebanding. Masih bukan confidence interval dan bukan SLO. | `docs/benchmarks/windows-cancellation-matrix.md` |
 | Artifact retention | Sebagian tersedia (`expired=false`); download ZIP API/sandbox berulang gagal EOF; annotation dipakai sebagai bukti dan artifact ID dicatat. |
 
 **26.4 status:** metodologi dan reproducibility cukup untuk observational
@@ -176,7 +176,27 @@ Artifact IDs: `17983310449` (50k), `17983117395` (Louvain matrix),
 `17982737208` (dedup), dan `17982218918` (import+dedup). Semua tercatat
 `expired=false` pada query `gh run ... artifacts`.
 
-### Dispatch terbaru: `52242508545` (head `6e43b46`, job `161555700040`)
+### Dispatch terbaru: `52245018838` (head `f7c2af7`, job `161562990959`)
+
+`ci-windows.yml` job opt-in `Cancellation latency cross-runner benchmark
+(windows-latest, opt-in)` **SUCCESS** — seluruh delapan matrix cancellation
+berjalan di `windows-latest` dengan gate kelengkapan yang sama (9/3, 36/12,
+63/21, 18/6, 18/6, 18/6, 18/6, 27/9). Annotation check-run: delapan notice
+completeness lulus; ringkasan yang terlihat verbatim: projection raw delay
+1/5/20 ms mean cancel 0.001583/0.001475/0.003682 s (build_elapsed
+0.007398400) dan cosine delay 1 ms 0.001804 s; analysis Leiden delay
+1/5/20 ms mean cancel 0.177455/0.177379/0.156058 s; betweenness delay
+1/5/20 ms 0.048894/0.047784/0.029260 s; `correctness=passed cancelled=true`
+di mana pun terlihat. Ringkasan lain tidak retrievable dari sandbox
+(cap 10/check-run; artifact EOF). Artifact
+`benchmark-cancellation-windows-latency-logs` ID `18028969015`
+(`expired=false`). `fmt/clippy/test/deny/audit` pada head yang sama juga
+SUCCESS. Detail di
+[`windows-cancellation-matrix.md`](windows-cancellation-matrix.md).
+Windows menjalankan matrix cancellation saja (resource procfs-only); job
+opt-in dan tidak berjalan pada push/PR.
+
+### Dispatch `52242508545` (head `6e43b46`, job `161555700040`)
 
 `Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix render dokumen
 baru (`scale_document_export_cancellation_latency` di `bibsna-render`;
@@ -380,6 +400,7 @@ tetap `not-started`/`partial`, bukan verified.** Butir 1 (fixture nyata)
 diblokir license clearance; butir 3 kini tercakup untuk
 Louvain/layout/import/exact betweenness/Leiden/export `.map` besar/
 bipartite projection/KDE heatmap/render dokumen SVG/PDF/PNG —
-OQL/ego belum; butir 4 butuh lebih dari satu runner; butir 5 terpenuhi sebagai
+OQL/ego belum; butir 4 kini dua runner (ubuntu + windows; lihat
+`windows-cancellation-matrix.md`) namun tetap bukan confidence interval; butir 5 terpenuhi sebagai
 benchmark
 in-process JSON, bukan sebagai pengukuran marshalling UniFFI ke/dari Kotlin.

@@ -15,6 +15,12 @@ on:
       - "rust/Cargo.toml"
       - ".github/workflows/ci-windows.yml"
   workflow_dispatch:
+    inputs:
+      cancellation:
+        description: "Run the cross-runner cancellation latency matrix on windows-latest"
+        required: false
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -50,6 +56,127 @@ jobs:
           if grep -niE '^[^#]*(slint|tauri|electron|webview)' windows/Cargo.toml; then
             echo "Forbidden GUI dependency"; exit 1
           fi
+
+  cancellation-windows-benchmark:
+    name: Cancellation latency cross-runner benchmark (windows-latest, opt-in)
+    if: github.event_name == 'workflow_dispatch' && inputs.cancellation == true
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: ${{ runner.os }}-cargo-cancellation-crossrunner-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-cancellation-crossrunner-
+      - name: Run cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test cancellation_matrix -- --ignored scale_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-cancellation-windows.log"
+      - name: Run layout cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test layout_cancellation_matrix -- --ignored scale_layout_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-layout-cancellation-windows.log"
+      - name: Run paper-import cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-core --locked --test import_cancellation_matrix -- --ignored scale_import_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-import-cancellation-windows.log"
+      - name: Run analysis cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test analysis_cancellation_matrix -- --ignored scale_analysis_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-analysis-cancellation-windows.log"
+      - name: Run export cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test export_cancellation_matrix -- --ignored scale_export_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-export-cancellation-windows.log"
+      - name: Run bipartite projection cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-netgen --locked --test bipartite_projection_cancellation_matrix -- --ignored scale_bipartite_projection_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation-windows.log"
+      - name: Run KDE heatmap cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test kde_cancellation_matrix -- --ignored scale_kde_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-kde-cancellation-windows.log"
+      - name: Run document export cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test document_export_cancellation_matrix -- --ignored scale_document_export_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-document-export-cancellation-windows.log"
+      - name: Surface cancellation benchmark failures
+        if: failure()
+        run: |
+          for log in "${RUNNER_TEMP}"/benchmark-*-windows.log; do
+            if [ -f "$log" ]; then
+              {
+                echo "## Cancellation benchmark output (${log##*/})"
+                echo '```'
+                tail -n 240 "$log"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              grep -E 'error(\[[^]]+\])?:|FAILED|panicked|failed' "$log" | head -n 80 | while IFS= read -r line; do
+                echo "::error::${line}"
+              done || true
+            fi
+          done
+      - name: Record cancellation matrices (windows-latest)
+        if: success()
+        run: |
+          {
+            echo '## Cancellation matrices on windows-latest (cross-runner)'
+            echo '```'
+            for log in "${RUNNER_TEMP}"/benchmark-*-windows.log; do
+              echo "== ${log##*/} =="
+              grep -E '_summary:' "$log" || true
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for log in "${RUNNER_TEMP}"/benchmark-*-windows.log; do
+            grep -E '_summary:' "$log" | while IFS= read -r line; do
+              echo "::notice title=windows::${line}"
+            done
+          done
+      - name: Check cancellation latency completeness (windows-latest)
+        if: success()
+        run: |
+          set -euo pipefail
+          # Same expected sample/case counts as the ubuntu-latest job.
+          check() {
+            local file="$1" sample_prefix="$2" summary_pattern="$3" samples="$4" summaries="$5"
+            local log="${RUNNER_TEMP}/${file}"
+            local s c
+            s=$(grep -c "${sample_prefix}" "$log" || true)
+            c=$(grep -c "${summary_pattern}" "$log" || true)
+            test "$s" -eq "$samples"
+            test "$c" -eq "$summaries"
+            echo "::notice::windows-latest ${file} completeness passed: ${s} samples, ${c} cases"
+          }
+          check benchmark-cancellation-windows.log 'scale_cancellation_latency: case=' 'scale_cancellation_latency_summary:.*correctness=passed cancelled=true' 9 3
+          check benchmark-layout-cancellation-windows.log 'scale_layout_cancellation_latency: case=' 'scale_layout_cancellation_latency_summary:.*correctness=passed cancelled=true' 36 12
+          check benchmark-import-cancellation-windows.log 'scale_import_cancellation_latency: case=' 'scale_import_cancellation_latency_summary:.*correctness=passed cancelled=true' 63 21
+          check benchmark-analysis-cancellation-windows.log 'scale_analysis_cancellation_latency: case=' 'scale_analysis_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
+          check benchmark-export-cancellation-windows.log 'scale_export_cancellation_latency: case=' 'scale_export_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
+          check benchmark-bipartite-projection-cancellation-windows.log 'scale_bipartite_projection_cancellation_latency: case=' 'scale_bipartite_projection_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
+          check benchmark-kde-cancellation-windows.log 'scale_kde_cancellation_latency: case=' 'scale_kde_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
+          check benchmark-document-export-cancellation-windows.log 'scale_document_export_cancellation_latency: case=' 'scale_document_export_cancellation_latency_summary:.*correctness=passed cancelled=true' 27 9
+      - name: Upload cross-runner cancellation logs (windows-latest)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-cancellation-windows-latency-logs
+          path: ${{ runner.temp }}/benchmark-*-windows.log
+          if-no-files-found: ignore
 
   build:
     name: Build, test, package (windows-latest)
