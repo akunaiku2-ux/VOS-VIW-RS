@@ -1278,7 +1278,7 @@ pub fn cmd_run(
         let seed = cfg.seed;
         let label_map = |k: usize| -> Vec<usize> {
             let clamped = k.clamp(1, vectors.len().max(1));
-            match res_discovery::kmeans_cosine(&vectors, clamped, seed) {
+            match res_discovery::bubble::kmeans_cosine(&vectors, clamped, seed) {
                 Ok(map) => order
                     .iter()
                     .map(|id| map.get(*id).copied().unwrap_or(0))
