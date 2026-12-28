@@ -334,7 +334,7 @@ pub fn validate_config(cfg: &PipelineConfig) -> CliResult<()> {
                 "analysis.sweep_thresholds must be non-empty when run_sensitivity_sweep is true",
             ));
         }
-        if cfg.analysis.sweep_thresholds.iter().any(|k| *k == 0) {
+        if cfg.analysis.sweep_thresholds.contains(&0) {
             return Err(invalid("analysis.sweep_thresholds entries must be >= 1"));
         }
     }
@@ -352,7 +352,7 @@ pub fn validate_config(cfg: &PipelineConfig) -> CliResult<()> {
             )));
         }
     }
-    if !(cfg.exports.preflight_width_mm > 0.0) || !cfg.exports.preflight_width_mm.is_finite() {
+    if cfg.exports.preflight_width_mm <= 0.0 || !cfg.exports.preflight_width_mm.is_finite() {
         return Err(invalid(
             "exports.preflight_width_mm must be a positive finite number",
         ));
@@ -1139,7 +1139,14 @@ pub fn cmd_run(
                 now_ms(),
             )?;
         }
-        let owned: Vec<(Option<String>, String, String, Option<i32>, String)> = entries
+        struct OwnedEntry {
+            issn: Option<String>,
+            name: String,
+            badge: String,
+            year: Option<i32>,
+            note: String,
+        }
+        let owned: Vec<OwnedEntry> = entries
             .iter()
             .map(|entry| {
                 let issn = entry
@@ -1147,30 +1154,28 @@ pub fn cmd_run(
                     .as_deref()
                     .or(entry.eissn.as_deref())
                     .and_then(res_quality::watchlist::normalize_issn);
-                (
+                OwnedEntry {
                     issn,
-                    res_quality::watchlist::normalize_title(&entry.title),
-                    entry.category_badge.clone(),
-                    entry.effective_year.map(|y| y as i32),
-                    entry.note.clone(),
-                )
+                    name: res_quality::watchlist::normalize_title(&entry.title),
+                    badge: entry.category_badge.clone(),
+                    year: entry.effective_year.map(|y| y as i32),
+                    note: entry.note.clone(),
+                }
             })
             .collect();
         let studio_entries: Vec<res_db::studio::WatchlistEntry<'_>> = owned
             .iter()
-            .map(
-                |(issn, name, badge, year, note)| res_db::studio::WatchlistEntry {
-                    issn_norm: issn.as_deref(),
-                    venue_name_norm: name,
-                    category_badge: badge,
-                    effective_year: *year,
-                    note: if note.is_empty() {
-                        None
-                    } else {
-                        Some(note.as_str())
-                    },
+            .map(|entry| res_db::studio::WatchlistEntry {
+                issn_norm: entry.issn.as_deref(),
+                venue_name_norm: &entry.name,
+                category_badge: &entry.badge,
+                effective_year: entry.year,
+                note: if entry.note.is_empty() {
+                    None
+                } else {
+                    Some(entry.note.as_str())
                 },
-            )
+            })
             .collect();
         let inserted =
             res_db::studio::import_watchlist_entries(&mut conn, &watchlist_id, &studio_entries)?;
@@ -1317,9 +1322,7 @@ pub fn cmd_run(
     }
 
     let stem = project_id.clone();
-    let warnings: Vec<String> = health
-        .as_ref()
-        .map_or_else(Vec::new, |report| doctor_warnings(report));
+    let warnings: Vec<String> = health.as_ref().map_or_else(Vec::new, doctor_warnings);
     let appendix: Vec<(String, String)> = vec![
         ("res-cli seed".to_string(), cfg.seed.to_string()),
         ("topic model".to_string(), model_name.clone()),
