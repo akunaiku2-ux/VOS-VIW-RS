@@ -1048,4 +1048,30 @@ mod tests {
             Err(ModelError::Cancelled)
         );
     }
+
+    #[test]
+    fn transport_timeout_fails_fast_without_retry() {
+        // \u{a7}36.5 case 17: a transport-level timeout is not an HTTP
+        // 429/5xx response, so the retry rule never engages; the error
+        // surfaces after exactly one attempt with no backoff sleeps.
+        let r = resolver();
+        let t = scripted(vec![Err(ModelError::InvalidInput(
+            "io timeout after 30s".to_string(),
+        ))]);
+        let sleeper = RecordingSleeper::new();
+        let result = fetch_validated_retry(
+            "https://api.openalex.org/works",
+            &r,
+            &t,
+            1024,
+            &CancellationToken::new(),
+            &sleeper,
+        );
+        assert!(
+            matches!(result, Err(ModelError::InvalidInput(ref m)) if m.contains("timeout")),
+            "{result:?}"
+        );
+        assert_eq!(*t.calls.borrow(), 1);
+        assert!(sleeper.sleeps.borrow().is_empty());
+    }
 }

@@ -1002,4 +1002,56 @@ mod tests {
             "unknown sheet name must be rejected"
         );
     }
+
+    #[test]
+    fn ods_import_reads_cells_with_explicit_format() {
+        // Addendum \u{a7}14 V2: a minimal ODS container (stored mimetype +
+        // content.xml) imports with an explicit `ods` format hint.
+        use std::io::Write as _;
+        let content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" \
+xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" \
+xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1.2\">\
+<office:body><office:spreadsheet><table:table table:name=\"Data\">\
+<table:table-row><table:table-cell office:value-type=\"string\"><text:p>city</text:p></table:table-cell>\
+<table:table-cell office:value-type=\"string\"><text:p>pop</text:p></table:table-cell></table:table-row>\
+<table:table-row><table:table-cell office:value-type=\"string\"><text:p>Medan</text:p></table:table-cell>\
+<table:table-cell office:value-type=\"float\" office:value=\"2500000\"><text:p>2500000</text:p></table:table-cell></table:table-row>\
+</table:table></office:spreadsheet></office:body></office:document-content>";
+        let manifest = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.2\">\
+<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/>\
+<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>\
+</manifest:manifest>";
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer
+            .start_file("mimetype", stored)
+            .expect("mimetype entry");
+        writer
+            .write_all(b"application/vnd.oasis.opendocument.spreadsheet")
+            .expect("mimetype body");
+        let deflated = zip::write::SimpleFileOptions::default();
+        writer
+            .start_file("content.xml", deflated)
+            .expect("content entry");
+        writer.write_all(content.as_bytes()).expect("content body");
+        writer
+            .start_file("META-INF/manifest.xml", deflated)
+            .expect("manifest entry");
+        writer
+            .write_all(manifest.as_bytes())
+            .expect("manifest body");
+        let bytes = writer.finish().expect("finish zip").into_inner();
+
+        let mut options = opts();
+        options.format = Some("ods".to_string());
+        let table = import_bytes(&bytes, &options).expect("ods import");
+        assert_eq!(table.source_format, "ods");
+        assert_eq!(table.sheet_name.as_deref(), Some("Data"));
+        assert_eq!(table.rows.len(), 1);
+        assert_eq!(table.rows[0].len(), 2);
+        assert_eq!(table.rows[0][0], Cell::Text("Medan".into()));
+    }
 }

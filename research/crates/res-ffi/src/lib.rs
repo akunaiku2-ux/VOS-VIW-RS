@@ -602,6 +602,18 @@ mod tests {
     }
 
     #[test]
+    fn deeply_nested_docs_json_is_invalid_input_not_a_crash() {
+        // \u{a7}36.5 case 9: serde_json's recursion guard rejects
+        // pathological nesting as InvalidInput instead of overflowing.
+        let deep = "[".repeat(4096);
+        let result = res_topic_model_json("lda".into(), deep, 2, 5, 1, 2);
+        assert!(
+            matches!(result, Err(FfiError::InvalidInput(_))),
+            "{result:?}"
+        );
+    }
+
+    #[test]
     fn bad_method_and_bad_json_are_invalid_input() {
         let bogus = res_topic_model_json("bogus".into(), DOCS.into(), 2, 5, 1, 2);
         assert!(matches!(bogus, Err(FfiError::InvalidInput(_))), "{bogus:?}");

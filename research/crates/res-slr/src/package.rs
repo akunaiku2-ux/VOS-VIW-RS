@@ -372,4 +372,41 @@ mod property_tests {
         assert_eq!(read_back2["after.json"], read_back["before.json"]);
         assert_eq!(read_back2["other.bin"], read_back["other.bin"]);
     }
+
+    #[test]
+    fn extreme_compression_ratio_entry_reads_under_declared_caps() -> SlrResult<()> {
+        // \u{a7}36.5 case 6: 1 MiB of zeros deflates to ~1 KiB (ratio well
+        // above 100:1). The declared-size caps, not the ratio, bound the
+        // read; the payload must still round-trip byte-exact.
+        use std::io::Write as _;
+        let payload = vec![0u8; 1024 * 1024];
+        let manifest = format!(
+            "{{\"files\": [{{\"name\": \"zeros.bin\", \"sha256\": \"{}\"}}]}}",
+            sha256_hex(&payload)
+        );
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let deflated = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        writer
+            .start_file("zeros.bin", deflated)
+            .expect("start payload");
+        writer.write_all(&payload).expect("write payload");
+        writer
+            .start_file(MANIFEST_NAME, zip::write::SimpleFileOptions::default())
+            .expect("start manifest");
+        writer
+            .write_all(manifest.as_bytes())
+            .expect("write manifest");
+        let archive = writer.finish().expect("finish zip").into_inner();
+        assert!(
+            archive.len() < payload.len() / 100,
+            "fixture must really be high-ratio ({} bytes)",
+            archive.len()
+        );
+        let files = read_package(&archive)?;
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].0, "zeros.bin");
+        assert_eq!(files[0].1, payload);
+        Ok(())
+    }
 }

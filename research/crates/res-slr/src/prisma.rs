@@ -580,4 +580,52 @@ mod property_tests {
             "outcomes beyond screened"
         );
     }
+
+    #[test]
+    fn all_exclude_flow_includes_nothing_and_balances() -> SlrResult<()> {
+        // \u{a7}36.3 case 3: every record excluded at title/abstract.
+        let flow = PrismaFlow::compute(&PrismaInput {
+            identified_by_source: vec![("manual".into(), 10)],
+            duplicates_removed: 0,
+            removed_automation: 0,
+            removed_other: 0,
+            excluded_ta: 10,
+            pending_ta: 0,
+            not_retrieved: 0,
+            excluded_ft_reasons: vec![],
+            pending_ft: 0,
+        })?;
+        assert_eq!(flow.screened_ta, 10);
+        assert_eq!(flow.sought_ft, 0);
+        assert_eq!(flow.assessed_ft, 0);
+        assert_eq!(flow.included_final, 0);
+        assert!(!flow.draft_incomplete);
+        flow.check_balance()?;
+        Ok(())
+    }
+
+    #[test]
+    fn include_plus_maybe_flow_stays_draft_with_included_studies() -> SlrResult<()> {
+        // \u{a7}36.3 case 4: include and maybe decisions coexist; the maybe
+        // records keep the flow a draft while included studies balance.
+        let flow = PrismaFlow::compute(&PrismaInput {
+            identified_by_source: vec![("manual".into(), 10)],
+            duplicates_removed: 0,
+            removed_automation: 0,
+            removed_other: 0,
+            excluded_ta: 5,
+            pending_ta: 2,
+            not_retrieved: 1,
+            excluded_ft_reasons: vec![("wrong-population".into(), 1)],
+            pending_ft: 0,
+        })?;
+        assert_eq!(flow.sought_ft, 3);
+        assert_eq!(flow.assessed_ft, 2);
+        assert_eq!(flow.included_final, 1);
+        assert!(
+            flow.draft_incomplete,
+            "maybe decisions keep the flow a draft"
+        );
+        Ok(())
+    }
 }
