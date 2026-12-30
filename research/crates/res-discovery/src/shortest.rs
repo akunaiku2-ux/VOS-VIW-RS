@@ -165,9 +165,17 @@ mod tests {
         // §36.2 case 6: multi-edges cannot exist in the set-based
         // adjacency; inserting the same edge twice keeps exactly one entry
         // and pathfinding is unaffected.
-        let (adj, w) = graph(&[("A", "B", 1.0), ("A", "B", 1.0), ("B", "C", 1.0)]);
+        let (adj, mut w) = graph(&[
+            ("A", "B", 1.0),
+            ("A", "B", 1.0),
+            ("B", "A", 1.0),
+            ("B", "C", 1.0),
+            ("C", "B", 1.0),
+        ]);
         assert_eq!(adj["A"].len(), 1);
         let closed = crate::symmetric_closure(&adj);
+        w.entry(("B".to_string(), "A".to_string())).or_insert(1.0);
+        w.entry(("C".to_string(), "B".to_string())).or_insert(1.0);
         assert_eq!(closed["A"].len(), 1);
         assert_eq!(closed["B"].len(), 2);
         let (path, cost) =
