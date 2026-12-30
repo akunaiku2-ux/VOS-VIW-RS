@@ -136,6 +136,49 @@ mod tests {
     }
 
     #[test]
+    fn single_node_without_edges_resolves_to_itself_only() -> DiscoveryResult<()> {
+        // \u{a7}36.2 case 2: explicit one-node graph.
+        let mut adj: Adjacency = BTreeMap::new();
+        adj.insert("A".to_string(), Default::default());
+        let weights: BTreeMap<(PaperId, PaperId), f64> = BTreeMap::new();
+        assert_eq!(
+            weighted_shortest_path(&adj, &weights, "A", "A")?,
+            Some((vec!["A".to_string()], 0.0))
+        );
+        assert_eq!(weighted_shortest_path(&adj, &weights, "A", "B")?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn two_nodes_one_edge_path_costs_the_edge_weight() -> DiscoveryResult<()> {
+        // \u{a7}36.2 case 3: explicit two-node, one-edge graph.
+        let (adj, w) = graph(&[("A", "B", 2.5)]);
+        let (path, cost) = weighted_shortest_path(&adj, &w, "A", "B")?;
+        assert_eq!(path, vec!["A".to_string(), "B".to_string()]);
+        assert_eq!(cost, 2.5);
+        Ok(())
+    }
+
+    #[test]
+    fn duplicate_edges_collapse_in_the_adjacency_set() -> DiscoveryResult<()> {
+        // \u{a7}36.2 case 6: multi-edges cannot exist in the set-based
+        // adjacency; inserting the same edge twice keeps exactly one entry
+        // and pathfinding is unaffected.
+        let (adj, w) = graph(&[("A", "B", 1.0), ("A", "B", 1.0), ("B", "C", 1.0)]);
+        assert_eq!(adj["A"].len(), 1);
+        let closed = crate::symmetric_closure(&adj);
+        assert_eq!(closed["A"].len(), 1);
+        assert_eq!(closed["B"].len(), 2);
+        let (path, cost) = weighted_shortest_path(&closed, &w, "A", "C")?;
+        assert_eq!(
+            path,
+            vec!["A".to_string(), "B".to_string(), "C".to_string()]
+        );
+        assert_eq!(cost, 2.0);
+        Ok(())
+    }
+
+    #[test]
     fn unreachable_target_returns_none_and_same_node_is_zero() -> DiscoveryResult<()> {
         let (adj, w) = graph(&[("A", "B", 1.0)]);
         assert_eq!(weighted_shortest_path(&adj, &w, "B", "A")?, None);

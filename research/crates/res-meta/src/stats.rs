@@ -65,7 +65,7 @@ pub fn describe(xs: &[f64]) -> MetaResult<Descriptive> {
     let mean = xs.iter().sum::<f64>() / nf;
     let m2: f64 = xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
     let sd_sample = (m2 * nf / (nf - 1.0)).sqrt();
-    let skewness = if n >= 3 {
+    let skewness = if n >= 3 && m2 > 0.0 {
         let m3: f64 = xs.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / nf;
         let g1 = m3 / m2.powf(1.5);
         Some(g1 * (nf * (nf - 1.0)).sqrt() / (nf - 2.0))
@@ -370,5 +370,25 @@ mod tests {
         assert!((r.intercept - 1.0).abs() < 1e-12);
         assert!((r.r2 - 1.0).abs() < 1e-12);
         Ok(())
+    }
+
+    #[test]
+    fn zero_variance_sample_has_zero_spread_and_no_skewness() -> MetaResult<()> {
+        // \u{a7}36.4 case 3: constant sample.
+        let d = describe(&[7.0, 7.0, 7.0, 7.0])?;
+        assert_eq!(d.mean, 7.0);
+        assert_eq!(d.sd_sample, 0.0);
+        assert_eq!(d.min, 7.0);
+        assert_eq!(d.max, 7.0);
+        assert_eq!(d.iqr, 0.0);
+        assert_eq!(d.skewness, None, "skewness undefined at zero variance");
+        Ok(())
+    }
+
+    #[test]
+    fn describe_rejects_missing_values() {
+        // \u{a7}36.4 case 5 (descriptive estimator): NaN is missing, not data.
+        assert!(describe(&[1.0, f64::NAN, 3.0]).is_err());
+        assert!(describe(&[1.0, f64::INFINITY]).is_err());
     }
 }

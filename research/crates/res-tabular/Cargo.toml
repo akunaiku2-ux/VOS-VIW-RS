@@ -18,3 +18,4 @@ thiserror = "2"
 
 [dev-dependencies]
 rust_xlsxwriter = "0.106.0"
+zip = { version = "9", default-features = false, features = ["deflate"] }

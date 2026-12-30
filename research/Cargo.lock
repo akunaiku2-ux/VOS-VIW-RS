@@ -1481,6 +1481,7 @@ dependencies = [
  "encoding_rs",
  "rust_xlsxwriter",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
