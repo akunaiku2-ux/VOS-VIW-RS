@@ -1380,6 +1380,7 @@ dependencies = [
  "calamine",
  "rust_xlsxwriter",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
@@ -1478,6 +1479,7 @@ dependencies = [
  "calamine",
  "csv",
  "encoding_rs",
+ "rust_xlsxwriter",
  "thiserror",
 ]
 

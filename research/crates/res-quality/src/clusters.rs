@@ -246,6 +246,25 @@ mod tests {
     }
 
     #[test]
+    fn nmi_identical_is_one_and_independent_is_zero() {
+        let a: Vec<usize> = vec![0, 0, 1, 1, 2, 2];
+        let identical = normalized_mutual_info(&a, &a);
+        assert!(
+            (identical - 1.0).abs() < 1e-9,
+            "identical NMI = {identical}"
+        );
+        // Independent 4x4 partitions: uniform contingency, I = 0.
+        let x: Vec<usize> = (0..16).map(|i| i / 4).collect();
+        let y: Vec<usize> = (0..16).map(|i| i % 4).collect();
+        let independent = normalized_mutual_info(&x, &y);
+        assert!(independent.abs() < 1e-9, "independent NMI = {independent}");
+        // Partial agreement stays inside [0, 1].
+        let z: Vec<usize> = vec![0, 0, 1, 1, 2, 3];
+        let partial = normalized_mutual_info(&a, &z);
+        assert!((0.0..=1.0).contains(&partial), "partial NMI = {partial}");
+    }
+
+    #[test]
     fn ari_independent_partitions_near_zero() {
         // Orthogonal splits of a 4x4 grid: every contingency cell is 1, so
         // sum C(nij,2) = 0 while E = 24*24/120 = 4.8 and max = 24, giving

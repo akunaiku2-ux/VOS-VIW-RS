@@ -192,4 +192,47 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn checkpoint_restores_rows_after_bulk_delete() {
+        let dir =
+            std::env::temp_dir().join(format!("res-quality-ckpt-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut conn = SqliteConnection::open_in_memory().expect("memory db");
+        res_db::migrate(&mut conn, 1).expect("migrate");
+        res_db::papers::ensure_project(&conn, "proj", "Project", 1).expect("project");
+        res_db::papers::insert_paper(
+            &conn,
+            &res_db::papers::PaperRow {
+                id: "p1",
+                project_id: "proj",
+                doi: Some("10.1000/restore-me"),
+                source_db: "test",
+                title: "Restorable Paper",
+                abstract_text: Some("abstract"),
+                authors_json: "[]",
+                year: Some(2024),
+                venue: Some("Journal"),
+                references_json: "[]",
+                imported_at_ms: 1,
+            },
+        )
+        .expect("insert paper");
+        let outcome =
+            ensure_checkpoint(&mut conn, "proj", &dir, "bulk-delete", 2000).expect("checkpoint");
+        conn.execute("DELETE FROM res_papers", [])
+            .expect("bulk delete");
+        let remaining: i64 = conn
+            .query_row("SELECT COUNT(*) FROM res_papers", [], |r| r.get(0))
+            .expect("count after delete");
+        assert_eq!(remaining, 0);
+        res_db::backup::restore_from(&mut conn, &outcome.path).expect("restore checkpoint");
+        let title: String = conn
+            .query_row("SELECT title FROM res_papers WHERE id = 'p1'", [], |r| {
+                r.get(0)
+            })
+            .expect("title restored");
+        assert_eq!(title, "Restorable Paper");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

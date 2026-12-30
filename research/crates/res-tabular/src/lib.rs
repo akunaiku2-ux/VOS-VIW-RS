@@ -966,4 +966,40 @@ mod tests {
         );
         assert_eq!(sniff_spreadsheet(b"plain text"), None);
     }
+
+    #[test]
+    fn xlsx_multisheet_selects_named_sheet() {
+        let mut wb = rust_xlsxwriter::Workbook::new();
+        let alpha = wb.add_worksheet();
+        alpha.set_name("Alpha").expect("name alpha");
+        alpha.write_string(0, 0, "city").expect("h1");
+        alpha.write_string(0, 1, "pop").expect("h2");
+        alpha.write_string(1, 0, "Medan").expect("v1");
+        alpha.write_number(1, 1, 2_500_000.0).expect("v2");
+        let beta = wb.add_worksheet();
+        beta.set_name("Beta").expect("name beta");
+        beta.write_string(0, 0, "code").expect("h3");
+        beta.write_string(1, 0, "X-1").expect("v3");
+        let bytes = wb.save_to_buffer().expect("xlsx bytes");
+
+        let first = import_bytes(&bytes, &opts()).expect("first sheet import");
+        assert_eq!(first.sheet_name.as_deref(), Some("Alpha"));
+        assert_eq!(
+            first.rows,
+            vec![vec![Cell::Text("Medan".into()), Cell::Numeric(2_500_000.0)]]
+        );
+
+        let mut named = opts();
+        named.sheet = Some("Beta".to_string());
+        let beta_table = import_bytes(&bytes, &named).expect("named sheet import");
+        assert_eq!(beta_table.sheet_name.as_deref(), Some("Beta"));
+        assert_eq!(beta_table.rows, vec![vec![Cell::Text("X-1".into())]]);
+
+        let mut missing = opts();
+        missing.sheet = Some("Gamma".to_string());
+        assert!(
+            import_bytes(&bytes, &missing).is_err(),
+            "unknown sheet name must be rejected"
+        );
+    }
 }

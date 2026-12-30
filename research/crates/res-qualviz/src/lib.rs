@@ -1293,6 +1293,52 @@ mod tests {
     }
 
     #[test]
+    fn portrait_handles_multilingual_char_offsets() {
+        // Indonesian + Arabic + Japanese prose. Segment offsets are in
+        // Unicode scalar values (chars), mirroring caller-side windowing
+        // over `str::chars()`; multibyte text must not panic or skew.
+        let text = "Pendidikan karakter di sekolah menengah. \
+            \u{627}\u{644}\u{62A}\u{639}\u{644}\u{64A}\u{645} \
+            \u{655}\u{636}\u{628}\u{631} \u{308}\u{627}\u{644}\u{645}\u{62B}\u{627}\u{628}\u{631}\u{629} \
+            \u{655}\u{644} \u{64A}\u{648}\u{645}. \
+            \u{6559}\u{80B2}\u{306F}\u{5FCD}\u{8010}\u{3068}\u{7D99}\u{7D9A}\u{306B}\u{3088}\u{3063}\u{3066}\u{652F}\u{3048}\u{3089}\u{308C}\u{3066}\u{3044}\u{307E}\u{3059}\u{3002}";
+        let total = text.chars().count();
+        let third = total / 3;
+        let codes = vec![
+            code("ID", None, "ID", "#FF0000"),
+            code("AR", None, "AR", "#00AA00"),
+            code("JP", None, "JP", "#0000FF"),
+        ];
+        let segments = vec![
+            PortraitSegment {
+                code_id: "ID".into(),
+                char_start: 0,
+                char_end: third,
+            },
+            PortraitSegment {
+                code_id: "AR".into(),
+                char_start: third,
+                char_end: 2 * third,
+            },
+            PortraitSegment {
+                code_id: "JP".into(),
+                char_start: 2 * third,
+                char_end: total,
+            },
+        ];
+        let svg = document_portrait_svg(
+            &codes,
+            &segments,
+            total,
+            PortraitMode::Grid100,
+            500.0,
+            300.0,
+        )
+        .expect("multilingual portrait renders");
+        assert!(svg.contains("<rect"), "portrait body present");
+    }
+
+    #[test]
     fn portrait_grid_splits_overlaps() {
         let codes = vec![
             code("A", None, "A", "#FF0000"),

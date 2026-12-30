@@ -1286,6 +1286,31 @@ mod tests {
     }
 
     #[test]
+    fn data_sheets_freeze_the_header_row() {
+        use std::io::Read as _;
+        let bytes = build_workbook(&sample_data()).expect("build");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("open zip");
+        // Papers is the second worksheet written (Summary is first); its XML
+        // must carry the frozen row-1 pane and an autofilter.
+        let mut xml = String::new();
+        archive
+            .by_name("xl/worksheets/sheet2.xml")
+            .expect("papers sheet xml")
+            .read_to_string(&mut xml)
+            .expect("read sheet xml");
+        assert!(
+            xml.contains("state=\"frozen\""),
+            "papers sheet lacks frozen pane"
+        );
+        assert!(xml.contains("ySplit=\"1\""), "papers sheet lacks ySplit=1");
+        assert!(
+            xml.contains("topLeftCell=\"A2\""),
+            "papers sheet lacks topLeftCell A2"
+        );
+        assert!(xml.contains("<autoFilter"), "papers sheet lacks autofilter");
+    }
+
+    #[test]
     fn workbook_has_nine_sheets_in_spec_order() {
         let bytes = build_workbook(&sample_data()).expect("build");
         let wb = read(&bytes);
