@@ -154,7 +154,8 @@ impl Graph {
 
     /// Map stable node id → position index (insertion order).
     pub fn index_map(&self) -> HashMap<String, usize> {
-        self.index_map_impl(None).expect("index_map without cancellation cannot fail")
+        self.index_map_impl(None)
+            .expect("index_map without cancellation cannot fail")
     }
 
     /// Cancellable variant of [`Self::index_map`]: checks the token every
@@ -328,7 +329,10 @@ mod tests {
         let token = CancellationToken::new();
         token.cancel();
         assert_eq!(g.validate_cancellable(&token), Err(ModelError::Cancelled));
-        assert_eq!(g.index_map_cancellable(&token).map(|m| m.len()), Err(ModelError::Cancelled));
+        assert_eq!(
+            g.index_map_cancellable(&token).map(|m| m.len()),
+            Err(ModelError::Cancelled)
+        );
     }
 
     #[test]
