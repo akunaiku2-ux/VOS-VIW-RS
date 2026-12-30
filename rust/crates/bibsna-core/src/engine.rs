@@ -1291,7 +1291,7 @@ impl BibSnaEngine {
         token: &CancellationToken,
         progress: &Option<ProgressCallback>,
     ) -> Result<EgoNetwork> {
-        let idx = IndexedGraph::build(graph)?;
+        let idx = IndexedGraph::build_cancellable(graph, token)?;
         let source = IndexedGraph::index_of(graph, seed_id)
             .ok_or_else(|| CoreError::InvalidInput(format!("unknown seed node: {seed_id}")))?;
         let adjacency = if idx.directed {

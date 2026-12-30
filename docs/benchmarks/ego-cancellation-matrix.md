@@ -3,9 +3,12 @@
 Status: **verified for actual CI dispatches on each of two runners**
 (ubuntu-latest dan windows-latest) — ubuntu: `52253262295` (head
 `3fa4199`) dan `52255317648` (head `bb360b4`, artifact ego tersedia);
-windows: `52253266332` (head `3fa4199`). Angka per kasus **tidak diklaim verbatim**:
+windows: `52253266332` (head `3fa4199`); setelah hardening ADR-0031:
+ubuntu `52751765838` (head `912fe55`, check-run `163270258418`) dan
+windows `52752518689` (head `912fe55`, check-run `163272774118`).
+Angka per kasus **tidak diklaim verbatim**:
 annotation check-run menampilkan ~10 notice per step dan notice ego tidak
-bertahan pada check-run dispatch `52253262295`; artifact tidak retrievable
+bertahan pada check-run dispatch ubuntu; artifact tidak retrievable
 dari sandbox (EOF). Keberadaan dan kelulusan seluruh ringkasan dijamin gate
 kelengkapan (18 sampel/6 kasus) pada job hijau. PR evidence rule berlaku:
 tidak ada angka yang direkayasa.
@@ -33,6 +36,49 @@ error terstruktur. Correctness: hasil adalah
 cancelled. Timing bersifat informasional; scheduling cancellation tidak
 diklaim deterministik.
 
+## Hardening ADR-0031 (head `912fe55`)
+
+Sebelum hardening, cancel yang mendarat selama pembangunan `IndexedGraph`
+dihormati baru pada checkpoint BFS pertama setelah build penuh — latency
+didominasi waktu build (lihat Temuan di bawah). Head `912fe55` menutup lubang
+itu tanpa mengubah public API:
+
+- `IndexedGraph::build_cancellable` (baru di `bibsna-algo`) adalah varian
+  `build()` yang memeriksa token setiap 4.096 item pada fase validate
+  (`Graph::validate_cancellable`) dan fase id-index (`Graph::index_map_cancellable`
+  — keduanya varian cancellable yang ditambahkan di `bibsna-model`) dan
+  setiap 8.192 edge pada loop pengisian adjacency.
+- `BibSnaEngine::ego_network` kini membangun `IndexedGraph` melalui
+  `build_cancellable`; pembatalan kini dihormati di dalam build (dalam
+  ~4–8k item pertama), bukan setelah build penuh.
+- Variant error tidak berubah: `ModelError::Cancelled` →
+  `AlgoError::Cancelled` → `CoreError::Algo(AlgoError::Cancelled)`; suite
+  unit/FFI yang menggerbang `FfiError::Cancelled` untuk token pre-cancelled
+  tetap hijau pada `912fe55`.
+- `IndexedGraph::build()` polos tidak berubah; `shortest_path` memakai
+  pola identik yang **belum** dihardening (belum ada matrix cancellation
+  khusus; kandidat lanjutan).
+- Dispatch aktual pada `912fe55`: ubuntu `52751765838`
+  (check-run `163270258418` — **SUCCESS**, gate ego 18/6 lulus) dan windows
+  `52752518689` (check-run `163272774118` — **SUCCESS**, sembilan matrix
+  termasuk ego 18/6, annotation verbatim). Push head yang sama:
+  `fmt/clippy/test/deny/audit`, `Territory and purity guards`,
+  `Windows x86_64-msvc core check`, `Android arm64-v8a + 16KB alignment`,
+  dan `Build, test, package (windows-latest)` **SUCCESS**
+  (check-run `163244887231`/`163244949348`/`163244887944`/`163244887551`/
+  `163245716297`).
+- **Honest reading**: perbaikan latency per kasus tetap **tidak**
+  retrievable dari sandbox (cap annotation + artifact EOF), sehingga
+  klaim yang disokong data adalah *gate kelulusan + correctness
+  terjaga*, bukan angka speedup. Responsiveness dijamin desain
+  (checkpoint di seluruh fase build).
+- Catatan proses pada head ini: dispatch pendahulu `52740895234`
+  (head `c70b4e3`) **gagal** `cargo fmt --check`; `52741936687`
+  (head `577d4af`) **gagal** `cargo fmt --check` (setelah koreksi chain
+  `chain_width`/`fn_call_width`); `52742684329` (head `71f20db`) **gagal**
+  `cargo clippy -D warnings` (`manual_is_multiple_of`). Semuanya tidak
+  dipakai sebagai bukti; diperbaiki bertahap sampai `912fe55` hijau.
+
 ## Temuan (honest reading)
 
 `ego_network` memeriksa token hanya selama BFS
@@ -44,10 +90,9 @@ pada checkpoint BFS pertama — sehingga `cancel_latency_secs` didominasi
 waktu pembangunan `IndexedGraph` yang tersisa, bukan granularitas per node.
 Ini konsisten dengan resource isolation di `resource-graph-matrix.md`
 (250.054 allocation events / ~20,3 MB untuk 7 node terpilih; re-indexing
-mendominasi). Temuan ini adalah kandidat optimasi/hardening (entry
-`token.check()` sebelum pembangunan indeks; ADR-0031) — **bukan** klaim
-bahwa ego "tidak bisa dicancel"; hasil terukur selalu `cancelled=true`
-dengan correctness=passed.
+mendominasi). Temuan ini mendorong hardening di atas (diimplementasikan
+di `912fe55`) — **bukan** klaim bahwa ego "tidak bisa dicancel"; hasil
+terukur selalu `cancelled=true` dengan correctness=passed.
 
 ## Actual evidence
 
@@ -104,6 +149,10 @@ cargo test -p bibsna-core --locked --test ego_cancellation_matrix -- \
 
 - Artifact `benchmark-ego-cancellation-latency-log` ID `18033567207`
   (dispatch `52255317648`, head `bb360b4`, `expired=false`, 1.531 byte) —
+  dispatch `52751765838` (head `912fe55`) juga menjalankan langkah upload
+  yang sama; ID artifact dispatch itu tidak terverifikasi dari sandbox
+  (endpoint artifacts tidak dapat diakses saat penulisan). Dipakai sebagai
+  artefak historis saja.
   langkah upload ditambahkan di `bb360b4`; dispatch `52253262295`
   (`3fa4199`) berjalan sebelum langkah itu ada sehingga tidak membawa
   artifact ego. Dispatch `52253266332` (windows) mengunggah glob

@@ -147,6 +147,38 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-ego-build-cancellable` mengimplementasikan temuan
+  hardening ADR-0031 dari matrix ego: `IndexedGraph::build_cancellable`
+  (baru di `bibsna-algo`) — varian `build()` dengan cooperative
+  cancellation di ketiga fase build: validate dan id-index melalui varian
+  baru `Graph::validate_cancellable`/`Graph::index_map_cancellable`
+  (checkpoint setiap 4.096 item) dan loop pengisian adjacency setiap
+  8.192 edge. `BibSnaEngine::ego_network` kini membangun `IndexedGraph`
+  melalui `build_cancellable`; pembatalan dihormati di dalam build
+  (dalam ~4–8k item pertama) alih-alih setelah build penuh. Variant
+  error tidak berubah (`ModelError::Cancelled` → `AlgoError::Cancelled`
+  → `CoreError::Algo(AlgoError::Cancelled)`); `IndexedGraph::build()`
+  dan semua pemanggil lain tidak berubah; `shortest_path` sengaja tidak
+  diubah (belum ada matrix khusus; kandidat lanjutan). Unit test baru
+  untuk path pre-cancelled dan paritas build polos. Dispatch aktual
+  pada head `912fe55` (commit `c70b4e3` + fmt/clippy fixes `71f20db`/
+  `912fe55`): `fmt/clippy/test/deny/audit`, `Territory and purity
+  guards`, `Windows x86_64-msvc core check`, Android arm64-v8a, dan
+  `Build, test, package (windows-latest)` semua **SUCCESS**
+  (check-run `163244887231`/`163244949348`/`163244887944`/`163244887551`/
+  `163245716297`); dispatch ubuntu `52751765838` (check-run
+  `163270258418`) **SUCCESS** — gate ego 18/6 lulus; dispatch windows
+  `52752518689` (check-run `163272774118`) **SUCCESS** — sembilan matrix
+  termasuk ego 18/6 (annotation verbatim). Dispatch pendahulu
+  `52740895234`/`52741936687` (`cargo fmt --check`) dan `52742684329`
+  (`cargo clippy -D warnings`, `manual_is_multiple_of`) **gagal** dan
+  tidak dipakai sebagai bukti. Perbaikan latency per kasus tidak
+  retrievable dari sandbox (cap annotation; artifact EOF) — yang
+  disokong data adalah gate kelulusan + correctness terjaga, bukan angka
+  speedup. Detail di `docs/benchmarks/ego-cancellation-matrix.md`.
+  Perubahan hanya harness/algoritma inti + test + CI opt-in + dokumentasi;
+  tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau research
+  change. Full master §26 gate tetap `not-started`.
 - Increment `section26-ego-cancellation` menambahkan
   `scale_ego_cancellation_latency` di `bibsna-core`: facade
   `BibSnaEngine::ego_network` (query ego 1–3 hop yang dipakai produk;

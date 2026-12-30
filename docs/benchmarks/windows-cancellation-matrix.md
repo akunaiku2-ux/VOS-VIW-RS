@@ -2,6 +2,13 @@
 
 Status: **verified for actual dispatches on a second runner environment.**
 
+**Update 2026-12-30 (hardening ADR-0031).** Dispatch `52752518689`
+(head `912fe55`, check-run `163272774118`) menjalankan kembali sembilan
+matrix pada kode hardened (`IndexedGraph::build_cancellable`) dan lulus
+seluruhnya, termasuk ego `18 samples, 6 cases` (annotation verbatim).
+Build/test/package windows pada push head yang sama juga SUCCESS
+(check-run `163245716297`).
+
 **Update 2026-12-28 (sembilan matrix).** Dispatch `52253266332` (head
 `3fa4199`, job `161589409324` — job opt-in yang sama) menjalankan sembilan
 matrix cancellation termasuk `scale_ego_cancellation_latency` (18/6) dan

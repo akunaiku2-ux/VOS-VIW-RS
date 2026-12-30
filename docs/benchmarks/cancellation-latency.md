@@ -155,7 +155,14 @@ BFS pertama — latency didominasi sisa pembangunan indeks, bukan
 granularitas per node (lihat `ego-cancellation-matrix.md` dan
 `resource-graph-matrix.md`; kandidat hardening/optimasi ADR-0031).
 Cross-runner windows untuk matrix ini juga lulus pada dispatch
-`52253266332` (18/6). Detail, definisi metrik, dan batas ada di
+`52253266332` (18/6). Temuan tersebut dihardening pada head `912fe55`
+(`IndexedGraph::build_cancellable` — cancellation dihormati di dalam
+build, bukan setelah build penuh; varian `validate_cancellable`/
+`index_map_cancellable` di `bibsna-model` memeriksa tiap 4.096 item dan
+loop adjacency setiap 8.192 edge) dan diverifikasi ulang pada dispatch
+ubuntu `52751765838` (gate 18/6) dan windows `52752518689` (18/6);
+perbaikan latency per kasus tetap tidak retrievable dari sandbox. Detail,
+definisi metrik, dan batas ada di
 [`ego-cancellation-matrix.md`](ego-cancellation-matrix.md).
 
 ## Cross-runner increment (windows-latest)
