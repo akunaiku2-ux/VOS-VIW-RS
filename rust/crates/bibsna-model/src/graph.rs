@@ -328,10 +328,7 @@ mod tests {
         let token = CancellationToken::new();
         token.cancel();
         assert_eq!(g.validate_cancellable(&token), Err(ModelError::Cancelled));
-        assert_eq!(
-            g.index_map_cancellable(&token).map(|m| m.len()),
-            Err(ModelError::Cancelled)
-        );
+        assert_eq!(g.index_map_cancellable(&token).map(|m| m.len()), Err(ModelError::Cancelled));
     }
 
     #[test]
