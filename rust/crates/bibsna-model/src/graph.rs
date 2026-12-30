@@ -17,7 +17,7 @@ fn checkpoint(
     every: usize,
 ) -> Result<()> {
     if let Some(token) = token {
-        if index % every == 0 {
+        if index.is_multiple_of(every) {
             token.check()?;
         }
     }

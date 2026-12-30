@@ -62,7 +62,7 @@ impl IndexedGraph {
         let mut edges = Vec::with_capacity(graph.edges.len());
         for (edge_index, e) in graph.edges.iter().enumerate() {
             if let Some(token) = token {
-                if edge_index % 8192 == 0 {
+                if edge_index.is_multiple_of(8192) {
                     token.check()?;
                 }
             }
