@@ -153,7 +153,8 @@ mod tests {
     fn two_nodes_one_edge_path_costs_the_edge_weight() -> DiscoveryResult<()> {
         // §36.2 case 3: explicit two-node, one-edge graph.
         let (adj, w) = graph(&[("A", "B", 2.5)]);
-        let (path, cost) = weighted_shortest_path(&adj, &w, "A", "B")?;
+        let (path, cost) =
+            weighted_shortest_path(&adj, &w, "A", "B")?.expect("direct edge reachable");
         assert_eq!(path, vec!["A".to_string(), "B".to_string()]);
         assert_eq!(cost, 2.5);
         Ok(())
@@ -169,7 +170,8 @@ mod tests {
         let closed = crate::symmetric_closure(&adj);
         assert_eq!(closed["A"].len(), 1);
         assert_eq!(closed["B"].len(), 2);
-        let (path, cost) = weighted_shortest_path(&closed, &w, "A", "C")?;
+        let (path, cost) =
+            weighted_shortest_path(&closed, &w, "A", "C")?.expect("path through B reachable");
         assert_eq!(
             path,
             vec!["A".to_string(), "B".to_string(), "C".to_string()]
