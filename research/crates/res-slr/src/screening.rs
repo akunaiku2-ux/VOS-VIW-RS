@@ -474,7 +474,7 @@ mod tests {
                 conn,
                 "p1",
                 state,
-                input("p1", Stage::TitleAbstract, decision, None),
+                input("a1", Stage::TitleAbstract, decision, None),
             )
         };
         set(&mut conn, &mut state, Decision::Include)?;
@@ -505,7 +505,7 @@ mod tests {
             &mut conn,
             "p1",
             &mut state,
-            input("p1", Stage::TitleAbstract, Decision::Include, None),
+            input("a1", Stage::TitleAbstract, Decision::Include, None),
         )?;
         conn.execute("DELETE FROM res_projects WHERE id = 'p1'", [])?;
         let decisions: i64 =
@@ -515,7 +515,7 @@ mod tests {
             &mut conn,
             "p1",
             &mut state,
-            input("p1", Stage::TitleAbstract, Decision::Exclude, None),
+            input("a1", Stage::TitleAbstract, Decision::Exclude, None),
         );
         assert!(
             result.is_err(),
