@@ -128,7 +128,7 @@ punya tes bernama sendiri.
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
 | --- | --- | --- | --- |
-| V1 | `res-tabular`: xlsx multi-sheet | 🟡 | `res-tabular::spreadsheet_sniffing` + opsi `sheet` per impor; tidak ada tes multi-sheet bernama eksplisit |
+| V1 | `res-tabular`: xlsx multi-sheet | ✅ | `res-tabular::xlsx_multisheet_selects_named_sheet` (Bagian 23: sheet pertama default, sheet bernama, nama tak dikenal ditolak) |
 | V2 | `res-tabular`: `.ods` | 🟡 | `res-tabular::spreadsheet_sniffing` (deteksi magic ODS); jalur impor sama dengan XLSX |
 | V3 | `res-tabular`: CSV delimiter `;` + BOM | ✅ | `res-tabular::csv_semicolon_and_windows1252`; `::csv_import_detects_types` |
 | V4 | `res-tabular`: `.dta`/`.sav` (value labels, missing `.`/`.a`) | ✅ (gerbang) | `res-tabular::statistical_requires_feature` — tanpa feature `readstat`, impor ditolak; round-trip nilai TIDAK diklaim pada v1.1.0 (deviasi kontrak §2) |
@@ -137,30 +137,31 @@ punya tes bernama sendiri.
 | V7 | `res-studio`: deterministik (seed sama = identik) | ✅ | `res-studio::scatter_is_deterministic`; `::jitter_seed_reproducible`; facade `res-core::render_chart_facade_scatter_svg` |
 | V8 | `res-qualviz`: sunburst/treemap kontras valid | ✅ | `res-qualviz::sunburst_and_treemap_render`; `::contrast_text_flips_with_luminance` |
 | V9 | `res-qualviz`: code-matrix cell count = jumlah segmen | ✅ | `res-qualviz::matrix_cells_carry_keys`; `res-quality::code_matrix_cell_uses_segments` |
-| V10 | `res-qualviz`: portrait UTF-8 multibahasa bebas panic | 🟡 | `res-qualviz::portrait_grid_splits_overlaps`; string diproses per-scalar Unicode — tidak ada kasus ID/AR/JP bernama eksplisit |
+| V10 | `res-qualviz`: portrait UTF-8 multibahasa bebas panic | ✅ | `res-qualviz::portrait_handles_multilingual_char_offsets` (Bagian 23: teks ID+AR+JP, offset per-scalar) |
 | V11 | `res-qualviz`: joint display | ✅ | `res-qualviz::joint_display_stats_and_exports` |
 | V12 | `res-quality`: doctor deteksi mojibake/tahun 2099/retracted/DOI konflik | ✅ | `res-quality::mojibake_detect_and_repair`; `::implausible_years_flagged`; `::duplicate_doi_conflict_detected`; `::defects_lower_the_score`; `::clean_corpus_scores_100` |
 | V13 | `res-quality`: colorblind (grayscale R=G=B, putih/hitam tetap) | ✅ | `res-quality::normal_mode_is_identity`; `::grayscale_matches_rec709_weights`; `::lab_white_point_and_delta`; `::buffer_preserves_alpha_and_tail` |
 | V14 | `res-quality`: preflight font `< 6 pt` & DPI `< 300` | ✅ | `res-quality::tiny_text_warns_at_single_column`; `::dpi_thresholds`; `::presets_match_spec_widths`; `::effective_pt_formula` |
-| V15 | `res-quality`: ARI identik = 1.0; acak ≈ 0; NMI ∈ [0,1] | ✅ / 🟡 | `res-quality::ari_identical_is_one`; `::ari_known_value`; `::ari_independent_partitions_near_zero` (−0.25 eksak untuk ortogonal 4×4); NMI lewat `::sweep_and_chart` tanpa asersi rentang bernama |
+| V15 | `res-quality`: ARI identik = 1.0; acak ≈ 0; NMI ∈ [0,1] | ✅ | `res-quality::ari_identical_is_one`; `::ari_known_value`; `::ari_independent_partitions_near_zero` (−0.25 eksak untuk ortogonal 4×4); `::nmi_identical_is_one_and_independent_is_zero` (Bagian 23) |
 | V16 | `res-quality`: Shapiro/Levene vs nilai rujukan | ✅ | `res-quality::shapiro_francia_normal_vs_exponential`; `::brown_forsythe_equal_vs_unequal_spread`; `::lilliefors_large_normal_sample`; `::moments_known_dataset` (p-value MC bersubin — deviasi tercatat) |
 | V17 | `res-export-xlsx`: ZIP valid tepat 9 sheet | ✅ | `res-export-xlsx::workbook_has_nine_sheets_in_spec_order`; `::empty_workbook_still_has_nine_sheets`; dibaca-balik via calamine pada tes yang sama |
-| V18 | `res-export-xlsx`: header freeze | 🟡 | Workbook hasil `write_workbook` membawa freeze+autofilter; asersi freeze eksplisit tidak ada (dibaca balik hanya nilai) |
+| V18 | `res-export-xlsx`: header freeze | ✅ | `res-export-xlsx::data_sheets_freeze_the_header_row` (Bagian 23: XML sheet Papers memuat pane `state="frozen"`, `ySplit="1"`, `topLeftCell="A2"`, autofilter) |
 | V19 | `res-export-xlsx`: string `"=cmd|…"` tersimpan literal | ✅ | `res-export-xlsx::formula_like_title_stays_an_inert_string`; `::table1_tsv_sanitizes_and_escapes_formulas` |
 | V20 | `res-cli`: `validate` menolak `../` pada `out_dir` | ✅ | `res-cli::validate_rejects_bad_configs`; `::safe_relative_paths`; `::spec_sample_parses_and_validates` |
 | V21 | `res-cli`: `run` seluruh output deklaratif deterministik di tempdir | ✅ | `res-cli::run_pipeline_end_to_end` (db + xlsx + prisma svg + report md + topics/sweep json) |
-| V22 | `X-12`: checkpoint `VACUUM INTO` memulihkan DB setelah bulk delete | 🟡 | `res-quality::checkpoint_retention_keeps_five`; `::history_stack_roundtrip`; `res-db::checkpoints_prune_to_five_and_return_paths` — skenario delete→restore end-to-end tidak punya tes bernama |
+| V22 | `X-12`: checkpoint `VACUUM INTO` memulihkan DB setelah bulk delete | ✅ | `res-quality::checkpoint_restores_rows_after_bulk_delete` (Bagian 23: insert → checkpoint → DELETE massal → `restore_from` → baris kembali) |
 | V23 | Facade v1.1 (`res-core`) | ✅ | `res-core::import_dataset_facade_detects_csv`; `::export_xlsx_workbook_assembles_all_sheets` |
 
-Ringkasan v1.1: **17 ✅ · 6 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
-kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). Kandidat micro-test berikutnya:
-V1 (multi-sheet bernama), V18 (asersi freeze), V22 (delete→restore e2e).
+Ringkasan v1.1: **22 ✅ · 1 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
+kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). Lima butir 🟡 awal (V1, V10, V15-NMI,
+V18, V22) ditutup micro-test pada Bagian 23, sehingga total tes workspace 512. Sisa 🟡:
+V2 (impor ODS hanya teruji deteksinya).
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21).
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23).
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Butir 🟡 yang paling murah ditutup berikutnya: §36.2 #2/#3 (konstruksi graf eksplisit),

@@ -141,6 +141,9 @@ dikerjakan pada PR #89 Bagian 14–22. Kontrak beku:
 | X-08 CLI headless | `res-cli` | Verified (`validate`/`run`/`doctor`/`chart`/`export-xlsx`/`prisma` e2e di tempdir). |
 
 Persistensi: migrasi `V002` (10 tabel baru; total 29), `CURRENT_SCHEMA_VERSION = 2`.
+Bagian 23 (lanjutan pasca-tag, di branch yang sama) menutup lima micro-test 🟡 traceability
+(V1, V10, V15-NMI, V18, V22) — status akhir 22 ✅ · 1 🟡 (V2 impor ODS) dari 23 butir §14,
+total 512 tes.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
 verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).
