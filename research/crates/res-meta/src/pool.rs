@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn tau2_is_exactly_zero_for_identical_effects() -> MetaResult<()> {
-        // \u{a7}36.4 case 11: no between-study variation.
+        // §36.4 case 11: no between-study variation.
         let effects = [eff(0.5, 0.04), eff(0.5, 0.04), eff(0.5, 0.04)];
         assert_eq!(dersimonian_laird(&effects)?, 0.0);
         let het = heterogeneity(&effects)?;
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn pooling_rejects_missing_and_nonpositive_variance() {
-        // \u{a7}36.4 case 5 (pooling estimators).
+        // §36.4 case 5 (pooling estimators).
         assert!(fixed(&[eff(f64::NAN, 0.04)]).is_err());
         assert!(fixed(&[eff(0.5, f64::NAN)]).is_err());
         assert!(fixed(&[eff(0.5, 0.0)]).is_err());
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn pooling_rejects_overflow_instead_of_returning_infinity() {
-        // \u{a7}36.4 case 17: sum overflow must error, never
+        // §36.4 case 17: sum overflow must error, never
         // surface an infinite pooled estimate.
         let effects = [eff(1e308, 1e-308), eff(1e308, 1e-308)];
         assert!(fixed(&effects).is_err());
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn pooling_handles_extreme_but_valid_magnitudes() -> MetaResult<()> {
-        // \u{a7}36.4 case 6: huge effects with huge variances stay finite
+        // §36.4 case 6: huge effects with huge variances stay finite
         // and accurate in relative terms.
         let effects = [eff(1e12, 1e20), eff(1e12, 1e20)];
         let pooled = fixed(&effects)?;

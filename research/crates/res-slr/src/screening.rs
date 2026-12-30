@@ -442,7 +442,7 @@ mod tests {
 
     #[test]
     fn decision_for_unknown_paper_is_rejected_without_audit() -> SlrResult<()> {
-        // \u{a7}36.3 case 8: a reviewer decision naming a paper that does
+        // §36.3 case 8: a reviewer decision naming a paper that does
         // not exist fails on the foreign key and writes no audit row.
         let mut conn = seed_db()?;
         let mut state = ScreeningState::new(false);
@@ -461,7 +461,7 @@ mod tests {
 
     #[test]
     fn repeated_decision_changes_keep_the_full_audit_trail() -> SlrResult<()> {
-        // \u{a7}36.3 case 10: the same reviewer flips the same paper
+        // §36.3 case 10: the same reviewer flips the same paper
         // repeatedly; every change is audited and the chain of
         // old_decision values is exact.
         let mut conn = seed_db()?;
@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn deleting_project_mid_screening_cascades_and_blocks_further_decisions() -> SlrResult<()> {
-        // \u{a7}36.3 case 12 (sequential interleaving; the workspace has no
+        // §36.3 case 12 (sequential interleaving; the workspace has no
         // concurrency harness): screening starts, the project is deleted,
         // its decisions cascade away and later decisions fail instead of
         // resurrecting rows.

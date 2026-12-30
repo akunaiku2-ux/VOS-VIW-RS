@@ -1005,7 +1005,7 @@ mod tests {
 
     #[test]
     fn ods_import_reads_cells_with_explicit_format() {
-        // Addendum \u{a7}14 V2: a minimal ODS container (stored mimetype +
+        // Addendum §14 V2: a minimal ODS container (stored mimetype +
         // content.xml) imports with an explicit `ods` format hint.
         use std::io::Write as _;
         let content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
@@ -1032,13 +1032,15 @@ xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1
         writer
             .write_all(b"application/vnd.oasis.opendocument.spreadsheet")
             .expect("mimetype body");
-        let deflated = zip::write::SimpleFileOptions::default();
         writer
-            .start_file("content.xml", deflated)
+            .start_file("content.xml", zip::write::SimpleFileOptions::default())
             .expect("content entry");
         writer.write_all(content.as_bytes()).expect("content body");
         writer
-            .start_file("META-INF/manifest.xml", deflated)
+            .start_file(
+                "META-INF/manifest.xml",
+                zip::write::SimpleFileOptions::default(),
+            )
             .expect("manifest entry");
         writer
             .write_all(manifest.as_bytes())

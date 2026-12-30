@@ -375,7 +375,7 @@ mod property_tests {
 
     #[test]
     fn extreme_compression_ratio_entry_reads_under_declared_caps() -> SlrResult<()> {
-        // \u{a7}36.5 case 6: 1 MiB of zeros deflates to ~1 KiB (ratio well
+        // §36.5 case 6: 1 MiB of zeros deflates to ~1 KiB (ratio well
         // above 100:1). The declared-size caps, not the ratio, bound the
         // read; the payload must still round-trip byte-exact.
         use std::io::Write as _;

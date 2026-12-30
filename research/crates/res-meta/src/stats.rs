@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn zero_variance_sample_has_zero_spread_and_no_skewness() -> MetaResult<()> {
-        // \u{a7}36.4 case 3: constant sample.
+        // §36.4 case 3: constant sample.
         let d = describe(&[7.0, 7.0, 7.0, 7.0])?;
         assert_eq!(d.mean, 7.0);
         assert_eq!(d.sd_sample, 0.0);
@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn describe_rejects_missing_values() {
-        // \u{a7}36.4 case 5 (descriptive estimator): NaN is missing, not data.
+        // §36.4 case 5 (descriptive estimator): NaN is missing, not data.
         assert!(describe(&[1.0, f64::NAN, 3.0]).is_err());
         assert!(describe(&[1.0, f64::INFINITY]).is_err());
     }

@@ -583,7 +583,7 @@ mod property_tests {
 
     #[test]
     fn all_exclude_flow_includes_nothing_and_balances() -> SlrResult<()> {
-        // \u{a7}36.3 case 3: every record excluded at title/abstract.
+        // §36.3 case 3: every record excluded at title/abstract.
         let flow = PrismaFlow::compute(&PrismaInput {
             identified_by_source: vec![("manual".into(), 10)],
             duplicates_removed: 0,
@@ -606,7 +606,7 @@ mod property_tests {
 
     #[test]
     fn include_plus_maybe_flow_stays_draft_with_included_studies() -> SlrResult<()> {
-        // \u{a7}36.3 case 4: include and maybe decisions coexist; the maybe
+        // §36.3 case 4: include and maybe decisions coexist; the maybe
         // records keep the flow a draft while included studies balance.
         let flow = PrismaFlow::compute(&PrismaInput {
             identified_by_source: vec![("manual".into(), 10)],

@@ -3302,7 +3302,7 @@ mod tests {
 
     #[test]
     fn identical_titles_match_regardless_of_authors() {
-        // \u{a7}36.1 case 8: dedup by title does not consult authors, so two
+        // §36.1 case 8: dedup by title does not consult authors, so two
         // papers with the same title by different authors still match fully
         // (case and punctuation differences are normalised away).
         assert_eq!(

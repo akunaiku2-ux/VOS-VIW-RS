@@ -324,7 +324,7 @@ mod tests {
 
     #[test]
     fn pca_handles_exactly_singular_data() -> VizResult<()> {
-        // \u{a7}36.4 case 15: perfectly collinear variables give a singular
+        // §36.4 case 15: perfectly collinear variables give a singular
         // covariance matrix; the second component must explain ~0 variance
         // instead of failing or producing NaN.
         let data = [

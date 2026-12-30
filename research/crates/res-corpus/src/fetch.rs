@@ -1051,7 +1051,7 @@ mod tests {
 
     #[test]
     fn transport_timeout_fails_fast_without_retry() {
-        // \u{a7}36.5 case 17: a transport-level timeout is not an HTTP
+        // §36.5 case 17: a transport-level timeout is not an HTTP
         // 429/5xx response, so the retry rule never engages; the error
         // surfaces after exactly one attempt with no backoff sleeps.
         let r = resolver();

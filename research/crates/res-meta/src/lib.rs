@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn zero_degrees_of_freedom_is_an_error_not_a_panic() -> MetaResult<()> {
-        // \u{a7}36.4 case 14.
+        // §36.4 case 14.
         assert!(dist::t_two_sided_p(1.0, 0.0).is_err());
         assert!(dist::t_quantile(0.975, 0.0).is_err());
         Ok(())
