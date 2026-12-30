@@ -4,10 +4,11 @@
 //! Operasi berat berjalan di thread latar; UI hanya memolling kanal
 //! hasil tiap frame. Pembatalan lewat `CancellationToken` engine.
 
-use crate::portable::DataLocation;
+use crate::portable::{self, DataLocation};
 use crate::state::bridge::{self, PAPER_FORMATS};
 use crate::state::builder::{BuilderSettings, Mode, ProjectionKind, Unit};
 use crate::state::i18n::{fill, t, Lang};
+use crate::state::logrot;
 use crate::state::shortcuts::{self, Action};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
@@ -92,6 +93,9 @@ struct PendingFile {
 /// Keadaan utama aplikasi.
 pub struct App {
     location: DataLocation,
+    /// Folder data tidak bisa ditulis: detail error. `Some` memunculkan dialog
+    /// pilihan (§5.18) yang menghalangi pemakaian sampai pengguna memilih.
+    data_problem: Option<String>,
     /// Diagnostik frame (W-10): tampilkan interval frame terakhir di status bar.
     diagnostics: bool,
     /// Pilihan Map Builder (W-04) yang sedang diedit.
@@ -169,7 +173,11 @@ pub struct App {
 }
 
 /// Jalankan jendela aplikasi.
-pub fn run(location: DataLocation, files: Vec<std::path::PathBuf>) -> eframe::Result {
+pub fn run(
+    location: DataLocation,
+    files: Vec<std::path::PathBuf>,
+    data_problem: Option<String>,
+) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Biblionexa")
@@ -182,6 +190,7 @@ pub fn run(location: DataLocation, files: Vec<std::path::PathBuf>) -> eframe::Re
         options,
         Box::new(move |_cc| {
             let mut app = App::new(location);
+            app.data_problem = data_problem;
             app.queue_startup_files(&files);
             Ok(Box::new(app))
         }),
@@ -192,6 +201,7 @@ impl App {
     fn new(location: DataLocation) -> Self {
         Self {
             location,
+            data_problem: None,
             lang: Lang::En,
             mode: ThemeMode::Light,
             screen: Screen::Import,
@@ -1036,6 +1046,69 @@ impl App {
                 self.esc_armed = false;
             }
             EscStep::Nothing => {}
+        }
+    }
+
+    /// Dialog saat folder data tidak bisa ditulis (master §5.18). Tidak ada
+    /// peralihan diam-diam: pengguna memilih `%LOCALAPPDATA%` atau keluar.
+    fn data_problem_dialog(&mut self, ctx: &egui::Context) {
+        let Some(detail) = self.data_problem.clone() else {
+            return;
+        };
+        let lang = self.lang;
+        let path = self.location.data_dir.display().to_string();
+        let mut use_local = false;
+        let mut quit = false;
+        egui::Window::new(t(lang, "dataprob.title"))
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(fill(
+                    t(lang, "dataprob.body"),
+                    &[("path", &path), ("detail", &detail)],
+                ));
+                ui.add_space(6.0);
+                ui.label(t(lang, "dataprob.move_hint"));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button(t(lang, "dataprob.use_local")).clicked() {
+                        use_local = true;
+                    }
+                    if ui.button(t(lang, "dataprob.quit")).clicked() {
+                        quit = true;
+                    }
+                });
+            });
+        if quit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if use_local {
+            self.switch_to_local_app_data();
+        }
+    }
+
+    /// Pindah ke `%LOCALAPPDATA%\Biblionexa` atas pilihan pengguna, lalu coba
+    /// siapkan foldernya. Gagal → dialog tetap tampil dengan detail baru.
+    fn switch_to_local_app_data(&mut self) {
+        let lang = self.lang;
+        let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
+        let Some(next) = portable::local_app_data_location(local.as_deref()) else {
+            self.data_problem = Some(t(lang, "dataprob.no_local").to_string());
+            return;
+        };
+        match portable::ensure_data_dirs(&next.data_dir) {
+            Ok(()) => {
+                let _ = logrot::append(
+                    &next.data_dir.join("logs"),
+                    logrot::Level::Info,
+                    "data_dir_switched_local",
+                );
+                self.location = next;
+                self.data_problem = None;
+                self.status = t(lang, "dataprob.switched").to_string();
+            }
+            Err(e) => self.data_problem = Some(e),
         }
     }
 
@@ -2062,6 +2135,8 @@ impl eframe::App for App {
         self.poll_job(&ctx);
         self.accept_dropped_files(&ctx);
         self.handle_shortcuts(&ctx);
+
+        self.data_problem_dialog(&ctx);
 
         egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {
