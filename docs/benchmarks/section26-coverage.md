@@ -181,7 +181,28 @@ Artifact IDs: `17983310449` (50k), `17983117395` (Louvain matrix),
 `17982737208` (dedup), dan `17982218918` (import+dedup). Semua tercatat
 `expired=false` pada query `gh run ... artifacts`.
 
-### Dispatch terbaru: `52253262295` (head `3fa4199`, job `161589299958`) + windows `52253266332` (check-run `161589409324`)
+### Dispatch terbaru: `52751765838` (ubuntu, head `912fe55`, check-run `163270258418`) + windows `52752518689` (check-run `163272774118`) — hardening ADR-0031
+
+`Cancellation latency benchmark (opt-in)` **SUCCESS** pada head yang sama:
+`fmt/clippy/test/deny/audit`, `Territory and purity guards`, `Windows
+x86_64-msvc core check`, `Android arm64-v8a`, dan `Build, test, package
+(windows-latest)` semua **SUCCESS** (check-run `163244887231`/
+`163244949348`/`163244887944`/`163244887551`/`163245716297`). Head
+`912fe55` mengimplementasikan hardening ADR-0031 untuk temuan ego:
+`BibSnaEngine::ego_network` kini membangun `IndexedGraph` melalui
+`IndexedGraph::build_cancellable` (checkpoint setiap 4.096 item di validate
+dan id-index, setiap 8.192 edge di loop adjacency; varian cancellable
+baru di `bibsna-model`/`bibsna-algo`; error variant tidak berubah —
+`CoreError::Algo(AlgoError::Cancelled)`). Gate ego **18/6** lulus di
+ubuntu (`163270258418`) dan windows (`163272774118`, sembilan matrix,
+annotation ego verbatim `18 samples, 6 cases`). Perbaikan latency per
+kasus tetap tidak retrievable dari sandbox (cap annotation; artifact EOF);
+yang disokong data adalah gate + correctness. Pendahulu gagal:
+`52740895234`/`52741936687` (fmt), `52742684329` (clippy
+`manual_is_multiple_of`) — tidak dipakai sebagai bukti. Detail di
+[`ego-cancellation-matrix.md`](ego-cancellation-matrix.md).
+
+### Dispatch `52253262295` (head `3fa4199`, job `161589299958`) + windows `52253266332` (check-run `161589409324`)
 
 `Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix cancellation
 kini **sembilan**: `scale_ego_cancellation_latency` di `bibsna-core`

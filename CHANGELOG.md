@@ -7,6 +7,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Hardening ADR-0031 untuk ego network: `IndexedGraph::build_cancellable`
+  (bibsna-algo) membangun indeks dengan cooperative cancellation — varian
+  `Graph::validate_cancellable`/`Graph::index_map_cancellable` di
+  bibsna-model memeriksa token setiap 4.096 item dan loop adjacency setiap
+  8.192 edge. `BibSnaEngine::ego_network` memakainya; pembatalan kini
+  dihormati di dalam build (sebelumnya baru pada checkpoint BFS pertama
+  setelah build penuh). Error variant tidak berubah
+  (`CoreError::Algo(AlgoError::Cancelled)`); `IndexedGraph::build()` polos
+  tidak berubah. Dispatch aktual pada head `912fe55`: ubuntu
+  `52751765838` (SUCCESS, gate ego 18/6), windows `52752518689` (SUCCESS,
+  sembilan matrix, ego 18/6 verbatim); push head yang sama hijau
+  (`fmt/clippy/test/deny/audit`, guard, Android, Windows build/test/package).
+  Tidak ada perubahan public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research. `shortest_path` memakai pola serupa dan belum dihardening.
 - Benchmark opt-in `scale_ego_cancellation_latency` di `bibsna-core`
   mengukur cancellation latency untuk facade `BibSnaEngine::ego_network`
   (query ego 1–3 hop; ring 50k seed `0` dan grid directed 50k/200k seed
