@@ -1064,7 +1064,10 @@ impl App {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label(fill(t(lang, "dataprob.body"), &[("path", &path), ("detail", &detail)]));
+                ui.label(fill(
+                    t(lang, "dataprob.body"),
+                    &[("path", &path), ("detail", &detail)],
+                ));
                 ui.add_space(6.0);
                 ui.label(t(lang, "dataprob.move_hint"));
                 ui.add_space(10.0);
