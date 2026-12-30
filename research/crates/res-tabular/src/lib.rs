@@ -986,7 +986,7 @@ mod tests {
         assert_eq!(first.sheet_name.as_deref(), Some("Alpha"));
         assert_eq!(
             first.rows,
-            vec![vec![Cell::Text("Medan".into()), Cell::Numeric(2_500_000.0)]]
+            vec![vec![Cell::Text("Medan".into()), Cell::Integer(2_500_000)]]
         );
 
         let mut named = opts();
