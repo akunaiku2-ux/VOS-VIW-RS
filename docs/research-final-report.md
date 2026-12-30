@@ -143,7 +143,9 @@ dikerjakan pada PR #89 Bagian 14–22. Kontrak beku:
 Persistensi: migrasi `V002` (10 tabel baru; total 29), `CURRENT_SCHEMA_VERSION = 2`.
 Bagian 23 (lanjutan pasca-tag, di branch yang sama) menutup lima micro-test 🟡 traceability
 (V1, V10, V15-NMI, V18, V22) — status akhir 22 ✅ · 1 🟡 (V2 impor ODS) dari 23 butir §14,
-total 512 tes.
+total 512 tes. Bagian 24 menutup V2 dan seluruh 21 butir 🟡 §36 yang tersisa (total 535 tes;
+matriks 77 ✅/0 🟡 dan v1.1 23 ✅/0 🟡), termasuk dua perbaikan perilaku kecil: skewness
+`None` pada varians nol dan penolakan overflow pada pooling meta.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
 verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).

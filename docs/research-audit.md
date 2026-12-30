@@ -198,3 +198,27 @@ Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah s
 | Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; rilis ini mengikuti pola yang sama setelah seluruh verifikasi hijau |
 
 Keputusan: tag `research-ready-v1.0.0` dibuat pada merge commit PR ini. Butir "kontrak integrasi disepakati" kini dapat diverifikasi dari repo, bukan dari komentar semata: fixture core ada di `main` sejak PR #77 dan terverifikasi oleh tes sisi-core, dan adapter research terverifikasi terhadap fixture yang sama. Issue #9 ditutup dengan bukti tersebut dan Status Board #2 diperbarui dengan komentar yang sama.
+
+## 9. Addendum v1.1 — Studio + Fitur Penguat (Bagian 14–24, PR #89)
+
+Addendum `docs/prompts/ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md` Bagian A selesai pada
+milestone R2: crate `res-tabular` (T4-01/02), `res-studio` (T4-03..06), `res-qualviz`
+(T4-07..10), `res-quality` (X-01..07, X-09, X-11, X-12), `res-export-xlsx` (X-10),
+`res-cli` (X-08), migrasi `V002` (10 tabel; total 29), dan facade `ResearchEngine`
+baru. Kontrak dibekukan pada tag `research-contract-v1.1.0` (`0487118`);
+`research-ready-v1.1.0` menandai `7c91c10`. Dokumen kontrak:
+`docs/contracts/research-v1.1-api-spec.md` dan `research-v1.1-uniffi-contract.md`
+(subset mobile tanpa ekspor baru, tanpa `readstat`).
+
+Deviasi tercatat terhadap addendum: ADR-0208 (renderer studio sendiri, bukan
+`ggplot-rs`); p-value Shapiro–Francia Monte-Carlo bersubin (bukan tabel Royston);
+feature `readstat` tidak aktif di build mana pun; sheet `Clusters`/`SNA_Metrics`
+pada facade ekspor Excel header-only; nama metode §10 dipetakan jujur ke permukaan
+aktual pada §10 kontrak API.
+
+Bukti tes: matriks traceability `docs/research-traceability-matrix.md` kini
+**77 ✅ · 0 🟡 · 0 ❌** (§36) dan **23 ✅ · 0 🟡 · 0 ❌** (pengujian wajib §14 v1.1),
+total 535 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
+tersisa, termasuk dua perbaikan perilaku kecil (skewness varians-nol menjadi `None`;
+`pooled_from` menolak estimasi/CI non-finite). Tersisa di luar lingkup audit ini:
+verifikasi visual legenda oleh manusia dan milestone U1 (AGENT-UI).
