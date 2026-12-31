@@ -122,6 +122,10 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test shortest_path_cancellation_matrix -- --ignored scale_shortest_path_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-shortest-path-cancellation-windows.log"
+      - name: Run netgen cancellation latency matrix (windows-latest)
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-netgen --locked --test netgen_cancellation_matrix -- --ignored scale_netgen_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-netgen-cancellation-windows.log"
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
@@ -180,6 +184,7 @@ jobs:
           check benchmark-document-export-cancellation-windows.log 'scale_document_export_cancellation_latency: case=' 'scale_document_export_cancellation_latency_summary:.*correctness=passed cancelled=true' 27 9
           check benchmark-ego-cancellation-windows.log 'scale_ego_cancellation_latency: case=' 'scale_ego_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
           check benchmark-shortest-path-cancellation-windows.log 'scale_shortest_path_cancellation_latency: case=' 'scale_shortest_path_cancellation_latency_summary:.*correctness=passed cancelled=true' 36 12
+          check benchmark-netgen-cancellation-windows.log 'scale_netgen_cancellation_latency: case=' 'scale_netgen_cancellation_latency_summary:.*correctness=passed cancelled=true' 18 6
       - name: Upload cross-runner cancellation logs (windows-latest)
         if: always()
         uses: actions/upload-artifact@v4

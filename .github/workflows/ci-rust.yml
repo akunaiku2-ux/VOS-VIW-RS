@@ -1126,10 +1126,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test shortest_path_cancellation_matrix -- --ignored scale_shortest_path_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"
+      - name: Run netgen cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-netgen --locked --test netgen_cancellation_matrix -- --ignored scale_netgen_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log" "${RUNNER_TEMP}/benchmark-document-export-cancellation.log" "${RUNNER_TEMP}/benchmark-ego-cancellation.log" "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log" "${RUNNER_TEMP}/benchmark-document-export-cancellation.log" "${RUNNER_TEMP}/benchmark-ego-cancellation.log" "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log" "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Cancellation benchmark output (${log##*/})"
@@ -1285,6 +1289,18 @@ jobs:
           grep 'scale_shortest_path_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record netgen cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Netgen cancellation latency matrix'
+            echo '```'
+            grep 'scale_netgen_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_netgen_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-netgen-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Check document export cancellation latency completeness
         if: success()
         run: |
@@ -1318,6 +1334,17 @@ jobs:
           test "$samples" -eq 36
           test "$summaries" -eq 12
           echo "::notice::shortest path cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check netgen cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
+          samples=$(grep -c 'scale_netgen_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_netgen_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 netgen operations (cooccurrence 20k, coupling 5k) x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::netgen cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check KDE heatmap cancellation latency completeness
         if: success()
         run: |
@@ -1471,4 +1498,11 @@ jobs:
         with:
           name: benchmark-shortest-path-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-shortest-path-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload netgen cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-netgen-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-netgen-cancellation.log
           if-no-files-found: ignore
