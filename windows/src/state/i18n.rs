@@ -365,7 +365,7 @@ pub const EN: &[(&str, &str)] = &[
     ("job.path", "Shortest path"),
     ("job.analysis", "Analysis"),
     ("job.oa_validate", "OpenAlex validation"),
-    ("job.oa_fetch", "OpenAlex fetch"),
+    ("job.oa_fetch", "Fetch from OpenAlex"),
     ("dataprob.no_local", "LOCALAPPDATA is not set, so the local folder cannot be used."),
     ("dataprob.switched", "Data is now stored in %LOCALAPPDATA%."),
     ("settings.data_dir", "Data folder"),
