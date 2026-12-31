@@ -361,6 +361,8 @@ cancellation untuk ego network (facade engine, seed `0`/`12500`, hop ≤3; dispa
 [`benchmarks/ego-cancellation-matrix.md`](benchmarks/ego-cancellation-matrix.md);
 cancellation untuk shortest path (facade engine, BFS unweighted + Dijkstra non-negatif; ring 50k `0`→`25000`, grid 50k/200k `12500`→`49999`, weights non-uniform deterministik; dispatch `53033488768`/`53033491652`, 36/12; unweighted awal `53029355868`/`53029359120`, 18/6) ada di
 [`benchmarks/shortest-path-cancellation-matrix.md`](benchmarks/shortest-path-cancellation-matrix.md);
-bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sepuluh matrix;
+cancellation untuk netgen network-build (cooccurrence 20k dan bibliographic coupling 5k; dispatch `53035798039`/`53035801139`, 18/6) ada di
+[`benchmarks/netgen-cancellation-matrix.md`](benchmarks/netgen-cancellation-matrix.md);
+bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sebelas matrix;
 dispatch `52245018838`) ada di
 [`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).

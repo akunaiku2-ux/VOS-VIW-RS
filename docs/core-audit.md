@@ -147,6 +147,31 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-netgen-coupling-cancellable` mengeraskan
+  `bibliographic_coupling` di `bibsna-netgen` dengan checkpoint
+  cancellation yang sebelumnya tidak ada: per 1.024 eligible papers pada
+  pembangunan `ref_lists`, per 1.024 dokumen + 8.192 langkah pada
+  pembangunan inverted-index `postings`, dan per 8.192 pair expansions
+  pada ekspansi kuadratik `pair_shared`. `build_pairwise` (mesin
+  cooccurrence/coauthorship/co-citation) sudah men-checkpoint dan tidak
+  diubah; error variant tetap `NetgenError::Cancelled`.
+  `scale_netgen_cancellation_latency` menambahkan matrix opt-in:
+  `netgen_keyword_cooccurrence_20k` (20k papers × 5 author keywords,
+  vocabulary 1.000; `cooccurrence_network`) dan
+  `netgen_bibliographic_coupling_5k` (5k papers × 6 refs, pool 1.500;
+  fixture identik resource matrix); delay 1/5/20 ms; 18 sampel/6 kasus;
+  completeness gate + artifact upload di `ci-rust.yml` dan
+  `ci-windows.yml`. Dispatch aktual pada head `0b671fa`: ubuntu
+  `53035798039` (job `164223559215`) **SUCCESS** — gate **18 sampel/6
+  kasus** lulus; windows `53035801139` (job `164223029175`)
+  **SUCCESS** — sebelas matrix lulus (annotation shortest-path `36
+  samples, 12 cases` verbatim; garis netgen tidak terlihat karena cap
+  annotation tetapi `check ... 18 6` wajib lulus untuk job hijau);
+  `fmt/clippy/test/deny/audit` pada dispatch yang sama juga **SUCCESS**.
+  Perubahan hanya hardening internal, harness/test, CI opt-in, dan
+  dokumentasi; tidak ada public API, envelope, `CONTRACT_VERSION`, UI,
+  atau research change. Jalur `citation_network`/`cocitation_network`
+  belum terukur; OQL penuh tetap `not-started`.
 - Increment `section26-shortest-path-weighted-cancellation` memperluas
   `scale_shortest_path_cancellation_latency` ke **kedua jalur**
   `BibSnaEngine::shortest_path`: BFS unweighted (`weighted=false`) dan

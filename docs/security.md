@@ -125,7 +125,7 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   cancellation lintas-runner (ubuntu + windows-latest; delapan matrix pada
   dispatch `52245018838`, sembilan matrix termasuk ego pada dispatch
   `52253266332`, sepuluh matrix termasuk shortest path pada dispatch
-  `53029359120`; diperluas 36/12 pada `53033491652`) ada di
+  `53029359120`; diperluas 36/12 pada `53033491652`; sebelas matrix termasuk netgen pada `53035801139`) ada di
   `docs/benchmarks/windows-cancellation-matrix.md`. Resource usage
   process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`;
   resource terinstrumentasi untuk ego network dan boundary cancellation

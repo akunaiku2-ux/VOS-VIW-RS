@@ -2,6 +2,14 @@
 
 Status: **verified for actual dispatches on a second runner environment.**
 
+**Update 2026-12-30 (sebelas matrix incl. netgen).** Dispatch
+`53035801139` (head `0b671fa`, job `164223029175`) menjalankan
+**sebelas** matrix cancellation; seluruh gate lulus (9/3, 36/12, 63/21,
+18/6, 18/6, 18/6, 18/6, 27/9, 18/6, 36/12, **18/6**); gate netgen
+18/6 — annotation netgen tidak terlihat (cap), job hijau hanya mungkin
+bila `check ... 18 6` lulus; annotation shortest-path
+`36 samples, 12 cases` terlihat verbatim.
+
 **Update 2026-12-30 (weighted shortest path, 36/12).** Dispatch
 `53033491652` (head `6260225`, job `164215456295`) menjalankan sepuluh
 matrix cancellation dengan shortest path diperluas mencakup jalur

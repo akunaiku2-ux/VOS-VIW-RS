@@ -140,6 +140,22 @@ timing, reproduksi, artifact, dan batas satu-runner ada di
 termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
 bukan SLO atau bukti performance gate §26 penuh.
 
+## Netgen network-build increment
+
+Job opt-in yang sama kini juga menjalankan
+`scale_netgen_cancellation_latency` untuk dua entry point `bibsna-netgen`:
+`cooccurrence_network` (keyword co-occurrence 20k; fixture identik resource
+matrix) dan `bibliographic_coupling` (5k papers × 6 refs dari pool 1.500).
+Head `0b671fa` sekaligus mengeraskan `bibliographic_coupling` dengan
+checkpoint per 1.024 eligible papers (ref-list build), per 1.024 dokumen +
+8.192 langkah (inverted-index postings), dan per 8.192 pair expansions —
+error variant tetap `NetgenError::Cancelled`. Delay 1/5/20 ms; 18
+sampel/6 kasus. Dispatch aktual `53035798039` pada head `0b671fa` lulus
+completeness gate **18 sampel/6 kasus**; cross-runner windows pada
+dispatch `53035801139` (18/6; sebelas matrix). Angka per kasus tidak
+diklaim (cap annotation; artifact EOF). Detail di
+[`netgen-cancellation-matrix.md`](netgen-cancellation-matrix.md).
+
 ## Shortest path increment
 
 Job opt-in yang sama kini juga menjalankan
@@ -202,7 +218,7 @@ baseline untuk SLO.
 ## Yang masih belum diukur
 
 - Cakupan cancellation core kini meliputi seluruh permukaan yang memiliki
-  varian cancellable; cross-runner windows untuk seluruh sepuluh matrix
+  varian cancellable; cross-runner windows untuk seluruh sebelas matrix
   tersedia (lihat bagian di atas).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini
