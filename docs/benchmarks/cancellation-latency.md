@@ -144,15 +144,19 @@ bukan SLO atau bukti performance gate §26 penuh.
 
 Job opt-in yang sama kini juga menjalankan
 `scale_shortest_path_cancellation_latency` untuk facade
-`BibSnaEngine::shortest_path` pada jalur unweighted (BFS; ring 50k seed
-`0`→`25000`, grid directed 50k/200k seed `12500`→`49999`, delay
-1/5/20 ms; 18 sampel/6 kasus). Dispatch aktual `53029355868` pada head
-`a654333` lulus completeness gate **18 sampel/6 kasus**; seluruh hasil
-terukur `correctness=passed cancelled=true`. Head `a654333` sekaligus
-memindahkan `shortest_path` ke `IndexedGraph::build_cancellable`
-(hardening ADR-0031 yang sama dengan ego). Cross-runner windows pada
-dispatch `53029359120` (18/6; sepuluh matrix) — annotation verbatim.
-Angka per kasus tidak diklaim (cap annotation; artifact EOF). Detail di
+`BibSnaEngine::shortest_path` pada **kedua jalur**: BFS unweighted
+(`weighted=false`) dan Dijkstra non-negatif (`weighted=true`). Fixture
+sama (ring 50k seed `0`→`25000`, grid directed 50k/200k seed
+`12500`→`49999`; weights deterministik non-uniform), delay 1/5/20 ms; 2
+fixture × 2 weighting; **36 sampel/12 kasus**. Dispatch aktual
+`53033488768` pada head `6260225` lulus completeness gate
+**36 sampel/12 kasus**; cross-runner windows pada dispatch
+`53033491652` (36/12; sepuluh matrix) — annotation verbatim. Dispatch
+historis (unweighted saja, 18/6) pada head `a654333`: `53029355868`
+ubuntu / `53029359120` windows, keduanya **SUCCESS**. Head `a654333`
+sekaligus memindahkan `shortest_path` ke `IndexedGraph::build_cancellable`
+(hardening ADR-0031 yang sama dengan ego). Angka per kasus tidak
+diklaim (cap annotation; artifact EOF). Detail di
 [`shortest-path-cancellation-matrix.md`](shortest-path-cancellation-matrix.md).
 
 ## Ego network increment

@@ -2,6 +2,14 @@
 
 Status: **verified for actual dispatches on a second runner environment.**
 
+**Update 2026-12-30 (weighted shortest path, 36/12).** Dispatch
+`53033491652` (head `6260225`, job `164215456295`) menjalankan sepuluh
+matrix cancellation dengan shortest path diperluas mencakup jalur
+Dijkstra weighted; seluruh gate lulus (9/3, 36/12, 63/21, 18/6, 18/6,
+18/6, 18/6, 27/9, 18/6, **36/12**); annotation verbatim: `windows-latest
+benchmark-shortest-path-cancellation-windows.log completeness passed: 36
+samples, 12 cases`. `fmt/clippy/test/deny/audit` juga **SUCCESS**.
+
 **Update 2026-12-30 (sepuluh matrix).** Dispatch `53029359120` (head
 `a654333`, check-run `164201807966`) menjalankan **sepuluh** matrix
 cancellation (termasuk `scale_shortest_path_cancellation_latency`) dan

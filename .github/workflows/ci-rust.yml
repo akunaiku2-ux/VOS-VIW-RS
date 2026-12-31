@@ -1314,9 +1314,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"
           samples=$(grep -c 'scale_shortest_path_cancellation_latency: case=' "$log" || true)
           summaries=$(grep -c 'scale_shortest_path_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
-          # 2 shortest-path fixtures x 3 delays x 3 measured samples = 18 samples/6 cases.
-          test "$samples" -eq 18
-          test "$summaries" -eq 6
+          # 2 shortest-path fixtures x 2 weightings (BFS + Dijkstra) x 3 delays x 3 measured samples = 36 samples/12 cases.
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
           echo "::notice::shortest path cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check KDE heatmap cancellation latency completeness
         if: success()

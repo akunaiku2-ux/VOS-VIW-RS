@@ -147,6 +147,27 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-shortest-path-weighted-cancellation` memperluas
+  `scale_shortest_path_cancellation_latency` ke **kedua jalur**
+  `BibSnaEngine::shortest_path`: BFS unweighted (`weighted=false`) dan
+  Dijkstra non-negatif (`weighted=true`,
+  `IndexedGraph::dijkstra_cancellable`). Fixture tidak berubah (ring 50k
+  `0`→`25000`; grid directed 50k/200k `12500`→`49999`); weights kini
+  non-uniform deterministik non-negatif (ring `1.0 + (i % 7) * 0.25`,
+  grid `1.0 + (i % 5) * 0.5`; diabaikan jalur BFS). **36 sampel/12
+  kasus** (2 fixture × 2 weighting × 3 delay × 3 sampel); completeness
+  gate dinaikkan menjadi 36/12 di `ci-rust.yml` dan `ci-windows.yml`.
+  Dispatch aktual pada head `6260225`: ubuntu `53033488768` (job
+  `164216271924`) **SUCCESS** — gate 36/12 lulus; windows
+  `53033491652` (job `164215456295`) **SUCCESS** — sepuluh matrix
+  lulus, annotation verbatim `windows-latest
+  benchmark-shortest-path-cancellation-windows.log completeness passed:
+  36 samples, 12 cases`; `fmt/clippy/test/deny/audit` pada dispatch yang
+  sama juga **SUCCESS**. Angka per kasus tidak retrievable (cap
+  annotation; artifact/logs EOF); klaim terbatas pada gate + correctness.
+  Perubahan hanya harness/test, CI opt-in, dan dokumentasi; tidak ada
+  public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
+  Full master §26 gate tetap `not-started`.
 - Increment `section26-shortest-path-cancellation` menambahkan
   `scale_shortest_path_cancellation_latency` di `bibsna-core` (file
   `tests/shortest_path_cancellation_matrix.rs`) dan mengeraskan
