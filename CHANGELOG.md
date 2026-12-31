@@ -7,6 +7,9 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Laporan akhir dan audit total kini merujuk `docs/release-checklist.md`
+  (M5/M6) untuk acceptance "release checklist selesai"; tidak ada
+  perubahan API/kode/kontrak.
 - Release checklist `docs/release-checklist.md` (master §27.6/§27.7):
   setiap butir M5/M6 diverifikasi terhadap bukti aktual untuk tag
   `93f990a` (deny/audit/gate SQLite hijau, fuzz smoke verified,

@@ -751,17 +751,22 @@ baris) dan kondisi repo per HEAD `cd700b7` (merge PR #120).
    dokumen → dibuat `docs/core-final-report.md`; Status Board `#2`
    usang (masih era PR #13/kontrak 1.2.0) → diperbarui increment ini
    (DoD §28 butir 17).
-5. **Definition of Done (§28)** — butir 1–16: terpenuhi untuk seluruh
+5. **M5 release checklist** — `docs/release-checklist.md` (PR #124)
+   mencatat butir-butir M5/M6 dengan bukti (deny/audit/SQLite gate
+   hijau; fuzz smoke verified; gate regresi 2.0x ring 50k) atau status
+   terbuka (§26 penuh, konsumsi UI, fuzzing kontinu, perangkat
+   di-skip atas arahan pengguna).
+6. **Definition of Done (§28)** — butir 1–16: terpenuhi untuk seluruh
    item yang diklaim `done`/`verified` per `docs/core-audit.md`;
    butir 17 terpenuhi dengan pembaruan Status Board pada increment
    ini. Tidak ada item yang dipromosikan menjadi `done` tanpa bukti
    CI.
-6. **Hard constraints (§4)** — tidak ada temuan baru; CORE-HC-01
+7. **Hard constraints (§4)** — tidak ada temuan baru; CORE-HC-01
    (tidak ada build lokal sebagai klaim sukses — semua verifikasi
    via GitHub Actions), CORE-HC-05 (tanpa stub), CORE-HC-10/11
    (tanpa klaim palsu) tetap berlaku; klaim angka benchmark hanya
    dari dispatch aktual dan diberi label observasional/satu-runner.
-7. **Teritori** — seluruh increment AGENT-CORE (termasuk §26 resource
+8. **Teritori** — seluruh increment AGENT-CORE (termasuk §26 resource
    matrix, netgen hardening, shortest-path/ego/OQL increments, docs
    increments #110–#120) tidak mengubah path AGENT-UI/RESEARCH; diff
    terhadap base branch ini bersih untuk teritori tersebut.
