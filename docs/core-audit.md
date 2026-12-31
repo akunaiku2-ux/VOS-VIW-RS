@@ -694,6 +694,99 @@ CI hijau yang dapat ditautkan.
   terbuka untuk acceptance layar tersisa serta verifikasi device/emulator;
   verifikasi runtime tersebut tetap `not-started`.
 
+## Audit total 2026-12-24 (master prompt AGENT-CORE, §4/§27/§28/§30)
+
+Arahan pengguna (2026-12-24): lewati seluruh pengujian perangkat
+nyata/hardware/keystore; selesaikan tugas sesuai master prompt; audit
+total pekerjaan yang sudah dilakukan; lalu lanjutkan secara total dan
+mandiri. Audit ini dijalankan terhadap `PROMPT-AGENT-CORE.md` (3968
+baris) dan kondisi repo per HEAD `cd700b7` (merge PR #120).
+
+### Ruang lingkup dan metode
+
+- Baca ulang master prompt §0–§32 (mandat, hard constraints §4, Fase
+  0–6 M0–M6 §27, Definition of Done §28, laporan §30, urutan §32).
+- Verifikasi status remote/branch/tag/release/issue lewat `git`/`gh`.
+- Verifikasi klaim yang dapat diverifikasi teks secara repo-lokal:
+  stub scan (`todo!`/`unimplemented!` = **0** di `rust/**`), jumlah
+  `#[test]` (**293**), inventaris crate (11), teritori (diff branch
+  ini terhadap base tidak menyentuh `windows/**`, `app-android/**`,
+  `research/**`, maupun ADR 0100+/0200+), keberadaan dokumen wajib
+  (`docs/security.md`, `docs/algorithms.md`, `docs/formats.md`,
+  `docs/contracts/*`, `docs/adr/0001–0099` — ada; `docs/audit-m6.md`
+  adalah teritori UI, tidak diubah).
+- Status CI pada HEAD `main` `cd700b7`: `ci-rust` 53043975044 dan
+  `ci-ffi-check` 53043974997 — **SUCCESS** (GitHub API). `ci-windows`
+  pada merge `346ec99`: 53042554202 — **SUCCESS** (observasional).
+
+### Temuan per area
+
+1. **M0–M3** — criteria §27.1–27.4 terpenuhi di dokumen/tag/CI:
+   prompt verbatim (SHA-256 cocok), kontrak v0.1.0 → tag
+   `core-contract-v0.1.0` (`93f990a`), workspace + CI + gates,
+   fixture Karate terverifikasi, SQLite ≥ 3.54.1 gate, 16 KB ELF
+   alignment di `ci-ffi-check`, Windows target check. Tidak
+   ditemukan pelanggaran hard constraints yang baru teridentifikasi
+   pada audit ini.
+2. **M4** — core-side selesai (cancellation token, viewport, PNG DPI
+   byte payload, facade/FFI ego/path/Callon/Burst/Leiden/OpenAlex,
+   kontrak aditif 1.12.0). Konsumsi UI **sebagian**; verifikasi
+   emulator/perangkat **not-started** dan sejak 2026-12-24 **di-skip
+   atas arahan pengguna** (bukan ditemukan cacat oleh CORE).
+   Handoff `#12` dan `#14` ditutup pada increment ini (permintaan
+   eksplisit AGENT-UI). `#4` tetap terbuka (kepemilikan UI).
+3. **M5** — gates CI hijau (deny ≥0.19 allowlist permissive, audit,
+   stub/secret scan), hardening XML/SSRF/CSV-injection, fuzz-lite +
+   smoke coverage-guided **verified** (51621041221, 52008754175),
+   dokumentasi keamanan lengkap. **Belum selesai**: fuzzing kontinu
+   (`not-started`), cakupan penuh master §26 (`not-started`),
+   fixture nyata (`not-started`), review dependensi menyeluruh per
+   rilis (dilakukan per increment, tidak ada temuan kritis terbuka
+   yang diketahui).
+4. **M6** — tag `core-ready-v1.0.0` dan GitHub Release diterbitkan
+   2026-12-24 dari `93f990a` dengan release notes yang menyatakan
+   keterbatasan secara jujur. HEAD `main` kini jauh di depan tag
+   (kontrak 1.12.0); tag tidak dipindah (immutability). **Gap yang
+   ditutup increment ini**: laporan akhir §30.2 belum ada sebagai
+   dokumen → dibuat `docs/core-final-report.md`; Status Board `#2`
+   usang (masih era PR #13/kontrak 1.2.0) → diperbarui increment ini
+   (DoD §28 butir 17).
+5. **Definition of Done (§28)** — butir 1–16: terpenuhi untuk seluruh
+   item yang diklaim `done`/`verified` per `docs/core-audit.md`;
+   butir 17 terpenuhi dengan pembaruan Status Board pada increment
+   ini. Tidak ada item yang dipromosikan menjadi `done` tanpa bukti
+   CI.
+6. **Hard constraints (§4)** — tidak ada temuan baru; CORE-HC-01
+   (tidak ada build lokal sebagai klaim sukses — semua verifikasi
+   via GitHub Actions), CORE-HC-05 (tanpa stub), CORE-HC-10/11
+   (tanpa klaim palsu) tetap berlaku; klaim angka benchmark hanya
+   dari dispatch aktual dan diberi label observasional/satu-runner.
+7. **Teritori** — seluruh increment AGENT-CORE (termasuk §26 resource
+   matrix, netgen hardening, shortest-path/ego/OQL increments, docs
+   increments #110–#120) tidak mengubah path AGENT-UI/RESEARCH; diff
+   terhadap base branch ini bersih untuk teritori tersebut.
+
+### Keterbatasan yang tersisa (dinyatakan, bukan disembunyikan)
+
+- Cakupan penuh master §26 `not-started` (fixture nyata, OpenAlex
+  live network measurement, performa perangkat Android, baseline
+  lintas-runner). Pengujian perangkat nyata di-skip atas arahan
+  pengguna 2026-12-24.
+- Fuzzing kontinu `not-started`.
+- Konsumsi UI aktual & verifikasi runtime (AGENT-UI) — terbuka.
+- Angka benchmark hanya valid untuk runner/commit yang diukur;
+  tidak ada SLO universal.
+
+### Disposisi increment ini
+
+- Baru: `docs/core-final-report.md` (§30.2), bagian audit ini.
+- `CHANGELOG.md`: entri `[Unreleased]` mencatat dokumen audit/laporan.
+- Status Board `#2`: diperbarui (kontrak 1.12.0, HEAD `cd700b7`,
+  release, run CI HEAD, blocker perangkat di-skip).
+- Issue `#12`, `#14`: ditutup dengan bukti. Issue `#4`: tetap terbuka.
+- Tidak ada perubahan kode, API publik, envelope, `CONTRACT_VERSION`,
+  atau kontrak; tidak ada tag/release baru.
+
 ## Catatan identitas bot
 
 Bootstrap `Cargo.lock` dan auto-format dalam workflow memakai
