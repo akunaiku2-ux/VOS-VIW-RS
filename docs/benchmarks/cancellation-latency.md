@@ -140,6 +140,21 @@ timing, reproduksi, artifact, dan batas satu-runner ada di
 termasuk dalam `total_secs` dan cancellation latency panggilan publik; angka ini
 bukan SLO atau bukti performance gate §26 penuh.
 
+## Shortest path increment
+
+Job opt-in yang sama kini juga menjalankan
+`scale_shortest_path_cancellation_latency` untuk facade
+`BibSnaEngine::shortest_path` pada jalur unweighted (BFS; ring 50k seed
+`0`→`25000`, grid directed 50k/200k seed `12500`→`49999`, delay
+1/5/20 ms; 18 sampel/6 kasus). Dispatch aktual `53029355868` pada head
+`a654333` lulus completeness gate **18 sampel/6 kasus**; seluruh hasil
+terukur `correctness=passed cancelled=true`. Head `a654333` sekaligus
+memindahkan `shortest_path` ke `IndexedGraph::build_cancellable`
+(hardening ADR-0031 yang sama dengan ego). Cross-runner windows pada
+dispatch `53029359120` (18/6; sepuluh matrix) — annotation verbatim.
+Angka per kasus tidak diklaim (cap annotation; artifact EOF). Detail di
+[`shortest-path-cancellation-matrix.md`](shortest-path-cancellation-matrix.md).
+
 ## Ego network increment
 
 Job opt-in yang sama kini juga menjalankan `scale_ego_cancellation_latency`
@@ -183,7 +198,7 @@ baseline untuk SLO.
 ## Yang masih belum diukur
 
 - Cakupan cancellation core kini meliputi seluruh permukaan yang memiliki
-  varian cancellable; cross-runner windows untuk seluruh sembilan matrix
+  varian cancellable; cross-runner windows untuk seluruh sepuluh matrix
   tersedia (lihat bagian di atas).
   Betweenness exact (ring 20k) dan Leiden (ring 50k) kini tercakup pada
   dispatch `52132673197`; export VOSviewer `.map` 50k (dua jalur) kini

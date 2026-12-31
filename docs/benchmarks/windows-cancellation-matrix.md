@@ -2,6 +2,14 @@
 
 Status: **verified for actual dispatches on a second runner environment.**
 
+**Update 2026-12-30 (sepuluh matrix).** Dispatch `53029359120` (head
+`a654333`, check-run `164201807966`) menjalankan **sepuluh** matrix
+cancellation (termasuk `scale_shortest_path_cancellation_latency`) dan
+lulus seluruh gate (9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9,
+18/6, **18/6**); annotation verbatim: `windows-latest
+benchmark-shortest-path-cancellation-windows.log completeness passed: 18
+samples, 6 cases`.
+
 **Update 2026-12-30 (hardening ADR-0031).** Dispatch `52752518689`
 (head `912fe55`, check-run `163272774118`) menjalankan kembali sembilan
 matrix pada kode hardened (`IndexedGraph::build_cancellable`) dan lulus
