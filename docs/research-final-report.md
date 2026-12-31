@@ -165,6 +165,11 @@ FFI terbeku terpetakan ke `Internal` berpesan `timeout: ...`) dan dokumentasi ek
 model single-writer screening — total 538 tes. Pada Bagian 27 pula pengguna
 menginstruksikan melewati (skip) pengujian perangkat asli/visual; verifikasi visual
 legenda karenanya berstatus dilewati-atas-instruksi, bukan diklaim lulus.
+Bagian 28 adalah audit kode total atas seluruh branch (86 berkas, ~41,7 ribu baris):
+enam bug nyata diperbaiki dengan tes regresi — overflow numerik diam-diam di
+`describe`/korelasi/regresi/chi-square/PCA/Dijkstra, overflow penjumlahan ukuran
+chunked pada parser HTTP, panic via `flip_coords` pada Density, dan `1e999` menjadi
+`Numeric(inf)` pada tabular — total kini 546 tes.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Verifikasi visual legenda dilewati atas instruksi pengguna (skip pengujian
 perangkat asli, 2026-12-31); bukti mesin lengkap dan tidak ada klaim visual yang dibuat.

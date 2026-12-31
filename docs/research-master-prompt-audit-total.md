@@ -329,3 +329,52 @@ secara total-mandiri — dua catatan §14 ditutup dan satu di-waiver:
   mengisinya memerlukan metrik SNA yang menjadi wilayah AGENT-CORE
   (mengisi dengan nilai palsu melanggar §16.5/§45.3) — keputusan ini
   dipertahankan dan dicatat di sini.
+
+
+## Addendum Bagian 28 — audit kode total (diminta pengguna: "wajib 100%")
+
+Cakupan: seluruh kode branch ini — **86 berkas `.rs`, 41.713 baris** di
+`research/crates`. Metode: (a) pemindaian mekanis 100% berkas atas wilayah
+non-tes (unwrap/expect/panic/unreachable/todo, HashMap/HashSet, casts,
+indexing, `format!`+SQL, `unsafe`, float-compare), (b) baca mendalam modul
+risiko tertinggi (res-meta stats/dist, res-corpus fetch, res-db backup,
+res-slr screening/package, res-discovery shortest, res-studio geoms/lib,
+res-tabular classify/csv, res-viz-adv ordination, res-ffi boundary).
+Eksekusi lokal tidak mungkin (crates.io tak terjangkau dari sandbox);
+seluruh 546 tes + clippy `-D warnings` dijalankan CI.
+
+### Temuan & perbaikan (6 bug nyata, masing-masing + tes regresi)
+
+| ID | Bug | Perbaikan |
+| --- | --- | --- |
+| F1 | **Overflow numerik diam-diam**: `describe` mengembalikan mean/sd tak-hingga sebagai Ok untuk input ekstrem; korelasi/regresi/chi-square hanya selamat tak-sengaja via guard NaN hilir | Guard finiteness eksplisit (`MetaError::Numeric`) di `describe` (+ skewness non-finite → `None`), `pearson_raw`, `linear_regression` (+ rss), `chi_square_independence` |
+| F2 | **HTTP chunked**: `out.len() + size` dapat wrap (panic di debug, bypass cap di release) untuk baris ukuran raksasa | `checked_add` pada pemeriksaan cap + tes `ffffffffffffffff` |
+| F3 | **Panic via `flip_coords`**: Density hanya dengan mapping `x` + flip → `cols.x` tertukar ke `None` → `expect("required")` panic pada input pengguna (melanggar RES-HC-12) | Re-validasi `require_cols` setelah swap + tes regresi |
+| F4 | **Tabular**: teks `"1e999"` terparse menjadi `Cell::Numeric(inf)` diam-diam | `is_numeric` kini mensyaratkan finite + tes |
+| F5 | **PCA**: kovarians overflow → komponen NaN (guard `total <= 0` gagal terbuka untuk NaN) | Guard finiteness kovarians + `!(total > 0.0)` + tes |
+| F6 | **Dijkstra**: akumulasi biaya jalur overflow → total tak-hingga dikembalikan sebagai jawaban valid | Guard `candidate.is_finite()` + tes |
+
+Total tes: 538 → **546** (+8 tes regresi Bagian 28).
+
+### Terverifikasi bersih (dengan bukti mekanis)
+
+- `unwrap()`/`panic!`/`unreachable!`/`todo!`/`unimplemented!` di kode non-tes: **0**.
+  Lima `expect` tersisa semuanya ter-guard (pola panjang-terperiksa, logika
+  `use_mean`, dan — setelah F3 — re-validasi pasca-flip).
+- Determinisme: hanya 1 `HashMap` (lookup-only) + 2 `HashSet` (membership);
+  sisanya `BTreeMap`/`BTreeSet` — tidak ada iterasi hash yang bocor ke output.
+- SQL: identifier backup lewat whitelist + quoting; path ATTACH lewat
+  `sql_literal`; screening/lainnya terparameterisasi (`params!`).
+- ZIP: total deklaratif `saturating_add`, cap 64 entri/64 MiB, SHA-256 manifest.
+- Parser HTTP: cap header 64 KiB, cap baris chunk, semua jalur ukuran ter-cap.
+- `let _ =` (54) tersampel: pola best-effort yang disengaja (cache, DETACH,
+  cleanup checkpoint, penulisan String) — bukan penelanan error senyap pada jalur kritis.
+
+### Kejujuran cakupan
+
+Pemindaian mekanis mencakup 100% berkas; baca manual mendalam mencakup modul
+berisiko di atas. Tidak setiap baris rendering/topik dibaca ulang kata-per-kata
+putaran ini, dan tidak ada eksekusi lokal — verifikasi eksekusi sepenuhnya
+oleh CI (546 tes). Klaim yang dibuat karenanya adalah: *tidak ditemukan bug
+lain dalam cakupan audit ini*, dengan enam bug nyata yang ditemukan dan
+diperbaiki — bukan jaminan matematis ketiadaan bug.

@@ -123,8 +123,8 @@ menambah tes konten legenda `res-studio` (V6).
 
 ## Addendum v1.1 — Pengujian Kunci Wajib (§14 addendum)
 
-Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 538 setelah
-Bagian 23–27. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
+Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 546 setelah
+Bagian 23–28. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
 gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
@@ -155,13 +155,13 @@ gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
 kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). V2 (impor ODS bernama) ditutup pada
-Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI, Bagian 27 varian timeout khusus — total tes workspace kini 538.
+Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI, Bagian 27 varian timeout khusus, Bagian 28 audit kode total (6 perbaikan) — total tes workspace kini 546.
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26; 538 setelah Bagian 27). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26; 538 setelah Bagian 27; 546 setelah Bagian 28). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Seluruh butir 🟡 historis telah ditutup (Bagian 23–24); matriks ini kini 77 ✅/0 🟡

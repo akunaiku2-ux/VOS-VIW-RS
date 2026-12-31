@@ -20,7 +20,7 @@
   `52385599692`/`…99684`/`…99656`/`…99780`/`…99812` dan turunannya:
   fmt/clippy/test/deny/audit, lint-test-audit, performance, deny, Android arm64 +
   Kotlin, windows-res-core-check). Total `#[test]` workspace saat pembekuan: 507.
-- **Bagian 23–27 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
+- **Bagian 23–28 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
   (V1, V10, V15-NMI, V18, V22) lalu V2 impor ODS; seluruh 21 micro-test §36 yang
   tersisa ditutup dengan tes bernama (matriks **77 ✅/0 🟡** dan v1.1 **23 ✅/0 🟡**),
   termasuk perbaikan skewness varians-nol (`None`) dan guard overflow `pooled_from`;
@@ -28,7 +28,8 @@
   klaim jumlah tes; Bagian 26 menambahkan mutation-smoke terdeterministik boundary
   JSON FFI `res-ffi`; Bagian 27 menambahkan varian error timeout khusus
   (`ModelError::Timeout`, terpetakan ke `Internal` di boundary FFI terbeku) dan
-  dokumentasi model single-writer screening. Total `#[test]` workspace kini **538**, CI hijau penuh (9/9
+  dokumentasi model single-writer screening; Bagian 28 audit kode total branch
+  (6 perbaikan bug overflow/panic + 8 tes regresi). Total `#[test]` workspace kini **546**, CI hijau penuh (9/9
   termasuk live-contract OpenAlex).
 - **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
   nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
