@@ -1346,7 +1346,7 @@ impl BibSnaEngine {
         token: &CancellationToken,
         progress: &Option<ProgressCallback>,
     ) -> Result<ShortestPath> {
-        let idx = IndexedGraph::build(graph)?;
+        let idx = IndexedGraph::build_cancellable(graph, token)?;
         let source = IndexedGraph::index_of(graph, source_id)
             .ok_or_else(|| CoreError::InvalidInput(format!("unknown source node: {source_id}")))?;
         let target = IndexedGraph::index_of(graph, target_id)

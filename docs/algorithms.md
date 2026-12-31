@@ -359,6 +359,8 @@ cancellation untuk render dokumen SVG/PDF/PNG (dispatch `52242508545`) ada di
 [`benchmarks/document-export-cancellation-matrix.md`](benchmarks/document-export-cancellation-matrix.md);
 cancellation untuk ego network (facade engine, seed `0`/`12500`, hop ≤3; dispatch `52253262295`, 18/6) ada di
 [`benchmarks/ego-cancellation-matrix.md`](benchmarks/ego-cancellation-matrix.md);
-bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sembilan matrix;
+cancellation untuk shortest path unweighted (facade engine, BFS; ring 50k `0`→`25000` dan grid 50k/200k `12500`→`49999`; dispatch `53029355868`, 18/6) ada di
+[`benchmarks/shortest-path-cancellation-matrix.md`](benchmarks/shortest-path-cancellation-matrix.md);
+bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sepuluh matrix;
 dispatch `52245018838`) ada di
 [`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).

@@ -7,6 +7,22 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Benchmark opt-in `scale_shortest_path_cancellation_latency` di
+  `bibsna-core` (`tests/shortest_path_cancellation_matrix.rs`) mengukur
+  cancellation latency untuk facade `BibSnaEngine::shortest_path`
+  (jalur BFS unweighted; ring 50k seed `0`→`25000` dan grid directed
+  50k/200k seed `12500`→`49999`; delay 1/5/20 ms; 18
+  sampel/6 kasus). Sekaligus memindahkan `shortest_path` ke
+  `IndexedGraph::build_cancellable` (pola ADR-0031; error variant tidak
+  berubah). Job `cancellation=true` di `ci-rust.yml` dan
+  `Cancellation latency cross-runner benchmark` di `ci-windows.yml` kini
+  menjalankan, mencatat, dan menggerbang matrix ini. Dispatch aktual
+  `53029355868` (head `a654333`, check-run `164201703176`) **SUCCESS**
+  (18/6); windows `53029359120` (18/6; sepuluh matrix, annotation
+  verbatim). Detail di
+  `docs/benchmarks/shortest-path-cancellation-matrix.md`. Perubahan
+  hanya harness/test, CI opt-in, dan dokumentasi; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Hardening ADR-0031 untuk ego network: `IndexedGraph::build_cancellable`
   (bibsna-algo) membangun indeks dengan cooperative cancellation — varian
   `Graph::validate_cancellable`/`Graph::index_map_cancellable` di

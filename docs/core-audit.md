@@ -147,6 +147,33 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-shortest-path-cancellation` menambahkan
+  `scale_shortest_path_cancellation_latency` di `bibsna-core` (file
+  `tests/shortest_path_cancellation_matrix.rs`) dan mengeraskan
+  `BibSnaEngine::shortest_path` ke `IndexedGraph::build_cancellable`
+  (pola ADR-0031 yang sama dengan ego; error variant tidak berubah —
+  `CoreError::Algo(AlgoError::Cancelled)`; jalur `weighted=true` belum
+  terukur). Fixture: ring undirected 50k seed `0`→`25000` dan grid
+  directed 50k/200k seed `12500`→`49999` (identik resource/ego matrix);
+  delay 1/5/20 ms; 18 sampel/6 kasus. Dispatch aktual pada head
+  `a654333`: ubuntu `53029355868` (check-run `164201703176`)
+  **SUCCESS** — gate **18 sampel/6 kasus** lulus; windows
+  `53029359120` (check-run `164201807966`) **SUCCESS** — sepuluh matrix
+  termasuk shortest path lulus gate; annotation windows verbatim
+  `windows-latest benchmark-shortest-path-cancellation-windows.log
+  completeness passed: 18 samples, 6 cases`. `fmt/clippy/test/deny/audit`
+  pada head yang sama **SUCCESS** (check-run `164200259775`);
+  `Territory and purity guards` **SUCCESS** (`164200259300`). Artifact
+  `benchmark-shortest-path-cancellation-latency-log` diunggah (ID tidak
+  terverifikasi dari sandbox; ZIP tidak dapat diunduh — EOF); per-case
+  latency tidak retrievable (cap annotation) — klaim terbatas pada gate
+  + correctness. CI: job opt-in `cancellation=true` di `ci-rust.yml`
+  kini menjalankan, mencatat, menggerbang (18/6) dan mengunggah artifact
+  matrix ini; `ci-windows.yml` menjalankannya dengan gate yang sama.
+  Perubahan hanya harness/test, algoritma inti (satu pemanggilan
+  `build_cancellable`), CI opt-in, dan dokumentasi; tidak ada public
+  API, envelope, `CONTRACT_VERSION`, UI, atau research change. Full
+  master §26 gate tetap `not-started`.
 - Increment `section26-ego-build-cancellable` mengimplementasikan temuan
   hardening ADR-0031 dari matrix ego: `IndexedGraph::build_cancellable`
   (baru di `bibsna-algo`) — varian `build()` dengan cooperative
