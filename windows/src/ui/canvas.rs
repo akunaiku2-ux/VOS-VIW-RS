@@ -70,6 +70,8 @@ impl Default for Appearance {
 pub struct View {
     pub pan: egui::Vec2,
     pub zoom: f32,
+    /// Rotasi kamera dalam radian (tombol `R` / `Shift+R`, §5.16).
+    pub rotation: f32,
 }
 
 impl Default for View {
@@ -77,6 +79,7 @@ impl Default for View {
         Self {
             pan: egui::Vec2::ZERO,
             zoom: 1.0,
+            rotation: 0.0,
         }
     }
 }
@@ -194,8 +197,8 @@ pub fn draw(
     if response.dragged() {
         view.pan += response.drag_delta();
     }
-    let base = camera::base_scale(scene.bounds, rect.size());
     let center_w = camera::bounds_center(scene.bounds);
+    let base = camera::fit_scale(&scene.positions, center_w, view.rotation, rect.size());
     let center_s = rect.center();
     if response.hovered() {
         let scroll = ui.input(|i| i.smooth_scroll_delta.y);
@@ -205,7 +208,14 @@ pub fn draw(
                 // Zoom di kursor (master §5.23): titik di bawah kursor tetap.
                 Some(p) => {
                     let (zoom, pan) = camera::zoom_about(
-                        p, center_s, view.pan, center_w, base, view.zoom, factor,
+                        p,
+                        center_s,
+                        view.pan,
+                        center_w,
+                        base,
+                        view.zoom,
+                        view.rotation,
+                        factor,
                     );
                     view.zoom = zoom;
                     view.pan = pan;
@@ -221,7 +231,7 @@ pub fn draw(
     let screen: Vec<egui::Pos2> = scene
         .positions
         .iter()
-        .map(|&w| camera::to_screen(w, center_w, base, view.zoom, pan, center_s))
+        .map(|&w| camera::to_screen(w, center_w, base, view.zoom, view.rotation, pan, center_s))
         .collect();
 
     if response.clicked() {

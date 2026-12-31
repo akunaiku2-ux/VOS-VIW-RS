@@ -2,8 +2,7 @@
 //! dispatch ke aksi dilakukan di `ui::app`.
 //!
 //! Aturan: tombol satu huruf nonaktif saat input teks memegang fokus. `Esc`
-//! selalu aktif. Tombol `R` (rotasi) belum ada karena kamera kanvas belum
-//! mendukung rotasi, sehingga tidak dipetakan.
+//! selalu aktif. `R` memutar kanvas 90° searah jarum jam, `Shift+R` berlawanan.
 
 use egui::Key;
 
@@ -17,6 +16,8 @@ pub enum Action {
     ResetView,
     ZoomIn,
     ZoomOut,
+    RotateCw,
+    RotateCcw,
     Ego,
     PathPicker,
     Escape,
@@ -28,6 +29,8 @@ pub struct Binding {
     pub action: Action,
     /// `true` bila memakai Ctrl (Command) sebagai pengubah.
     pub command: bool,
+    /// `true` bila memakai Shift sebagai pengubah.
+    pub shift: bool,
     pub key: Key,
     /// Nonaktif saat input teks berfokus (tombol satu huruf).
     pub text_sensitive: bool,
@@ -41,17 +44,19 @@ pub struct Binding {
 /// `rustfmt::skip`: satu baris per pintasan agar tabel mudah dibaca.
 #[rustfmt::skip]
 pub const BINDINGS: &[Binding] = &[
-    Binding { action: Action::OpenFile, command: true, key: Key::O, text_sensitive: false, label: "Ctrl+O", desc_key: "shortcuts.open" },
-    Binding { action: Action::Import, command: true, key: Key::I, text_sensitive: false, label: "Ctrl+I", desc_key: "shortcuts.import" },
-    Binding { action: Action::Export, command: true, key: Key::E, text_sensitive: false, label: "Ctrl+E", desc_key: "shortcuts.export" },
-    Binding { action: Action::Search, command: true, key: Key::F, text_sensitive: false, label: "Ctrl+F", desc_key: "shortcuts.search" },
-    Binding { action: Action::ResetView, command: true, key: Key::Num0, text_sensitive: false, label: "Ctrl+0", desc_key: "shortcuts.reset_view" },
-    Binding { action: Action::ZoomIn, command: true, key: Key::Plus, text_sensitive: false, label: "Ctrl+Plus", desc_key: "shortcuts.zoom_in" },
-    Binding { action: Action::ZoomIn, command: true, key: Key::Equals, text_sensitive: false, label: "Ctrl+=", desc_key: "shortcuts.zoom_in" },
-    Binding { action: Action::ZoomOut, command: true, key: Key::Minus, text_sensitive: false, label: "Ctrl+Minus", desc_key: "shortcuts.zoom_out" },
-    Binding { action: Action::Ego, command: false, key: Key::E, text_sensitive: true, label: "E", desc_key: "shortcuts.ego" },
-    Binding { action: Action::PathPicker, command: false, key: Key::P, text_sensitive: true, label: "P", desc_key: "shortcuts.path" },
-    Binding { action: Action::Escape, command: false, key: Key::Escape, text_sensitive: false, label: "Esc", desc_key: "shortcuts.escape" },
+    Binding { action: Action::OpenFile, command: true, shift: false, key: Key::O, text_sensitive: false, label: "Ctrl+O", desc_key: "shortcuts.open" },
+    Binding { action: Action::Import, command: true, shift: false, key: Key::I, text_sensitive: false, label: "Ctrl+I", desc_key: "shortcuts.import" },
+    Binding { action: Action::Export, command: true, shift: false, key: Key::E, text_sensitive: false, label: "Ctrl+E", desc_key: "shortcuts.export" },
+    Binding { action: Action::Search, command: true, shift: false, key: Key::F, text_sensitive: false, label: "Ctrl+F", desc_key: "shortcuts.search" },
+    Binding { action: Action::ResetView, command: true, shift: false, key: Key::Num0, text_sensitive: false, label: "Ctrl+0", desc_key: "shortcuts.reset_view" },
+    Binding { action: Action::ZoomIn, command: true, shift: false, key: Key::Plus, text_sensitive: false, label: "Ctrl+Plus", desc_key: "shortcuts.zoom_in" },
+    Binding { action: Action::ZoomIn, command: true, shift: false, key: Key::Equals, text_sensitive: false, label: "Ctrl+=", desc_key: "shortcuts.zoom_in" },
+    Binding { action: Action::ZoomOut, command: true, shift: false, key: Key::Minus, text_sensitive: false, label: "Ctrl+Minus", desc_key: "shortcuts.zoom_out" },
+    Binding { action: Action::RotateCw, command: false, shift: false, key: Key::R, text_sensitive: true, label: "R", desc_key: "shortcuts.rotate" },
+    Binding { action: Action::RotateCcw, command: false, shift: true, key: Key::R, text_sensitive: true, label: "Shift+R", desc_key: "shortcuts.rotate_back" },
+    Binding { action: Action::Ego, command: false, shift: false, key: Key::E, text_sensitive: true, label: "E", desc_key: "shortcuts.ego" },
+    Binding { action: Action::PathPicker, command: false, shift: false, key: Key::P, text_sensitive: true, label: "P", desc_key: "shortcuts.path" },
+    Binding { action: Action::Escape, command: false, shift: false, key: Key::Escape, text_sensitive: false, label: "Esc", desc_key: "shortcuts.escape" },
 ];
 
 #[cfg(test)]
@@ -63,7 +68,7 @@ mod tests {
     fn no_two_bindings_share_a_key_combination() {
         let mut seen = HashSet::new();
         for b in BINDINGS {
-            let combo = (b.command, format!("{:?}", b.key));
+            let combo = (b.command, b.shift, format!("{:?}", b.key));
             assert!(seen.insert(combo), "pintasan ganda: {}", b.label);
         }
     }
@@ -95,7 +100,8 @@ mod tests {
     fn every_action_has_a_binding_and_label() {
         use Action::*;
         for action in [
-            OpenFile, Import, Export, Search, ResetView, ZoomIn, ZoomOut, Ego, PathPicker, Escape,
+            OpenFile, Import, Export, Search, ResetView, ZoomIn, ZoomOut, RotateCw, RotateCcw, Ego,
+            PathPicker, Escape,
         ] {
             let found = BINDINGS.iter().find(|b| b.action == action);
             let b = found.unwrap_or_else(|| panic!("tanpa pintasan: {action:?}"));
@@ -104,7 +110,17 @@ mod tests {
     }
 
     #[test]
-    fn rotation_is_not_mapped_until_the_camera_supports_it() {
-        assert!(BINDINGS.iter().all(|b| b.key != Key::R));
+    fn rotation_uses_r_and_shift_r_and_is_text_sensitive() {
+        let cw = BINDINGS
+            .iter()
+            .find(|b| b.action == Action::RotateCw)
+            .expect("cw");
+        let ccw = BINDINGS
+            .iter()
+            .find(|b| b.action == Action::RotateCcw)
+            .expect("ccw");
+        assert_eq!((cw.key, cw.shift, cw.command), (Key::R, false, false));
+        assert_eq!((ccw.key, ccw.shift, ccw.command), (Key::R, true, false));
+        assert!(cw.text_sensitive && ccw.text_sensitive);
     }
 }
