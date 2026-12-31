@@ -21,3 +21,10 @@ pub fn apply(ctx: &egui::Context, mode: ThemeMode) {
     visuals.hyperlink_color = to_color32(p.accent);
     ctx.set_visuals(visuals);
 }
+
+/// Teks angka dengan font monospace: setiap digit memakai lebar yang sama
+/// sehingga kolom angka sejajar (pengganti `tabular-nums`, yang belum didukung
+/// egui 0.38 melalui API publik).
+pub fn numeric(text: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(text).monospace()
+}

@@ -581,6 +581,24 @@ impl App {
         }
     }
 
+    /// Banner "sedang bekerja" dengan tombol batal (master §8.2: aksi panjang
+    /// punya progres dan batal). Tampil di layar yang memulai job, bukan hanya
+    /// di status bar.
+    fn busy_banner(&self, ui: &mut egui::Ui) {
+        let Some(job) = &self.job else {
+            return;
+        };
+        let lang = self.lang;
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(fill(t(lang, "common.working"), &[("job", &job.label)]));
+            if ui.button(t(lang, "action.cancel")).clicked() {
+                job.token.cancel();
+            }
+        });
+        ui.separator();
+    }
+
     fn status_bar(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
         ui.horizontal(|ui| {
@@ -615,6 +633,7 @@ impl App {
 
     fn import_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.import"));
         ui.label(t(lang, "drop.hint"));
         ui.small(t(lang, "drop.formats"));
@@ -742,6 +761,7 @@ impl App {
     /// Layar Map Builder (W-04): mode, unit, counting, ambang, NLP, thesaurus.
     fn builder_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.build"));
         ui.add_space(8.0);
         if self.papers.is_empty() {
@@ -868,6 +888,7 @@ impl App {
     fn canvas_screen(&mut self, ui: &mut egui::Ui) {
         let pal = self.mode.palette();
         let lang = self.lang;
+        self.busy_banner(ui);
         if self.graph.is_some() && self.scene.is_some() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t(lang, "canvas.hops"));
@@ -1273,13 +1294,13 @@ impl App {
                         ui.label(scene.labels[i].as_str());
                         ui.end_row();
                         ui.label(t(lang, "inspector.degree"));
-                        ui.label(scene.degree[i].to_string());
+                        ui.label(theme::numeric(scene.degree[i].to_string()));
                         ui.end_row();
                         ui.label(t(lang, "inspector.pagerank"));
-                        ui.label(format!("{:.5}", scene.pagerank[i]));
+                        ui.label(theme::numeric(format!("{:.5}", scene.pagerank[i])));
                         ui.end_row();
                         ui.label(t(lang, "inspector.cluster"));
-                        ui.label(scene.clusters[i].to_string());
+                        ui.label(theme::numeric(scene.clusters[i].to_string()));
                         ui.end_row();
                     });
             }
@@ -1292,6 +1313,7 @@ impl App {
     /// Export peta (W-09): SVG/PDF/PNG 150–600 DPI, simpan lewat dialog native.
     fn export_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.export"));
         if self.graph.is_none() || self.analysis.is_none() {
             ui.label(t(lang, "exp.empty"));
@@ -1489,7 +1511,12 @@ impl App {
                     let paper = &papers[idx[row.index()]];
                     for field in Field::ALL {
                         row.col(|ui| {
-                            ui.label(table::cell_text(paper, field));
+                            let text = table::cell_text(paper, field);
+                            if matches!(field, Field::Year | Field::Citations) {
+                                ui.label(theme::numeric(text));
+                            } else {
+                                ui.label(text);
+                            }
                         });
                     }
                 });
@@ -1501,6 +1528,7 @@ impl App {
 
     fn stats_screen(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.stats"));
         let Some(stats) = &self.stats else {
             ui.label(t(lang, "stats.empty"));
@@ -1826,6 +1854,7 @@ impl App {
     /// Layar Projects (W-01): simpan, buka, duplikat, hapus, dan mulai cepat OQL.
     fn projects_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.projects"));
         let dir = bridge::project_dir(&self.location.data_dir);
         ui.horizontal(|ui| {
