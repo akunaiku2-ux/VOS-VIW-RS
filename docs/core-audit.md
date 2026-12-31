@@ -147,6 +147,30 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-resource-render-kde-projection` memperluas
+  operation-isolated resource matrix (`resource_graph_matrix`) dari 15
+  menjadi **22 cases / 66 samples**: `document_export_svg_50k`,
+  `document_export_pdf_50k`, `document_export_png_50k` (ring 50k, spiral
+  positions, `SvgOptions::default()`/`PdfOptions::default()`/
+  `PngOptions::default()`), `kde_grid_5k_uniform_weights` dan
+  `kde_grid_5k_explicit_weights` (128×128 grid, bandwidth 2.5, 5k spiral;
+  explicit = `1.0 + (i % 5) * 0.5`), dan `bipartite_projection_raw_2k` /
+  `bipartite_projection_cosine_2k` (25k edges, `ProjectionMode::Raw`/
+  `Cosine`, fixture identik projection cancellation matrix; return type
+  `Graph` — diperbaiki dari &BuiltNetwork pada head `658cfa3`). Fresh
+  child per measured run; `CountingAllocator` test-only; procfs CPU/RSS.
+  Dispatch aktual `53039003634` (head `658cfa3`, job `164234011459`)
+  **SUCCESS** — `operation-isolated graph resource benchmark completeness
+  passed: 66 measured samples, 22 cases` (verbatim); annotation empat
+  kasus netgen/ego/OQL tersedia (netgen coupling 0.693281540 s mean /
+  795.882 alloc events / 72.682.232 bytes — identik dengan sebelum
+  hardening `0b671fa`; OQL precancelled 2 alloc events). Tujuh kasus
+  baru tidak terlihat di annotation (cap) — klaim terbatas pada gate
+  66/22 + correctness/determinism. `fmt/clippy/test/deny/audit` pada
+  dispatch gagal hanya pada assertion expected-cases (15→22) yang sudah
+  diperbaiki di head `5e66311`; push CI `5e66311` harus diverifikasi
+  hijau sebelum merge. Perubahan hanya harness/test dan CI gate; tidak
+  ada public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Increment `section26-netgen-coupling-cancellable` mengeraskan
   `bibliographic_coupling` di `bibsna-netgen` dengan checkpoint
   cancellation yang sebelumnya tidak ada: per 1.024 eligible papers pada

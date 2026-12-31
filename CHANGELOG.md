@@ -7,6 +7,17 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Perluasan operation-isolated resource matrix (`resource_graph_matrix`)
+  dari 15 menjadi **22 cases / 66 samples**: document export SVG/PDF/PNG
+  50k, KDE grid 5k (uniform/explicit weights), dan bipartite projection
+  Raw/Cosine 2k. Dispatch `53039003634` (head `658cfa3`, job
+  `164234011459`) **SUCCESS** — completeness gate 66/22 (verbatim);
+  allocation counts netgen identik sebelum/sesudah hardening `0b671fa`.
+  Head `5e66311` memperbaiki assertion expected-cases (15→22);
+  `fmt/clippy/test/deny/audit` dispatch terkait gagal pada assertion
+  tersebut (bukan pada measurement path). Fresh child per measured run;
+  belum termasuk document export di runner selain ubuntu. Tidak ada
+  public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Hardening cancellation untuk `bibliographic_coupling` (`bibsna-netgen`):
   checkpoint per 1.024 eligible papers (ref-list build), per 1.024
   dokumen + 8.192 langkah (inverted-index postings), dan per 8.192 pair

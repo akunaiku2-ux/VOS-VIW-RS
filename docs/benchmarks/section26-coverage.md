@@ -23,8 +23,10 @@ run/dispatch CI aktual yang bisa ditautkan.
   (Louvain/Leiden 50k, FA2/VOS/FR, viewport query 50k/200k, render 300/600
   DPI, betweenness exact 20k, export `.map` 50k, netgen network-build,
   cancellation path precancelled, ego network 3-hop ring 50k via facade
-  engine, boundary cancellation OpenAlex OQL) pada dispatch `52250960578`
-  (45/15) dan sebelumnya `52180584439` (39/13), `52173639358`
+  engine, boundary cancellation OpenAlex OQL) pada dispatch `53039003634`
+  (66/22, termasuk document export SVG/PDF/PNG 50k, KDE grid 5k, dan
+  bipartite projection Raw/Cosine 2k) dan sebelumnya `52250960578`
+  (45/15), `52180584439` (39/13), `52173639358`
   (33/11)/`52128595542` (24/8); eksekusi OQL penuh melalui jaringan tetap
   `not-started`.
 - **Fixture nyata:** diblokir oleh `docs/core-audit/license-and-attribution.md`
@@ -77,9 +79,9 @@ lolos review. Tidak boleh diklaim sebagai real-scale coverage.
 | Metrik | Cakupan aktual | Status |
 |---|---|---|
 | Wall-clock time | Semua benchmark matrix (Louvain, FA2, viewport, DPI, import, dedup, import+dedup, cancellation) | Verified synthetic |
-| CPU utilization | GNU time process-level RIS; procfs operation-isolated import/dedup (11 cases); procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (15 cases, dispatch `52250960578`; sebelumnya `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
-| Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (15 cases, dispatch `52250960578`; sebelumnya `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
-| Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (dispatch `52250960578`; sebelumnya `52180584439`, `52173639358`, `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
+| CPU utilization | GNU time process-level RIS; procfs operation-isolated import/dedup (11 cases); procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection (22 cases, dispatch `53039003634`; sebelumnya `52250960578` 15 kasus, `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection; eksekusi OQL live **not-started** |
+| Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection (22 cases, dispatch `53039003634`; sebelumnya `52250960578` 15 kasus, `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection; eksekusi OQL live **not-started** |
+| Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection (dispatch `53039003634`; sebelumnya `52250960578`, `52180584439`, `52173639358`, `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary/document-export/KDE/projection; eksekusi OQL live **not-started** |
 | Throughput | Import records/s, FA2 node-iterations/s, viewport nodes/edges per s | Verified synthetic |
 | Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; bipartite projection Raw/Cosine; KDE heatmap; render dokumen SVG/PDF/PNG; ego network (dispatch `52253262295`/`52253266332`, 18/6); shortest path BFS/Dijkstra (dispatch `53033488768`/`53033491652`, 36/12; unweighted awal 18/6 pada `53029355868`/`53029359120`); 1/5/20 ms delay; document-export completeness 27/9 (dispatch `52242508545`, job `161555700040`); KDE completeness 18/6 (dispatch `52239169873`, job `161545123540`); projection completeness 18/6 (dispatch `52231112628`, job `161519065934`); export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`); ego completeness 18/6 (dispatch `52253262295`, job `161589299958`); shortest path completeness 36/12 (dispatch `53033488768`, job `164216271924`); netgen completeness 18/6 (dispatch `53035798039`, job `164223559215`) | Verified synthetic untuk operasi tersebut; ego, shortest path, dan netgen kini tercakup; OQL penuh (jaringan) belum |
 | Output correctness | Assertions di semua matrix: record/count/fingerprint/modularity/bounds/LOD/PNG chunks | Verified synthetic |
@@ -116,7 +118,12 @@ metrics kini tersedia untuk seluruh workload yang membawa klaim skala master
 §26, termasuk analysis (betweenness exact 20k, Leiden 50k), export `.map`
 50k, dan network-build (netgen cooccurrence/coupling); operasi tersisa
 Ego network kini terukur operation-isolated (`ego_network_3hop_ring_50k`;
-dispatch `52250960578`); eksekusi OQL penuh tetap gap tercatat (CI tidak
+dispatch `52250960578` pada `2ec191c`); diperluas lagi menjadi **22 cases**
+(66 measured samples) pada dispatch `53039003634` (head `658cfa3`, job
+`164234011459`) dengan penambahan document export SVG/PDF/PNG 50k,
+KDE grid 5k (uniform/explicit weights), dan bipartite projection Raw/Cosine
+2k; netgen allocation counts identik sebelum/sesudah hardening `0b671fa`.
+Eksekusi OQL penuh tetap gap tercatat (CI tidak
 pernah memanggil OpenAlex live); boundary cancellation OQL terukur
 (`openalex_execute_oql_precancelled`).
 

@@ -22,8 +22,9 @@ pairwise keyword co-occurrence pada 20k papers sintetis, five author
 keywords each from a 1.000-term vocabulary; `netgen_bibliographic_coupling_5k`
 inverted-index coupling pada 5k papers, six references from a
 1.500-reference synthetic pool). Setiap kasus mempunyai satu warm-up
-referensi dan tiga measured runs; gate meminta **45 measured samples/15
-cases**, correctness, dan determinism.
+referensi dan tiga measured runs; gate meminta **66 measured samples/22
+cases** (sejak head `658cfa3`; sebelumnya 45/15 pada head `2ec191c`),
+correctness, dan determinism.
 
 Metode isolasi (identik dengan `resource_operation_matrix`, lihat
 `docs/benchmarks/resource-usage.md`):
@@ -107,12 +108,47 @@ matrix tetap self-contained. Sifatnya identik dengan yang diaudit di
 
 ## Actual evidence
 
-Dispatch terbaru `52250960578` pada head `2ec191c` (commit `[CORE] Apply
-rustfmt to ego finish helper`; head dispatch sebelumnya `b0b5463` pada
-`[CORE] Add ego-network and OpenAlex OQL-boundary cases...` gagal
-`cargo fmt --check` — dua blok di helper/test OQL — dan head intermediate
-`db0b412`/`640dd3d` juga gagal fmt; `2ec191c` bersih dan
-`fmt/clippy/test/deny/audit` push-run `52250698049` juga SUCCESS), job
+Dispatch terbaru `53039003634` pada head `658cfa3` (`[CORE] Fix projection
+resource case return type (Graph vs BuiltNetwork)`; head intermediate
+`1fb7a11` gagal compile — annotation `expected &BuiltNetwork, found &Graph`
+— diperbaiki di `658cfa3`; head lanjutan `5e66311` memperbaiki assertion
+`resource_graph_matrix_covers_expected_cases` 15→22 dan tidak mengubah
+measurement path), job `164234011459` (`Operation-isolated graph resource
+benchmark (opt-in)`) **SUCCESS**; completeness gate **66 measured
+samples/22 cases** dengan `cpu_supported=true` dan `rss_supported=true`
+pada seluruh sampel (diverifikasi oleh gate awk). Dua dispatch intermediate
+(`53038264555` pada `1fb7a11` gagal compile; `53038960969` dibatalkan
+concurrency group) tidak diklaim. Job `fmt/clippy/test/deny/audit` pada
+dispatch yang sama gagal hanya pada assertion expected-cases yang sudah
+diperbaiki di `5e66311` (push CI head `5e66311` harus diverifikasi hijau);
+`Operation-isolated resource benchmark (opt-in)` dan `Resource usage
+benchmark (opt-in)` pada dispatch yang sama **SUCCESS**. Artifact
+`benchmark-resource-graph-log` (ID tidak terverifikasi; ZIP EOF).
+
+Annotation empat kasus dari dispatch `53039003634`:
+
+```
+resource_graph_matrix_summary: case=netgen_keyword_cooccurrence_20k operation=netgen_keyword_cooccurrence nodes=20000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.296430002 wall_mean_secs=0.297466908 wall_max_secs=0.298407120 wall_range_secs=0.001977118 wall_stddev_secs=0.000810046 cpu_user_mean_secs=0.293333333 cpu_system_mean_secs=0.003333333 peak_rss_process_mean_kib=40928 peak_rss_delta_min_kib=9192 peak_rss_delta_mean_kib=9215 peak_rss_delta_max_kib=9260 allocation_events_min=796907 allocation_events_mean=796907.000 allocation_events_max=796907 allocated_bytes_mean=20916912 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=netgen_bibliographic_coupling_5k operation=netgen_bibliographic_coupling nodes=5000 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.691522459 wall_mean_secs=0.693281540 wall_max_secs=0.696370223 wall_range_secs=0.004847764 wall_stddev_secs=0.002191055 cpu_user_mean_secs=0.670000000 cpu_system_mean_secs=0.026666667 peak_rss_process_mean_kib=43792 peak_rss_delta_min_kib=29904 peak_rss_delta_mean_kib=30104 peak_rss_delta_max_kib=30272 allocation_events_min=795882 allocation_events_mean=795882.000 allocation_events_max=795882 allocated_bytes_mean=72682232 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=ego_network_3hop_ring_50k operation=ego_network nodes=50000 edges=50000 runs=3 warmup_runs=1 wall_min_secs=0.131116990 wall_mean_secs=0.135646678 wall_max_secs=0.141683047 wall_range_secs=0.010566057 wall_stddev_secs=0.004443194 cpu_user_mean_secs=0.123333333 cpu_system_mean_secs=0.013333333 peak_rss_process_mean_kib=44883 peak_rss_delta_min_kib=16156 peak_rss_delta_mean_kib=16209 peak_rss_delta_max_kib=16248 allocation_events_min=250054 allocation_events_mean=250054.000 allocation_events_max=250054 allocated_bytes_mean=20330188 deterministic=true correctness=passed
+resource_graph_matrix_summary: case=openalex_execute_oql_precancelled operation=openalex_execute_oql_precancelled nodes=0 edges=0 runs=3 warmup_runs=1 wall_min_secs=0.000011441 wall_mean_secs=0.000012089 wall_max_secs=0.000013014 wall_range_secs=0.000001573 wall_stddev_secs=0.000000671 cpu_user_mean_secs=0.000000000 cpu_system_mean_secs=0.000000000 peak_rss_process_mean_kib=6869 peak_rss_delta_min_kib=600 peak_rss_delta_mean_kib=609 peak_rss_delta_max_kib=628 allocation_events_min=2 allocation_events_mean=2.000 allocation_events_max=2 allocated_bytes_mean=40 deterministic=true correctness=passed
+```
+
+Catatan jujur pasca-hardening: jumlah allocation events netgen identik
+(coupling 795.882; cooccurrence 796.907) dengan dispatch `52250960578`
+sebelum hardening `0b671fa` — checkpoint baru tidak menambah alokasi;
+wall mean coupling 0.693281540 s vs 0.604654515 s sebelumnya (variasi
+antar-run, bukan klaim regresi; bukan controlled comparison).
+
+Tujuh kasus baru (document_export_svg_50k, document_export_pdf_50k,
+document_export_png_50k, kde_grid_5k_uniform_weights,
+kde_grid_5k_explicit_weights, bipartite_projection_raw_2k,
+bipartite_projection_cosine_2k) lulus gate 66/22 pada job hijau;
+ringkasan per kasus berada di step summary/artifact (annotation dibatasi
+4 kasus di atas) dan tidak retrievable dari sandbox (EOF).
+
+Dispatch `52250960578` pada head `2ec191c` (historis — matrix saat itu
+15 kasus) , job
 `161581895544` (`Operation-isolated graph resource benchmark (opt-in)`)
 **SUCCESS**; completeness gate **45 measured samples/15 cases** dengan
 `cpu_supported=true` dan `rss_supported=true` pada seluruh sampel
