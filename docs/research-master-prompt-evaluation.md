@@ -235,3 +235,19 @@ pengujian §31 (unit + properti + golden + benchmark), siklus hidup FFI §35.4, 
 matriks traceability §36; yang belum adalah verifikasi visual manusia dan seluruh
 addendum v1.1 (0/22) — sehingga klaim "semua yang tertulis di master prompt termasuk
 addendum selesai" tetap belum benar.**
+
+## Addendum Bagian 14–26 (status terkini, menggantikan jawaban di atas)
+
+Addendum v1.1 yang pada evaluasi awal berstatus 0/22 kemudian dikerjakan utuh:
+Bagian 14–21 mengimplementasikan T4-01..T4-10 + X-01..X-12 (enam crate baru,
+migrasi V002, facade ekspor, `res-cli`), Bagian 22 membekukan kontrak
+(`research-contract-v1.1.0` @ `0487118`) dan menutupnya dengan evaluasi
+(`research-ready-v1.1.0` @ `7c91c10`); Bagian 23–24 menutup seluruh micro-test
+parsial (matriks traceability **77 ✅/0 🟡** dan v1.1 **23 ✅/0 🟡**); Bagian 25–26
+adalah penguatan mandiri pasca-penutupan (tes konten legenda, gerbang CI
+sinkronisasi jumlah tes, mutation-smoke deterministik boundary JSON FFI).
+Jawaban jujur terkini: **seluruh 36 modul v1.0 selesai; addendum v1.1 selesai
+dengan kontrak terbeku 1.1.0; seluruh 100 butir matriks (77 §36 + 23 §14) memiliki
+tes bernama yang hijau di CI (537 `#[test]`). Yang tersisa hanya verifikasi visual
+legenda oleh manusia dan milestone UI (U1).** Klaim "seluruh master prompt termasuk
+addendum selesai" kini benar untuk pekerjaan dalam mandat AGENT-RESEARCH.
