@@ -37,7 +37,7 @@ belum punya panel error per layar. Itu pekerjaan berikutnya.
 - [x] **WCAG ≥ 4.5:1.** Tes `text_contrast_at_least_4_5` dan `status_and_secondary_text_contrast_at_least_4_5` (`theme/palette.rs`) untuk teks utama, teks sekunder, aksen, dan warna status. Pasangan UI lain belum diuji satu per satu.
 - [ ] **`tabular-nums`.** Sebagian: egui 0.38.1 tidak punya API fitur OpenType (diperiksa pada sumber crate). Angka penting memakai `theme::numeric` (font monospace, lebar digit tetap): kolom Year dan Citations di tabel, nilai inspector (derajat, PageRank, klaster), dan KPI Stats.
 - [x] **Parity i18n EN/ID.** Tes `i18n_parity_en_id` dan `--self-check` (`i18n_parity`).
-- [ ] **Tidak ada string tampil yang ditulis langsung di kode.** Sebagian: sisa string langsung di kode, misalnya label nama job (`"analysis"`, `"ego network"`) dan teks "PageRank" di beberapa tempat selain Inspector.
+- [ ] **Tidak ada string tampil yang ditulis langsung di kode.** Sebagian. Judul job sudah lewat i18n (`job_title`, PR #116), dan label internal dipisah dari tampilan. Yang masih literal: nama bahasa (endonim, sengaja tidak diterjemahkan), merek "Biblionexa", dan beberapa teks di layar yang belum diaudit baris per baris.
 - [ ] **Semua aksi panjang punya progres dan batal.** Sebagian: setiap job punya tombol batal dan banner. Progres berupa spinner, bukan persentase.
 - [ ] **Semua layar punya kondisi kosong, memuat, dan error.** Sebagian, lihat tabel di atas.
 - [ ] **`NOTICE-UI.md` lengkap.** Berkas ada (77 baris). Kelengkapannya belum diaudit terhadap seluruh dependensi.
