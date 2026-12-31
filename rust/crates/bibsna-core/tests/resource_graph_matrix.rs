@@ -40,6 +40,19 @@
 //! size (netgen builds the node set itself), and `output_items` reports the
 //! built graph's edge count (asserted as >= 1_000; exact counts are verified
 //! via warm-up/measured fingerprint equality, not a hardcoded constant).
+//! `document_export_svg_50k`/`document_export_pdf_50k`/`document_export_png_50k`
+//! measure the document render surface on the same 50k-ring golden-angle
+//! spiral positions as the document-export cancellation matrix
+//! (`SvgOptions::default()`/`PdfOptions::default()`/`PngOptions::default()`,
+//! labels shown). `kde_grid_5k_uniform_weights`/`kde_grid_5k_explicit_weights`
+//! measure the 128x128 density grid (`GRID` 128x128, bandwidth 2.5) over a
+//! 5k-point Archimedean golden-angle spiral with sqrt-spaced radius in
+//! [-100, 100]^2; uniform passes an empty weights slice and explicit passes
+//! 5k deterministic weights (`1.0 + (i % 5) * 0.5`).
+//! `bipartite_projection_raw_2k`/`bipartite_projection_cosine_2k` measure the
+//! left-mode projection (`ProjectionMode::Raw`/`Cosine`) over 25.000 weighted
+//! edges (`term-{:04}` left entities, 2.000 terms, 8.000-document pool),
+//! identical to the bipartite-projection cancellation matrix.
 //!
 //! This file intentionally mirrors `resource_operation_matrix.rs` instead of
 //! sharing a helper module so each matrix stays self-contained; the unsafe
@@ -115,6 +128,16 @@ enum GraphKind {
     ExportMapRing50k,
     NetcooccurrencePapers20k,
     BibliographicCouplingPapers5k,
+    DocumentRing50k,
+    KdeSpiral5k,
+    Bipartite2k,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DocumentExportFormat {
+    Svg,
+    Pdf,
+    Png,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,6 +156,9 @@ enum OperationKind {
     ExportMap,
     Netcooccurrence,
     BibliographicCoupling,
+    DocumentExport { format: DocumentExportFormat },
+    KdeGrid { explicit_weights: bool },
+    BipartiteProjection { cosine: bool },
 }
 
 impl OperationKind {
@@ -152,6 +178,23 @@ impl OperationKind {
             Self::ExportMap => "export_vosviewer_map",
             Self::Netcooccurrence => "netgen_keyword_cooccurrence",
             Self::BibliographicCoupling => "netgen_bibliographic_coupling",
+            Self::DocumentExport {
+                format: DocumentExportFormat::Svg,
+            } => "document_export_svg",
+            Self::DocumentExport {
+                format: DocumentExportFormat::Pdf,
+            } => "document_export_pdf",
+            Self::DocumentExport {
+                format: DocumentExportFormat::Png,
+            } => "document_export_png",
+            Self::KdeGrid {
+                explicit_weights: false,
+            } => "kde_grid_uniform_weights",
+            Self::KdeGrid {
+                explicit_weights: true,
+            } => "kde_grid_explicit_weights",
+            Self::BipartiteProjection { cosine: false } => "bipartite_projection_raw",
+            Self::BipartiteProjection { cosine: true } => "bipartite_projection_cosine",
         }
     }
 }
@@ -292,6 +335,72 @@ fn case_specs() -> Vec<GraphCaseSpec> {
             nodes: 5_000,
             edges: 0,
             expected_output_items: 1_000,
+        },
+        GraphCaseSpec {
+            name: "document_export_svg_50k",
+            kind: GraphKind::DocumentRing50k,
+            operation: OperationKind::DocumentExport {
+                format: DocumentExportFormat::Svg,
+            },
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 1_000, // placeholder: asserted as >= 1_000
+        },
+        GraphCaseSpec {
+            name: "document_export_pdf_50k",
+            kind: GraphKind::DocumentRing50k,
+            operation: OperationKind::DocumentExport {
+                format: DocumentExportFormat::Pdf,
+            },
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 1_000, // placeholder: asserted as >= 1_000
+        },
+        GraphCaseSpec {
+            name: "document_export_png_50k",
+            kind: GraphKind::DocumentRing50k,
+            operation: OperationKind::DocumentExport {
+                format: DocumentExportFormat::Png,
+            },
+            nodes: 50_000,
+            edges: 50_000,
+            expected_output_items: 1_000, // placeholder: asserted as >= 1_000
+        },
+        GraphCaseSpec {
+            name: "kde_grid_5k_uniform_weights",
+            kind: GraphKind::KdeSpiral5k,
+            operation: OperationKind::KdeGrid {
+                explicit_weights: false,
+            },
+            nodes: 5_000,
+            edges: 0,
+            expected_output_items: 128 * 128,
+        },
+        GraphCaseSpec {
+            name: "kde_grid_5k_explicit_weights",
+            kind: GraphKind::KdeSpiral5k,
+            operation: OperationKind::KdeGrid {
+                explicit_weights: true,
+            },
+            nodes: 5_000,
+            edges: 0,
+            expected_output_items: 128 * 128,
+        },
+        GraphCaseSpec {
+            name: "bipartite_projection_raw_2k",
+            kind: GraphKind::Bipartite2k,
+            operation: OperationKind::BipartiteProjection { cosine: false },
+            nodes: 2_000,
+            edges: 25_000,
+            expected_output_items: 1_000, // placeholder: asserted as >= 1_000
+        },
+        GraphCaseSpec {
+            name: "bipartite_projection_cosine_2k",
+            kind: GraphKind::Bipartite2k,
+            operation: OperationKind::BipartiteProjection { cosine: true },
+            nodes: 2_000,
+            edges: 25_000,
+            expected_output_items: 1_000, // placeholder: asserted as >= 1_000
         },
     ]
 }
@@ -456,6 +565,24 @@ fn build_coupling_papers() -> Vec<PaperRecord> {
                 cited_by_count: Some(((index % 23) as i64) + 1),
                 ..Default::default()
             }
+        })
+        .collect()
+}
+
+/// Deterministic bipartite fixture: 2.000 left entities (`term-NNNN`), 25.000
+/// weighted edges onto a 8.000-document pool (identical to the bipartite
+/// projection cancellation matrix).
+fn build_bipartite_edges() -> Vec<bibsna_netgen::BipartiteEdge> {
+    const LEFT_ENTITIES: usize = 2_000;
+    const EDGE_COUNT: usize = 25_000;
+    (0..EDGE_COUNT)
+        .map(|index| bibsna_netgen::BipartiteEdge {
+            left: format!("term-{:04}", (index * 137) % LEFT_ENTITIES),
+            right: format!(
+                "doc-{:05}",
+                (index * 61 + (index / LEFT_ENTITIES) * 977 + 13) % 8_000
+            ),
+            weight: 1.0 + ((index % 3) as f64) * 0.5,
         })
         .collect()
 }
@@ -755,6 +882,65 @@ fn finish_ego(network: &bibsna_core::EgoNetwork) -> ChildResult {
 /// from the built network: non-empty graph, node ids unique by construction,
 /// edge endpoints existent. Fingerprint covers full node/edge content for
 /// cross-run determinism. `output_items` reports the edge count.
+fn finish_svg(document: &str) -> ChildResult {
+    assert!(document.len() >= 1_000, "SVG output must not be trivial");
+    assert!(document.contains("<svg"), "output must be an SVG document");
+    let mut hash = 0xcbf29ce484222325u64;
+    fnv1a_update(&mut hash, document.as_bytes());
+    ChildResult {
+        output_items: document.len() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
+fn finish_pdf(bytes: &[u8]) -> ChildResult {
+    assert!(bytes.len() >= 1_000, "PDF output must not be trivial");
+    assert!(bytes.starts_with(b"%PDF-"), "output must be a PDF document");
+    let mut hash = 0xcbf29ce484222325u64;
+    fnv1a_update(&mut hash, bytes);
+    ChildResult {
+        output_items: bytes.len() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
+fn finish_png_document(bytes: &[u8]) -> ChildResult {
+    assert!(bytes.len() >= 1_000, "PNG output must not be trivial");
+    assert_eq!(
+        &bytes[..8],
+        &[137, 80, 78, 71, 13, 10, 26, 10],
+        "output must be a PNG document"
+    );
+    let mut hash = 0xcbf29ce484222325u64;
+    fnv1a_update(&mut hash, bytes);
+    ChildResult {
+        output_items: bytes.len() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
+fn finish_grid(grid: &[Vec<f64>], cols: usize, rows: usize) -> ChildResult {
+    assert_eq!(grid.len(), rows, "grid row count");
+    assert!(
+        grid.iter().all(|row| row.len() == cols),
+        "grid column count"
+    );
+    assert!(grid
+        .iter()
+        .flatten()
+        .all(|value| value.is_finite() && *value >= 0.0));
+    let mut hash = 0xcbf29ce484222325u64;
+    for row in grid {
+        for value in row {
+            fingerprint_f64(&mut hash, *value);
+        }
+    }
+    ChildResult {
+        output_items: (rows * cols) as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 fn finish_netgen(network: &bibsna_netgen::BuiltNetwork) -> ChildResult {
     let graph = &network.graph;
     assert!(graph.node_count() > 0, "netgen graph must have nodes");
@@ -785,6 +971,7 @@ struct GraphFixture {
     clusters: Vec<u32>,
     weights: Vec<f64>,
     papers: Vec<PaperRecord>,
+    bipartite_edges: Vec<bibsna_netgen::BipartiteEdge>,
     engine: Option<BibSnaEngine>,
 }
 
@@ -802,6 +989,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: Some(BibSnaEngine::new()),
             }
         }
@@ -811,6 +999,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
             clusters: Vec::new(),
             weights: Vec::new(),
             papers: Vec::new(),
+            bipartite_edges: Vec::new(),
             engine: Some(BibSnaEngine::new()),
         },
         GraphKind::LouvainRing50k => {
@@ -822,6 +1011,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -834,6 +1024,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -846,6 +1037,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -858,6 +1050,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -876,6 +1069,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters,
                 weights,
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: Some(BibSnaEngine::new()),
             }
         }
@@ -888,6 +1082,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -903,6 +1098,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers: Vec::new(),
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -915,6 +1111,7 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers,
+                bipartite_edges: Vec::new(),
                 engine: None,
             }
         }
@@ -927,6 +1124,62 @@ fn build_fixture(case: &GraphCaseSpec) -> GraphFixture {
                 clusters: Vec::new(),
                 weights: Vec::new(),
                 papers,
+                bipartite_edges: Vec::new(),
+                engine: None,
+            }
+        }
+        GraphKind::DocumentRing50k => {
+            let graph = build_ring(case.nodes);
+            assert_eq!(graph.edge_count(), case.edges);
+            let positions: Vec<(f64, f64)> = (0..case.nodes)
+                .map(|index| {
+                    let t = index as f64 * 0.618_033_988_749_895;
+                    let r = (index as f64 / case.nodes as f64).sqrt() * 100.0;
+                    (r * t.cos(), r * t.sin())
+                })
+                .collect();
+            GraphFixture {
+                graph,
+                positions,
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                papers: Vec::new(),
+                bipartite_edges: Vec::new(),
+                engine: None,
+            }
+        }
+        GraphKind::KdeSpiral5k => {
+            const POINTS: usize = 5_000;
+            let positions: Vec<(f64, f64)> = (0..POINTS)
+                .map(|index| {
+                    let t = index as f64 * 0.618_033_988_749_895;
+                    let r = (index as f64 / POINTS as f64).sqrt() * 100.0;
+                    (r * t.cos(), r * t.sin())
+                })
+                .collect();
+            let weights: Vec<f64> = (0..POINTS)
+                .map(|index| 1.0 + (index % 5) as f64 * 0.5)
+                .collect();
+            GraphFixture {
+                graph: GraphBuilder::new(false).build(),
+                positions,
+                clusters: Vec::new(),
+                weights,
+                papers: Vec::new(),
+                bipartite_edges: Vec::new(),
+                engine: None,
+            }
+        }
+        GraphKind::Bipartite2k => {
+            let bipartite_edges = build_bipartite_edges();
+            assert_eq!(bipartite_edges.len(), 25_000);
+            GraphFixture {
+                graph: GraphBuilder::new(false).build(),
+                positions: Vec::new(),
+                clusters: Vec::new(),
+                weights: Vec::new(),
+                papers: Vec::new(),
+                bipartite_edges,
                 engine: None,
             }
         }
@@ -1088,6 +1341,79 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
                 .expect("measured netgen bibliographic coupling must succeed");
             finish_netgen(&network)
         }
+        OperationKind::DocumentExport { format } => match format {
+            DocumentExportFormat::Svg => {
+                let document = bibsna_render::render_svg_cancellable(
+                    graph,
+                    &fixture.positions,
+                    None,
+                    None,
+                    &bibsna_render::SvgOptions::default(),
+                    &token,
+                )
+                .expect("measured SVG document render must succeed");
+                finish_svg(&document)
+            }
+            DocumentExportFormat::Pdf => {
+                let bytes = bibsna_render::render_pdf_cancellable(
+                    graph,
+                    &fixture.positions,
+                    None,
+                    None,
+                    &bibsna_render::PdfOptions::default(),
+                    &token,
+                )
+                .expect("measured PDF document render must succeed");
+                finish_pdf(&bytes)
+            }
+            DocumentExportFormat::Png => {
+                let bytes = bibsna_render::render_png_cancellable(
+                    graph,
+                    &fixture.positions,
+                    None,
+                    None,
+                    &bibsna_render::PngOptions::default(),
+                    &token,
+                )
+                .expect("measured PNG document render must succeed");
+                finish_png_document(&bytes)
+            }
+        },
+        OperationKind::KdeGrid { explicit_weights } => {
+            let weights: &[f64] = if explicit_weights {
+                &fixture.weights
+            } else {
+                &[]
+            };
+            let grid = bibsna_render::density_grid_cancellable(
+                &fixture.positions,
+                weights,
+                -100.0,
+                100.0,
+                -100.0,
+                100.0,
+                128,
+                128,
+                2.5,
+                &token,
+            )
+            .expect("measured KDE grid must succeed");
+            finish_grid(&grid, 128, 128)
+        }
+        OperationKind::BipartiteProjection { cosine } => {
+            let mode = if cosine {
+                bibsna_netgen::ProjectionMode::Cosine
+            } else {
+                bibsna_netgen::ProjectionMode::Raw
+            };
+            let network = bibsna_netgen::bipartite_projection_cancellable(
+                &fixture.bipartite_edges,
+                mode,
+                &token,
+            )
+            .expect("measured bipartite projection must succeed");
+            finish_netgen(&network)
+        }
     }
 }
 
@@ -1237,6 +1563,9 @@ fn run_child(executable: &Path, case: &GraphCaseSpec, repeat: usize, mode: &str)
     assert_eq!(sample.field("rss_supported"), "true");
     match case.operation {
         OperationKind::RenderPng { .. } => {
+            assert!(sample.u64("output_items") >= 1_000);
+        }
+        OperationKind::DocumentExport { .. } | OperationKind::BipartiteProjection { .. } => {
             assert!(sample.u64("output_items") >= 1_000);
         }
         OperationKind::Netcooccurrence | OperationKind::BibliographicCoupling => {

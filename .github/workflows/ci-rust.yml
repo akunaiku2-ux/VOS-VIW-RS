@@ -1031,7 +1031,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # GitHub surfaces at most 10 annotations per step; emit notices
           # for the four cases not documented from earlier dispatches (the
-          # other 11 remain in the step summary/artifact).
+          # other 18 remain in the step summary/artifact).
           grep -E 'resource_graph_matrix_summary: case=(netgen_|ego_network_3hop_ring_50k|openalex_execute_oql_precancelled)' "$log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
@@ -1042,10 +1042,10 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-resource-graph.log"
           samples=$(grep -c 'resource_graph_matrix: case=' "$log" || true)
           summaries=$(grep -c 'resource_graph_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
-          # 15 cases x 3 measured samples.
-          test "$samples" -eq 45
-          test "$summaries" -eq 15
-          for case in ego_network_3hop_ring_50k openalex_execute_oql_precancelled louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k netgen_keyword_cooccurrence_20k netgen_bibliographic_coupling_5k; do
+          # 22 cases x 3 measured samples.
+          test "$samples" -eq 66
+          test "$summaries" -eq 22
+          for case in ego_network_3hop_ring_50k openalex_execute_oql_precancelled louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k netgen_keyword_cooccurrence_20k netgen_bibliographic_coupling_5k document_export_svg_50k document_export_pdf_50k document_export_png_50k kde_grid_5k_uniform_weights kde_grid_5k_explicit_weights bipartite_projection_raw_2k bipartite_projection_cosine_2k; do
             case_samples=$(grep -c "resource_graph_matrix: case=${case} " "$log" || true)
             case_summaries=$(grep -c "resource_graph_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
