@@ -25,6 +25,21 @@ pub struct ForestRow {
     pub weight_pct: f64,
 }
 
+/// Shared precondition for bias/forest entry points (Bagian 28, audit round
+/// two): every effect finite with strictly positive variance. Without it,
+/// `v <= 0` or non-finite values decay into inf/NaN rows returned as Ok.
+fn valid_effects(effects: &[Effect]) -> MetaResult<()> {
+    if effects
+        .iter()
+        .any(|e| !e.y.is_finite() || !e.v.is_finite() || e.v <= 0.0)
+    {
+        return Err(MetaError::InvalidInput(
+            "effects must be finite with positive variance".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Build forest rows with random-effects weights `1 / (v_i + τ²)`.
 pub fn forest_rows(labels: &[String], effects: &[Effect], tau2: f64) -> MetaResult<Vec<ForestRow>> {
     if labels.len() != effects.len() {
@@ -32,6 +47,7 @@ pub fn forest_rows(labels: &[String], effects: &[Effect], tau2: f64) -> MetaResu
             "labels and effects differ in length".into(),
         ));
     }
+    valid_effects(effects)?;
     let weights: Vec<f64> = effects.iter().map(|e| 1.0 / (e.v + tau2)).collect();
     let total: f64 = weights.iter().sum();
     if !(total.is_finite() && total > 0.0) {
@@ -79,6 +95,7 @@ pub fn funnel(effects: &[Effect]) -> MetaResult<Funnel> {
     if effects.is_empty() {
         return Err(MetaError::InvalidInput("no studies".into()));
     }
+    valid_effects(effects)?;
     let sum_w: f64 = effects.iter().map(|e| 1.0 / e.v).sum();
     let centre = effects.iter().map(|e| e.y / e.v).sum::<f64>() / sum_w;
     let se_max = effects.iter().map(|e| e.v.sqrt()).fold(0.0_f64, f64::max);
@@ -128,6 +145,7 @@ pub fn egger(effects: &[Effect]) -> MetaResult<Egger> {
             "Egger needs at least 3 studies".into(),
         ));
     }
+    valid_effects(effects)?;
     let x: Vec<f64> = effects.iter().map(|e| 1.0 / e.v.sqrt()).collect();
     let y: Vec<f64> = effects.iter().map(|e| e.y / e.v.sqrt()).collect();
     let (intercept, _slope, rss, sxx, xbar) = ols(&x, &y)?;
@@ -196,6 +214,7 @@ pub fn begg(effects: &[Effect]) -> MetaResult<Begg> {
             "Begg needs at least 3 studies".into(),
         ));
     }
+    valid_effects(effects)?;
     let sum_w: f64 = effects.iter().map(|e| 1.0 / e.v).sum();
     let mu = effects.iter().map(|e| e.y / e.v).sum::<f64>() / sum_w;
     let var_mu = 1.0 / sum_w;
@@ -248,6 +267,9 @@ pub fn subgroup(groups: &[(String, Vec<Effect>)]) -> MetaResult<SubgroupResult> 
         return Err(MetaError::InvalidInput(
             "subgroup needs at least 2 groups".into(),
         ));
+    }
+    for (_, group_effects) in groups {
+        valid_effects(group_effects)?;
     }
     let pooled: Vec<(String, RandomEffects)> = groups
         .iter()
@@ -319,6 +341,7 @@ pub fn leave_one_out_observed(
             "leave-one-out needs at least 3 studies".into(),
         ));
     }
+    valid_effects(effects)?;
     let mut out = Vec::with_capacity(effects.len());
     for omit in 0..effects.len() {
         cancel.checkpoint()?;
@@ -387,6 +410,23 @@ mod tests {
         assert!(r.q_between.abs() < 1e-9);
         assert_eq!(r.df, 1.0);
         Ok(())
+    }
+
+    #[test]
+    fn bias_fns_reject_nonpositive_or_nonfinite_variance() {
+        // Bagian 28 putaran kedua (audit): bias/forest entry points validate
+        // effects up front instead of propagating inf/NaN geometry as Ok.
+        let labels: Vec<String> = ["a", "b", "c"].iter().map(|s| s.to_string()).collect();
+        let zero_v = effects(&[1.0, 2.0, 3.0], &[0.0, 0.1, 0.2]);
+        assert!(forest_rows(&labels, &zero_v, 0.1).is_err());
+        assert!(funnel(&zero_v).is_err());
+        assert!(egger(&zero_v).is_err());
+        assert!(begg(&zero_v).is_err());
+        assert!(leave_one_out(&labels, &zero_v).is_err());
+        let nan_y = effects(&[f64::NAN, 2.0, 3.0], &[0.1, 0.1, 0.2]);
+        assert!(egger(&nan_y).is_err());
+        let neg_v = effects(&[1.0, 2.0, 3.0], &[-0.5, 0.1, 0.2]);
+        assert!(funnel(&neg_v).is_err());
     }
 
     #[test]

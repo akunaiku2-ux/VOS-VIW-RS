@@ -234,6 +234,11 @@ pub fn nmf_observed(
             (it + 1) as f64 / iterations as f64,
         ));
     }
+    if !w.iter().flatten().all(|x| x.is_finite()) || !h.iter().flatten().all(|x| x.is_finite()) {
+        return Err(ModelError::InvalidInput(
+            "nmf diverged to non-finite factors for this matrix".into(),
+        ));
+    }
     let approx = matmul(&w, &h);
     let mut sq = 0.0;
     for i in 0..n {
@@ -241,6 +246,11 @@ pub fn nmf_observed(
             let d = v[i][j] - approx[i][j];
             sq += d * d;
         }
+    }
+    if !sq.is_finite() {
+        return Err(ModelError::InvalidInput(
+            "nmf reconstruction error overflowed for this matrix".into(),
+        ));
     }
     Ok(Nmf {
         w,
@@ -741,6 +751,16 @@ mod tests {
             "top terms should come from different word blocks"
         );
         Ok(())
+    }
+
+    #[test]
+    fn nmf_rejects_divergence_on_extreme_matrices() {
+        // Bagian 28 putaran kedua (audit): entries near f64::MAX make the
+        // multiplicative updates overflow to inf/NaN; that must error,
+        // never return non-finite factors as a successful model.
+        let token = CancellationToken::new();
+        let huge = [vec![1e308, 1e308], vec![1e308, 1e308]];
+        assert!(nmf(&huge, 1, 10, 7, &token).is_err());
     }
 
     #[test]
