@@ -7,6 +7,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Perluasan benchmark opt-in `scale_shortest_path_cancellation_latency`
+  ke kedua jalur `BibSnaEngine::shortest_path`: BFS unweighted
+  (`weighted=false`) dan Dijkstra non-negatif (`weighted=true`).
+  Fixture tidak berubah; weights kini non-uniform deterministik
+  (ring `1.0 + (i % 7) * 0.25`, grid `1.0 + (i % 5) * 0.5`; diabaikan
+  BFS). **36 sampel/12 kasus**; completeness gate `ci-rust.yml`/
+  `ci-windows.yml` dinaikkan ke 36/12. Dispatch aktual pada head
+  `6260225`: ubuntu `53033488768` (job `164216271924`) **SUCCESS**
+  (36/12); windows `53033491652` (36/12; sepuluh matrix, annotation
+  verbatim incl. `36 samples, 12 cases`); `fmt/clippy/test/deny/audit`
+  juga **SUCCESS**. Perubahan hanya harness/test, CI opt-in, dan
+  dokumentasi; tidak ada public API, envelope, `CONTRACT_VERSION`, UI,
+  atau research change. Jalur Dijkstra kini terukur; OQL jaringan tetap
+  `not-started`.
 - Benchmark opt-in `scale_shortest_path_cancellation_latency` di
   `bibsna-core` (`tests/shortest_path_cancellation_matrix.rs`) mengukur
   cancellation latency untuk facade `BibSnaEngine::shortest_path`
