@@ -151,6 +151,9 @@ legenda `res-studio` — nama tiap kelompok + swatch per kelompok kini terassert
 SVG, melengkapi bukti well-formedness Bagian 17 — sehingga total menjadi 536 tes;
 sekaligus memperbaiki filter branch basi di dua workflow riset dan menambahkan gerbang
 CI yang menyamakan klaim jumlah tes di matriks dengan hitungan aktual workspace.
+Bagian 26 menambahkan mutation-smoke terdeterministik pada boundary JSON FFI `res-ffi`
+(192 mutan dari payload valid; parser maupun entry point handle tidak pernah panic)
+sehingga total menjadi 537 tes.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
 verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).

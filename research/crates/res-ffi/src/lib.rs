@@ -614,6 +614,39 @@ mod tests {
     }
 
     #[test]
+    fn mutated_docs_json_never_panics_the_parser_or_the_boundary() {
+        // Bagian 26: deterministic mutation smoke over the JSON boundary.
+        // A seeded xorshift64* flips bytes of a valid docs payload; every
+        // mutant must come back as Ok/Err from both the unguarded parser
+        // and the guarded handle entry point — never as a panic escaping
+        // the FFI surface (the handle path additionally maps any internal
+        // panic to FfiError::Panic via `guard`).
+        let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let handle = ResearchEngineHandle::new_in_memory().expect("handle");
+        let mut ok_count = 0_usize;
+        for _ in 0..192 {
+            let mut bytes = DOCS.as_bytes().to_vec();
+            let flips = 1 + (next() % 8) as usize;
+            for _ in 0..flips {
+                let i = (next() as usize) % bytes.len();
+                bytes[i] = (next() % 256) as u8;
+            }
+            let mutated = String::from_utf8_lossy(&bytes).into_owned();
+            if parse_docs(&mutated).is_ok() {
+                ok_count += 1;
+            }
+            let _ = handle.topic_model_json("lda".into(), mutated, 2, 5, 42, 5);
+        }
+        assert!(ok_count > 0, "mutations should sometimes stay valid");
+    }
+
+    #[test]
     fn bad_method_and_bad_json_are_invalid_input() {
         let bogus = res_topic_model_json("bogus".into(), DOCS.into(), 2, 5, 1, 2);
         assert!(matches!(bogus, Err(FfiError::InvalidInput(_))), "{bogus:?}");

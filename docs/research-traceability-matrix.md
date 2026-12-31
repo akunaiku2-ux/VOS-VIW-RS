@@ -110,7 +110,7 @@ menambah tes konten legenda `res-studio` (V6).
 | 6 | ZIP dengan rasio kompresi ekstrem | ✅ | `res-slr::extreme_compression_ratio_entry_reads_under_declared_caps` (Bagian 24) — payload 1 MiB/rasio >100:1 terbaca di bawah cap ukuran terdeklarasi |
 | 7 | Entry ZIP duplikat | ✅ | `res-slr::duplicate_and_reserved_names_are_rejected` |
 | 8 | CSV dengan formula | ✅ | `res-slr::csv_neutralises_formulas_and_quotes_cells`; `res-corpus::exports_escape_formulas_and_quotes` |
-| 9 | JSON dengan nesting berlebihan | ✅ | `res-ffi::deeply_nested_docs_json_is_invalid_input_not_a_crash` (Bagian 24) — nesting 4096 lapis menjadi InvalidInput via guard rekursi serde_json |
+| 9 | JSON dengan nesting berlebihan | ✅ | `res-ffi::deeply_nested_docs_json_is_invalid_input_not_a_crash` (Bagian 24) — nesting 4096 lapis menjadi InvalidInput via guard rekursi serde_json; `res-ffi::mutated_docs_json_never_panics_the_parser_or_the_boundary` (Bagian 26) — 192 mutan byte terdeterministik selalu kembali sebagai Ok/Err, tanpa panic yang lolos |
 | 10 | Regex malformed | ✅ | `res-slr::invalid_rules_are_rejected`; `::syntax_errors_carry_positions` |
 | 11 | URL loopback | ✅ | `res-corpus::non_public_addresses_are_rejected_ipv4_and_ipv6`; `::invalid_url_never_reaches_resolver_or_transport` |
 | 12 | URL private IP | ✅ | `res-corpus::private_dns_answer_is_rejected_before_connecting`; `::non_public_addresses_are_rejected_ipv4_and_ipv6` |
@@ -123,8 +123,8 @@ menambah tes konten legenda `res-studio` (V6).
 
 ## Addendum v1.1 — Pengujian Kunci Wajib (§14 addendum)
 
-Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 536 setelah
-Bagian 23–25. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
+Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 537 setelah
+Bagian 23–26. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
 gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
@@ -155,13 +155,13 @@ gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
 kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). V2 (impor ODS bernama) ditutup pada
-Bagian 24; Bagian 25 menambah tes konten legenda `res-studio` — total tes workspace kini 536.
+Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI — total tes workspace kini 537.
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Seluruh butir 🟡 historis telah ditutup (Bagian 23–24); matriks ini kini 77 ✅/0 🟡

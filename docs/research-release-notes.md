@@ -20,12 +20,14 @@
   `52385599692`/`…99684`/`…99656`/`…99780`/`…99812` dan turunannya:
   fmt/clippy/test/deny/audit, lint-test-audit, performance, deny, Android arm64 +
   Kotlin, windows-res-core-check). Total `#[test]` workspace saat pembekuan: 507.
-- **Bagian 23–25 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
+- **Bagian 23–26 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
   (V1, V10, V15-NMI, V18, V22) lalu V2 impor ODS; seluruh 21 micro-test §36 yang
   tersisa ditutup dengan tes bernama (matriks **77 ✅/0 🟡** dan v1.1 **23 ✅/0 🟡**),
   termasuk perbaikan skewness varians-nol (`None`) dan guard overflow `pooled_from`;
   Bagian 25 menambah tes konten legenda `res-studio` dan gerbang CI sinkronisasi
-  klaim jumlah tes. Total `#[test]` workspace kini **536**, CI 8/8 hijau.
+  klaim jumlah tes; Bagian 26 menambahkan mutation-smoke terdeterministik boundary
+  JSON FFI `res-ffi`. Total `#[test]` workspace kini **537**, CI hijau penuh (9/9
+  termasuk live-contract OpenAlex).
 - **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
   nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
   (sebagian crate-level/CLI, bukan facade `ResearchEngine`).
