@@ -7,6 +7,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` ย
 
 ### Added
 
+- Root `README.md` ditulis sesuai master prompt ยง24.3 (sebelumnya
+  hanya berisi judul): tujuan produk, status pengembangan jujur,
+  arsitektur tingkat tinggi, platform target, fitur tersedia vs belum
+  tersedia, build/test via CI, lisensi, dan referensi dokumentasi.
+  Klaim UI/research dibatasi ke Status Board `#2`; tidak ada klaim
+  runtime perangkat. Tidak ada perubahan API/kode.
 - Koreksi laporan akhir `docs/core-final-report.md`: klaim merge core
   dibatasi pada PR core (#109/#111/#113/#115/#117/#119/#120/#121);
   PR UI (#108/#110/#112/#114/#116/#118) dinyatakan di luar klaim core.
