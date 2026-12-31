@@ -21,7 +21,8 @@ penuh: [`docs/prompts/PROMPT-AGENT-RESEARCH.md`](docs/prompts/PROMPT-AGENT-RESEA
 ## Aturan kerja
 
 1. Branch `research/<tugas>` *atau* branch sesi Arena yang sedang aktif
-   (sesi ini: `arena/7f33a1df-vos-viw-rs`). Commit prefix `[RESEARCH]`.
+   (nama branch sesi Arena berubah antar sesi; sesi aktif saat dokumen ini
+   diperbarui: `arena/e6dfb0f9-vos-viw-rs`). Commit prefix `[AGENT-RESEARCH]`.
    PR judul `[AGENT-RESEARCH] <judul>`, label `agent:research`.
 2. **Tanpa** trailer `Co-Authored-By:` AI. Bot CI memakai identitas resmi
    `github-actions[bot]` <`41898282+github-actions[bot]@users.noreply.github.com`>.
@@ -45,3 +46,6 @@ penuh: [`docs/prompts/PROMPT-AGENT-RESEARCH.md`](docs/prompts/PROMPT-AGENT-RESEA
 
 - `research-contract-v0.1.0` — akhir M0 (kontrak + scaffold kompilabel).
 - `research-ready-v1.0.0` — akhir M6 (semua 36 modul, nol stub).
+- `research-contract-v1.1.0` — pembekuan kontrak addendum v1.1 (Bagian 22).
+- `research-ready-v1.1.0` — evaluasi penutup addendum v1.1 (Bagian 22); Bagian 23–26
+  adalah penguatan pasca-tag di branch PR yang sama dan tidak menggerakkan tag ini.

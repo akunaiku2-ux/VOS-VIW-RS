@@ -23,8 +23,8 @@ use crate::netguard::{SafeUrl, check_redirect, pin_addresses, validate_url};
 use res_model::{CancellationToken, ModelError, ModelResult};
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Default TCP connect timeout for [`TlsTransport`].
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -50,7 +50,7 @@ impl Resolver for SystemResolver {
     fn resolve(&self, host: &str) -> ModelResult<Vec<IpAddr>> {
         let addresses = (host, 443u16)
             .to_socket_addrs()
-            .map_err(|e| transport_err(&format!("DNS resolution failed for {host}: {e}")))?;
+            .map_err(|e| io_transport_err(&format!("DNS resolution failed for {host}"), &e))?;
         Ok(addresses.map(|a| a.ip()).collect())
     }
 }
@@ -90,12 +90,91 @@ impl Sleeper for SystemSleeper {
     }
 }
 
+/// OpenAlex request ceiling without an API key (requests/second), as
+/// documented for the public API; stay polite by construction (§22.2).
+pub const OPENALEX_UNAUTHENTICATED_RPS: f64 = 10.0;
+/// OpenAlex request ceiling with a user API key (requests/second).
+pub const OPENALEX_AUTHENTICATED_RPS: f64 = 30.0;
+
+/// Minimum-interval rate limiter (§22.2): successive [`Self::wait`] calls
+/// are spaced by at least `1 / requests_per_second`. The slot is reserved
+/// before sleeping, so sequential callers queue instead of bunching.
+/// Sleeping goes through the injectable [`Sleeper`], and cancellation is
+/// checked before and after the wait.
+#[derive(Debug)]
+pub struct PoliteRateLimiter {
+    min_interval: Duration,
+    last_slot: Mutex<Option<Instant>>,
+}
+
+impl PoliteRateLimiter {
+    /// Create a limiter for `requests_per_second` (must be finite, `0 < rps <= 1000`).
+    pub fn new(requests_per_second: f64) -> ModelResult<Self> {
+        if !requests_per_second.is_finite()
+            || requests_per_second <= 0.0
+            || requests_per_second > 1000.0
+        {
+            return Err(ModelError::InvalidInput(
+                "requests per second must be finite and within (0, 1000]".into(),
+            ));
+        }
+        Ok(Self::from_interval(Duration::from_secs_f64(
+            1.0 / requests_per_second,
+        )))
+    }
+
+    /// Create a limiter with an explicit minimum interval between requests.
+    pub fn from_interval(min_interval: Duration) -> Self {
+        Self {
+            min_interval,
+            last_slot: Mutex::new(None),
+        }
+    }
+
+    /// The configured minimum interval between requests.
+    pub fn min_interval(&self) -> Duration {
+        self.min_interval
+    }
+
+    /// Wait until this caller's reserved slot arrives.
+    pub fn wait(&self, cancel: &CancellationToken, sleeper: &dyn Sleeper) -> ModelResult<()> {
+        cancel.checkpoint()?;
+        let delay = {
+            let mut guard = self
+                .last_slot
+                .lock()
+                .map_err(|_| rejected("rate limiter lock poisoned"))?;
+            let now = Instant::now();
+            let delay = guard.map_or(Duration::ZERO, |last| {
+                self.min_interval.saturating_sub(now.duration_since(last))
+            });
+            *guard = Some(now + delay);
+            delay
+        };
+        if !delay.is_zero() {
+            sleeper.sleep_ms(delay.as_millis() as u64);
+        }
+        cancel.checkpoint()
+    }
+}
+
 fn rejected(reason: &str) -> ModelError {
     ModelError::InvalidInput(format!("fetch rejected: {reason}"))
 }
 
 fn transport_err(reason: &str) -> ModelError {
     ModelError::InvalidInput(format!("transport failed: {reason}"))
+}
+
+/// Map a transport-layer `io` error (Bagian 27): a deadline expiry becomes
+/// the distinct [`ModelError::Timeout`] instead of a validation-flavoured
+/// `InvalidInput`; every other io failure keeps the transport wording.
+fn io_transport_err(context: &str, err: &std::io::Error) -> ModelError {
+    if err.kind() == std::io::ErrorKind::TimedOut {
+        ModelError::Timeout(format!("{context}: timed out ({err})"))
+    } else {
+        transport_err(&format!("{context}: {err}"))
+    }
 }
 
 /// A completed non-redirect response, before status classification.
@@ -262,7 +341,7 @@ impl<R: Read> HttpReader<R> {
                 self.buf.extend_from_slice(&chunk[..n]);
                 Ok(true)
             }
-            Err(e) => Err(transport_err(&format!("read failed: {e}"))),
+            Err(e) => Err(io_transport_err("read failed", &e)),
         }
     }
 
@@ -365,7 +444,11 @@ fn read_chunked_body<R: Read>(
             }
             return Ok(out);
         }
-        if out.len() + size > max_bytes {
+        if out
+            .len()
+            .checked_add(size)
+            .is_none_or(|total| total > max_bytes)
+        {
             return Err(rejected("response exceeds the size limit"));
         }
         let mut remaining = size;
@@ -523,7 +606,7 @@ impl Transport for TlsTransport {
         // name is used exclusively for SNI and certificate verification.
         let addr = SocketAddr::new(pinned, 443);
         let tcp = TcpStream::connect_timeout(&addr, self.connect_timeout)
-            .map_err(|e| transport_err(&format!("connect to {addr} failed: {e}")))?;
+            .map_err(|e| io_transport_err(&format!("connect to {addr}"), &e))?;
         tcp.set_read_timeout(Some(self.io_timeout))
             .map_err(|e| transport_err(&format!("set read timeout failed: {e}")))?;
         tcp.set_write_timeout(Some(self.io_timeout))
@@ -535,7 +618,7 @@ impl Transport for TlsTransport {
         let mut tls = rustls::StreamOwned::new(connection, tcp);
         let request = build_request(url);
         tls.write_all(request.as_bytes())
-            .map_err(|e| transport_err(&format!("write failed: {e}")))?;
+            .map_err(|e| io_transport_err("write failed", &e))?;
         read_response(tls, self.max_bytes)
     }
 }
@@ -720,6 +803,15 @@ mod tests {
             .expect("content-length response");
         assert_eq!(r.status, 200);
         assert_eq!(r.body, b"hello".to_vec());
+    }
+
+    #[test]
+    fn chunked_huge_size_line_is_rejected_without_overflow() {
+        // Bagian 28 (audit): a chunk-size line near usize::MAX must hit the
+        // size cap through checked arithmetic — never wrap `out.len() + size`
+        // (debug builds would panic; release builds would bypass the cap).
+        let raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n";
+        assert!(reply_from(raw, 1024).is_err());
     }
 
     #[test]
@@ -940,5 +1032,90 @@ mod tests {
         );
         assert_eq!(result, Err(ModelError::Cancelled));
         assert_eq!(*t.calls.borrow(), 1);
+    }
+
+    #[test]
+    fn rate_limiter_spaces_reserved_slots() {
+        let limiter = PoliteRateLimiter::new(10.0).expect("10 rps");
+        assert_eq!(limiter.min_interval(), Duration::from_millis(100));
+        let sleeper = RecordingSleeper {
+            sleeps: RefCell::new(Vec::new()),
+            cancel_on_sleep: None,
+        };
+        let token = CancellationToken::new();
+        limiter
+            .wait(&token, &sleeper)
+            .expect("first slot is immediate");
+        limiter.wait(&token, &sleeper).expect("second slot waits");
+        let sleeps = sleeper.sleeps.borrow();
+        assert_eq!(sleeps.len(), 1, "only the second call waits: {sleeps:?}");
+        assert!((90..=100).contains(&sleeps[0]), "waited {}ms", sleeps[0]);
+    }
+
+    #[test]
+    fn rate_limiter_rejects_bad_rates_and_honours_cancel() {
+        assert!(PoliteRateLimiter::new(0.0).is_err());
+        assert!(PoliteRateLimiter::new(-1.0).is_err());
+        assert!(PoliteRateLimiter::new(f64::NAN).is_err());
+        assert!(PoliteRateLimiter::new(1001.0).is_err());
+        let limiter = PoliteRateLimiter::new(10.0).expect("10 rps");
+        let token = CancellationToken::new();
+        token.cancel();
+        assert_eq!(
+            limiter.wait(
+                &token,
+                &RecordingSleeper {
+                    sleeps: RefCell::new(Vec::new()),
+                    cancel_on_sleep: None,
+                }
+            ),
+            Err(ModelError::Cancelled)
+        );
+    }
+
+    #[test]
+    fn transport_timeout_fails_fast_without_retry() {
+        // §36.5 case 17: a transport-level timeout is not an HTTP
+        // 429/5xx response, so the retry rule never engages; the error
+        // surfaces after exactly one attempt with no backoff sleeps.
+        let r = resolver();
+        let t = scripted(vec![Err(ModelError::Timeout(
+            "io timeout after 30s".to_string(),
+        ))]);
+        let sleeper = RecordingSleeper::new();
+        let result = fetch_validated_retry(
+            "https://api.openalex.org/works",
+            &r,
+            &t,
+            1024,
+            &CancellationToken::new(),
+            &sleeper,
+        );
+        assert!(
+            matches!(result, Err(ModelError::Timeout(ref m)) if m.contains("timeout")),
+            "{result:?}"
+        );
+        assert_eq!(*t.calls.borrow(), 1);
+        assert!(sleeper.sleeps.borrow().is_empty());
+    }
+
+    #[test]
+    fn io_deadline_expiry_maps_to_the_timeout_variant() {
+        // Bagian 27: `io` deadline expiries surface as the distinct
+        // `ModelError::Timeout`; other io failures stay transport
+        // `InvalidInput` (never confused with caller validation).
+        let expired = std::io::Error::new(std::io::ErrorKind::TimedOut, "deadline exceeded");
+        let mapped = io_transport_err("read failed", &expired);
+        assert!(
+            matches!(mapped, ModelError::Timeout(ref m) if m.contains("read failed")),
+            "{mapped:?}"
+        );
+        let refused =
+            std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused");
+        let mapped = io_transport_err("connect failed", &refused);
+        assert!(
+            matches!(mapped, ModelError::InvalidInput(ref m) if m.contains("transport failed")),
+            "{mapped:?}"
+        );
     }
 }

@@ -101,9 +101,14 @@ pub fn pca_observed(
             cov[a][b] /= (n - 1) as f64;
         }
     }
+    if !cov.iter().flatten().all(|v| v.is_finite()) {
+        return Err(VizError::Numeric(
+            "pca: covariance overflowed finite inputs".into(),
+        ));
+    }
     let (values, vectors) = jacobi_eigen_observed(&cov, cancel, progress)?;
     let total: f64 = values.iter().map(|v| v.max(0.0)).sum();
-    if total <= 0.0 {
+    if total <= 0.0 || total.is_nan() {
         return Err(VizError::Numeric("pca: total variance is zero".into()));
     }
     let components: Vec<Vec<f64>> = vectors[..k].to_vec();
@@ -320,6 +325,58 @@ mod tests {
         assert!(pca(&data, 3).is_err());
         let ragged = [vec![1.0, 2.0], vec![3.0]];
         assert!(pca(&ragged, 1).is_err());
+    }
+
+    #[test]
+    fn pca_rejects_covariance_overflow() {
+        // Bagian 28 (audit): finite-but-huge inputs whose covariance
+        // overflows f64 must error numerically, not yield NaN components.
+        let data = vec![vec![1e308, 1e308], vec![1e308, -1e308], vec![-1e308, 1e308]];
+        assert!(matches!(pca(&data, 1), Err(VizError::Numeric(_))));
+    }
+
+    #[test]
+    fn pca_handles_exactly_singular_data() -> VizResult<()> {
+        // §36.4 case 15: perfectly collinear variables give a singular
+        // covariance matrix; the second component must explain ~0 variance
+        // instead of failing or producing NaN.
+        let data = [
+            vec![1.0, 2.0],
+            vec![2.0, 4.0],
+            vec![3.0, 6.0],
+            vec![4.0, 8.0],
+        ];
+        let pca = pca(&data, 2)?;
+        assert!(
+            pca.explained_pct[1].abs() < 1e-6,
+            "second component explains {}%",
+            pca.explained_pct[1]
+        );
+        assert!(
+            pca.scores.iter().flatten().all(|v| v.is_finite()),
+            "scores stay finite on singular data"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn pca_handles_nearly_singular_data() -> VizResult<()> {
+        // §36.4 "matriks hampir singular": collinear data perturbed by a
+        // tiny perpendicular offset must still yield finite output.
+        let eps = 1e-9;
+        let data = [
+            vec![0.0, eps],
+            vec![1.0, 2.0 - eps],
+            vec![2.0, 4.0 + eps],
+            vec![3.0, 6.0 - eps],
+            vec![4.0, 8.0 + eps],
+        ];
+        let res = pca(&data, 2)?;
+        assert!(res.explained_pct.iter().all(|v| v.is_finite() && *v >= 0.0));
+        assert!(res.components.iter().flatten().all(|v| v.is_finite()));
+        assert!(res.scores.iter().flatten().all(|v| v.is_finite()));
+        assert!(res.explained_pct[0] > 99.0, "got {:?}", res.explained_pct);
+        Ok(())
     }
 
     #[test]

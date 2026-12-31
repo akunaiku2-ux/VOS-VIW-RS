@@ -89,4 +89,14 @@ mod tests {
         let once = normalise_affiliation("Fakultas Teknik, Univ. Sumatera Utara");
         assert_eq!(normalise_affiliation(&once), once);
     }
+
+    #[test]
+    fn empty_affiliation_gives_empty_key() {
+        // Authors without an affiliation (empty / whitespace / punctuation
+        // only) normalise to the empty key instead of panicking.
+        assert_eq!(normalise_affiliation(""), "");
+        assert_eq!(normalise_affiliation("   "), "");
+        assert_eq!(normalise_affiliation("\u{2014} \u{2014}"), "");
+        assert_eq!(normalise_affiliation("  \u{00B7}  "), "");
+    }
 }

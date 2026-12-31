@@ -1,5 +1,14 @@
 //! T2-01 / T2-05: screening decisions with a validated state machine and a
 //! transactional audit log (every change = one SQLite transaction).
+//!
+//! Concurrency model (Bagian 27, closes the §14.6 audit note): single-writer
+//! by construction. [`set_screening_decision`] takes `&mut Connection` and
+//! `&mut ScreeningState`, so hosts must serialize writers (e.g. one lock
+//! around the screening workspace). The per-call transaction guarantees
+//! decision+audit atomicity, and SQLite locking rejects a second writer
+//! instead of corrupting state. Multi-process concurrent screening is
+//! deliberately out of scope for this API; the evidence suite exercises the
+//! sequential contract (repeated decisions, cascade delete, rollback).
 
 use crate::{SlrResult, invalid};
 use rusqlite::{Connection, params};
@@ -437,6 +446,90 @@ mod tests {
         let audit_rows: i64 =
             conn.query_row("SELECT COUNT(*) FROM screening_audit_log", [], |r| r.get(0))?;
         assert_eq!(audit_rows, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn decision_for_unknown_paper_is_rejected_without_audit() -> SlrResult<()> {
+        // §36.3 case 8: a reviewer decision naming a paper that does
+        // not exist fails on the foreign key and writes no audit row.
+        let mut conn = seed_db()?;
+        let mut state = ScreeningState::new(false);
+        let result = set_screening_decision(
+            &mut conn,
+            "ghost",
+            &mut state,
+            input("ghost", Stage::TitleAbstract, Decision::Include, None),
+        );
+        assert!(result.is_err(), "unknown paper must be rejected");
+        let audit_rows: i64 =
+            conn.query_row("SELECT COUNT(*) FROM screening_audit_log", [], |r| r.get(0))?;
+        assert_eq!(audit_rows, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn repeated_decision_changes_keep_the_full_audit_trail() -> SlrResult<()> {
+        // §36.3 case 10: the same reviewer flips the same paper
+        // repeatedly; every change is audited and the chain of
+        // old_decision values is exact.
+        let mut conn = seed_db()?;
+        let mut state = ScreeningState::new(false);
+        let set = |conn: &mut Connection,
+                   state: &mut ScreeningState,
+                   decision: Decision|
+         -> SlrResult<AuditEntry> {
+            set_screening_decision(
+                conn,
+                "p1",
+                state,
+                input("a1", Stage::TitleAbstract, decision, None),
+            )
+        };
+        set(&mut conn, &mut state, Decision::Include)?;
+        let second = set(&mut conn, &mut state, Decision::Exclude)?;
+        let third = set(&mut conn, &mut state, Decision::Maybe)?;
+        let fourth = set(&mut conn, &mut state, Decision::Include)?;
+        assert_eq!(second.old_decision, Some(Decision::Include));
+        assert_eq!(third.old_decision, Some(Decision::Exclude));
+        assert_eq!(fourth.old_decision, Some(Decision::Maybe));
+        let audit_rows: i64 =
+            conn.query_row("SELECT COUNT(*) FROM screening_audit_log", [], |r| r.get(0))?;
+        let decision_rows: i64 =
+            conn.query_row("SELECT COUNT(*) FROM screening_decisions", [], |r| r.get(0))?;
+        assert_eq!(audit_rows, 4);
+        assert_eq!(decision_rows, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn deleting_project_mid_screening_cascades_and_blocks_further_decisions() -> SlrResult<()> {
+        // §36.3 case 12 (sequential interleaving; the workspace has no
+        // concurrency harness): screening starts, the project is deleted,
+        // its decisions cascade away and later decisions fail instead of
+        // resurrecting rows.
+        let mut conn = seed_db()?;
+        let mut state = ScreeningState::new(false);
+        set_screening_decision(
+            &mut conn,
+            "p1",
+            &mut state,
+            input("a1", Stage::TitleAbstract, Decision::Include, None),
+        )?;
+        conn.execute("DELETE FROM res_projects WHERE id = 'p1'", [])?;
+        let decisions: i64 =
+            conn.query_row("SELECT COUNT(*) FROM screening_decisions", [], |r| r.get(0))?;
+        assert_eq!(decisions, 0, "decisions cascade with the project");
+        let result = set_screening_decision(
+            &mut conn,
+            "p1",
+            &mut state,
+            input("a1", Stage::TitleAbstract, Decision::Exclude, None),
+        );
+        assert!(
+            result.is_err(),
+            "decisions cannot resurrect a deleted project"
+        );
         Ok(())
     }
 }

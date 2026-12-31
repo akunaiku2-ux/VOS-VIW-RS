@@ -1,4 +1,40 @@
-# AGENT-RESEARCH — Catatan rilis (kandidat, branch `arena/7f33a1df-vos-viw-rs`)
+# AGENT-RESEARCH — Catatan rilis (kandidat merge PR #89)
+
+## Kontrak v1.1.0 — Studio + Fitur Penguat (addendum `ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md`)
+
+- **Tag:** `research-contract-v1.1.0` pada `0487118` (pembekuan kontrak), diikuti
+  `research-ready-v1.1.0` pada commit evaluasi penutup Bagian 22 di branch PR #89. `CONTRACT_VERSION` = `"1.1.0"` (bump dari `"0.2.0"`).
+- **Dokumen kontrak:** `docs/contracts/research-v1.1-api-spec.md` (facade + enam crate
+  baru + peta nama §10) dan `docs/contracts/research-v1.1-uniffi-contract.md`
+  (subset mobile tetap ringan, **tanpa ekspor baru, tanpa `readstat`**).
+- **Baru di `research/`:** `res-tabular` (T4-01/02), `res-studio` (T4-03..06),
+  `res-qualviz` (T4-07..10), `res-quality` (X-01..07, X-09, X-11, X-12),
+  `res-export-xlsx` (X-10), facade ekspor + `res-cli` (X-08); migrasi
+  `V002__studio_and_extras.sql` (10 tabel baru, total 29); facade `ResearchEngine`:
+  `import_dataset`, `render_chart_svg`, `export_xlsx_workbook`, `export_table1_html/tsv`.
+- **Deviasi tercatat:** ADR-0208 (renderer studio sendiri, bukan `ggplot-rs`);
+  Shapiro–Francia dengan p-value Monte-Carlo bersubin (bukan tabel Royston);
+  feature `readstat` tidak aktif di build mana pun (`.dta`/`.sav` ditolak);
+  sheet `Clusters`/`SNA_Metrics` pada facade ekspor Excel header-only.
+- **Verifikasi:** CI 8/8 hijau pada head pembekuan `0487118` (run
+  `52385599692`/`…99684`/`…99656`/`…99780`/`…99812` dan turunannya:
+  fmt/clippy/test/deny/audit, lint-test-audit, performance, deny, Android arm64 +
+  Kotlin, windows-res-core-check). Total `#[test]` workspace saat pembekuan: 507.
+- **Bagian 23–28 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
+  (V1, V10, V15-NMI, V18, V22) lalu V2 impor ODS; seluruh 21 micro-test §36 yang
+  tersisa ditutup dengan tes bernama (matriks **77 ✅/0 🟡** dan v1.1 **23 ✅/0 🟡**),
+  termasuk perbaikan skewness varians-nol (`None`) dan guard overflow `pooled_from`;
+  Bagian 25 menambah tes konten legenda `res-studio` dan gerbang CI sinkronisasi
+  klaim jumlah tes; Bagian 26 menambahkan mutation-smoke terdeterministik boundary
+  JSON FFI `res-ffi`; Bagian 27 menambahkan varian error timeout khusus
+  (`ModelError::Timeout`, terpetakan ke `Internal` di boundary FFI terbeku) dan
+  dokumentasi model single-writer screening; Bagian 28 audit kode total branch
+  (9 perbaikan bug overflow/panic/validasi + 11 tes regresi, dua putaran audit).
+  Total `#[test]` workspace kini **549**, CI hijau penuh (9/9
+  termasuk live-contract OpenAlex).
+- **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
+  nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
+  (sebagian crate-level/CLI, bukan facade `ResearchEngine`).
 
 ## Kontrak v0.2.0 (FFI)
 - `ProgressListener` (callback interface) dan `res_topic_model_with_progress`: progres ke UI.
@@ -10,7 +46,7 @@
 - **Tier 1 (`res-discovery`, `res-db::watch`):** T1-01..T1-08 terimplementasi sebagai fungsi murni dan persistensi watch. Pengambilan data OpenAlex dilakukan caller.
 - **Tier 2 (`res-slr`):** T2-01..T2-10 terimplementasi (lihat `docs/research-audit.md` §5).
 - **Tier 3 (`res-corpus`, `res-meta`, `res-viz-adv`):** sebagian; status per modul di `docs/research-audit.md` §4.
-- **Facade dan FFI (`res-core`, `res-ffi`):** facade (`ResearchEngine`) dengan topic model NMF/LDA, affiliation, disambiguasi, report, dan perencanaan OpenAlex; job registry dengan progres dan pembatalan; self-check (10 item); lima ekspor UniFFI berbasis JSON (ADR-0205).
+- **Facade dan FFI (`res-core`, `res-ffi`):** facade (`ResearchEngine`) dengan topic model NMF/LDA, affiliation, disambiguasi, report, dan perencanaan OpenAlex; job registry dengan progres dan pembatalan; self-check (12 item); enam ekspor UniFFI berbasis JSON (ADR-0205 plus varian progres topic model).
 - **M4 tambahan:** `res-corpus::affiliation` (normalisasi afiliasi); progres dan pembatalan untuk NMF, LDA, CA, PCA, MDS, MCA, dan leave-one-out.
 
 ## Verifikasi
@@ -22,7 +58,7 @@
 3. **Keamanan:** `cargo deny` hijau di CI untuk cakupan crate. Guard SSRF/redirect (RES-HC-11) berlaku pada pengambilan HTTP melalui `fetch::TlsTransport` (ADR-0206).
 4. **Kontrak UI (Issue #7)** ditutup dengan bukti CI pada `472c7be`. **Konsumsi core atas `papers.json` (Issue #9):** core mengonfirmasi bagiannya lewat PR #77 (merged `8d230e9`; fixture exporter terverifikasi oleh tes sisi-core), dan sisi research terverifikasi terhadap fixture exporter aktual yang sama.
 5. **Tag `research-ready-v1.0.0`** dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau. Gerbang §44.3 "kontrak integrasi disepakati" terpenuhi melalui Issue #7 (UI) dan #9 (core) sebagaimana butir 4.
-6. **Progres di FFI:** belum diekspos ke Kotlin (kontrak v0.2.0).
+6. **Progres di FFI:** `ProgressListener` tersedia untuk topic model (`res_topic_model_with_progress`, kontrak v0.2.0); facade penuh belum diekspos sebagai objek UniFFI. Koreksi evaluasi ulang 2026-12-27.
 7. **Impor `papers.json` core:** tersedia lewat `ResearchEngine::import_core_papers` (sumber `core`) dan terverifikasi terhadap fixture exporter core aktual (`core_exporter_papers.json`, salinan verbatim fixture `bibsna-core` dari PR #77 core) selain fixture buatan tangan awal.
 8. **T3-10** sesuai §9.2 sudah lengkap (bootstrap bukan bagian spesifikasi T3-10; koreksi atas catatan sebelumnya). ZIP export kini menerima token dan progres (`build_package_observed`).
 

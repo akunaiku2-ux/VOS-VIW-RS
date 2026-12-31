@@ -265,3 +265,84 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.3: Cohen's kappa stays inside its mathematical domain for every
+    //! rating distribution — finite, at most 1, and bounded below by
+    //! `-Pe/(1-Pe)` (from `Po >= 0`) — and perfect agreement is exactly 1.
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+    }
+
+    #[test]
+    fn kappa_stays_in_domain_for_random_ratings() {
+        const LABELS: [&str; 5] = ["include", "maybe", "exclude", "unclear", "retrieve"];
+        let mut rng = Rng(0x5EED_0021);
+        for _ in 0..400 {
+            let categories = 2 + rng.below(4) as usize;
+            let n = 1 + rng.below(60) as usize;
+            let a: Vec<&str> = (0..n)
+                .map(|_| LABELS[rng.below(categories as u64) as usize])
+                .collect();
+            let b: Vec<&str> = (0..n)
+                .map(|_| LABELS[rng.below(categories as u64) as usize])
+                .collect();
+            let agreement = cohen_kappa(&a, &b).expect("kappa over random ratings");
+            assert!(
+                agreement.kappa.is_finite(),
+                "kappa finite: {}",
+                agreement.kappa
+            );
+            assert!(
+                agreement.kappa <= 1.0 + 1e-9,
+                "kappa <= 1: {}",
+                agreement.kappa
+            );
+            if agreement.expected < 1.0 - 1e-12 {
+                let lower = -agreement.expected / (1.0 - agreement.expected);
+                assert!(
+                    agreement.kappa >= lower - 1e-9,
+                    "kappa {} above bound {lower}",
+                    agreement.kappa
+                );
+            }
+            assert!(!landis_koch(agreement.kappa).is_empty());
+        }
+    }
+
+    #[test]
+    fn kappa_perfect_agreement_and_degenerate_cases() {
+        let same = ["include", "exclude", "include", "maybe"];
+        let agreement = cohen_kappa(&same, &same).expect("perfect agreement");
+        assert!(
+            (agreement.kappa - 1.0).abs() < 1e-12,
+            "perfect agreement is 1: {}",
+            agreement.kappa
+        );
+        let constant = ["include", "include", "include"];
+        let degenerate = cohen_kappa(&constant, &constant).expect("constant ratings");
+        assert!(
+            (degenerate.kappa - 1.0).abs() < 1e-12,
+            "Pe=1 with Po=1 is 1"
+        );
+        assert!(cohen_kappa(&[], &[]).is_err(), "empty ratings are rejected");
+        assert!(
+            cohen_kappa(&["a"], &["a", "b"]).is_err(),
+            "length mismatch is rejected"
+        );
+    }
+}

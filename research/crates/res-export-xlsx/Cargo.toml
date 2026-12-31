@@ -1,0 +1,16 @@
+[package]
+name = "res-export-xlsx"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH X-10: curated 9-sheet Excel workbook export (Summary/Data Doctor, Papers, Authors, Sources, Countries, Clusters, SNA metrics, dedup audit, PRISMA & meta) plus Table 1 HTML/TSV for manuscripts"
+publish = false
+
+[dependencies]
+rust_xlsxwriter = "0.106.0"
+thiserror = "2"
+
+[dev-dependencies]
+calamine = "0.41.0"
+zip = { version = "9", default-features = false, features = ["deflate"] }

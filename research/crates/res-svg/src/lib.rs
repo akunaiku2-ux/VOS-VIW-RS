@@ -74,6 +74,19 @@ pub fn validate_colour(colour: &str) -> Result<(), SvgError> {
     }
 }
 
+/// Return the attribute-escaped href only for absolute `https://` URLs
+/// without whitespace or control characters; `None` otherwise.
+fn safe_href(href: &str) -> Option<String> {
+    let href = href.trim();
+    if !href.starts_with("https://") {
+        return None;
+    }
+    if href.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+    Some(escape_xml(href))
+}
+
 fn check_finite(values: &[f64]) -> Result<(), SvgError> {
     if values.iter().all(|v| v.is_finite()) {
         Ok(())
@@ -237,6 +250,94 @@ impl SvgDoc {
         Ok(())
     }
 
+    /// Text label centred horizontally on `x` (anchor `middle`).
+    pub fn text_centered(
+        &mut self,
+        x: f64,
+        y: f64,
+        size: f64,
+        content: &str,
+    ) -> Result<(), SvgError> {
+        check_finite(&[x, y, size])?;
+        if size <= 0.0 {
+            return Err(SvgError::InvalidSize);
+        }
+        let _ = writeln!(
+            self.body,
+            r#"  <text x="{x:.2}" y="{y:.2}" text-anchor="middle" font-family="sans-serif" font-size="{size:.2}">{}</text>"#,
+            escape_xml(content)
+        );
+        Ok(())
+    }
+
+    /// Filled circle with a `<title>` tooltip, optionally wrapped in a
+    /// hyperlink. Only `https://` targets become links; anything else
+    /// (including `javascript:`) renders as a plain circle so untrusted
+    /// metadata can never inject an active URI.
+    pub fn circle_linked(
+        &mut self,
+        cx: f64,
+        cy: f64,
+        r: f64,
+        fill: &str,
+        tooltip: &str,
+        href: Option<&str>,
+    ) -> Result<(), SvgError> {
+        validate_colour(fill)?;
+        check_finite(&[cx, cy, r])?;
+        if r <= 0.0 {
+            return Err(SvgError::InvalidSize);
+        }
+        let circle = format!(
+            r#"<circle cx="{cx:.2}" cy="{cy:.2}" r="{r:.2}" fill="{fill}"><title>{}</title></circle>"#,
+            escape_xml(tooltip)
+        );
+        match href.and_then(safe_href) {
+            Some(target) => {
+                let _ = writeln!(
+                    self.body,
+                    r#"  <a href="{target}" target="_blank" rel="noopener noreferrer">{circle}</a>"#
+                );
+            }
+            None => {
+                let _ = writeln!(self.body, "  {circle}");
+            }
+        }
+        Ok(())
+    }
+
+    /// Text label optionally wrapped in an `https://` hyperlink (see
+    /// [`Self::circle_linked`] for the safety rule).
+    pub fn text_linked(
+        &mut self,
+        x: f64,
+        y: f64,
+        size: f64,
+        content: &str,
+        href: Option<&str>,
+    ) -> Result<(), SvgError> {
+        check_finite(&[x, y, size])?;
+        if size <= 0.0 {
+            return Err(SvgError::InvalidSize);
+        }
+        let text = format!(
+            r#"<text x="{x:.2}" y="{y:.2}" font-family="sans-serif" font-size="{size:.2}">{}</text>"#,
+            escape_xml(content)
+        );
+        match href.and_then(safe_href) {
+            Some(target) => {
+                let _ = writeln!(
+                    self.body,
+                    r#"  <a href="{target}" target="_blank" rel="noopener noreferrer">{text}</a>"#
+                );
+            }
+            None => {
+                let _ = writeln!(self.body, "  {text}");
+            }
+        }
+        Ok(())
+    }
+
     /// Text rotated by `angle` degrees around its anchor (used for band labels).
     pub fn text_rotated(
         &mut self,
@@ -311,5 +412,57 @@ mod tests {
         assert!(first.starts_with("<svg "));
         assert!(first.contains("&lt;script&gt;"));
         assert!(!first.contains("<script>"));
+    }
+
+    #[test]
+    fn linked_elements_only_link_https_and_escape_everything() {
+        let mut doc = SvgDoc::new(200.0, 100.0).expect("doc");
+        doc.circle_linked(
+            20.0,
+            20.0,
+            8.0,
+            "#0072B2",
+            "tip \"quoted\" <b>",
+            Some("https://example.org/a?x=\"1\""),
+        )
+        .expect("linked circle");
+        doc.circle_linked(
+            60.0,
+            20.0,
+            8.0,
+            "#009E73",
+            "plain",
+            Some("javascript:alert(1)"),
+        )
+        .expect("unlinked circle");
+        doc.text_centered(100.0, 50.0, 12.0, "mid<dle>")
+            .expect("centered");
+        doc.text_linked(10.0, 80.0, 11.0, "site", Some("http://example.org"))
+            .expect("http text");
+        doc.text_linked(10.0, 95.0, 11.0, "secure", Some("https://example.org/ok"))
+            .expect("https text");
+        let out = doc.finish();
+        assert!(
+            out.contains("<a href=\"https://example.org/a?x=&quot;1&quot;\""),
+            "{out}"
+        );
+        assert!(out.contains("&quot;quoted&quot; &lt;b&gt;"));
+        assert!(!out.contains("javascript:"));
+        assert!(!out.contains("href=\"http://"));
+        assert!(out.contains("text-anchor=\"middle\""));
+        assert!(out.contains("mid&lt;dle&gt;"));
+        assert_eq!(out.matches("<a href=").count(), 2);
+    }
+
+    #[test]
+    fn linked_elements_reject_bad_geometry() {
+        let mut doc = SvgDoc::new(50.0, 50.0).expect("doc");
+        assert!(
+            doc.circle_linked(1.0, 1.0, 0.0, "#0072B2", "t", None)
+                .is_err()
+        );
+        assert!(doc.circle_linked(1.0, 1.0, 1.0, "red", "t", None).is_err());
+        assert!(doc.text_centered(1.0, 1.0, 0.0, "t").is_err());
+        assert!(doc.text_linked(1.0, f64::NAN, 1.0, "t", None).is_err());
     }
 }

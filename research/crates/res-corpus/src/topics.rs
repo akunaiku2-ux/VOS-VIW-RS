@@ -234,6 +234,11 @@ pub fn nmf_observed(
             (it + 1) as f64 / iterations as f64,
         ));
     }
+    if !w.iter().flatten().all(|x| x.is_finite()) || !h.iter().flatten().all(|x| x.is_finite()) {
+        return Err(ModelError::InvalidInput(
+            "nmf diverged to non-finite factors for this matrix".into(),
+        ));
+    }
     let approx = matmul(&w, &h);
     let mut sq = 0.0;
     for i in 0..n {
@@ -241,6 +246,11 @@ pub fn nmf_observed(
             let d = v[i][j] - approx[i][j];
             sq += d * d;
         }
+    }
+    if !sq.is_finite() {
+        return Err(ModelError::InvalidInput(
+            "nmf reconstruction error overflowed for this matrix".into(),
+        ));
     }
     Ok(Nmf {
         w,
@@ -443,6 +453,212 @@ pub fn proportions_by_year(years: &[Option<i32>], theta: &[Vec<f64>]) -> BTreeMa
         .collect()
 }
 
+/// Okabe–Ito palette for the stacked-area topic trends (T3-11).
+const TREND_COLOURS: [&str; 8] = [
+    "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000",
+];
+
+pub(crate) fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Stacked-area SVG of mean topic proportions per year (T3-11).
+///
+/// `by_year` maps publication year to the mean `theta` row of that year
+/// (see [`proportions_by_year`]). Each year row is normalised to sum to 1
+/// for display; a row that is empty, has a different length than the others,
+/// contains negative or non-finite values, or sums to zero is an error.
+/// `labels` gives one legend label per topic (empty means `Topic 1..K`).
+/// Output is deterministic and self-contained (no scripts, no external
+/// references), matching the other renderers in this workspace.
+pub fn stacked_area_svg(
+    by_year: &BTreeMap<i32, Vec<f64>>,
+    labels: &[String],
+    title: &str,
+) -> ModelResult<String> {
+    if by_year.is_empty() {
+        return Err(ModelError::InvalidInput(
+            "stacked area needs at least one year".into(),
+        ));
+    }
+    let topics = by_year.values().next().map_or(0, Vec::len);
+    if topics == 0 {
+        return Err(ModelError::InvalidInput(
+            "topic rows must not be empty".into(),
+        ));
+    }
+    if !labels.is_empty() && labels.len() != topics {
+        return Err(ModelError::InvalidInput(
+            "topic labels must match the number of topics".into(),
+        ));
+    }
+    let years: Vec<i32> = by_year.keys().copied().collect();
+    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(years.len());
+    for year in &years {
+        let row = &by_year[year];
+        if row.len() != topics {
+            return Err(ModelError::InvalidInput(
+                "all years must have the same number of topics".into(),
+            ));
+        }
+        if row.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(ModelError::InvalidInput(
+                "topic proportions must be finite and >= 0".into(),
+            ));
+        }
+        let sum: f64 = row.iter().sum();
+        if sum <= 0.0 {
+            return Err(ModelError::InvalidInput(
+                "a year with zero total topic proportion cannot be drawn".into(),
+            ));
+        }
+        rows.push(row.iter().map(|v| v / sum).collect());
+    }
+    let label_of = |k: usize| -> String {
+        if labels.is_empty() {
+            format!("Topic {}", k + 1)
+        } else {
+            labels[k].clone()
+        }
+    };
+
+    const W: f64 = 1000.0;
+    const H: f64 = 560.0;
+    const X0: f64 = 70.0;
+    const X1: f64 = 740.0;
+    const Y0: f64 = 64.0;
+    const Y1: f64 = 480.0;
+    let x_at = |i: usize| -> f64 {
+        if years.len() == 1 {
+            (X0 + X1) / 2.0
+        } else {
+            X0 + (X1 - X0) * (i as f64) / ((years.len() - 1) as f64)
+        }
+    };
+    let y_at = |cum: f64| Y1 - cum * (Y1 - Y0);
+
+    let mut out = String::new();
+    out.push_str(&format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{W:.2}\" height=\"{H:.2}\" viewBox=\"0 0 {W:.2} {H:.2}\">\n"
+    ));
+    out.push_str(&format!(
+        "  <rect x=\"0.00\" y=\"0.00\" width=\"{W:.2}\" height=\"{H:.2}\" fill=\"#ffffff\"/>\n"
+    ));
+    out.push_str(&format!(
+        "  <text x=\"20.00\" y=\"36.00\" font-family=\"sans-serif\" font-size=\"18\">{}</text>\n",
+        xml_escape(title)
+    ));
+    for pct in [0.0, 25.0, 50.0, 75.0, 100.0] {
+        let y = y_at(pct / 100.0);
+        out.push_str(&format!(
+            "  <line x1=\"{X0:.2}\" y1=\"{y:.2}\" x2=\"{X1:.2}\" y2=\"{y:.2}\" stroke=\"#cccccc\" stroke-width=\"0.6\"/>\n"
+        ));
+        out.push_str(&format!(
+            "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"11\" text-anchor=\"end\">{pct:.0}%</text>\n",
+            X0 - 8.0,
+            y + 4.0
+        ));
+    }
+    out.push_str(&format!(
+        "  <line x1=\"{X0:.2}\" y1=\"{Y0:.2}\" x2=\"{X0:.2}\" y2=\"{Y1:.2}\" stroke=\"#333333\" stroke-width=\"1.2\"/>\n"
+    ));
+    out.push_str(&format!(
+        "  <line x1=\"{X0:.2}\" y1=\"{Y1:.2}\" x2=\"{X1:.2}\" y2=\"{Y1:.2}\" stroke=\"#333333\" stroke-width=\"1.2\"/>\n"
+    ));
+
+    // Stacked bands, bottom topic first.
+    for k in 0..topics {
+        let mut lower: Vec<f64> = Vec::with_capacity(rows.len());
+        let mut upper: Vec<f64> = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let lo: f64 = row[..k].iter().sum();
+            lower.push(lo);
+            upper.push(lo + row[k]);
+        }
+        let mut d = String::new();
+        for (i, &up) in upper.iter().enumerate() {
+            d.push_str(&format!(
+                "{} {:.2} {:.2} ",
+                if i == 0 { "M" } else { "L" },
+                x_at(i),
+                y_at(up)
+            ));
+        }
+        for (i, &lo) in lower.iter().enumerate().rev() {
+            d.push_str(&format!("L {:.2} {:.2} ", x_at(i), y_at(lo)));
+        }
+        d.push('Z');
+        out.push_str(&format!(
+            "  <path d=\"{d}\" fill=\"{}\" fill-opacity=\"0.85\"><title>{}</title></path>\n",
+            TREND_COLOURS[k % TREND_COLOURS.len()],
+            xml_escape(&label_of(k))
+        ));
+    }
+
+    // Year labels: first, last, and a spread of at most eight positions.
+    let step = (years.len() / 8).max(1);
+    for (i, year) in years.iter().enumerate() {
+        if i % step == 0 || i + 1 == years.len() {
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"11\" text-anchor=\"middle\">{year}</text>\n",
+                x_at(i),
+                Y1 + 20.0
+            ));
+        }
+    }
+
+    // Legend, wrapped in columns of at most 22 entries.
+    out.push_str(&format!(
+        "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"13\">Topics</text>\n",
+        X1 + 24.0,
+        Y0 + 4.0
+    ));
+    for k in 0..topics {
+        let col = k / 22;
+        let row_in_col = k % 22;
+        let lx = X1 + 24.0 + (col as f64) * 150.0;
+        let ly = Y0 + 16.0 + (row_in_col as f64) * 20.0;
+        if lx + 140.0 > W {
+            break;
+        }
+        out.push_str(&format!(
+            "  <rect x=\"{lx:.2}\" y=\"{ly:.2}\" width=\"14.00\" height=\"14.00\" fill=\"{}\"/>\n",
+            TREND_COLOURS[k % TREND_COLOURS.len()]
+        ));
+        out.push_str(&format!(
+            "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"sans-serif\" font-size=\"12\">{}</text>\n",
+            lx + 20.0,
+            ly + 12.0,
+            xml_escape(&label_of(k))
+        ));
+    }
+    out.push_str("</svg>\n");
+    Ok(out)
+}
+
+/// Convenience wrapper: mean proportions per year from a document-topic
+/// matrix, drawn as the T3-11 stacked-area SVG.
+pub fn topic_trends_svg(
+    years: &[Option<i32>],
+    theta: &[Vec<f64>],
+    labels: &[String],
+    title: &str,
+) -> ModelResult<String> {
+    let by_year = proportions_by_year(years, theta);
+    stacked_area_svg(&by_year, labels, title)
+}
+
 /// Normalise each row to sum to 1 (rows of zeros stay zero).
 pub fn normalise_rows(m: &[Vec<f64>]) -> Vec<Vec<f64>> {
     m.iter()
@@ -499,6 +715,23 @@ mod tests {
     }
 
     #[test]
+    fn single_document_corpus_is_accepted() -> ModelResult<()> {
+        // §36.1 "satu dokumen": a one-document corpus is valid input.
+        let one = [(
+            "only".to_string(),
+            Some(2024),
+            "neural network training".to_string(),
+        )];
+        let corpus = build_corpus(&one)?;
+        assert_eq!(corpus.doc_ids.len(), 1);
+        assert!(!corpus.vocab.is_empty());
+        let x = tfidf(&corpus);
+        assert_eq!(x.len(), 1);
+        assert!(x[0].iter().all(|v| v.is_finite()));
+        Ok(())
+    }
+
+    #[test]
     fn nmf_separates_blocks_and_never_increases_error() -> ModelResult<()> {
         let corpus = build_corpus(&docs())?;
         let x = tfidf(&corpus);
@@ -518,6 +751,16 @@ mod tests {
             "top terms should come from different word blocks"
         );
         Ok(())
+    }
+
+    #[test]
+    fn nmf_rejects_divergence_on_extreme_matrices() {
+        // Bagian 28 putaran kedua (audit): entries near f64::MAX make the
+        // multiplicative updates overflow to inf/NaN; that must error,
+        // never return non-finite factors as a successful model.
+        let token = CancellationToken::new();
+        let huge = [vec![1e308, 1e308], vec![1e308, 1e308]];
+        assert!(nmf(&huge, 1, 10, 7, &token).is_err());
     }
 
     #[test]
@@ -585,5 +828,239 @@ mod tests {
         assert_eq!(by_year.get(&2020), Some(&vec![0.5, 0.5]));
         assert_eq!(by_year.get(&2021), Some(&vec![1.0, 0.0]));
         assert_eq!(by_year.len(), 2);
+    }
+
+    /// Golden-file assertion (§31): compares `actual` with the stored file
+    /// under `tests/golden/`. Refresh with `GOLDEN_UPDATE=1 cargo test`.
+    /// A missing golden panics with the content hex-encoded (160-char
+    /// lines) so the file can be bootstrapped from CI logs.
+    fn assert_golden(name: &str, actual: &str) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("golden")
+            .join(name);
+        if std::env::var_os("GOLDEN_UPDATE").is_some() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
+            std::fs::write(&path, actual).expect("write golden");
+            return;
+        }
+        match std::fs::read_to_string(&path) {
+            Ok(expected) => assert_eq!(
+                expected, actual,
+                "golden mismatch: {name} (refresh: GOLDEN_UPDATE=1 cargo test)"
+            ),
+            Err(_) => {
+                let hex: String = actual.bytes().map(|b| format!("{b:02x}")).collect();
+                for chunk in hex.as_bytes().chunks(160) {
+                    println!(
+                        "GOLDEN_HEX {name} {}",
+                        std::str::from_utf8(chunk).expect("hex is ascii")
+                    );
+                }
+                panic!("missing golden file {name}; hex harvested above");
+            }
+        }
+    }
+
+    #[test]
+    fn stacked_area_svg_matches_golden() -> ModelResult<()> {
+        let by_year: BTreeMap<i32, Vec<f64>> = [
+            (2020, vec![0.25, 0.75]),
+            (2021, vec![0.5, 0.5]),
+            (2022, vec![1.0, 0.0]),
+        ]
+        .into_iter()
+        .collect();
+        let labels = ["Alpha".to_string(), "Beta <script>".to_string()];
+        let svg = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        assert_golden("stacked_area.svg", &svg);
+        Ok(())
+    }
+
+    #[test]
+    fn stacked_area_draws_one_band_per_topic_deterministically() -> ModelResult<()> {
+        let by_year: BTreeMap<i32, Vec<f64>> = [
+            (2020, vec![0.25, 0.75]),
+            (2021, vec![0.5, 0.5]),
+            (2022, vec![1.0, 0.0]),
+        ]
+        .into_iter()
+        .collect();
+        let labels = ["Alpha".to_string(), "Beta <script>".to_string()];
+        let svg1 = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        let svg2 = stacked_area_svg(&by_year, &labels, "Topics per year")?;
+        assert_eq!(svg1, svg2);
+        assert_eq!(svg1.matches("<path ").count(), 2);
+        assert!(svg1.contains(">Alpha<"));
+        assert!(svg1.contains("Beta &lt;script&gt;"));
+        assert!(!svg1.contains("<script>"));
+        assert!(svg1.contains("100%"));
+        assert!(svg1.contains("2020") && svg1.contains("2022"));
+        // Unnormalised rows are normalised for display (sum 2 -> same stack).
+        let doubled: BTreeMap<i32, Vec<f64>> = by_year
+            .iter()
+            .map(|(y, row)| (*y, row.iter().map(|v| v * 2.0).collect()))
+            .collect();
+        assert_eq!(
+            stacked_area_svg(&doubled, &labels, "Topics per year")?,
+            svg1
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn stacked_area_rejects_bad_rows() {
+        let one = |v: Vec<f64>| BTreeMap::from([(2020_i32, v)]);
+        assert!(stacked_area_svg(&BTreeMap::new(), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![-0.5, 1.5]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![f64::NAN, 1.0]), &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![0.0, 0.0]), &[], "t").is_err());
+        let ragged: BTreeMap<i32, Vec<f64>> =
+            BTreeMap::from([(2020, vec![1.0]), (2021, vec![0.5, 0.5])]);
+        assert!(stacked_area_svg(&ragged, &[], "t").is_err());
+        assert!(stacked_area_svg(&one(vec![1.0]), &["a".into(), "b".into()], "t").is_err());
+    }
+
+    #[test]
+    fn topic_trends_svg_composes_proportions_and_stack() -> ModelResult<()> {
+        let years = [Some(2020), Some(2020), Some(2021)];
+        let theta = [vec![1.0, 0.0], vec![0.0, 1.0], vec![0.25, 0.75]];
+        let svg = topic_trends_svg(&years, &theta, &[], "Trend")?;
+        assert_eq!(svg.matches("<path ").count(), 2);
+        assert!(svg.contains("Topic 1"));
+        assert!(svg.contains("Topic 2"));
+        assert!(topic_trends_svg(&[], &[], &[], "t").is_err());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.3/§31.4 deterministic property and metamorphic tests for the
+    //! topic models: probability rows sum to one, runs are seed-deterministic,
+    //! and scaling one document's counts cannot change its cosines.
+    use super::*;
+    use res_model::CancellationToken;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+    }
+
+    fn synthetic_corpus() -> ModelResult<Corpus> {
+        const VOCAB: [&str; 12] = [
+            "alpha", "beta", "gamma", "delta", "omega", "sigma", "theta", "lambda", "mu", "nu",
+            "xi", "rho",
+        ];
+        let mut rng = Rng(0x5EED_0011);
+        let docs: Vec<(String, Option<i32>, String)> = (0..12)
+            .map(|d| {
+                let text: Vec<&str> = (0..18)
+                    .map(|_| VOCAB[rng.below(VOCAB.len() as u64) as usize])
+                    .collect();
+                (format!("doc{d}"), Some(2018 + (d % 4)), text.join(" "))
+            })
+            .collect();
+        build_corpus(&docs)
+    }
+
+    fn cosine(a: &[f64], b: &[f64]) -> f64 {
+        let dot: f64 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+        let na: f64 = a.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let nb: f64 = b.iter().map(|x| x * x).sum::<f64>().sqrt();
+        if na == 0.0 || nb == 0.0 {
+            0.0
+        } else {
+            dot / (na * nb)
+        }
+    }
+
+    #[test]
+    fn lda_probabilities_sum_to_one_and_run_is_deterministic() -> ModelResult<()> {
+        let corpus = synthetic_corpus()?;
+        let token = CancellationToken::new();
+        let first = lda(&corpus, 3, 25, 42, &token)?;
+        for row in &first.theta {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "theta row sum {sum}");
+        }
+        for row in &first.phi {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "phi row sum {sum}");
+        }
+        let second = lda(&corpus, 3, 25, 42, &token)?;
+        assert_eq!(
+            first.theta, second.theta,
+            "same seed, same theta (§31.3 determinism)"
+        );
+        let years: Vec<Option<i32>> = (0..12).map(|d| Some(2018 + (d % 4))).collect();
+        for (_, row) in proportions_by_year(&years, &first.theta) {
+            let sum: f64 = row.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-6, "yearly proportions sum {sum}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn nmf_error_is_finite_nonnegative_and_deterministic() -> ModelResult<()> {
+        let corpus = synthetic_corpus()?;
+        let matrix = tfidf(&corpus);
+        let token = CancellationToken::new();
+        let first = nmf(&matrix, 3, 40, 7, &token)?;
+        assert!(
+            first.error.is_finite() && first.error >= 0.0,
+            "error {}",
+            first.error
+        );
+        assert!(
+            first
+                .w
+                .iter()
+                .flatten()
+                .chain(first.h.iter().flatten())
+                .all(|x| x.is_finite() && *x >= 0.0),
+            "factors stay non-negative and finite"
+        );
+        let second = nmf(&matrix, 3, 40, 7, &token)?;
+        assert_eq!(first, second, "same seed, same factors");
+        Ok(())
+    }
+
+    #[test]
+    fn tfidf_cosine_is_invariant_to_document_scaling() -> ModelResult<()> {
+        // §31.4: tripling every count of one document scales its tf-idf row
+        // uniformly (df unchanged), so normalised cosines cannot change.
+        let base: Vec<(String, Option<i32>, String)> = vec![
+            ("a".into(), Some(2020), "alpha beta gamma alpha beta".into()),
+            ("b".into(), Some(2021), "alpha beta delta gamma".into()),
+            ("c".into(), Some(2022), "omega sigma theta lambda".into()),
+        ];
+        let mut scaled = base.clone();
+        scaled[0].2 =
+            "alpha beta gamma alpha beta alpha beta gamma alpha beta alpha beta gamma alpha beta"
+                .into();
+        let before = tfidf(&build_corpus(&base)?);
+        let after = tfidf(&build_corpus(&scaled)?);
+        let cos_before = cosine(&before[0], &before[1]);
+        let cos_after = cosine(&after[0], &after[1]);
+        assert!(
+            (cos_before - cos_after).abs() < 1e-9,
+            "cos {cos_before} vs {cos_after}"
+        );
+        assert!((-1.0 - 1e-9..=1.0 + 1e-9).contains(&cos_before));
+        Ok(())
     }
 }

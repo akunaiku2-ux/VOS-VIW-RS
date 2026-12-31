@@ -1,0 +1,12 @@
+[package]
+name = "res-qualviz"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH qualitative & mixed-methods visualisation: sunburst/treemap, code matrix, document portrait, joint display (T4-07..T4-10)"
+publish = false
+
+[dependencies]
+res-studio = { path = "../res-studio", version = "1.0.0" }
+thiserror = "2"

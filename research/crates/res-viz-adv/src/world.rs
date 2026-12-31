@@ -1,5 +1,5 @@
 //! World collaboration map (spec T3-02): country normalisation, SCP/MCP
-//! statistics, top collaboration pairs and an equirectangular SVG.
+//! statistics, top collaboration pairs and an Equal Earth (equal-area) SVG.
 //!
 //! The country outlines come from `research/assets/world_110m_cc0.json`, a
 //! Natural Earth 110m countries layer (public domain) in TopoJSON, embedded at
@@ -528,15 +528,58 @@ fn centroid(code: &str) -> Option<(f64, f64)> {
         .map(|c| (c.lat, c.lon))
 }
 
-/// Equirectangular projection of a centroid into the map frame.
+/// Equal Earth projection (Šavrič, Jenny & Patterson 2018) of a geographic
+/// coordinate in degrees, returned in normalised units (unit sphere).
+///
+/// With φ the latitude and λ the longitude in radians and the auxiliary
+/// latitude θ defined by `sin θ = (√3/2)·sin φ`:
+///
+/// ```text
+/// y = θ·(A1 + A2·θ² + θ⁶·(A3 + A4·θ²))
+/// x = (2√3/3)·λ·cos θ / (A1 + 3·A2·θ² + θ⁶·(7·A3 + 9·A4·θ²))
+/// ```
+///
+/// with `A1 = 1.340264`, `A2 = -0.081106`, `A3 = 0.000893`,
+/// `A4 = 0.003796`. The denominator of `x` is the derivative of `y`, which
+/// makes the projection exactly equal-area: its Jacobian determinant equals
+/// `cos φ`, the spherical area element factor (verified numerically in the
+/// tests). The whole earth spans `x ∈ [-2.70663, 2.70663]` and
+/// `y ∈ [-1.31737, 1.31737]`.
+pub fn equal_earth(lat_deg: f64, lon_deg: f64) -> (f64, f64) {
+    const A1: f64 = 1.340264;
+    const A2: f64 = -0.081106;
+    const A3: f64 = 0.000893;
+    const A4: f64 = 0.003796;
+    let phi = lat_deg.to_radians();
+    let lambda = lon_deg.to_radians();
+    let theta = ((3.0_f64.sqrt() / 2.0) * phi.sin()).clamp(-1.0, 1.0).asin();
+    let t2 = theta * theta;
+    let t6 = t2 * t2 * t2;
+    let y = theta * (A1 + A2 * t2 + t6 * (A3 + A4 * t2));
+    let derivative = A1 + 3.0 * A2 * t2 + t6 * (7.0 * A3 + 9.0 * A4 * t2);
+    let x = (2.0 * 3.0_f64.sqrt() / 3.0) * lambda * theta.cos() / derivative;
+    (x, y)
+}
+
+/// Equal Earth projection of a coordinate into the map frame. The latitude
+/// band is clipped to `[-60, 85]` (Antarctica/Arctic edge) and a single
+/// uniform scale fits the band, so country areas stay honest (spec §10:
+/// "Equal Earth atau Robinson ringan agar luas wilayah jujur").
 fn project(lat: f64, lon: f64) -> (f64, f64) {
     const MX0: f64 = 40.0;
     const MX1: f64 = 1160.0;
     const MY0: f64 = 90.0;
     const MY1: f64 = 530.0;
-    let x = MX0 + (lon + 180.0) / 360.0 * (MX1 - MX0);
-    let y = MY0 + (85.0 - lat) / 145.0 * (MY1 - MY0);
-    (x, y)
+    // Normalised extremes of the clipped band: |x| peaks at the equator
+    // (lon ±180), y at lat 85 / lat -60.
+    const X_BOUND: f64 = 2.7066299836960743;
+    const Y_TOP: f64 = 1.3099478794260733;
+    const Y_BOTTOM: f64 = -1.0883008355053196;
+    let scale = ((MX1 - MX0) / (2.0 * X_BOUND)).min((MY1 - MY0) / (Y_TOP - Y_BOTTOM));
+    let centre_x = (MX0 + MX1) / 2.0;
+    let centre_y = (MY0 + MY1) / 2.0 + (Y_TOP + Y_BOTTOM) / 2.0 * scale;
+    let (x, y) = equal_earth(lat.clamp(-60.0, 85.0), lon.clamp(-180.0, 180.0));
+    (centre_x + x * scale, centre_y - y * scale)
 }
 
 /// SVG: country markers, arcs for the top pairs, and an SCP/MCP table.
@@ -626,7 +669,7 @@ pub fn to_svg(c: &Collaboration, title: &str) -> VizResult<String> {
     doc.text(
         640.0,
         582.0,
-        "Map: Natural Earth 110m countries (public domain), equirectangular frame.",
+        "Map: Natural Earth 110m countries (public domain), Equal Earth projection (equal-area).",
     )?;
     doc.text(
         640.0,
@@ -767,5 +810,78 @@ mod iso_tests {
         assert_eq!(missing, 3);
         assert!(geoms.iter().any(|g| g["properties"]["iso_a3"] == "USA"));
         assert!(geoms.iter().any(|g| g["properties"]["iso_a2"] == "ID"));
+    }
+}
+
+#[cfg(test)]
+mod equal_earth_tests {
+    use super::{equal_earth, project};
+
+    #[test]
+    fn equal_earth_known_points_and_symmetries() {
+        let (x, y) = equal_earth(0.0, 0.0);
+        assert!(x.abs() < 1e-12 && y.abs() < 1e-12);
+        let (x, y) = equal_earth(0.0, 180.0);
+        assert!((x - 2.7066299836960743).abs() < 1e-9, "x={x}");
+        assert!(y.abs() < 1e-12);
+        let (x, y) = equal_earth(90.0, 0.0);
+        assert!(x.abs() < 1e-12);
+        assert!((y - 1.3173627591574133).abs() < 1e-9, "y={y}");
+        // Odd symmetry in both coordinates.
+        let (a, b) = equal_earth(37.0, 122.0);
+        let (c, d) = equal_earth(-37.0, -122.0);
+        assert!((a + c).abs() < 1e-12 && (b + d).abs() < 1e-12);
+        // The whole globe fits the published bounds.
+        for lat in [-90.0, -60.0, -23.5, 0.0, 51.5, 85.0, 90.0] {
+            for lon in [-180.0, -90.0, 0.0, 90.0, 180.0] {
+                let (x, y) = equal_earth(lat, lon);
+                assert!(x.abs() <= 2.70663 + 1e-9, "x out of bounds at {lat},{lon}");
+                assert!(y.abs() <= 1.31737 + 1e-9, "y out of bounds at {lat},{lon}");
+            }
+        }
+    }
+
+    #[test]
+    fn equal_earth_is_equal_area_jacobian_equals_cos_latitude() {
+        // Finite-difference Jacobian determinant must equal cos(phi):
+        // that identity is exactly what "equal-area" means (spec §10).
+        let h = 1e-4_f64; // degrees
+        for (lat, lon) in [
+            (0.0, 0.0),
+            (45.0, 100.0),
+            (-30.0, -70.0),
+            (70.0, 179.0),
+            (-59.0, -179.0),
+        ] {
+            let dx_dlon = (equal_earth(lat, lon + h).0 - equal_earth(lat, lon - h).0)
+                / (2.0 * h.to_radians());
+            let dx_dlat = (equal_earth(lat + h, lon).0 - equal_earth(lat - h, lon).0)
+                / (2.0 * h.to_radians());
+            let dy_dlon = (equal_earth(lat, lon + h).1 - equal_earth(lat, lon - h).1)
+                / (2.0 * h.to_radians());
+            let dy_dlat = (equal_earth(lat + h, lon).1 - equal_earth(lat - h, lon).1)
+                / (2.0 * h.to_radians());
+            let det = dx_dlon * dy_dlat - dx_dlat * dy_dlon;
+            let expected = lat.to_radians().cos();
+            assert!(
+                (det - expected).abs() < 1e-6,
+                "at ({lat},{lon}): det={det} cos={expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn map_frame_contains_the_whole_clipped_band() {
+        for lat in [-60.0, -30.0, 0.0, 40.0, 85.0] {
+            for lon in [-180.0, -90.0, 0.0, 90.0, 180.0] {
+                let (x, y) = project(lat, lon);
+                assert!((40.0..=1160.0).contains(&x), "x={x} at {lat},{lon}");
+                assert!((90.0..=530.0).contains(&y), "y={y} at {lat},{lon}");
+            }
+        }
+        // Uniform scale: one degree of longitude at the equator spans the
+        // same x-distance as one degree of normalised area-preserving grid;
+        // the prime meridian is the frame centre.
+        assert!((project(0.0, 0.0).0 - 600.0).abs() < 1e-9);
     }
 }

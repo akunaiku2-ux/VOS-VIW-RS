@@ -6,7 +6,7 @@ Definisi status (§43.3): *Not Started*, *In Progress*, *Implemented* (kode ada,
 
 ## 1. Ringkasan hasil
 - M0–M5 selesai di kode dan terverifikasi di CI. Rincian per modul ada di `docs/research-audit.md` §4–§7.
-- M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; lima ekspor FFI berbasis JSON.
+- M4 menambahkan: facade `ResearchEngine` untuk topic model NMF/LDA, normalisasi afiliasi, disambiguasi penulis, report HTML, perencanaan OpenAlex; `JobRegistry` dengan token pemanggil dan progres yang di-throttle; pembatalan di setiap iterasi/sweep; enam ekspor FFI berbasis JSON (termasuk varian progres topic model).
 - M6 **selesai pada rilis ini**: konfirmasi core untuk Issue #9 terverifikasi dari repo (PR #77 merged `8d230e9` dengan fixture exporter; adapter research terverifikasi terhadap fixture aktual), sehingga tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau, dan Issue #9 ditutup dengan bukti tersebut.
 
 ## 2. Status 36 modul
@@ -32,13 +32,18 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 | res-viz-adv | Implemented | T3-01..T3-08, T3-13, T3-15; CA/PCA/MDS/MCA dengan token per sweep |
 | res-corpus | Verified (T3-14 terimplementasi) | T3-11, T3-12, T3-14 (fetch TLS ADR-0206), T3-16, T3-18, affiliation |
 | res-core | Verified | facade (termasuk CA/PCA/MDS/MCA dengan job), progres, self-check 12 item |
-| res-ffi | Verified (CI) | 5 ekspor; panic guard di setiap ekspor (uji panic langsung belum ada) |
+| res-ffi | Verified (CI) | 6 ekspor (termasuk `res_topic_model_with_progress`); panic guard di setiap ekspor, teruji `guard_turns_a_panic_into_the_panic_code` (koreksi evaluasi ulang 2026-12-27) |
 | res-uniffi-bindgen | Verified (CI) | menghasilkan binding Kotlin |
 
 ## 4. Versi kontrak
 - `CONTRACT_VERSION = "0.1.0"` (`res-model`).
 - Tag `research-contract-v0.1.0` → `d5576ed`.
 - Kontrak v0.2.0 (progres ke UI, listener, byte-payload, penamaan hash, kode error) masih rancangan.
+
+> Catatan Bagian 26 (audit total 2026-12-31): bagian ini adalah potret era v1.0.
+> `CONTRACT_VERSION` kini `"1.1.0"` di `res-core` (terassert di `res-ffi`);
+> kontrak v0.2.0 telah terbit sebagai tag `research-contract-v0.2.0` dan permukaan
+> FFI v0.3.0; keadaan terkini lengkap di §18 dan `docs/research-master-prompt-audit-total.md`.
 
 ## 5. Daftar ADR
 - ADR-0200 — workspace research dan netralitas DTO.
@@ -69,7 +74,7 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 - `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI.
 - Advisory `zip` ditangani dengan `zip` 9.
 - Batas ZIP (64 entri, 64 MiB), PNG (64 M piksel), payload FFI (16 MiB), dan batas pohon/tahun dipakai di kode.
-- **Selesai:** guard SSRF/redirect berlaku pada pengambilan nyata (`fetch::TlsTransport`: pin DNS publik, SNI + verifikasi sertifikat host asli, redirect ≤3 divalidasi ulang, batas header 64 KiB dan body saat membaca, tanpa proxy env). **Belum:** uji panic FFI langsung.
+- **Selesai:** guard SSRF/redirect berlaku pada pengambilan nyata (`fetch::TlsTransport`: pin DNS publik, SNI + verifikasi sertifikat host asli, redirect ≤3 divalidasi ulang, batas header 64 KiB dan body saat membaca, tanpa proxy env). **Selesai:** uji panic guard FFI (`guard_turns_a_panic_into_the_panic_code`).
 
 ## 9. Hasil audit lisensi
 - Aset peta: Natural Earth 110m (CC0-1.0), world-atlas (ISC), i18n-iso-countries (MIT), tercatat di `NOTICE-RESEARCH.md` dan ADR-0204.
@@ -95,8 +100,8 @@ Ada juga workflow `CI — Research OpenAlex live contract (T3-14)` yang hijau pa
 2. Pengambilan HTTP OpenAlex terimplementasi di crate (`enrich::fetch_openalex_works`, `fetch::TlsTransport`, ADR-0206) dan hanya berjalan bila dipanggil eksplisit (`res-core::openalex_fetch`). Batasnya: HTTP/1.1 saja, tanpa kompresi respons, bentuk `Retry-After` tanggal HTTP diabaikan, dan kesalahan transport/DNS tidak diulang.
 3. Listener progres sudah diekspos di FFI (kontrak v0.2.0, PR #65). Konsumsi di UI belum dikonfirmasi.
 4. Operasi tanpa token: tidak ada lagi untuk ZIP (varian dengan token tersedia). Catatan koreksi: spesifikasi T3-10 (§9.2) tidak memuat bootstrap; cakupannya (forest, funnel, Egger/Begg, subgroup, leave-one-out) sudah terimplementasi.
-5. Facade `res-core` belum membungkus CA/PCA/MDS/MCA/leave-one-out; fungsi `_observed` ada di crate masing-masing.
-6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya lima fungsi sinkron berbasis JSON.
+5. Facade `res-core` sudah membungkus CA/PCA/MDS/MCA sebagai job dengan token dan progres; leave-one-out belum ada di facade (tersedia di `res-meta` sebagai `leave_one_out_observed`). Koreksi evaluasi ulang 2026-12-27.
+6. FFI belum berbentuk objek UniFFI untuk facade penuh; hanya enam fungsi sinkron berbasis JSON (termasuk `res_topic_model_with_progress`).
 7. Self-check mencakup render resvg SVG→PNG dan sampel Hedges' g (12 item, PR #57 dan #61).
 8. Legenda dan tata letak visual belum diverifikasi secara visual (tidak ada render lokal).
 9. Kompilasi crate penuh tidak dapat dilakukan di sandbox (crates.io tidak terjangkau). Modul `fetch`/`netguard`/`enrich` dikompilasi dan diuji lokal dengan rustc 1.99 (harness stub untuk API eksternal; parser HTTP dan retry terverifikasi lokal); crate lain — termasuk build nyata `ring` — diverifikasi lewat CI.
@@ -116,8 +121,57 @@ Status per item (diperbarui setelah PR #55, #57, #58, #61):
 - `research-contract-v0.1.0` → `d5576ed` (ada).
 - `research-contract-v0.2.0` → dibuat setelah PR kontrak v0.2.0 di-merge dan CI hijau (lihat `docs/research-release-notes.md`).
 - `research-ready-v1.0.0` → dibuat pada merge commit PR verifikasi ini setelah CI dan uji live TLS hijau (lihat `docs/research-release-notes.md`).
+- `research-contract-v1.1.0` → `0487118` (pembekuan kontrak v1.1.0 Bagian 22; CI 8/8 hijau).
+- `research-ready-v1.1.0` → pada commit evaluasi penutup Bagian 22 di branch PR #89 (setelah CI hijau atas commit tersebut).
 
 ## 17. Bukti tidak ada perubahan di luar kepemilikan
 - File yang diubah PR #29 (24 file): seluruhnya di bawah `research/`, `docs/`, dan dua workflow `.github/workflows/ci-research-audit.yml` serta `ci-research-openalex-fixture.yml`. Tidak ada file di `rust/`, `AGENTS-CORE.md`, `.github/workflows/ci-rust.yml`, `windows/`, `app-android/`, atau `AGENTS-UI.md`.
 - Perbandingan `a5167cc` vs `origin/main` menunjukkan banyak file di luar kepemilikan, tetapi itu berasal dari PR core dan UI yang sudah di-merge ke `main` oleh pihak lain, bukan dari branch ini.
 - Commit trailer co-author agen sudah dihapus (riwayat ditulis ulang sebelumnya, lihat ringkasan sesi).
+
+## 18. Addendum v1.1.0 — Studio Visualisasi Data + Fitur Penguat (`T4-01..T4-10`, `X-01..X-12`)
+
+Sumber: `docs/prompts/ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md` Bagian A (`AGENT-RESEARCH`),
+dikerjakan pada PR #89 Bagian 14–22. Kontrak beku:
+`docs/contracts/research-v1.1-api-spec.md` + `research-v1.1-uniffi-contract.md`
+(tag `research-contract-v1.1.0` di `0487118`, CI 8/8 hijau).
+
+| Kelompok | Crate | Status |
+| --- | --- | --- |
+| T4-01/02 impor tabular | `res-tabular` | Verified (CSV `;`+BOM, sniff spreadsheet, guard 50 MiB, escape formula). `.dta`/`.sav` **beserta** `readstat` tidak aktif — deviasi tercatat. |
+| T4-03..06 Chart Studio | `res-studio` + facade `render_chart_svg` | Verified untuk geom yang teruji per nama + determinisme seed; renderer sendiri (ADR-0208, bukan `ggplot-rs`). |
+| T4-07..10 QualViz | `res-qualviz` | Verified (sunburst/treemap, code matrix, portrait, joint display). |
+| X-01..07, X-09, X-11, X-12 | `res-quality` | Verified (doctor, drilldown, watchlist, colorblind, preflight, captions, ARI/NMI+sweep, KWIC, asumsi statistik, undo/checkpoint). Deviasi: p-value Shapiro–Francia MC. |
+| X-10 ekspor Excel | `res-export-xlsx` + facade | Verified (9 sheet, string inert anti-formula, Table 1 HTML/TSV). |
+| X-08 CLI headless | `res-cli` | Verified (`validate`/`run`/`doctor`/`chart`/`export-xlsx`/`prisma` e2e di tempdir). |
+
+Persistensi: migrasi `V002` (10 tabel baru; total 29), `CURRENT_SCHEMA_VERSION = 2`.
+Bagian 23 (lanjutan pasca-tag, di branch yang sama) menutup lima micro-test 🟡 traceability
+(V1, V10, V15-NMI, V18, V22) — status akhir 22 ✅ · 1 🟡 (V2 impor ODS) dari 23 butir §14,
+total 512 tes. Bagian 24 menutup V2 dan seluruh 21 butir 🟡 §36 yang tersisa (total 535 tes;
+matriks 77 ✅/0 🟡 dan v1.1 23 ✅/0 🟡), termasuk dua perbaikan perilaku kecil: skewness
+`None` pada varians nol dan penolakan overflow pada pooling meta.
+Bagian 25 (penguatan mandiri pasca-penutupan, branch yang sama) menambah satu tes konten
+legenda `res-studio` — nama tiap kelompok + swatch per kelompok kini terassert di dalam
+SVG, melengkapi bukti well-formedness Bagian 17 — sehingga total menjadi 536 tes;
+sekaligus memperbaiki filter branch basi di dua workflow riset dan menambahkan gerbang
+CI yang menyamakan klaim jumlah tes di matriks dengan hitungan aktual workspace.
+Bagian 26 menambahkan mutation-smoke terdeterministik pada boundary JSON FFI `res-ffi`
+(192 mutan dari payload valid; parser maupun entry point handle tidak pernah panic)
+sehingga total menjadi 537 tes.
+Bagian 27 menutup dua catatan audit: varian error khusus `ModelError::Timeout` untuk
+kedaluwarsa deadline transport (sebelumnya menyatu dengan `InvalidInput`; di boundary
+FFI terbeku terpetakan ke `Internal` berpesan `timeout: ...`) dan dokumentasi eksplisit
+model single-writer screening — total 538 tes. Pada Bagian 27 pula pengguna
+menginstruksikan melewati (skip) pengujian perangkat asli/visual; verifikasi visual
+legenda karenanya berstatus dilewati-atas-instruksi, bukan diklaim lulus.
+Bagian 28 adalah audit kode total atas seluruh branch (86 berkas, ~41,7 ribu baris):
+enam bug nyata diperbaiki dengan tes regresi — overflow numerik diam-diam di
+`describe`/korelasi/regresi/chi-square/PCA/Dijkstra, overflow penjumlahan ukuran
+chunked pada parser HTTP, panic via `flip_coords` pada Density, dan `1e999` menjadi
+`Numeric(inf)` pada tabular — putaran kedua audit yang sama menutup divergensi
+NMF, overflow residual CA, dan validasi efek yang hilang di entry point bias
+(`forest_rows`/`funnel`/`egger`/`begg`/`subgroup`/`leave-one-out`) — total kini 549 tes.
+Bukti tes per butir wajib §14 addendum ada di
+`docs/research-traceability-matrix.md` bagian addendum v1.1. Verifikasi visual legenda dilewati atas instruksi pengguna (skip pengujian
+perangkat asli, 2026-12-31); bukti mesin lengkap dan tidak ada klaim visual yang dibuat.

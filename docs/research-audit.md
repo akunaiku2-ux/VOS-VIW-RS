@@ -99,8 +99,8 @@ Status ditulis sebelum CI M2 hijau; bukti CI diisi setelah run GitHub Actions se
 | T2-06 | diimplementasikan | PRISMA 2020: invarian RES-HC-09 (ditegakkan saat `compute` dan diulang saat ekspor), mode `draft_incomplete`, layout SVG 1200×980, PDF vektor (`svg2pdf` 0.13), PNG (`resvg` 0.51, 72–600 DPI, metadata `pHYs`, latar putih, batas 64 M piksel). Ekspor menerima `CancellationToken` dan progres 0..=1. Font dimuat dari sistem; bila tidak ada font, teks tidak tampil. |
 | T2-07 | diimplementasikan | Lexer + parser recursive-descent (batas kedalaman 32), AST, terjemahan Scopus, WoS, PubMed, Dimensions, OpenAlex, peringatan portabilitas. Terjemahan bersifat sintaksis dan harus diuji di tiap database. |
 | T2-08 | diimplementasikan | Validasi tipe (number, date, single/multi select, bool), CSV dengan escape formula injection, JSON. |
-| T2-09 | diimplementasikan | Template RoB 2 (5 domain), ROBINS-I (7 domain), CASP (10 item) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10). Traffic-light SVG dan ringkasan bar SVG. Aturan overall sederhana hanya untuk RoB; untuk CASP/JBI, overall ditetapkan reviewer. Label item CASP/JBI bersifat posisi (`Q1..Qn`) sampai reviewer memasukkan teks resmi. |
-| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file diberikan pemanggil. Varian `build_package_observed` menerima token dan progres (RES-HC-10); `build_package` tetap sebagai pembungkus tanpa token. |
+| T2-09 | diimplementasikan | Template RoB 2 (5 domain), ROBINS-I (7 domain), CASP (10 item) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10). Traffic-light SVG dan ringkasan bar SVG. Aturan overall sederhana hanya untuk RoB; untuk CASP/JBI, overall ditetapkan reviewer. Teks resmi CASP (10 pertanyaan) dan JBI (cross-sectional 8 / cohort 11 / qualitative 10) tertanam sejak Bagian 9 PR #89 dengan skala jawaban per instrumen; label item memakai teks pertanyaan resmi, bukan posisional. |
+| T2-10 | diimplementasikan | Paket ZIP (`zip` 9, entri stored): manifest SHA-256, impor dengan anti-`../`, batas jumlah entri (64) dan ukuran (64 MiB), verifikasi checksum. Daftar 9 file wajib didefinisikan; isi file dirakit dari DB proyek oleh `ResearchEngine::build_project_package` (PR #89 Bagian 9) termasuk ringkasan PRISMA terderivasi dan matriks ekstraksi CSV. Varian `build_package_observed` menerima token dan progres (RES-HC-10); `build_package` tetap sebagai pembungkus tanpa token. |
 
 Deviasi tercatat:
 - `NEAR/n` dan `W/n` di T2-07 didekati dengan `AND` dan diberi peringatan, karena tidak semua database mendukung operator jarak.
@@ -135,8 +135,8 @@ Bukti: CI hijau pada head `979e312` (`CI — Research Extensions Workspace` term
 | 11. Job registry | **terimplementasi** | `res-core::jobs::JobRegistry`: token milik pemanggil (`start_with`), progres terakhir per job, throttle 150–250 ms |
 | 12. Progress event | **terimplementasi** | `ResearchEngine::topic_model_*` meneruskan progres ke callback (throttle; nilai akhir `1.0` selalu dikirim); job dihapus dari registry setelah selesai atau dibatalkan |
 | 13. Cancellation | **terimplementasi** | token pemanggil dicek di setiap iterasi (NMF, LDA), sweep Jacobi (CA, PCA, MDS, MCA), dan omit studi (leave-one-out); uji `cancelled_topic_model_leaves_no_job_behind`, `cancelled_correspondence_reports_cancelled`, `cancelled_leave_one_out_reports_cancelled` |
-| 14. Self-check | **terimplementasi** | 12 item: `sqlite_version_gate`, `seeded_rng_reproducible`, `svg_smoke_render`, `resvg_png_render`, `hedges_g_reference`, `contract_version`, `cancellation_checkpoint`, `world_110m_load`, `prisma_balance`, `job_registry`, `corpus_cancel_propagates`, `affiliation_normalise`. **Belum:** render resvg SVG→PNG dan sampel Hedges' g di self-check (tidak diklaim). |
-| 15. UniFFI interface | **sebagian** | 5 ekspor sinkron berbasis JSON: `res_core_version`, `res_contract_version`, `res_self_check_json`, `res_normalise_affiliation`, `res_topic_model_json`. **Belum:** objek UniFFI untuk facade penuh dan event progres ke Kotlin (lihat kontrak §4). |
+| 14. Self-check | **terimplementasi** | 12 item: `sqlite_version_gate`, `seeded_rng_reproducible`, `svg_smoke_render`, `resvg_png_render`, `hedges_g_reference`, `contract_version`, `cancellation_checkpoint`, `world_110m_load`, `prisma_balance`, `job_registry`, `corpus_cancel_propagates`, `affiliation_normalise`. Item `resvg_png_render` dan `hedges_g_reference` terverifikasi ada di kode (koreksi evaluasi ulang 2026-12-27, lihat `docs/research-master-prompt-evaluation.md`). |
+| 15. UniFFI interface | **terimplementasi** | 6 ekspor bebas sinkron berbasis JSON (`res_core_version`, `res_contract_version`, `res_self_check_json`, `res_normalise_affiliation`, `res_topic_model_json`, `res_topic_model_with_progress`) **dan** objek stateful `ResearchEngineHandle` (kontrak v0.3.0, Bagian 11): konstruktor `new_in_memory`/`open`, metode `self_check_json`, `normalise_affiliation`, `topic_model_json`, `topic_model_with_progress`, `openalex_request_plan_json`, `meta_leave_one_out_json`, `cancel_running_work()`, dan `shutdown()` idempoten dengan listener berumur per panggilan (§12). Progres FFI kini tersedia untuk topic model pada ekspor bebas dan handle. |
 | 16. Bindgen binary | **terverifikasi CI** | `res-uniffi-bindgen`; `ci-research-ffi` menghasilkan binding Kotlin |
 | 17. Android artifact | **terverifikasi CI** | arm64 16 KB; `llvm-readelf` memeriksa segmen LOAD |
 | 18. Windows check | **terverifikasi CI** | `cargo check -p res-core --locked` untuk `x86_64-pc-windows-msvc` |
@@ -145,7 +145,7 @@ Dampak lintas-crate: `res-core` kini bergantung pada `res-corpus` (`research/Car
 
 Batas (dinyatakan, bukan diklaim selesai):
 - Tidak ada kompilasi lokal; sandbox tidak memiliki `cargo`/`rustfmt`. Setiap perubahan Rust divalidasi CI.
-- Progres CA, PCA, MDS, dan MCA dilaporkan per sweep Jacobi (maks. 100); ini belum diekspos ke facade, hanya ke fungsi `_observed` di `res-viz-adv`.
+- Progres CA, PCA, MDS, dan MCA dilaporkan per sweep Jacobi (maks. 100) dan sudah diekspos ke facade sebagai job (`ResearchEngine::correspondence/pca/mds/mca`); yang belum di facade adalah leave-one-out (tersedia di `res-meta::bias::leave_one_out_observed`). Koreksi evaluasi ulang 2026-12-27.
 - Event progres belum sampai ke UI (kontrak v0.2.0).
 
 ## 7. Status M5 (Integrasi dan Audit)
@@ -156,7 +156,7 @@ Audit dilakukan pada head `979e312` dengan CI hijau sebagai bukti utama. Tanpa k
 | --- | --- | --- |
 | Stub | **lulus** | pencarian `todo!`, `unimplemented!`, `unreachable!()` di `research/crates`: nihil |
 | Lisensi | **lulus** | `NOTICE-RESEARCH.md` memuat Natural Earth (CC0), world-atlas (ISC), i18n-iso-countries (MIT); ADR-0204 dipenuhi; `cargo deny` memeriksa lisensi dependensi (CI) |
-| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard `xmlguard` (ukuran 16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64) tersedia dan diuji, belum dipanggil karena belum ada importer XML; `netguard` belum dipasang pada klien HTTP (klien belum ada) |
+| Keamanan | **lulus untuk cakupan crate** | `cargo deny --locked check` (advisories, bans, licenses, sources) hijau di CI; advisory `zip` ditangani (`zip` 9); anti-zip-bomb di `res-slr::package` (64 entri, 64 MiB); CSV escape formula; panic guard di FFI. **Belum:** guard `xmlguard` (ukuran 16 MiB, UTF-8, tolak DOCTYPE/ENTITY, kedalaman 64) tersedia dan diuji, belum dipanggil karena belum ada importer XML; `netguard` terpasang pada pipeline `fetch` yang dipakai transport TLS nyata sejak ADR-0206 (koreksi evaluasi ulang 2026-12-27) |
 | Migrasi database | **lulus (uji)** | `res-db`: migrasi idempoten, checksum SHA-256, pragma, CASCADE, CHECK; `res-db::watch` idempotensi |
 | Resource limits | **lulus** | konstanta dipakai di kode: `MAX_TREE_NODES` 500, `MAX_YEAR_SPAN` 300, `CITES_BATCH` 50, `MAX_RESPONSE_BYTES` 16 MiB, `MAX_BATCH` 50, `MAX_ATTEMPTS` 5, ZIP 64 entri / 64 MiB, PNG 64 M piksel, JSON payload FFI 16 MiB |
 | Reproducibility | **lulus** | RNG bersegel (`SeededRng`) di NMF, LDA, k-means, active learning; layout dan SVG deterministik; uji determinisme per seed |
@@ -198,3 +198,32 @@ Tag `research-ready-v1.0.0` dibuat pada merge commit PR verifikasi ini setelah s
 | Tidak ada merge branch sesi aktif oleh agen | ⚠️ | PR #29 digabung atas instruksi pengguna setelah CI hijau; rilis ini mengikuti pola yang sama setelah seluruh verifikasi hijau |
 
 Keputusan: tag `research-ready-v1.0.0` dibuat pada merge commit PR ini. Butir "kontrak integrasi disepakati" kini dapat diverifikasi dari repo, bukan dari komentar semata: fixture core ada di `main` sejak PR #77 dan terverifikasi oleh tes sisi-core, dan adapter research terverifikasi terhadap fixture yang sama. Issue #9 ditutup dengan bukti tersebut dan Status Board #2 diperbarui dengan komentar yang sama.
+
+## 9. Addendum v1.1 — Studio + Fitur Penguat (Bagian 14–24, PR #89)
+
+Addendum `docs/prompts/ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md` Bagian A selesai pada
+milestone R2: crate `res-tabular` (T4-01/02), `res-studio` (T4-03..06), `res-qualviz`
+(T4-07..10), `res-quality` (X-01..07, X-09, X-11, X-12), `res-export-xlsx` (X-10),
+`res-cli` (X-08), migrasi `V002` (10 tabel; total 29), dan facade `ResearchEngine`
+baru. Kontrak dibekukan pada tag `research-contract-v1.1.0` (`0487118`);
+`research-ready-v1.1.0` menandai `7c91c10`. Dokumen kontrak:
+`docs/contracts/research-v1.1-api-spec.md` dan `research-v1.1-uniffi-contract.md`
+(subset mobile tanpa ekspor baru, tanpa `readstat`).
+
+Deviasi tercatat terhadap addendum: ADR-0208 (renderer studio sendiri, bukan
+`ggplot-rs`); p-value Shapiro–Francia Monte-Carlo bersubin (bukan tabel Royston);
+feature `readstat` tidak aktif di build mana pun; sheet `Clusters`/`SNA_Metrics`
+pada facade ekspor Excel header-only; nama metode §10 dipetakan jujur ke permukaan
+aktual pada §10 kontrak API.
+
+Bukti tes: matriks traceability `docs/research-traceability-matrix.md` kini
+**77 ✅ · 0 🟡 · 0 ❌** (§36) dan **23 ✅ · 0 🟡 · 0 ❌** (pengujian wajib §14 v1.1),
+total 549 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
+tersisa, termasuk dua perbaikan perilaku kecil (skewness varians-nol menjadi `None`;
+`pooled_from` menolak estimasi/CI non-finite). Bagian 25 menambahkan tes konten legenda
+`res-studio` dan gerbang CI sinkronisasi klaim jumlah tes; Bagian 26 menambahkan
+mutation-smoke boundary JSON FFI `res-ffi`; Bagian 27 menambahkan varian timeout
+khusus `ModelError::Timeout` dan mencatat waiver pengguna untuk pengujian perangkat asli; Bagian 28 adalah
+audit kode total branch (9 bug overflow/panic/validasi diperbaiki + 11 tes regresi
+dalam dua putaran; rincian di `docs/research-master-prompt-audit-total.md` addendum Bagian 28). Tersisa di luar lingkup audit ini:
+verifikasi visual legenda oleh manusia dan milestone U1 (AGENT-UI).

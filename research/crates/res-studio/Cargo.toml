@@ -1,0 +1,17 @@
+[package]
+name = "res-studio"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH Chart Studio: reproducible ChartRecipe JSON -> SVG (T4-03..T4-06, native geoms over res-tabular)"
+publish = false
+
+[dependencies]
+res-model = { path = "../res-model", version = "1.0.0" }
+res-tabular = { path = "../res-tabular", version = "1.0.0" }
+res-svg = { path = "../res-svg", version = "1.0.0" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+statrs = "0.19.1"
+thiserror = "2"

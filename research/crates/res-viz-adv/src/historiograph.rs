@@ -215,4 +215,17 @@ mod tests {
         assert!(build(&dup, &[], 5).is_err());
         assert!(build(&[w("a", 2000, 1)], &[], 0).is_err());
     }
+
+    #[test]
+    fn rejects_missing_year_sentinel_mixed_with_valid_works() -> VizResult<()> {
+        // §36.2 case 14: a work without a usable year (0 sentinel)
+        // among valid works is rejected explicitly, never silently placed.
+        let works = [w("dated", 2020, 10), w("undated", 0, 5)];
+        let err = build(&works, &[], 2).expect_err("undated work must be rejected");
+        assert!(
+            err.to_string().contains("undated"),
+            "error names the work: {err}"
+        );
+        Ok(())
+    }
 }

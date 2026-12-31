@@ -1,0 +1,18 @@
+[package]
+name = "res-quality"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.100.1"
+description = "AGENT-RESEARCH quality gates: Data Doctor, evidence drill-down, watchlist, journal preflight & colourblind simulation, captions, ARI/NMI sweeps, KWIC, assumption checks, checkpoints (X-01..X-07, X-09, X-11, X-12)"
+publish = false
+
+[dependencies]
+encoding_rs = "0.8"
+res-db = { path = "../res-db", version = "1.0.0" }
+res-model = { path = "../res-model", version = "1.0.0" }
+res-qualviz = { path = "../res-qualviz", version = "1.0.0" }
+res-studio = { path = "../res-studio", version = "1.0.0" }
+res-tabular = { path = "../res-tabular", version = "1.0.0" }
+statrs = "0.19.1"
+thiserror = "2"

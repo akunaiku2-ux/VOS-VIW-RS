@@ -120,7 +120,7 @@ Operasi yang **sudah** menerima token dan progres:
 Operasi yang **belum** memiliki token dan progres:
 - Bootstrap (T3-10): belum diimplementasi.
 - ZIP export (T2-10, `res-slr::package::build_package`): belum menerima token.
-- Enrichment OpenAlex (T3-14): pengambilan HTTP dilakukan caller; crate hanya menyediakan perencanaan (`openalex_request_plan`).
+- Enrichment provider (T3-14): facade `res-core` melakukan pengambilan HTTP hanya saat dipanggil eksplisit — `openalex_fetch`, `crossref_fetch`, `crossref_xml_fetch` (unixref XML dengan penjaga RES-HC-11), dan `unpaywall_fetch`, semuanya lewat pipeline tervalidasi (pin DNS, TLS, retry, rate limit, cache `res_cache_kv`); `openalex_request_plan` tetap tersedia untuk perencanaan offline.
 
 Event progres ke UI (throttle sekitar 250 ms) tersedia di FFI sejak v0.2.0 melalui `ProgressListener` (`res_topic_model_with_progress`). Operasi lain belum diekspos.
 

@@ -284,3 +284,129 @@ mod tests {
         assert!(seen.iter().all(|f| (0.0..=1.0).contains(f)));
     }
 }
+
+#[cfg(test)]
+mod property_tests {
+    //! §31.4 metamorphic package relations: export-import round-trips the
+    //! supported data, entry order does not matter, and renaming a file
+    //! does not change its payload bytes.
+    use super::*;
+    use std::collections::BTreeMap;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            if n == 0 { 0 } else { self.next() % n }
+        }
+    }
+
+    fn as_map(files: &[(String, Vec<u8>)]) -> BTreeMap<String, Vec<u8>> {
+        files.iter().cloned().collect()
+    }
+
+    #[test]
+    fn package_roundtrip_preserves_files_regardless_of_order() {
+        let mut rng = Rng(0x5EED_0041);
+        for case in 0..60 {
+            let count = 1 + rng.below(6) as usize;
+            let files: Vec<(String, Vec<u8>)> = (0..count)
+                .map(|i| {
+                    let len = rng.below(300) as usize;
+                    let bytes: Vec<u8> = (0..len).map(|_| rng.below(251) as u8).collect();
+                    (format!("file{i}.dat"), bytes)
+                })
+                .collect();
+            let archive = build_package(&files, "property-test", 1_700_000_000_000)
+                .unwrap_or_else(|e| panic!("case {case}: build: {e:?}"));
+            let read_back =
+                read_package(&archive).unwrap_or_else(|e| panic!("case {case}: read: {e:?}"));
+            assert_eq!(as_map(&read_back), as_map(&files), "case {case} round-trip");
+
+            let mut permuted = files.clone();
+            permuted.reverse();
+            for i in (1..permuted.len()).rev() {
+                let j = rng.below((i + 1) as u64) as usize;
+                permuted.swap(i, j);
+            }
+            let archive2 = build_package(&permuted, "property-test", 1_700_000_000_000)
+                .expect("permuted build");
+            assert_eq!(
+                as_map(&read_package(&archive2).expect("permuted read")),
+                as_map(&files),
+                "case {case} order invariance"
+            );
+        }
+    }
+
+    #[test]
+    fn package_rename_preserves_payload_bytes() {
+        let files: Vec<(String, Vec<u8>)> = vec![
+            ("before.json".into(), b"{\"a\":1}".to_vec()),
+            ("other.bin".into(), vec![1, 2, 3, 4]),
+        ];
+        let archive = build_package(&files, "property-test", 1_700_000_000_000).expect("build");
+        let read_back = as_map(&read_package(&archive).expect("read"));
+        assert_eq!(read_back["before.json"], b"{\"a\":1}".to_vec());
+        let renamed: Vec<(String, Vec<u8>)> = files
+            .iter()
+            .map(|(name, data)| {
+                let name = if name == "before.json" {
+                    "after.json".to_string()
+                } else {
+                    name.clone()
+                };
+                (name, data.clone())
+            })
+            .collect();
+        let archive2 =
+            build_package(&renamed, "property-test", 1_700_000_000_000).expect("build renamed");
+        let read_back2 = as_map(&read_package(&archive2).expect("read renamed"));
+        assert_eq!(read_back2["after.json"], read_back["before.json"]);
+        assert_eq!(read_back2["other.bin"], read_back["other.bin"]);
+    }
+
+    #[test]
+    fn extreme_compression_ratio_entry_reads_under_declared_caps() -> SlrResult<()> {
+        // §36.5 case 6: 1 MiB of zeros deflates to ~1 KiB (ratio well
+        // above 100:1). The declared-size caps, not the ratio, bound the
+        // read; the payload must still round-trip byte-exact.
+        use std::io::Write as _;
+        let payload = vec![0u8; 1024 * 1024];
+        let manifest = format!(
+            "{{\"files\": [{{\"name\": \"zeros.bin\", \"sha256\": \"{}\"}}]}}",
+            sha256_hex(&payload)
+        );
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let deflated = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        writer
+            .start_file("zeros.bin", deflated)
+            .expect("start payload");
+        writer.write_all(&payload).expect("write payload");
+        writer
+            .start_file(MANIFEST_NAME, zip::write::SimpleFileOptions::default())
+            .expect("start manifest");
+        writer
+            .write_all(manifest.as_bytes())
+            .expect("write manifest");
+        let archive = writer.finish().expect("finish zip").into_inner();
+        assert!(
+            archive.len() < payload.len() / 100,
+            "fixture must really be high-ratio ({} bytes)",
+            archive.len()
+        );
+        let files = read_package(&archive)?;
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].0, "zeros.bin");
+        assert_eq!(files[0].1, payload);
+        Ok(())
+    }
+}

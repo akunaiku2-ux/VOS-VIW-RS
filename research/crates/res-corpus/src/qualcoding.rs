@@ -79,7 +79,9 @@ pub struct FreqTable {
     pub counts: Vec<Vec<usize>>,
 }
 
-fn csv_field(raw: &str) -> String {
+/// Render one CSV field with formula-injection neutralisation and
+/// RFC-4180 quoting (shared with the reproducibility-package export).
+pub fn csv_field(raw: &str) -> String {
     // Neutralise spreadsheet formula injection (OWASP CSV injection).
     let starts_risky = raw
         .chars()

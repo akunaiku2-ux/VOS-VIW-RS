@@ -16,4 +16,10 @@ members = [
     "crates/res-core",
     "crates/res-ffi",
     "crates/res-uniffi-bindgen",
+    "crates/res-tabular",
+    "crates/res-studio",
+    "crates/res-qualviz",
+    "crates/res-quality",
+    "crates/res-export-xlsx",
+    "crates/res-cli",
 ]

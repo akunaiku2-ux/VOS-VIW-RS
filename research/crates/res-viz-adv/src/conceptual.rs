@@ -67,6 +67,11 @@ pub fn correspondence_observed(
     let col_sums: Vec<f64> = (0..nc)
         .map(|j| counts.iter().map(|row| row[j]).sum::<f64>())
         .collect();
+    if !total.is_finite() || row_sums.iter().chain(&col_sums).any(|s| !s.is_finite()) {
+        return Err(VizError::Numeric(
+            "correspondence: count sums overflowed finite inputs".into(),
+        ));
+    }
     if total <= 0.0 || row_sums.iter().any(|x| *x <= 0.0) || col_sums.iter().any(|x| *x <= 0.0) {
         return Err(VizError::InvalidInput(
             "rows and columns must each contain a positive count".into(),
@@ -83,6 +88,12 @@ pub fn correspondence_observed(
                 .collect()
         })
         .collect();
+
+    if !s.iter().flatten().all(|v| v.is_finite()) {
+        return Err(VizError::Numeric(
+            "correspondence: standardised residuals overflowed".into(),
+        ));
+    }
 
     // SᵀS (nc × nc); its eigenvalues are the squared singular values of S.
     let mut m = vec![vec![0.0; nc]; nc];
@@ -406,6 +417,18 @@ mod cancel_tests {
             err,
             VizError::Model(res_model::ModelError::Cancelled)
         ));
+    }
+
+    #[test]
+    fn correspondence_rejects_overflowing_counts() {
+        // Bagian 28 putaran kedua (audit): finite counts whose sums
+        // overflow must error numerically at the sums guard, not decay
+        // into NaN residuals downstream.
+        let table = vec![vec![1e308, 1.0], vec![1.0, 1e308]];
+        assert!(
+            matches!(correspondence(&table), Err(VizError::Numeric(ref m)) if m.contains("overflow")),
+            "expected overflow numeric error"
+        );
     }
 
     #[test]

@@ -63,12 +63,24 @@ fn validate(effects: &[Effect]) -> MetaResult<()> {
 }
 
 fn pooled_from(estimate: f64, se: f64) -> MetaResult<Pooled> {
+    if !(estimate.is_finite() && se.is_finite() && se > 0.0) {
+        return Err(MetaError::Numeric(
+            "pooled estimate overflowed or standard error is invalid".into(),
+        ));
+    }
+    let ci_low = estimate - Z_975 * se;
+    let ci_high = estimate + Z_975 * se;
+    if !(ci_low.is_finite() && ci_high.is_finite()) {
+        return Err(MetaError::Numeric(
+            "pooled confidence interval overflowed".into(),
+        ));
+    }
     let z = estimate / se;
     Ok(Pooled {
         estimate,
         se,
-        ci_low: estimate - Z_975 * se,
-        ci_high: estimate + Z_975 * se,
+        ci_low,
+        ci_high,
         z,
         p: two_sided_p_normal(z)?,
     })
@@ -249,4 +261,57 @@ pub fn mantel_haenszel_or(tables: &[(u64, u64, u64, u64)]) -> MetaResult<Pooled>
         ));
     }
     pooled_from(estimate, var.sqrt())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn eff(y: f64, v: f64) -> Effect {
+        Effect { y, v }
+    }
+
+    #[test]
+    fn tau2_is_exactly_zero_for_identical_effects() -> MetaResult<()> {
+        // §36.4 case 11: no between-study variation.
+        let effects = [eff(0.5, 0.04), eff(0.5, 0.04), eff(0.5, 0.04)];
+        assert_eq!(dersimonian_laird(&effects)?, 0.0);
+        let het = heterogeneity(&effects)?;
+        assert!(het.q.abs() < 1e-12, "Q = {}", het.q);
+        assert_eq!(het.i2, 0.0);
+        let re = random_effects_dl(&effects)?;
+        assert_eq!(re.tau2, 0.0);
+        assert!((re.pooled.estimate - 0.5).abs() < 1e-12);
+        Ok(())
+    }
+
+    #[test]
+    fn pooling_rejects_missing_and_nonpositive_variance() {
+        // §36.4 case 5 (pooling estimators).
+        assert!(fixed(&[eff(f64::NAN, 0.04)]).is_err());
+        assert!(fixed(&[eff(0.5, f64::NAN)]).is_err());
+        assert!(fixed(&[eff(0.5, 0.0)]).is_err());
+        assert!(fixed(&[eff(0.5, -0.1)]).is_err());
+        assert!(dersimonian_laird(&[eff(f64::INFINITY, 0.04)]).is_err());
+    }
+
+    #[test]
+    fn pooling_rejects_overflow_instead_of_returning_infinity() {
+        // §36.4 case 17: sum overflow must error, never
+        // surface an infinite pooled estimate.
+        let effects = [eff(1e308, 1e-308), eff(1e308, 1e-308)];
+        assert!(fixed(&effects).is_err());
+    }
+
+    #[test]
+    fn pooling_handles_extreme_but_valid_magnitudes() -> MetaResult<()> {
+        // §36.4 case 6: huge effects with huge variances stay finite
+        // and accurate in relative terms.
+        let effects = [eff(1e12, 1e20), eff(1e12, 1e20)];
+        let pooled = fixed(&effects)?;
+        assert!(pooled.estimate.is_finite());
+        assert!((pooled.estimate / 1e12 - 1.0).abs() < 1e-9);
+        assert!(pooled.ci_low.is_finite() && pooled.ci_high.is_finite());
+        Ok(())
+    }
 }

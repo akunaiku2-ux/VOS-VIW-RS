@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000.00" height="560.00" viewBox="0 0 1000.00 560.00">
+  <rect x="0.00" y="0.00" width="1000.00" height="560.00" fill="#ffffff"/>
+  <text x="20.00" y="36.00" font-family="sans-serif" font-size="18">Topics per year</text>
+  <line x1="70.00" y1="480.00" x2="740.00" y2="480.00" stroke="#cccccc" stroke-width="0.6"/>
+  <text x="62.00" y="484.00" font-family="sans-serif" font-size="11" text-anchor="end">0%</text>
+  <line x1="70.00" y1="376.00" x2="740.00" y2="376.00" stroke="#cccccc" stroke-width="0.6"/>
+  <text x="62.00" y="380.00" font-family="sans-serif" font-size="11" text-anchor="end">25%</text>
+  <line x1="70.00" y1="272.00" x2="740.00" y2="272.00" stroke="#cccccc" stroke-width="0.6"/>
+  <text x="62.00" y="276.00" font-family="sans-serif" font-size="11" text-anchor="end">50%</text>
+  <line x1="70.00" y1="168.00" x2="740.00" y2="168.00" stroke="#cccccc" stroke-width="0.6"/>
+  <text x="62.00" y="172.00" font-family="sans-serif" font-size="11" text-anchor="end">75%</text>
+  <line x1="70.00" y1="64.00" x2="740.00" y2="64.00" stroke="#cccccc" stroke-width="0.6"/>
+  <text x="62.00" y="68.00" font-family="sans-serif" font-size="11" text-anchor="end">100%</text>
+  <line x1="70.00" y1="64.00" x2="70.00" y2="480.00" stroke="#333333" stroke-width="1.2"/>
+  <line x1="70.00" y1="480.00" x2="740.00" y2="480.00" stroke="#333333" stroke-width="1.2"/>
+  <path d="M 70.00 376.00 L 405.00 272.00 L 740.00 64.00 L 740.00 480.00 L 405.00 480.00 L 70.00 480.00 Z" fill="#0072B2" fill-opacity="0.85"><title>Alpha</title></path>
+  <path d="M 70.00 64.00 L 405.00 64.00 L 740.00 64.00 L 740.00 64.00 L 405.00 272.00 L 70.00 376.00 Z" fill="#D55E00" fill-opacity="0.85"><title>Beta &lt;script&gt;</title></path>
+  <text x="70.00" y="500.00" font-family="sans-serif" font-size="11" text-anchor="middle">2020</text>
+  <text x="405.00" y="500.00" font-family="sans-serif" font-size="11" text-anchor="middle">2021</text>
+  <text x="740.00" y="500.00" font-family="sans-serif" font-size="11" text-anchor="middle">2022</text>
+  <text x="764.00" y="68.00" font-family="sans-serif" font-size="13">Topics</text>
+  <rect x="764.00" y="80.00" width="14.00" height="14.00" fill="#0072B2"/>
+  <text x="784.00" y="92.00" font-family="sans-serif" font-size="12">Alpha</text>
+  <rect x="764.00" y="100.00" width="14.00" height="14.00" fill="#D55E00"/>
+  <text x="784.00" y="112.00" font-family="sans-serif" font-size="12">Beta &lt;script&gt;</text>
+</svg>

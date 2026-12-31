@@ -62,6 +62,14 @@ mod tests {
     }
 
     #[test]
+    fn zero_degrees_of_freedom_is_an_error_not_a_panic() -> MetaResult<()> {
+        // §36.4 case 14.
+        assert!(dist::t_two_sided_p(1.0, 0.0).is_err());
+        assert!(dist::t_quantile(0.975, 0.0).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn t_p_matches_normal_limit_for_large_df() -> MetaResult<()> {
         let p_t = dist::t_two_sided_p(1.96, 1.0e6)?;
         let p_z = dist::two_sided_p_normal(1.96)?;
