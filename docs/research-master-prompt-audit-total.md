@@ -219,7 +219,10 @@ teruji; backup/restore + retensi checkpoint (ADR-0207, Bagian 23 V22 teruji).
 
 1. **Verifikasi visual legenda/tata letak** (T3-01..08, T3-13, T3-15): bukti
    mesin lengkap (well-formedness XML + assert konten legenda Bagian 25);
-   penilaian visual manusia belum dilakukan → status *Implemented*.
+   penilaian visual manusia belum dilakukan → status *Implemented*. **Bagian 27:**
+   pengujian perangkat asli/visual **dilewati atas instruksi eksplisit pengguna**
+   ("skip segala macam pengujian perangkat asli", 2026-12-31) — statusnya menjadi
+   dilewati-atas-instruksi; bukti mesin tidak berubah dan tidak ada klaim visual dibuat.
 2. **V4 `.dta`/`.sav`**: hanya gerbang penolakan; feature `readstat` tidak
    aktif di build mana pun; nilai round-trip tidak diklaim (deviasi kontrak
    addendum §2; kelanjutan memerlukan keputusan lisensi/dependensi baru).
@@ -232,8 +235,16 @@ teruji; backup/restore + retensi checkpoint (ADR-0207, Bagian 23 V22 teruji).
    (tercatat di kontrak v1.1).
 6. **Konkurensi screening**: bukti bersifat sekuensial (keputusan+audit satu
    transaksi; cascade hapus proyek). Harness multi-reviewer *simultan* tidak ada.
-7. **Timeout provider**: timeout level-transport fail-fast (1 attempt, tanpa
-   sleep; retry hanya 429/5xx); tidak ada tipe error timeout khusus provider.
+   **Bagian 27:** model single-writer kini terdokumentasi eksplisit pada doc
+   modul `screening` (API `&mut` mengharuskan host menserialkan writer;
+   transaksi per panggilan tetap atomik) — keterbatasan ini kini dinyatakan
+   sebagai keputusan desain, bukan celah tak terdokumentasi.
+7. **Timeout provider**: **DITUTUP Bagian 27.** Kedaluwarsa deadline transport
+   kini menjadi varian khusus `ModelError::Timeout` (dipetakan dari
+   `ErrorKind::TimedOut` pada DNS/connect/write/read di `TlsTransport`);
+   tetap fail-fast 1 attempt tanpa sleep (retry hanya 429/5xx). Di boundary
+   FFI v0.3.0 yang terbeku varian ini terpetakan ke `FfiError::Internal`
+   berpesan `timeout: ...` — kontrak FFI tidak diubah.
 8. **Proyeksi peta**: Equal Earth (sesuai §10 prompt) menggantikan deviasi
    equirectangular awal; klaim kesetaraan dengan VOSviewer/Gephi **tidak**
    dibuat (§16.5) — visualisasi sebanding, bukan reproduksi numerik tervalidasi.
@@ -248,8 +259,9 @@ teruji; backup/restore + retensi checkpoint (ADR-0207, Bagian 23 V22 teruji).
 
 ## 15. Daftar pekerjaan lanjutan (keranjang BELUM)
 
-1. **Manusia:** verifikasi visual legenda & tata letak peta (satu-satunya
-   penahan status *Verified* penuh bagi 10 modul visual).
+1. **Manusia:** verifikasi visual legenda & tata letak peta — **dilewati atas
+   instruksi pengguna** (Bagian 27); penahan status *Verified* penuh bagi
+   10 modul visual kini berstatus waiver, bukan pekerjaan tertunda.
 2. **Pengguna:** merge PR #89 (RES-HC-15 — agen berhenti tepat sebelum merge).
 3. **AGENT-CORE:** issue #12 dan #14 (facade/FFI baru; kontrak perlu dinaikkan
    dan dicatat di CHANGELOG core).
@@ -294,3 +306,26 @@ addendum v1.1) dinyatakan **selesai** dalam mandatnya — 26 modul *Verified*,
 addendum *Verified* dengan deviasi tertulis, nol stub, nol pelanggaran
 RES-HC-01..15 terdeteksi secara mekanis, CI hijau. Sisanya adalah pekerjaan
 manusia dan agen lain yang memang di luar kepemilikan sejak Step 0.
+
+
+## Addendum Bagian 27 (pasca-laporan, instruksi pengguna 2026-12-31)
+
+Atas instruksi pengguna — melewati (skip) segala pengujian perangkat asli,
+menyelesaikan tugas secara penuh berdasar master prompt, dan melanjutkan
+secara total-mandiri — dua catatan §14 ditutup dan satu di-waiver:
+
+- **§14.7 timeout DITUTUP:** varian khusus `ModelError::Timeout` di `res-model`;
+  `io_transport_err` di `res-corpus::fetch` memetakannya dari
+  `ErrorKind::TimedOut` (DNS/connect/write/read); tes
+  `transport_timeout_fails_fast_without_retry` diperbarui ke varian baru +
+  tes baru `io_deadline_expiry_maps_to_the_timeout_variant`. Boundary FFI
+  v0.3.0 yang terbeku tetap utuh (`Timeout` → `Internal("timeout: ...")`).
+- **§14.6 ditutup sebagai keputusan desain terdokumentasi:** doc modul
+  `res-slr::screening` menyatakan model single-writer secara eksplisit.
+- **§14.1/§15.1 verifikasi visual:** berstatus *dilewati atas instruksi
+  pengguna* (bukan lulus, bukan tertunda). Bukti mesin (Bagian 17/25) tetap
+  menjadi satu-satunya bukti yang diklaim.
+- Total tes: **538**. Sheet Clusters/SNA tetap header-only secara sengaja:
+  mengisinya memerlukan metrik SNA yang menjadi wilayah AGENT-CORE
+  (mengisi dengan nilai palsu melanggar §16.5/§45.3) — keputusan ini
+  dipertahankan dan dicatat di sini.

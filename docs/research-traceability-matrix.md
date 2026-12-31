@@ -118,13 +118,13 @@ menambah tes konten legenda `res-studio` (V6).
 | 14 | DNS mengembalikan beberapa alamat | ✅ | `res-corpus::dns_pin_requires_every_address_public`; `::returns_body_and_pins_the_lowest_public_address` |
 | 15 | Provider mengembalikan 429 | ✅ | `res-corpus::retry_honours_retry_after_then_succeeds`; `::backoff_honours_retry_after_with_cap_and_budget` |
 | 16 | Provider mengembalikan 500 | ✅ | `res-corpus::retry_uses_exponential_backoff_for_5xx` |
-| 17 | Provider timeout | ✅ | `res-corpus::transport_timeout_fails_fast_without_retry` (Bagian 24) — timeout level-transport fail-fast 1 attempt tanpa sleep; hanya respons HTTP 429/5xx yang di-retry |
+| 17 | Provider timeout | ✅ | `res-corpus::transport_timeout_fails_fast_without_retry` (Bagian 24; diperbarui Bagian 27 ke varian `ModelError::Timeout` khusus) — timeout level-transport fail-fast 1 attempt tanpa sleep; hanya respons HTTP 429/5xx yang di-retry; `::io_deadline_expiry_maps_to_the_timeout_variant` (Bagian 27) — kedaluwarsa deadline io terpetakan ke Timeout, error io lain tetap transport InvalidInput |
 | 18 | Provider mengirim respons terlalu besar | ✅ | `res-corpus::oversized_body_and_error_status_are_rejected`; `::rejects_oversized_bodies_in_every_framing` |
 
 ## Addendum v1.1 — Pengujian Kunci Wajib (§14 addendum)
 
-Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 537 setelah
-Bagian 23–26. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
+Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 538 setelah
+Bagian 23–27. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
 gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
@@ -155,13 +155,13 @@ gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
 kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). V2 (impor ODS bernama) ditutup pada
-Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI — total tes workspace kini 537.
+Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI, Bagian 27 varian timeout khusus — total tes workspace kini 538.
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26; 538 setelah Bagian 27). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Seluruh butir 🟡 historis telah ditutup (Bagian 23–24); matriks ini kini 77 ✅/0 🟡

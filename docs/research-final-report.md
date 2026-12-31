@@ -159,6 +159,12 @@ CI yang menyamakan klaim jumlah tes di matriks dengan hitungan aktual workspace.
 Bagian 26 menambahkan mutation-smoke terdeterministik pada boundary JSON FFI `res-ffi`
 (192 mutan dari payload valid; parser maupun entry point handle tidak pernah panic)
 sehingga total menjadi 537 tes.
+Bagian 27 menutup dua catatan audit: varian error khusus `ModelError::Timeout` untuk
+kedaluwarsa deadline transport (sebelumnya menyatu dengan `InvalidInput`; di boundary
+FFI terbeku terpetakan ke `Internal` berpesan `timeout: ...`) dan dokumentasi eksplisit
+model single-writer screening — total 538 tes. Pada Bagian 27 pula pengguna
+menginstruksikan melewati (skip) pengujian perangkat asli/visual; verifikasi visual
+legenda karenanya berstatus dilewati-atas-instruksi, bukan diklaim lulus.
 Bukti tes per butir wajib §14 addendum ada di
-`docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
-verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).
+`docs/research-traceability-matrix.md` bagian addendum v1.1. Verifikasi visual legenda dilewati atas instruksi pengguna (skip pengujian
+perangkat asli, 2026-12-31); bukti mesin lengkap dan tidak ada klaim visual yang dibuat.

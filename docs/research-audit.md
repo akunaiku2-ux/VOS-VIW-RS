@@ -218,9 +218,10 @@ aktual pada §10 kontrak API.
 
 Bukti tes: matriks traceability `docs/research-traceability-matrix.md` kini
 **77 ✅ · 0 🟡 · 0 ❌** (§36) dan **23 ✅ · 0 🟡 · 0 ❌** (pengujian wajib §14 v1.1),
-total 537 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
+total 538 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
 tersisa, termasuk dua perbaikan perilaku kecil (skewness varians-nol menjadi `None`;
 `pooled_from` menolak estimasi/CI non-finite). Bagian 25 menambahkan tes konten legenda
 `res-studio` dan gerbang CI sinkronisasi klaim jumlah tes; Bagian 26 menambahkan
-mutation-smoke boundary JSON FFI `res-ffi`. Tersisa di luar lingkup audit ini:
+mutation-smoke boundary JSON FFI `res-ffi`; Bagian 27 menambahkan varian timeout
+khusus `ModelError::Timeout` dan mencatat waiver pengguna untuk pengujian perangkat asli. Tersisa di luar lingkup audit ini:
 verifikasi visual legenda oleh manusia dan milestone U1 (AGENT-UI).
