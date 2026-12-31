@@ -2337,7 +2337,11 @@ mod tests {
             "OpenAlex fetch",
         ] {
             for lang in [Lang::En, Lang::Id] {
-                assert_ne!(job_title(lang, label), label, "{lang:?} {label} belum diterjemahkan");
+                assert_ne!(
+                    job_title(lang, label),
+                    label,
+                    "{lang:?} {label} belum diterjemahkan"
+                );
             }
         }
         // Label dinamis (mis. nama berkas) ditampilkan apa adanya.
