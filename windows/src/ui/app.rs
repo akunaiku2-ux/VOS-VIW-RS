@@ -13,6 +13,7 @@ use crate::state::shortcuts::{self, Action};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
+use crate::ui::camera;
 use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics, PaperImportFormat};
 use bibsna_core::MapFormat;
@@ -973,11 +974,13 @@ impl App {
                 if b.text_sensitive && text_focus {
                     continue;
                 }
-                if b.command != mods.command {
+                if b.command != mods.command || b.shift != mods.shift {
                     continue;
                 }
                 let pattern = if b.command {
                     egui::Modifiers::COMMAND
+                } else if b.shift {
+                    egui::Modifiers::SHIFT
                 } else {
                     egui::Modifiers::NONE
                 };
@@ -1005,6 +1008,12 @@ impl App {
             }
             Action::ResetView => self.view = View::default(),
             Action::ZoomIn => self.view.zoom = (self.view.zoom * 1.2).clamp(0.2, 20.0),
+            Action::RotateCw => {
+                self.view.rotation = camera::step_rotation(self.view.rotation, true);
+            }
+            Action::RotateCcw => {
+                self.view.rotation = camera::step_rotation(self.view.rotation, false);
+            }
             Action::ZoomOut => self.view.zoom = (self.view.zoom / 1.2).clamp(0.2, 20.0),
             Action::Ego => {
                 if on_canvas && self.selected.is_some() {
