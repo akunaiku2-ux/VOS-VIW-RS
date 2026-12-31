@@ -7,6 +7,23 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` Â
 
 ### Added
 
+- Hardening cancellation untuk `bibliographic_coupling` (`bibsna-netgen`):
+  checkpoint per 1.024 eligible papers (ref-list build), per 1.024
+  dokumen + 8.192 langkah (inverted-index postings), dan per 8.192 pair
+  expansions (`pair_shared`) â€” sebelumnya tanpa checkpoint internal.
+  Error variant tetap `NetgenError::Cancelled`. Matrix opt-in baru
+  `scale_netgen_cancellation_latency` (file
+  `tests/netgen_cancellation_matrix.rs`) mengukur `cooccurrence_network`
+  (keyword co-occurrence 20k) dan `bibliographic_coupling` (5k papers);
+  delay 1/5/20 ms; 18 sampel/6 kasus; gate + artifact upload di
+  `ci-rust.yml` dan `ci-windows.yml`. Dispatch aktual pada head
+  `0b671fa`: ubuntu `53035798039` (job `164223559215`) **SUCCESS**
+  (18/6); windows `53035801139` (sebelas matrix; gate `check ... 18 6`
+  wajib lulus; annotation shortest-path 36/12 verbatim);
+  `fmt/clippy/test/deny/audit` juga **SUCCESS**. Perubahan hanya
+  hardening internal, harness/test, CI opt-in, dan dokumentasi; tidak
+  ada public API, envelope, `CONTRACT_VERSION`, UI, atau research
+  change.
 - Perluasan benchmark opt-in `scale_shortest_path_cancellation_latency`
   ke kedua jalur `BibSnaEngine::shortest_path`: BFS unweighted
   (`weighted=false`) dan Dijkstra non-negatif (`weighted=true`).

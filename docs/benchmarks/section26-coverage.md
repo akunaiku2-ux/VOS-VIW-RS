@@ -1,7 +1,7 @@
 # Master §26 — Performance engineering & benchmark coverage
 
-Status per 2026-12-30 pada head `6260225`
-(dispatch `53033488768` ubuntu cancellation (shortest path 36/12) + `53033491652` windows cancellation (shortest path 36/12) + `53029355868` ubuntu cancellation (shortest path unweighted, 18/6) + `53029359120` windows cancellation (historis, 18/6) + `52255317648` ubuntu cancellation (termasuk ego + artifact) + `52253262295` ubuntu + `52253266332` windows 9-matrix + `52250960578` resource graph + `52245018838` windows 8-matrix (historis); sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
+Status per 2026-12-30 pada head `0b671fa`
+(dispatch `53035798039` ubuntu cancellation (sebelas matrix incl. netgen 18/6) + `53035801139` windows cancellation (sebelas matrix incl. netgen 18/6) + `53033488768` ubuntu cancellation (shortest path 36/12) + `53033491652` windows cancellation (shortest path 36/12) + `53029355868` ubuntu cancellation (shortest path unweighted, 18/6) + `53029359120` windows cancellation (historis, 18/6) + `52255317648` ubuntu cancellation (termasuk ego + artifact) + `52253262295` ubuntu + `52253266332` windows 9-matrix + `52250960578` resource graph + `52245018838` windows 8-matrix (historis); sebelumnya `ba81f14`/`52180584439`, `b9f47e2`/`52173639358`, `c6af6c8`/`52170829691`, `c978db9`/`52239169873`, `6e403fe`/`52231112628`,
 `0eccccd`/`52141760797`, `29bfad7`/`52132673197`, `e1bafa4`/`52128595542`).
 Dokumen ini adalah audit cakupan, bukan SLO atau
 klaim bahwa performance gate penuh telah lulus. "Verified" hanya merujuk pada
@@ -41,7 +41,7 @@ run/dispatch CI aktual yang bisa ditautkan.
 | 200.000 edge sebagai target viewport awal | **Verified secara sintetis.** Fixture 50k node/200k edge; node-filter matrix 15 samples/5 cases dan visible-edge/LOD matrix 36 samples/12 cases lulus correctness/determinism. | `docs/benchmarks/viewport-matrix.md`, `docs/benchmarks/viewport-query-evidence.md` |
 | Import puluhan ribu record | **Verified secara sintetis.** RIS 20k, tujuh format 20k/50k, dedup import/dedup 20k; semua lulus completeness pada dispatch `52125964389` kecuali cancellation yang berada di job `cancellation=true` terpisah dan resource pada job `resource=true`. | `docs/benchmarks/import-*.md`, `docs/benchmarks/import-dedup-matrix.md`, `docs/benchmarks/resource-usage.md` |
 | Export 300–600 DPI | **Verified secara sintetis.** 300 DPI mean 0.210447611 s; 600 DPI mean 0.808384954 s; output dimensions/pHYs dan determinism diperiksa. | `docs/benchmarks/dpi-matrix.md`; run `52125964389` |
-| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`), ego network (dispatch `52253262295`), dan shortest path (unweighted + Dijkstra weighted; dispatch `53033488768`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL penuh melalui jaringan belum; ego dan shortest path kini tercakup). Bukti lintas-runner (ubuntu + windows-latest) untuk seluruh **sepuluh** matrix ini tersedia pada dispatch `53033491652` (shortest path 36/12). | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md`, `ego-cancellation-matrix.md`, `shortest-path-cancellation-matrix.md`, `windows-cancellation-matrix.md` |
+| Cancellation responsif | **Verified secara sintetis untuk Louvain, empat layout, tujuh format import, exact betweenness 20k, Leiden 50k (dispatch `52132673197`), export VOSviewer `.map` 50k jalur positions/atribut (dispatch `52170829691`), bipartite projection Raw/Cosine (dispatch `52231112628`), KDE heatmap (dispatch `52239169873`), dan render dokumen SVG/PDF/PNG (dispatch `52242508545`), ego network (dispatch `52253262295`), shortest path (unweighted + Dijkstra weighted; dispatch `53033488768`), dan netgen network-build (cooccurrence 20k, bibliographic coupling 5k; dispatch `53035798039`).** Job `cancellation=true` terpisah; bukan SLO dan tetap bukan cakupan seluruh operasi CORE (OQL penuh melalui jaringan belum; ego, shortest path, dan netgen kini tercakup). Bukti lintas-runner (ubuntu + windows-latest) untuk seluruh **sebelas** matrix ini tersedia pada dispatch `53035801139` (netgen 18/6, shortest-path 36/12). | `docs/benchmarks/cancellation-latency.md`, `layout-cancellation-matrix.md`, `import-cancellation-matrix.md`, `analysis-cancellation-matrix.md`, `export-cancellation-matrix.md`, `bipartite-projection-cancellation-matrix.md`, `kde-cancellation-matrix.md`, `document-export-cancellation-matrix.md`, `ego-cancellation-matrix.md`, `shortest-path-cancellation-matrix.md`, `netgen-cancellation-matrix.md`, `windows-cancellation-matrix.md` |
 | Android batas thread/memori adaptif | **Partially implemented, not performance-verified.** Engine membatasi Android pool 1–4 worker dan test `job_pool_size()` memvalidasi; tidak ada benchmark latency/memory Android di emulator/device dalam increment ini. | ADR-0025, core-audit M4; gap eksplisit |
 
 **26.1 status:** target synthetic engineering terverifikasi untuk sebagian
@@ -81,7 +81,7 @@ lolos review. Tidak boleh diklaim sebagai real-scale coverage.
 | Peak memory | GNU time process-level RIS; procfs current/HWM/delta operation-isolated import/dedup; procfs operation-isolated graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (15 cases, dispatch `52250960578`; sebelumnya `52180584439` 13 kasus, `52173639358` 11 kasus, `52128595542` 8 kasus) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
 | Allocation count | Valgrind Memcheck process-level RIS; test-only CountingAllocator operation-isolated import/dedup dan graph/viewport/render/analysis/export/network-build/ego-network/OQL-boundary (dispatch `52250960578`; sebelumnya `52180584439`, `52173639358`, `52128595542`) | Verified untuk RIS/import/dedup dan workload graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary; eksekusi OQL live **not-started** |
 | Throughput | Import records/s, FA2 node-iterations/s, viewport nodes/edges per s | Verified synthetic |
-| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; bipartite projection Raw/Cosine; KDE heatmap; render dokumen SVG/PDF/PNG; ego network (dispatch `52253262295`/`52253266332`, 18/6); shortest path BFS/Dijkstra (dispatch `53033488768`/`53033491652`, 36/12; unweighted awal 18/6 pada `53029355868`/`53029359120`); 1/5/20 ms delay; document-export completeness 27/9 (dispatch `52242508545`, job `161555700040`); KDE completeness 18/6 (dispatch `52239169873`, job `161545123540`); projection completeness 18/6 (dispatch `52231112628`, job `161519065934`); export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`); ego completeness 18/6 (dispatch `52253262295`, job `161589299958`); shortest path completeness 36/12 (dispatch `53033488768`, job `164216271924`) | Verified synthetic untuk operasi tersebut; ego dan shortest path kini tercakup; OQL penuh (jaringan) belum |
+| Cancellation latency | Louvain 50k, VOS/FA2 exact/FA2 BH/FR, tujuh format import, exact betweenness 20k, Leiden 50k; export `.map` 50k; bipartite projection Raw/Cosine; KDE heatmap; render dokumen SVG/PDF/PNG; ego network (dispatch `52253262295`/`52253266332`, 18/6); shortest path BFS/Dijkstra (dispatch `53033488768`/`53033491652`, 36/12; unweighted awal 18/6 pada `53029355868`/`53029359120`); 1/5/20 ms delay; document-export completeness 27/9 (dispatch `52242508545`, job `161555700040`); KDE completeness 18/6 (dispatch `52239169873`, job `161545123540`); projection completeness 18/6 (dispatch `52231112628`, job `161519065934`); export completeness 18/6 (dispatch `52170829691`, job `161325527146`); analysis completeness 18/6 (dispatch `52132673197`, job `161204295591`); ego completeness 18/6 (dispatch `52253262295`, job `161589299958`); shortest path completeness 36/12 (dispatch `53033488768`, job `164216271924`); netgen completeness 18/6 (dispatch `53035798039`, job `164223559215`) | Verified synthetic untuk operasi tersebut; ego, shortest path, dan netgen kini tercakup; OQL penuh (jaringan) belum |
 | Output correctness | Assertions di semua matrix: record/count/fingerprint/modularity/bounds/LOD/PNG chunks | Verified synthetic |
 | Variance antar-run | Ring 50k baseline/confirmation runs; Louvain cross-run ratios 1.306233–1.520147; range/stddev di semua summary terbaru | Verified observasional untuk beberapa workload; tidak cukup untuk SLO |
 
@@ -181,7 +181,28 @@ Artifact IDs: `17983310449` (50k), `17983117395` (Louvain matrix),
 `17982737208` (dedup), dan `17982218918` (import+dedup). Semua tercatat
 `expired=false` pada query `gh run ... artifacts`.
 
-### Dispatch terbaru: `53033488768` (ubuntu, head `6260225`, job `164216271924`) + windows `53033491652` (job `164215456295`) — shortest path weighted extension
+### Dispatch terbaru: `53035798039` (ubuntu, head `0b671fa`, job `164223559215`) + windows `53035801139` (job `164223029175`) — netgen cancellation matrix (hardening coupling)
+
+`Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix terakhir
+kini **sebelas**: `scale_netgen_cancellation_latency` di
+`bibsna-netgen` (`cooccurrence_network` 20k keyword co-occurrence dan
+`bibliographic_coupling` 5k; fixture identik resource matrix; delay
+1/5/20 ms; 18 sampel/6 kasus) lulus completeness gate **18/6** di
+ubuntu-latest. Head `0b671fa` sekaligus mengeraskan
+`bibliographic_coupling`: checkpoint per 1.024 eligible papers (ref-list
+build), per 1.024 dokumen + 8.192 langkah (inverted-index postings), dan
+per 8.192 pair expansions (`pair_shared`); error variant tidak berubah
+(`NetgenError::Cancelled`). Cross-runner windows-latest (`53035801139`,
+`Cancellation latency cross-runner benchmark`) juga lulus seluruh gate
+(9/3, 36/12, 63/21, 18/6, 18/6, 18/6, 18/6, 27/9, 18/6, 36/12, **18/6**)
+— annotation windows menampilkan shortest-path `36 samples, 12 cases`
+secara verbatim; garis netgen tidak terlihat karena cap annotation,
+tetapi job hijau hanya mungkin bila `check ... 18 6` lulus.
+`fmt/clippy/test/deny/audit` pada dispatch yang sama juga **SUCCESS**.
+Detail di
+[`netgen-cancellation-matrix.md`](netgen-cancellation-matrix.md).
+
+### Dispatch `53033488768` (ubuntu, head `6260225`, job `164216271924`) + windows `53033491652` (job `164215456295`) — shortest path weighted extension
 
 `Cancellation latency benchmark (opt-in)` **SUCCESS** — matrix shortest
 path diperluas dari jalur BFS unweighted menjadi **kedua jalur**
