@@ -108,7 +108,7 @@ pub fn pca_observed(
     }
     let (values, vectors) = jacobi_eigen_observed(&cov, cancel, progress)?;
     let total: f64 = values.iter().map(|v| v.max(0.0)).sum();
-    if !(total > 0.0) {
+    if total <= 0.0 || total.is_nan() {
         return Err(VizError::Numeric("pca: total variance is zero".into()));
     }
     let components: Vec<Vec<f64>> = vectors[..k].to_vec();
