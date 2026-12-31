@@ -1,6 +1,6 @@
 # Audit M6 — polish dan checklist §8.2 (AGENT-UI)
 
-Basis: `main` setelah PR #113. Status tiap butir: **terbukti** (ada bukti yang bisa
+Basis: `main` @ `8dd64a1` (PR #112). Status tiap butir: **terbukti** (ada bukti yang bisa
 diperiksa ulang), **sebagian**, atau **belum**. Bukti yang tidak bisa diverifikasi dari
 sandbox ditandai terpisah.
 
