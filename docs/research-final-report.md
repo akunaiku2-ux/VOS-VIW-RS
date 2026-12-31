@@ -40,6 +40,11 @@ Status lengkap per ID ada di `docs/research-audit.md` §4 (Tier 1 dan Tier 3) da
 - Tag `research-contract-v0.1.0` → `d5576ed`.
 - Kontrak v0.2.0 (progres ke UI, listener, byte-payload, penamaan hash, kode error) masih rancangan.
 
+> Catatan Bagian 26 (audit total 2026-12-31): bagian ini adalah potret era v1.0.
+> `CONTRACT_VERSION` kini `"1.1.0"` di `res-core` (terassert di `res-ffi`);
+> kontrak v0.2.0 telah terbit sebagai tag `research-contract-v0.2.0` dan permukaan
+> FFI v0.3.0; keadaan terkini lengkap di §18 dan `docs/research-master-prompt-audit-total.md`.
+
 ## 5. Daftar ADR
 - ADR-0200 — workspace research dan netralitas DTO.
 - ADR-0201 — pipeline render SVG/PDF/PNG.
