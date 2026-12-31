@@ -50,7 +50,7 @@ impl Resolver for SystemResolver {
     fn resolve(&self, host: &str) -> ModelResult<Vec<IpAddr>> {
         let addresses = (host, 443u16)
             .to_socket_addrs()
-            .map_err(|e| transport_err(&format!("DNS resolution failed for {host}: {e}")))?;
+            .map_err(|e| io_transport_err(&format!("DNS resolution failed for {host}"), &e))?;
         Ok(addresses.map(|a| a.ip()).collect())
     }
 }
@@ -164,6 +164,17 @@ fn rejected(reason: &str) -> ModelError {
 
 fn transport_err(reason: &str) -> ModelError {
     ModelError::InvalidInput(format!("transport failed: {reason}"))
+}
+
+/// Map a transport-layer `io` error (Bagian 27): a deadline expiry becomes
+/// the distinct [`ModelError::Timeout`] instead of a validation-flavoured
+/// `InvalidInput`; every other io failure keeps the transport wording.
+fn io_transport_err(context: &str, err: &std::io::Error) -> ModelError {
+    if err.kind() == std::io::ErrorKind::TimedOut {
+        ModelError::Timeout(format!("{context}: timed out ({err})"))
+    } else {
+        transport_err(&format!("{context}: {err}"))
+    }
 }
 
 /// A completed non-redirect response, before status classification.
@@ -330,7 +341,7 @@ impl<R: Read> HttpReader<R> {
                 self.buf.extend_from_slice(&chunk[..n]);
                 Ok(true)
             }
-            Err(e) => Err(transport_err(&format!("read failed: {e}"))),
+            Err(e) => Err(io_transport_err("read failed", &e)),
         }
     }
 
@@ -591,7 +602,7 @@ impl Transport for TlsTransport {
         // name is used exclusively for SNI and certificate verification.
         let addr = SocketAddr::new(pinned, 443);
         let tcp = TcpStream::connect_timeout(&addr, self.connect_timeout)
-            .map_err(|e| transport_err(&format!("connect to {addr} failed: {e}")))?;
+            .map_err(|e| io_transport_err(&format!("connect to {addr}"), &e))?;
         tcp.set_read_timeout(Some(self.io_timeout))
             .map_err(|e| transport_err(&format!("set read timeout failed: {e}")))?;
         tcp.set_write_timeout(Some(self.io_timeout))
@@ -603,7 +614,7 @@ impl Transport for TlsTransport {
         let mut tls = rustls::StreamOwned::new(connection, tcp);
         let request = build_request(url);
         tls.write_all(request.as_bytes())
-            .map_err(|e| transport_err(&format!("write failed: {e}")))?;
+            .map_err(|e| io_transport_err("write failed", &e))?;
         read_response(tls, self.max_bytes)
     }
 }
@@ -1055,7 +1066,7 @@ mod tests {
         // 429/5xx response, so the retry rule never engages; the error
         // surfaces after exactly one attempt with no backoff sleeps.
         let r = resolver();
-        let t = scripted(vec![Err(ModelError::InvalidInput(
+        let t = scripted(vec![Err(ModelError::Timeout(
             "io timeout after 30s".to_string(),
         ))]);
         let sleeper = RecordingSleeper::new();
@@ -1068,10 +1079,30 @@ mod tests {
             &sleeper,
         );
         assert!(
-            matches!(result, Err(ModelError::InvalidInput(ref m)) if m.contains("timeout")),
+            matches!(result, Err(ModelError::Timeout(ref m)) if m.contains("timeout")),
             "{result:?}"
         );
         assert_eq!(*t.calls.borrow(), 1);
         assert!(sleeper.sleeps.borrow().is_empty());
+    }
+
+    #[test]
+    fn io_deadline_expiry_maps_to_the_timeout_variant() {
+        // Bagian 27: `io` deadline expiries surface as the distinct
+        // `ModelError::Timeout`; other io failures stay transport
+        // `InvalidInput` (never confused with caller validation).
+        let expired = std::io::Error::new(std::io::ErrorKind::TimedOut, "deadline exceeded");
+        let mapped = io_transport_err("read failed", &expired);
+        assert!(
+            matches!(mapped, ModelError::Timeout(ref m) if m.contains("read failed")),
+            "{mapped:?}"
+        );
+        let refused =
+            std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused");
+        let mapped = io_transport_err("connect failed", &refused);
+        assert!(
+            matches!(mapped, ModelError::InvalidInput(ref m) if m.contains("transport failed")),
+            "{mapped:?}"
+        );
     }
 }

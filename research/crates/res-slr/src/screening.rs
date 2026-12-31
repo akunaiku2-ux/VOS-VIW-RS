@@ -1,5 +1,14 @@
 //! T2-01 / T2-05: screening decisions with a validated state machine and a
 //! transactional audit log (every change = one SQLite transaction).
+//!
+//! Concurrency model (Bagian 27, closes the §14.6 audit note): single-writer
+//! by construction. [`set_screening_decision`] takes `&mut Connection` and
+//! `&mut ScreeningState`, so hosts must serialize writers (e.g. one lock
+//! around the screening workspace). The per-call transaction guarantees
+//! decision+audit atomicity, and SQLite locking rejects a second writer
+//! instead of corrupting state. Multi-process concurrent screening is
+//! deliberately out of scope for this API; the evidence suite exercises the
+//! sequential contract (repeated decisions, cascade delete, rollback).
 
 use crate::{SlrResult, invalid};
 use rusqlite::{Connection, params};

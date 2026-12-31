@@ -28,6 +28,13 @@ pub enum ModelError {
     /// Input failed validation; the message names the offending field.
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    /// A downstream provider or transport operation exceeded its time
+    /// budget (Bagian 27). Distinct from `InvalidInput`: the caller's
+    /// request was well-formed, so retry/backoff policy — not validation —
+    /// is the right response. Produced only from deadline expiries at the
+    /// transport layer, never from validation.
+    #[error("timeout: {0}")]
+    Timeout(String),
 }
 
 /// Result alias used by `res-model`.
