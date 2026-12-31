@@ -941,6 +941,32 @@ fn finish_grid(grid: &[Vec<f64>], cols: usize, rows: usize) -> ChildResult {
     }
 }
 
+/// Projection correctness: the projected graph must be non-empty; node ids
+/// are unique by construction; fingerprint covers node ids, edge endpoints,
+/// and weights for cross-run determinism.
+fn finish_projection(graph: &Graph) -> ChildResult {
+    assert!(graph.node_count() > 0, "projection graph must have nodes");
+    assert!(graph.edge_count() > 0, "projection graph must have edges");
+    let mut hash = 0xcbf29ce484222325u64;
+    for node in &graph.nodes {
+        fnv1a_update(&mut hash, node.id.as_bytes());
+        hash = hash.wrapping_mul(0x100000001b3);
+        fnv1a_update(&mut hash, node.label.as_bytes());
+    }
+    for edge in &graph.edges {
+        fnv1a_update(&mut hash, edge.source.as_bytes());
+        hash = hash.wrapping_mul(0x100000001b3);
+        fnv1a_update(&mut hash, edge.target.as_bytes());
+        fingerprint_f64(&mut hash, edge.weight);
+    }
+    fingerprint_u64(&mut hash, graph.node_count() as u64);
+    fingerprint_u64(&mut hash, graph.edge_count() as u64);
+    ChildResult {
+        output_items: graph.edge_count() as u64,
+        fingerprint: finish_hashing(hash),
+    }
+}
+
 fn finish_netgen(network: &bibsna_netgen::BuiltNetwork) -> ChildResult {
     let graph = &network.graph;
     assert!(graph.node_count() > 0, "netgen graph must have nodes");
@@ -1412,7 +1438,7 @@ fn run_operation(case: &GraphCaseSpec, fixture: &GraphFixture) -> ChildResult {
                 &token,
             )
             .expect("measured bipartite projection must succeed");
-            finish_netgen(&network)
+            finish_projection(&network)
         }
     }
 }
