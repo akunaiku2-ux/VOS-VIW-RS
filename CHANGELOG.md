@@ -7,6 +7,15 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` ย
 
 ### Added
 
+- Dokumentasi confidence-interval methodology untuk summary benchmark
+  ยง26 di `docs/benchmarks/confidence-interval-methodology.md`: Student-t
+  dua sisi (n=3, t=4.303), hanya dari mean/stddev tercatat verbatim;
+  worked example empat summary dispatch `53039003634` (coupling
+  [0.687838, 0.698725]; cooccurrence [0.295454, 0.299479]; ego
+  [0.124608, 0.146685]; OQL precancelled [0.000010, 0.000014]). n=3
+  dinyatakan demonstrasi metodologi; bukan SLO; lintas-runner tidak
+  digabung. Perubahan hanya dokumentasi; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
 - Perluasan operation-isolated resource matrix (`resource_graph_matrix`)
   dari 15 menjadi **22 cases / 66 samples**: document export SVG/PDF/PNG
   50k, KDE grid 5k (uniform/explicit weights), dan bipartite projection

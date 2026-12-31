@@ -147,6 +147,22 @@ CI hijau yang dapat ditautkan.
   `CONTRACT_VERSION`, UI, atau research change. KDE belum tercakup saat
   increment ini (kini tercakup; lihat increment `section26-kde-cancellation`);
   full master §26 gate tetap `not-started`.
+- Increment `section26-ci-methodology` mendokumentasikan
+  confidence-interval methodology untuk summary §26 di
+  `docs/benchmarks/confidence-interval-methodology.md`: Student-t dua
+  sisi (n=3 → t=4.303), dihitung **hanya** dari mean/stddev yang
+  tercatat verbatim di annotation dispatch — tidak ada angka baru, tidak
+  ada dispatch baru. Worked example (dispatch `53039003634`, job
+  `164234011459` verbatim): coupling 0.693281540 ± 0.005443
+  [0.687838, 0.698725]; cooccurrence 0.297466908 ± 0.002012
+  [0.295454, 0.299479]; ego 0.135646678 ± 0.011038 [0.124608, 0.146685];
+  OQL precancelled 0.000012089 ± 0.0000017 [0.000010, 0.000014].
+  n=3 dinyatakan sebagai demonstrasi metodologi (t-factor df=2), bukan
+  estimasi statistik; CI tidak menggantikan gate completeness;
+  lintas-runner tidak digabung. Pekerjaan lanjutan (n lebih besar,
+  rekonsiliasi divisor stddev harness, CI untuk matrix cancellation)
+  dicatat di dokumen tersebut. Perubahan hanya dokumentasi; tidak ada
+  public API, envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Increment `section26-resource-render-kde-projection` memperluas
   operation-isolated resource matrix (`resource_graph_matrix`) dari 15
   menjadi **22 cases / 66 samples**: `document_export_svg_50k`,
