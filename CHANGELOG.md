@@ -12,7 +12,7 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
   `93f990a` (deny/audit/gate SQLite hijau, fuzz smoke verified,
   resource/epsilon regression relatif, release notes, Status Board,
   laporan §30.2) atau dinyatakan `not-started` (cakupan §26 penuh,
-  konsumsi UI, fuzzing kontinu) / `di-skip` (perangakat Android atas
+  konsumsi UI, fuzzing kontinu) / `di-skip` (perangkat Android atas
   arahan pengguna 2026-12-24). Ditambah checklist operasional untuk
   rilis berikutnya. Hanya dokumentasi.
 - Root `README.md` ditulis sesuai master prompt §24.3 (sebelumnya
