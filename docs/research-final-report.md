@@ -169,7 +169,9 @@ Bagian 28 adalah audit kode total atas seluruh branch (86 berkas, ~41,7 ribu bar
 enam bug nyata diperbaiki dengan tes regresi — overflow numerik diam-diam di
 `describe`/korelasi/regresi/chi-square/PCA/Dijkstra, overflow penjumlahan ukuran
 chunked pada parser HTTP, panic via `flip_coords` pada Density, dan `1e999` menjadi
-`Numeric(inf)` pada tabular — total kini 546 tes.
+`Numeric(inf)` pada tabular — putaran kedua audit yang sama menutup divergensi
+NMF, overflow residual CA, dan validasi efek yang hilang di entry point bias
+(`forest_rows`/`funnel`/`egger`/`begg`/`subgroup`/`leave-one-out`) — total kini 549 tes.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Verifikasi visual legenda dilewati atas instruksi pengguna (skip pengujian
 perangkat asli, 2026-12-31); bukti mesin lengkap dan tidak ada klaim visual yang dibuat.

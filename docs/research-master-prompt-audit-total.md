@@ -356,6 +356,21 @@ seluruh 546 tes + clippy `-D warnings` dijalankan CI.
 
 Total tes: 538 → **546** (+8 tes regresi Bagian 28).
 
+**Putaran kedua (sesi lanjutan, atas instruksi "perbaiki dan selesaikan secara
+total dan tuntas")** — baca mendalam diperluas ke topik, CA konseptual, bias,
+topik NMF/LDA, bubble/temporal/historiograph, Jaro-Winkler, build_table, dan
+SQL papers. Tiga temuan tambahan diperbaiki: **F7** divergensi NMF ke faktor
+non-finite untuk matriks ekstrem (kini error eksplisit); **F8** overflow jumlah
+CA/residual terstandarisasi (kini `VizError::Numeric`-overflow, bukan error
+"no inertia" yang salah alasan); **F9** entry point bias (`forest_rows`,
+`funnel`, `egger`, `begg`, `subgroup`, `leave_one_out`) tidak memvalidasi efek
+— `v <= 0`/non-finite kini ditolak `valid_effects` di muka. Area lain putaran
+ini terverifikasi aman: binning histogram ter-clamp, `expand`/`numeric_domain`
+saling menjaga, modularity `two_m` ter-guard, `span` historiograph `.max(1)`,
+`max_c` bubble `.max(1)`, force-layout `d.max(1e-6)`, Jaro char-based saturating,
+`build_table` ragged-safe via `.get()`, SQL papers berfragment konstan +
+parameter `?1`. Total tes kini **549**.
+
 ### Terverifikasi bersih (dengan bukti mekanis)
 
 - `unwrap()`/`panic!`/`unreachable!`/`todo!`/`unimplemented!` di kode non-tes: **0**.

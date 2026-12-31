@@ -29,7 +29,8 @@
   JSON FFI `res-ffi`; Bagian 27 menambahkan varian error timeout khusus
   (`ModelError::Timeout`, terpetakan ke `Internal` di boundary FFI terbeku) dan
   dokumentasi model single-writer screening; Bagian 28 audit kode total branch
-  (6 perbaikan bug overflow/panic + 8 tes regresi). Total `#[test]` workspace kini **546**, CI hijau penuh (9/9
+  (9 perbaikan bug overflow/panic/validasi + 11 tes regresi, dua putaran audit).
+  Total `#[test]` workspace kini **549**, CI hijau penuh (9/9
   termasuk live-contract OpenAlex).
 - **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
   nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
