@@ -63,6 +63,16 @@ jobs:
       - name: Run workspace unit & mathematical correctness tests
         run: cargo test --workspace --locked
 
+      - name: Verify docs test-count claim matches the workspace
+        working-directory: .
+        run: |
+          COUNT=$(grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l | tr -d ' ')
+          echo "actual #[test] count: $COUNT"
+          if ! grep -q "kini $COUNT" docs/research-traceability-matrix.md; then
+            echo "ERROR: docs/research-traceability-matrix.md does not state 'kini $COUNT' — update the traceability count (maintenance rule 3)."
+            exit 1
+          fi
+
       - name: Verify SQLite bundled version closes RUSTSEC-2026-0459
         run: |
           cargo metadata --format-version 1 | python3 -c "

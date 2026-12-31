@@ -2,7 +2,7 @@ name: CI — Research audits (cargo-deny & performance budget)
 
 on:
   push:
-    branches: [arena/7f33a1df-vos-viw-rs]
+    branches: [main, arena/e6dfb0f9-vos-viw-rs]
     paths:
       - "research/**"
       - ".github/workflows/ci-research-audit.yml"

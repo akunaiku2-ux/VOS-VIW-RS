@@ -2,7 +2,7 @@ name: CI — Research OpenAlex live contract (T3-14)
 
 on:
   push:
-    branches: [arena/7f33a1df-vos-viw-rs]
+    branches: [arena/e6dfb0f9-vos-viw-rs]
     paths:
       - "research/crates/res-corpus/**"
       - ".github/workflows/ci-research-openalex-fixture.yml"
