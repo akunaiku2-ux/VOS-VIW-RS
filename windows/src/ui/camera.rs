@@ -242,6 +242,6 @@ mod tests {
         assert!(back.abs() < 1e-6);
         let wrapped = step_rotation(0.0, false);
         assert!((wrapped - (std::f32::consts::TAU - std::f32::consts::FRAC_PI_2)).abs() < 1e-5);
-        assert!(wrapped >= 0.0 && wrapped < std::f32::consts::TAU);
+        assert!((0.0..std::f32::consts::TAU).contains(&wrapped));
     }
 }
