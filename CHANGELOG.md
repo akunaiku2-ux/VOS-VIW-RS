@@ -7,6 +7,12 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` ย
 
 ### Added
 
+- Koreksi laporan akhir `docs/core-final-report.md`: klaim merge core
+  dibatasi pada PR core (#109/#111/#113/#115/#117/#119/#120/#121);
+  PR UI (#108/#110/#112/#114/#116/#118) dinyatakan di luar klaim core.
+  Rujukan metodologi benchmark diarahkan ke `docs/adr/0015` dan
+  `docs/benchmarks/confidence-interval-methodology.md`. Hanya
+  dokumentasi; tidak ada perubahan API/envelope/kontrak.
 - Laporan akhir AGENT-CORE `docs/core-final-report.md` (master prompt
   ยง30.2): identitas repository/tag `93f990a` (`core-contract-v0.1.0` dan
   `core-ready-v1.0.0`), toolchain 1.100.1, kontrak aditif **1.12.0**,

@@ -108,9 +108,11 @@ opt-in) dan `rust/benches` di dalam crate masing-masing.
   (run `53043975044`), `ci-ffi-check` **success** (run `53043974997`);
   `ci-windows` pada merge `346ec99` juga **success** (run
   `53042554202`); `ci-windows` bersifat observasional.
-- Seluruh merge PR #110–#120 (evidensi §26) memiliki check hijau
-  sebelum merge; lihat `CHANGELOG.md` `[Unreleased]` dan
-  `docs/core-audit.md`.
+- Merge core terakhir (#109, #111, #113, #115, #117, #119, #120,
+  #121) masing-masing melewati check hijau sebelum merge; lihat
+  `CHANGELOG.md` `[Unreleased]` dan `docs/core-audit.md`.
+  PR #108/#110/#112/#114/#116/#118 adalah teritori UI (AGENT-UI)
+  dan tidak diklaim di sini.
 
 ## Android FFI status
 
@@ -175,9 +177,8 @@ sebagai SLO. Detail per item di `docs/benchmarks/**` (29 dokumen) dan
 - Seven-format import throughput: `52006080266` — 21 sampel/7 format.
 - Resource matrix 22 cases/66 samples: dispatch `53039003634`
   (head `658cfa3`, job `164234011459`) — completeness gate 66/22
-  (verbatim); metodologi CI: `docs/benchmarks/ci-methodology.md`-class
-  catatan di `docs/adr/0015-benchmark-methodology.md` +
-  `docs/benchmarks/confidence-interval-methodology.md`.
+  (verbatim); metodologi benchmark di `docs/adr/0015-benchmark-methodology.md`,
+  worked example Student-t n=3 di `docs/benchmarks/confidence-interval-methodology.md`.
 - Cancellation matrices (Louvain 9/3 `51629036032`; layout 36/12
   `51942021308`; netgen 18/6 `53035798039`; shortest-path 36/12
   `53033488768`; antara lain) — semuanya hasil `Cancelled` sesuai
