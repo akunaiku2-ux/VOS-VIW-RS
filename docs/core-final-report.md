@@ -209,6 +209,14 @@ sebagai SLO. Detail per item di `docs/benchmarks/**` (29 dokumen) dan
    setelahnya (kontrak 1.12.0) belum diberi tag baru — tag baru di luar
    mandat master prompt.
 
+## Release checklist
+
+- `docs/release-checklist.md` (master §27.6/§27.7) mencatat setiap
+  butir M5/M6 dengan bukti aktual (deny/audit/SQLite gate hijau;
+  fuzz smoke verified; gate regresi 2.0× ring 50k; tag `93f990a`;
+  release notes; Status Board; laporan §30.2) atau status terbuka
+  (§26 penuh, konsumsi UI, fuzzing kontinu, perangkat di-skip).
+
 ## Open issues (pada audit ini)
 
 - `#4` — `[HANDOFF:core-to-ui]` Konsumsi kontrak core-ready oleh
