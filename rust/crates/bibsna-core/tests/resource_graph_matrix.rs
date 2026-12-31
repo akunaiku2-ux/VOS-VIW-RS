@@ -1688,7 +1688,7 @@ fn print_summary(case: &GraphCaseSpec, samples: &[ChildSample]) {
 #[test]
 fn resource_graph_matrix_covers_expected_cases() {
     let cases = case_specs();
-    assert_eq!(cases.len(), 15);
+    assert_eq!(cases.len(), 22);
     for operation in [
         OperationKind::EgoNetwork,
         OperationKind::OpenAlexOqlPrecancelled,
@@ -1705,6 +1705,23 @@ fn resource_graph_matrix_covers_expected_cases() {
         OperationKind::ExportMap,
         OperationKind::Netcooccurrence,
         OperationKind::BibliographicCoupling,
+        OperationKind::DocumentExport {
+            format: DocumentExportFormat::Svg,
+        },
+        OperationKind::DocumentExport {
+            format: DocumentExportFormat::Pdf,
+        },
+        OperationKind::DocumentExport {
+            format: DocumentExportFormat::Png,
+        },
+        OperationKind::KdeGrid {
+            explicit_weights: false,
+        },
+        OperationKind::KdeGrid {
+            explicit_weights: true,
+        },
+        OperationKind::BipartiteProjection { cosine: false },
+        OperationKind::BipartiteProjection { cosine: true },
     ] {
         assert!(
             cases.iter().any(|case| case.operation == operation),
