@@ -7,6 +7,20 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Laporan akhir AGENT-CORE `docs/core-final-report.md` (master prompt
+  §30.2): identitas repository/tag `93f990a` (`core-contract-v0.1.0` dan
+  `core-ready-v1.0.0`), toolchain 1.100.1, kontrak aditif **1.12.0**,
+  inventaris 11 crate dan fitur, ringkasan test (293 `#[test]`), status CI
+  pada HEAD `main` `cd700b7` (`ci-rust` 53043975044,
+  `ci-ffi-check` 53043974997, `ci-windows` 53042554202 pada `346ec99`),
+  bukti 16 KB ELF & license/security audit, ringkasan benchmark dari run
+  aktual, keterbatasan yang dinyatakan (§26 menyeluruh, fuzzing kontinu,
+  konsumsi UI, perangkat nyata di-skip atas arahan pengguna 2026-12-24),
+  status issue terbuka/handoff. Audit total master prompt (§4/§27/§28/§30)
+  dicatat di `docs/core-audit.md` (bagian "Audit total 2026-12-24");
+  Status Board `#2` diperbarui; issue `#12`/`#14` ditutup atas permintaan
+  AGENT-UI. Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research change; tidak ada tag/release baru.
 - Dokumentasi confidence-interval methodology untuk summary benchmark
   §26 di `docs/benchmarks/confidence-interval-methodology.md`: Student-t
   dua sisi (n=3, t=4.303), hanya dari mean/stddev tercatat verbatim;
