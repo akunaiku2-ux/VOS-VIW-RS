@@ -429,6 +429,7 @@ pub const EN: &[(&str, &str)] = &[
     ("inspector.node", "Selected node"),
     ("inspector.label_col", "Label"),
     ("inspector.degree", "Degree"),
+    ("inspector.pagerank", "PageRank"),
     ("inspector.cluster", "Cluster"),
     (
         "inspector.no_selection",
@@ -884,6 +885,7 @@ pub const ID: &[(&str, &str)] = &[
     ("inspector.node", "Node terpilih"),
     ("inspector.label_col", "Label"),
     ("inspector.degree", "Derajat"),
+    ("inspector.pagerank", "PageRank"),
     ("inspector.cluster", "Klaster"),
     (
         "inspector.no_selection",

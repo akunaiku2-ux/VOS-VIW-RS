@@ -1266,7 +1266,7 @@ impl App {
                         ui.label(t(lang, "inspector.degree"));
                         ui.label(scene.degree[i].to_string());
                         ui.end_row();
-                        ui.label("PageRank");
+                        ui.label(t(lang, "inspector.pagerank"));
                         ui.label(format!("{:.5}", scene.pagerank[i]));
                         ui.end_row();
                         ui.label(t(lang, "inspector.cluster"));
