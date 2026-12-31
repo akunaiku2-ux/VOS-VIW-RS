@@ -591,7 +591,8 @@ impl App {
         let lang = self.lang;
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(fill(t(lang, "common.working"), &[("job", &job.label)]));
+            let title = job_title(lang, &job.label);
+            ui.label(fill(t(lang, "common.working"), &[("job", title)]));
             if ui.button(t(lang, "action.cancel")).clicked() {
                 job.token.cancel();
             }
@@ -604,7 +605,8 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(self.status.as_str());
             if let Some(job) = &self.job {
-                ui.label(fill(t(lang, "status.job_busy"), &[("job", &job.label)]));
+                let title = job_title(lang, &job.label);
+                ui.label(fill(t(lang, "status.job_busy"), &[("job", title)]));
                 if ui.button(t(lang, "action.cancel")).clicked() {
                     job.token.cancel();
                 }
@@ -2245,6 +2247,23 @@ pub fn esc_step(
     }
 }
 
+/// Judul job untuk tampilan. Label internal (`job.label`) tetap dipakai untuk
+/// routing hasil; fungsi ini hanya memetakan ke teks i18n. Label dinamis
+/// (mis. nama berkas ekspor) ditampilkan apa adanya.
+fn job_title(lang: Lang, label: &str) -> &str {
+    match label {
+        "keyword map" => t(lang, "job.keyword_map"),
+        "anonymized map" => t(lang, "job.anonymized_map"),
+        "map builder" => t(lang, "job.map_builder"),
+        "ego network" => t(lang, "job.ego"),
+        "shortest path" => t(lang, "job.path"),
+        "analysis" => t(lang, "job.analysis"),
+        "OpenAlex validate" => t(lang, "job.oa_validate"),
+        "OpenAlex fetch" => t(lang, "job.oa_fetch"),
+        other => other,
+    }
+}
+
 /// Label kuadran Callon dalam bahasa aktif.
 fn quadrant_label(lang: Lang, quadrant: Quadrant) -> &'static str {
     match quadrant {
@@ -2303,6 +2322,26 @@ mod tests {
             EscStep::Nothing
         );
         assert_eq!(esc_step(false, false, false, false, true), EscStep::Nothing);
+    }
+
+    #[test]
+    fn job_titles_are_translated_in_both_languages() {
+        for label in [
+            "keyword map",
+            "anonymized map",
+            "map builder",
+            "ego network",
+            "shortest path",
+            "analysis",
+            "OpenAlex validate",
+            "OpenAlex fetch",
+        ] {
+            for lang in [Lang::En, Lang::Id] {
+                assert_ne!(job_title(lang, label), label, "{lang:?} {label} belum diterjemahkan");
+            }
+        }
+        // Label dinamis (mis. nama berkas) ditampilkan apa adanya.
+        assert_eq!(job_title(Lang::Id, "/tmp/x.csv"), "/tmp/x.csv");
     }
 
     #[test]
