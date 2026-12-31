@@ -111,8 +111,14 @@ mod tests {
 
     #[test]
     fn rotation_uses_r_and_shift_r_and_is_text_sensitive() {
-        let cw = BINDINGS.iter().find(|b| b.action == Action::RotateCw).expect("cw");
-        let ccw = BINDINGS.iter().find(|b| b.action == Action::RotateCcw).expect("ccw");
+        let cw = BINDINGS
+            .iter()
+            .find(|b| b.action == Action::RotateCw)
+            .expect("cw");
+        let ccw = BINDINGS
+            .iter()
+            .find(|b| b.action == Action::RotateCcw)
+            .expect("ccw");
         assert_eq!((cw.key, cw.shift, cw.command), (Key::R, false, false));
         assert_eq!((ccw.key, ccw.shift, ccw.command), (Key::R, true, false));
         assert!(cw.text_sensitive && ccw.text_sensitive);

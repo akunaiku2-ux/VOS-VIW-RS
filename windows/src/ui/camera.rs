@@ -172,7 +172,15 @@ mod tests {
     fn quarter_turn_moves_point_by_rotation_matrix() {
         let (cw, base, cs, _) = setup(0.0);
         let a = to_screen((10.0, 2.0), cw, base, 1.0, 0.0, Vec2::ZERO, cs);
-        let b = to_screen((10.0, 2.0), cw, base, 1.0, std::f32::consts::FRAC_PI_2, Vec2::ZERO, cs);
+        let b = to_screen(
+            (10.0, 2.0),
+            cw,
+            base,
+            1.0,
+            std::f32::consts::FRAC_PI_2,
+            Vec2::ZERO,
+            cs,
+        );
         // Rotasi 90° memetakan (dx, dy) → (−dy, dx) pada layar.
         let (dx, dy) = (a.x - cs.x, a.y - cs.y);
         assert!(close(b, Pos2::new(cs.x - dy, cs.y + dx)), "{a:?} {b:?}");
