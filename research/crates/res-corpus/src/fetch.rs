@@ -444,7 +444,11 @@ fn read_chunked_body<R: Read>(
             }
             return Ok(out);
         }
-        if out.len() + size > max_bytes {
+        if out
+            .len()
+            .checked_add(size)
+            .is_none_or(|total| total > max_bytes)
+        {
             return Err(rejected("response exceeds the size limit"));
         }
         let mut remaining = size;
@@ -799,6 +803,15 @@ mod tests {
             .expect("content-length response");
         assert_eq!(r.status, 200);
         assert_eq!(r.body, b"hello".to_vec());
+    }
+
+    #[test]
+    fn chunked_huge_size_line_is_rejected_without_overflow() {
+        // Bagian 28 (audit): a chunk-size line near usize::MAX must hit the
+        // size cap through checked arithmetic — never wrap `out.len() + size`
+        // (debug builds would panic; release builds would bypass the cap).
+        let raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n";
+        assert!(reply_from(raw, 1024).is_err());
     }
 
     #[test]

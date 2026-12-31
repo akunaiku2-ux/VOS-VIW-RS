@@ -661,7 +661,7 @@ fn is_numeric(text: &str) -> bool {
     if lower.contains("inf") || lower.contains("nan") {
         return false;
     }
-    text.parse::<f64>().is_ok()
+    text.parse::<f64>().is_ok_and(|value| value.is_finite())
 }
 
 /// Accept `YYYY-MM-DD` and `YYYY-MM-DDTHH:MM[:SS]` shapes.
@@ -862,6 +862,20 @@ mod tests {
         assert_eq!(table.rows[2][0], Cell::Missing);
         assert_eq!(table.columns[0].missing_count, 1);
         assert_eq!(table.column_index("score"), Some(1));
+    }
+
+    #[test]
+    fn overflow_number_stays_text_not_infinite_numeric() {
+        // Bagian 28 (audit): "1e999" parses to f64 infinity; it must never
+        // become a silent Cell::Numeric(inf). Finite-only classification
+        // keeps the literal text (Text dominates the column type).
+        let table = import_bytes(b"value\n1e999\n2.5\n", &opts()).expect("import");
+        assert_eq!(table.rows[0][0], Cell::Text("1e999".to_string()));
+        for row in &table.rows {
+            if let Cell::Numeric(value) = row[0] {
+                assert!(value.is_finite(), "non-finite numeric cell: {value}");
+            }
+        }
     }
 
     #[test]

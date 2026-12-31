@@ -498,6 +498,10 @@ pub fn render(table: &Table, recipe: &ChartRecipe) -> Result<String, StudioError
         );
     if flip {
         std::mem::swap(&mut cols.x, &mut cols.y);
+        // The swap can move a required column out of the axis a geom reads
+        // (e.g. Density needs `x`, which flip just moved to `y`): re-check
+        // presence instead of letting compute_axes panic (Bagian 28).
+        geoms::require_cols(table, &cols, needs)?;
     }
     let tx = transform_code(&recipe.scales.x_transform)?;
     let ty = transform_code(&recipe.scales.y_transform)?;
@@ -1291,6 +1295,22 @@ mod tests {
         let c = render(&table, &mk(7)).expect("r7");
         assert_eq!(a, b);
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn density_with_flip_and_no_y_is_an_error_not_a_panic() {
+        // Bagian 28 regression: flip_coords swaps x/y after the presence
+        // check; Density (needs x) with only x mapped must come back as
+        // InvalidInput, not panic inside compute_axes.
+        let table = demo_table();
+        let r = parse_recipe(
+            r#"{"schema_version":1,"chart_kind":"density","mapping":{"x":"score"},"scales":{"flip_coords":true}}"#,
+        )
+        .expect("recipe");
+        assert!(matches!(
+            render(&table, &r),
+            Err(StudioError::InvalidInput(_))
+        ));
     }
 
     #[test]

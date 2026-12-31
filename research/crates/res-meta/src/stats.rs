@@ -63,12 +63,24 @@ pub fn describe(xs: &[f64]) -> MetaResult<Descriptive> {
     let n = xs.len();
     let nf = n as f64;
     let mean = xs.iter().sum::<f64>() / nf;
+    if !mean.is_finite() {
+        return Err(MetaError::Numeric(
+            "describe: mean overflowed finite inputs".into(),
+        ));
+    }
     let m2: f64 = xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / nf;
+    if !m2.is_finite() {
+        return Err(MetaError::Numeric(
+            "describe: variance overflowed finite inputs".into(),
+        ));
+    }
     let sd_sample = (m2 * nf / (nf - 1.0)).sqrt();
     let skewness = if n >= 3 && m2 > 0.0 {
         let m3: f64 = xs.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / nf;
         let g1 = m3 / m2.powf(1.5);
-        Some(g1 * (nf * (nf - 1.0)).sqrt() / (nf - 2.0))
+        let adjusted = g1 * (nf * (nf - 1.0)).sqrt() / (nf - 2.0);
+        // Overflowed third moments read as "not computable", never inf.
+        adjusted.is_finite().then_some(adjusted)
     } else {
         None
     };
@@ -115,6 +127,11 @@ fn pearson_raw(x: &[f64], y: &[f64]) -> MetaResult<Correlation> {
     let sxx: f64 = x.iter().map(|v| (v - mx).powi(2)).sum();
     let syy: f64 = y.iter().map(|v| (v - my).powi(2)).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
+    if !(sxx.is_finite() && syy.is_finite() && sxy.is_finite()) {
+        return Err(MetaError::Numeric(
+            "correlation sums overflowed finite inputs".into(),
+        ));
+    }
     if !(sxx > 0.0 && syy > 0.0) {
         return Err(MetaError::InvalidInput(
             "correlation undefined for constant input".into(),
@@ -209,7 +226,12 @@ pub fn chi_square_independence(table: &[Vec<f64>]) -> MetaResult<ChiSquare> {
         .map(|j| table.iter().map(|r| r[j]).sum::<f64>())
         .collect();
     let total: f64 = row_sums.iter().sum();
-    if total.is_nan() || total <= 0.0 || row_sums.iter().chain(&col_sums).any(|s| *s <= 0.0) {
+    if !total.is_finite() || row_sums.iter().chain(&col_sums).any(|s| !s.is_finite()) {
+        return Err(MetaError::Numeric(
+            "chi-square count sums overflowed finite inputs".into(),
+        ));
+    }
+    if total <= 0.0 || row_sums.iter().chain(&col_sums).any(|s| *s <= 0.0) {
         return Err(MetaError::InvalidInput(
             "every row and column needs a positive total".into(),
         ));
@@ -282,6 +304,11 @@ pub fn linear_regression(x: &[f64], y: &[f64]) -> MetaResult<Regression> {
     let sxx: f64 = x.iter().map(|v| (v - mx).powi(2)).sum();
     let syy: f64 = y.iter().map(|v| (v - my).powi(2)).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
+    if !(sxx.is_finite() && syy.is_finite() && sxy.is_finite()) {
+        return Err(MetaError::Numeric(
+            "regression sums overflowed finite inputs".into(),
+        ));
+    }
     if !(sxx > 0.0 && syy > 0.0) {
         return Err(MetaError::InvalidInput(
             "regression undefined for constant input".into(),
@@ -289,7 +316,13 @@ pub fn linear_regression(x: &[f64], y: &[f64]) -> MetaResult<Regression> {
     }
     let slope = sxy / sxx;
     let intercept = my - slope * mx;
-    let rss = (syy - slope * sxy).max(0.0);
+    let rss_raw = syy - slope * sxy;
+    if !rss_raw.is_finite() {
+        return Err(MetaError::Numeric(
+            "regression residual sum overflowed".into(),
+        ));
+    }
+    let rss = rss_raw.max(0.0);
     let r2 = 1.0 - rss / syy;
     let df = nf - 2.0;
     let se_slope = (rss / df / sxx).sqrt();
@@ -383,6 +416,40 @@ mod tests {
         assert_eq!(d.iqr, 0.0);
         assert_eq!(d.skewness, None, "skewness undefined at zero variance");
         Ok(())
+    }
+
+    #[test]
+    fn describe_rejects_overflow_instead_of_returning_infinity() {
+        // Bagian 28 (audit): finite inputs whose sum/squares overflow f64
+        // must error numerically, never surface inf/NaN statistics.
+        assert!(matches!(
+            describe(&[1e308, 1e308]),
+            Err(MetaError::Numeric(_))
+        ));
+        assert!(matches!(
+            describe(&[1e308, -1e308, 1e308]),
+            Err(MetaError::Numeric(_))
+        ));
+    }
+
+    #[test]
+    fn correlation_and_regression_reject_overflow() {
+        let big = [1e308, 1e308, -1e308, -1e308];
+        let alt = [1e308, -1e308, 1e308, -1e308];
+        assert!(matches!(pearson(&big, &alt), Err(MetaError::Numeric(_))));
+        assert!(matches!(
+            linear_regression(&big, &alt),
+            Err(MetaError::Numeric(_))
+        ));
+    }
+
+    #[test]
+    fn chi_square_rejects_overflowing_counts() {
+        let table = vec![vec![1e308, 1.0], vec![1.0, 1e308]];
+        assert!(matches!(
+            chi_square_independence(&table),
+            Err(MetaError::Numeric(_))
+        ));
     }
 
     #[test]

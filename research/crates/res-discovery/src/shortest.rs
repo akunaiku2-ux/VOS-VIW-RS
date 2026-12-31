@@ -86,6 +86,11 @@ pub fn weighted_shortest_path(
                 )));
             };
             let candidate = cost + w;
+            if !candidate.is_finite() {
+                return Err(DiscoveryError::InvalidInput(format!(
+                    "path cost overflowed at {node}->{next}"
+                )));
+            }
             if candidate < dist.get(next).copied().unwrap_or(f64::INFINITY) {
                 dist.insert(next.clone(), candidate);
                 prev.insert(next.clone(), node.clone());
@@ -157,6 +162,20 @@ mod tests {
             weighted_shortest_path(&adj, &w, "A", "B")?.expect("direct edge reachable");
         assert_eq!(path, vec!["A".to_string(), "B".to_string()]);
         assert_eq!(cost, 2.5);
+        Ok(())
+    }
+
+    #[test]
+    fn path_cost_overflow_is_an_error_not_infinity() -> DiscoveryResult<()> {
+        // Bagian 28 (audit): individually valid weights near f64::MAX can
+        // overflow the accumulated path cost; that must surface as an
+        // error, never as an infinite-cost "shortest" path.
+        let (adj, w) = graph(&[("A", "B", 1e308), ("B", "C", 1e308)]);
+        let result = weighted_shortest_path(&adj, &w, "A", "C");
+        assert!(
+            matches!(result, Err(DiscoveryError::InvalidInput(_))),
+            "expected overflow error, got {result:?}"
+        );
         Ok(())
     }
 

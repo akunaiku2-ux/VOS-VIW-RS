@@ -101,9 +101,14 @@ pub fn pca_observed(
             cov[a][b] /= (n - 1) as f64;
         }
     }
+    if !cov.iter().flatten().all(|v| v.is_finite()) {
+        return Err(VizError::Numeric(
+            "pca: covariance overflowed finite inputs".into(),
+        ));
+    }
     let (values, vectors) = jacobi_eigen_observed(&cov, cancel, progress)?;
     let total: f64 = values.iter().map(|v| v.max(0.0)).sum();
-    if total <= 0.0 {
+    if !(total > 0.0) {
         return Err(VizError::Numeric("pca: total variance is zero".into()));
     }
     let components: Vec<Vec<f64>> = vectors[..k].to_vec();
@@ -320,6 +325,14 @@ mod tests {
         assert!(pca(&data, 3).is_err());
         let ragged = [vec![1.0, 2.0], vec![3.0]];
         assert!(pca(&ragged, 1).is_err());
+    }
+
+    #[test]
+    fn pca_rejects_covariance_overflow() {
+        // Bagian 28 (audit): finite-but-huge inputs whose covariance
+        // overflows f64 must error numerically, not yield NaN components.
+        let data = vec![vec![1e308, 1e308], vec![1e308, -1e308], vec![-1e308, 1e308]];
+        assert!(matches!(pca(&data, 1), Err(VizError::Numeric(_))));
     }
 
     #[test]
