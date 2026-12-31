@@ -16,7 +16,8 @@
 Ringkasan: **77 ✅ · 0 🟡 · 0 ❌** dari 77 butir. Micro-test penutup ditambahkan bertahap:
 Bagian 12 (satu dokumen, bobot sangat kecil, matriks hampir singular), Bagian 23 (kasus
 wajib v1.1 §14), dan Bagian 24 (seluruh 21 butir 🟡 §36 yang tersisa, termasuk dua
-perbaikan perilaku kecil: skewness varians-nol dan guard overflow pooling).
+perbaikan perilaku kecil: skewness varians-nol dan guard overflow pooling); Bagian 25
+menambah tes konten legenda `res-studio` (V6).
 
 ## §36.1 Data Korpus (15 butir)
 
@@ -122,9 +123,9 @@ perbaikan perilaku kecil: skewness varians-nol dan guard overflow pooling).
 
 ## Addendum v1.1 — Pengujian Kunci Wajib (§14 addendum)
 
-Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`. Status memakai
-legenda yang sama. Butir 🟡 di sini jujur: jalur teruji, kasus eksplisitnya belum
-punya tes bernama sendiri.
+Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 536 setelah
+Bagian 23–25. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
+gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
 | --- | --- | --- | --- |
@@ -133,7 +134,7 @@ punya tes bernama sendiri.
 | V3 | `res-tabular`: CSV delimiter `;` + BOM | ✅ | `res-tabular::csv_semicolon_and_windows1252`; `::csv_import_detects_types` |
 | V4 | `res-tabular`: `.dta`/`.sav` (value labels, missing `.`/`.a`) | ✅ (gerbang) | `res-tabular::statistical_requires_feature` — tanpa feature `readstat`, impor ditolak; round-trip nilai TIDAK diklaim pada v1.1.0 (deviasi kontrak §2) |
 | V5 | `res-tabular`: `.xls` > 50 MiB ditolak | ✅ | `res-tabular::oversize_and_empty_rejected` |
-| V6 | `res-studio`: geom menghasilkan SVG valid non-kosong | ✅ | `res-studio::boxplot_bar_raincloud_render`; `::likert_diverging_renders`; `::corr_matrix_marks_perfect_correlation`; `::facet_and_annotations_render`; `::loess_follows_line` (jenis lain lewat jalur render umum yang sama) |
+| V6 | `res-studio`: geom menghasilkan SVG valid non-kosong | ✅ | `res-studio::boxplot_bar_raincloud_render`; `::likert_diverging_renders`; `::corr_matrix_marks_perfect_correlation`; `::facet_and_annotations_render`; `::loess_follows_line`; `::scatter_legend_lists_each_group_with_a_swatch` (Bagian 25: konten legenda — nama kelompok + swatch per kelompok; verifikasi visual oleh manusia tetap terpisah) |
 | V7 | `res-studio`: deterministik (seed sama = identik) | ✅ | `res-studio::scatter_is_deterministic`; `::jitter_seed_reproducible`; facade `res-core::render_chart_facade_scatter_svg` |
 | V8 | `res-qualviz`: sunburst/treemap kontras valid | ✅ | `res-qualviz::sunburst_and_treemap_render`; `::contrast_text_flips_with_luminance` |
 | V9 | `res-qualviz`: code-matrix cell count = jumlah segmen | ✅ | `res-qualviz::matrix_cells_carry_keys`; `res-quality::code_matrix_cell_uses_segments` |
@@ -154,13 +155,13 @@ punya tes bernama sendiri.
 
 Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
 kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). V2 (impor ODS bernama) ditutup pada
-Bagian 24; total tes workspace kini 535.
+Bagian 24; Bagian 25 menambah tes konten legenda `res-studio` — total tes workspace kini 536.
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24).
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Seluruh butir 🟡 historis telah ditutup (Bagian 23–24); matriks ini kini 77 ✅/0 🟡

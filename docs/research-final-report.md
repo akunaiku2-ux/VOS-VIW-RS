@@ -146,6 +146,11 @@ Bagian 23 (lanjutan pasca-tag, di branch yang sama) menutup lima micro-test 🟡
 total 512 tes. Bagian 24 menutup V2 dan seluruh 21 butir 🟡 §36 yang tersisa (total 535 tes;
 matriks 77 ✅/0 🟡 dan v1.1 23 ✅/0 🟡), termasuk dua perbaikan perilaku kecil: skewness
 `None` pada varians nol dan penolakan overflow pada pooling meta.
+Bagian 25 (penguatan mandiri pasca-penutupan, branch yang sama) menambah satu tes konten
+legenda `res-studio` — nama tiap kelompok + swatch per kelompok kini terassert di dalam
+SVG, melengkapi bukti well-formedness Bagian 17 — sehingga total menjadi 536 tes;
+sekaligus memperbaiki filter branch basi di dua workflow riset dan menambahkan gerbang
+CI yang menyamakan klaim jumlah tes di matriks dengan hitungan aktual workspace.
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Sisa proses manusia:
 verifikasi visual legenda (di luar CI, tidak diklaim selesai di sini).

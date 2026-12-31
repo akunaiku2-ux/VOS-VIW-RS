@@ -1259,6 +1259,25 @@ mod tests {
     }
 
     #[test]
+    fn scatter_legend_lists_each_group_with_a_swatch() {
+        // Bagian 25 (lanjutan butir legenda Bagian 17): konten legenda, bukan
+        // sekadar SVG yang well-formed — scatter dengan pemetaan warna atas
+        // dua kelompok menampilkan nama kedua kelompok + satu rect swatch
+        // per kelompok; scatter yang sama tanpa pemetaan warna tidak
+        // menampilkan legenda sama sekali.
+        let table = demo_table();
+        let coloured = recipe("scatter", r#"{"x":"x","y":"y","color":"group"}"#);
+        let plain = recipe("scatter", r#"{"x":"x","y":"y"}"#);
+        let svg = render(&table, &coloured).expect("render coloured");
+        let bare = render(&table, &plain).expect("render plain");
+        assert!(svg.contains(">A<"), "legend lists group A");
+        assert!(svg.contains(">B<"), "legend lists group B");
+        assert!(!bare.contains(">A<"), "no colour mapping, no legend");
+        let rects = |s: &str| s.matches("<rect").count();
+        assert_eq!(rects(&svg), rects(&bare) + 2, "one swatch per group");
+    }
+
+    #[test]
     fn jitter_seed_reproducible() {
         let table = demo_table();
         let mk = |seed: u64| {

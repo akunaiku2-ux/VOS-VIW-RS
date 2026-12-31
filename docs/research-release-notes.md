@@ -1,4 +1,4 @@
-# AGENT-RESEARCH — Catatan rilis (kandidat, branch `arena/7f33a1df-vos-viw-rs`)
+# AGENT-RESEARCH — Catatan rilis (kandidat merge PR #89)
 
 ## Kontrak v1.1.0 — Studio + Fitur Penguat (addendum `ADDENDUM-V1.1-STUDIO-AND-EXTRAS.md`)
 
@@ -19,7 +19,13 @@
 - **Verifikasi:** CI 8/8 hijau pada head pembekuan `0487118` (run
   `52385599692`/`…99684`/`…99656`/`…99780`/`…99812` dan turunannya:
   fmt/clippy/test/deny/audit, lint-test-audit, performance, deny, Android arm64 +
-  Kotlin, windows-res-core-check). Total `#[test]` workspace: 507.
+  Kotlin, windows-res-core-check). Total `#[test]` workspace saat pembekuan: 507.
+- **Bagian 23–25 (pasca-tag, branch PR #89 yang sama):** lima micro-test wajib v1.1
+  (V1, V10, V15-NMI, V18, V22) lalu V2 impor ODS; seluruh 21 micro-test §36 yang
+  tersisa ditutup dengan tes bernama (matriks **77 ✅/0 🟡** dan v1.1 **23 ✅/0 🟡**),
+  termasuk perbaikan skewness varians-nol (`None`) dan guard overflow `pooled_from`;
+  Bagian 25 menambah tes konten legenda `res-studio` dan gerbang CI sinkronisasi
+  klaim jumlah tes. Total `#[test]` workspace kini **536**, CI 8/8 hijau.
 - **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
   nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
   (sebagian crate-level/CLI, bukan facade `ResearchEngine`).
