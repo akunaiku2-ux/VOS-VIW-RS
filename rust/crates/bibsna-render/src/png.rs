@@ -4,7 +4,14 @@
 
 use crate::error::{RenderError, Result};
 use crate::svg::{cluster_rgb, prepare};
-use bibsna_model::Graph;
+use bibsna_model::{CancellationToken, Graph};
+
+fn check_png_cancellation(token: &CancellationToken) -> Result<()> {
+    token.check().map_err(|error| match error {
+        bibsna_model::ModelError::Cancelled => RenderError::Cancelled,
+        other => RenderError::from(other),
+    })
+}
 
 /// PNG rendering options.
 #[derive(Debug, Clone)]
@@ -86,9 +93,12 @@ impl Canvas {
     }
 }
 
-fn crc32(bytes: &[u8]) -> u32 {
+fn crc32(bytes: &[u8], token: &CancellationToken) -> Result<u32> {
     let mut crc: u32 = 0xFFFF_FFFF;
-    for &b in bytes {
+    for (index, &b) in bytes.iter().enumerate() {
+        if index % 65_536 == 0 {
+            check_png_cancellation(token)?;
+        }
         crc ^= b as u32;
         for _ in 0..8 {
             crc = if crc & 1 != 0 {
@@ -98,27 +108,33 @@ fn crc32(bytes: &[u8]) -> u32 {
             };
         }
     }
-    !crc
+    check_png_cancellation(token)?;
+    Ok(!crc)
 }
 
-fn adler32(data: &[u8]) -> u32 {
+fn adler32(data: &[u8], token: &CancellationToken) -> Result<u32> {
     const MOD: u32 = 65_521;
     let (mut a, mut b) = (1u32, 0u32);
-    for &byte in data {
+    for (index, &byte) in data.iter().enumerate() {
+        if index % 65_536 == 0 {
+            check_png_cancellation(token)?;
+        }
         a = (a + byte as u32) % MOD;
         b = (b + a) % MOD;
     }
-    (b << 16) | a
+    check_png_cancellation(token)?;
+    Ok((b << 16) | a)
 }
 
-fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8], token: &CancellationToken) -> Result<()> {
     out.extend_from_slice(&(data.len() as u32).to_be_bytes());
     out.extend_from_slice(kind);
     out.extend_from_slice(data);
     let mut crc_data = Vec::with_capacity(4 + data.len());
     crc_data.extend_from_slice(kind);
     crc_data.extend_from_slice(data);
-    out.extend_from_slice(&crc32(&crc_data).to_be_bytes());
+    out.extend_from_slice(&crc32(&crc_data, token)?.to_be_bytes());
+    Ok(())
 }
 
 fn dpi_to_ppm(dpi: f64) -> Result<u32> {
@@ -147,7 +163,8 @@ fn scaled_dimension(value: u32, dpi: f64) -> Result<u32> {
     Ok(scaled as u32)
 }
 
-fn encode_png(canvas: &Canvas, dpi: Option<f64>) -> Result<Vec<u8>> {
+fn encode_png(canvas: &Canvas, dpi: Option<f64>, token: &CancellationToken) -> Result<Vec<u8>> {
+    check_png_cancellation(token)?;
     let mut out: Vec<u8> = vec![137, 80, 78, 71, 13, 10, 26, 10];
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&(canvas.w as u32).to_be_bytes());
@@ -157,19 +174,22 @@ fn encode_png(canvas: &Canvas, dpi: Option<f64>) -> Result<Vec<u8>> {
     ihdr.push(0); // compression
     ihdr.push(0); // filter
     ihdr.push(0); // interlace
-    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IHDR", &ihdr, token)?;
     if let Some(dpi) = dpi {
         let ppm = dpi_to_ppm(dpi)?;
         let mut phys = Vec::with_capacity(9);
         phys.extend_from_slice(&ppm.to_be_bytes());
         phys.extend_from_slice(&ppm.to_be_bytes());
         phys.push(1); // pixels per metre
-        chunk(&mut out, b"pHYs", &phys);
+        chunk(&mut out, b"pHYs", &phys, token)?;
     }
 
     let row_len = canvas.w * 3;
     let mut raw: Vec<u8> = Vec::with_capacity((row_len + 1) * canvas.h);
     for y in 0..canvas.h {
+        if y % 64 == 0 {
+            check_png_cancellation(token)?;
+        }
         raw.push(0); // filter: none
         raw.extend_from_slice(&canvas.px[y * row_len..(y + 1) * row_len]);
     }
@@ -177,6 +197,7 @@ fn encode_png(canvas: &Canvas, dpi: Option<f64>) -> Result<Vec<u8>> {
     let mut zlib: Vec<u8> = vec![0x78, 0x01];
     let mut offset = 0usize;
     loop {
+        check_png_cancellation(token)?;
         let remaining = raw.len() - offset;
         let take = remaining.min(65_535);
         let is_final = offset + take >= raw.len();
@@ -190,9 +211,9 @@ fn encode_png(canvas: &Canvas, dpi: Option<f64>) -> Result<Vec<u8>> {
             break;
         }
     }
-    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
-    chunk(&mut out, b"IDAT", &zlib);
-    chunk(&mut out, b"IEND", &[]);
+    zlib.extend_from_slice(&adler32(&raw, token)?.to_be_bytes());
+    chunk(&mut out, b"IDAT", &zlib, token)?;
+    chunk(&mut out, b"IEND", &[], token)?;
     Ok(out)
 }
 
@@ -203,7 +224,9 @@ fn render_png_impl(
     weights: Option<&[f64]>,
     options: &PngOptions,
     dpi: Option<f64>,
+    token: &CancellationToken,
 ) -> Result<Vec<u8>> {
+    check_png_cancellation(token)?;
     if options.width == 0 || options.height == 0 {
         return Err(RenderError::InvalidInput(
             "PNG width/height must be > 0".to_string(),
@@ -227,8 +250,9 @@ fn render_png_impl(
     let prep = prepare(graph, positions, clusters, weights)?;
     let (w_px, h_px) = (width as f64, height as f64);
     let mut canvas = Canvas::new(width as usize, height as usize, options.background);
+    check_png_cancellation(token)?;
     if positions.is_empty() {
-        return encode_png(&canvas, dpi);
+        return encode_png(&canvas, dpi, token);
     }
     // Data → pixel transform (same convention as SVG).
     let pad = 24.0f64;
@@ -238,7 +262,10 @@ fn render_png_impl(
         f64::INFINITY,
         f64::NEG_INFINITY,
     );
-    for &(x, y) in positions {
+    for (index, &(x, y)) in positions.iter().enumerate() {
+        if index % 1024 == 0 {
+            check_png_cancellation(token)?;
+        }
         if x.is_finite() && y.is_finite() {
             min_x = min_x.min(x);
             max_x = max_x.max(x);
@@ -247,7 +274,7 @@ fn render_png_impl(
         }
     }
     if !min_x.is_finite() {
-        return encode_png(&canvas, dpi);
+        return encode_png(&canvas, dpi, token);
     }
     let span_x = (max_x - min_x).max(1e-9);
     let span_y = (max_y - min_y).max(1e-9);
@@ -260,8 +287,12 @@ fn render_png_impl(
         (px.round() as i32, py.round() as i32)
     };
     let pixels: Vec<(i32, i32)> = positions.iter().map(|&(x, y)| to_pixel(x, y)).collect();
+    check_png_cancellation(token)?;
 
-    for e in &graph.edges {
+    for (edge_index, e) in graph.edges.iter().enumerate() {
+        if edge_index % 256 == 0 {
+            check_png_cancellation(token)?;
+        }
         let (Some(&u), Some(&v)) = (prep.index.get(&e.source), prep.index.get(&e.target)) else {
             continue;
         };
@@ -279,13 +310,16 @@ fn render_png_impl(
             .total_cmp(&prep.weights[b])
             .then_with(|| a.cmp(&b))
     });
-    for &i in &order {
+    for (node_index, &i) in order.iter().enumerate() {
+        if node_index % 256 == 0 {
+            check_png_cancellation(token)?;
+        }
         let cluster = clusters.map(|c| c[i]).unwrap_or(0);
         let (r, g, b) = cluster_rgb(cluster);
         let radius = crate::svg::node_radius(prep.weights[i], prep.wmax);
         canvas.disc(pixels[i].0, pixels[i].1, radius, [r, g, b]);
     }
-    encode_png(&canvas, dpi)
+    encode_png(&canvas, dpi, token)
 }
 
 /// Render a network map as PNG bytes using the legacy pixel dimensions.
@@ -296,7 +330,28 @@ pub fn render_png(
     weights: Option<&[f64]>,
     options: &PngOptions,
 ) -> Result<Vec<u8>> {
-    render_png_impl(graph, positions, clusters, weights, options, None)
+    render_png_cancellable(
+        graph,
+        positions,
+        clusters,
+        weights,
+        options,
+        &CancellationToken::new(),
+    )
+}
+
+/// Cancellable PNG render (legacy dimensions). Cancellation is checked at
+/// the entry, through the per-edge/per-node loops, and through the encoder
+/// (raw assembly, stored DEFLATE blocks, Adler-32/CRC-32 per 64 KiB).
+pub fn render_png_cancellable(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &PngOptions,
+    token: &CancellationToken,
+) -> Result<Vec<u8>> {
+    render_png_impl(graph, positions, clusters, weights, options, None, token)
 }
 
 /// Render a PNG at an explicit DPI.
@@ -313,8 +368,37 @@ pub fn render_png_with_dpi(
     options: &PngOptions,
     dpi: f64,
 ) -> Result<Vec<u8>> {
+    render_png_with_dpi_cancellable(
+        graph,
+        positions,
+        clusters,
+        weights,
+        options,
+        dpi,
+        &CancellationToken::new(),
+    )
+}
+
+/// Cancellable PNG render at an explicit DPI.
+pub fn render_png_with_dpi_cancellable(
+    graph: &Graph,
+    positions: &[(f64, f64)],
+    clusters: Option<&[u32]>,
+    weights: Option<&[f64]>,
+    options: &PngOptions,
+    dpi: f64,
+    token: &CancellationToken,
+) -> Result<Vec<u8>> {
     dpi_to_ppm(dpi)?;
-    render_png_impl(graph, positions, clusters, weights, options, Some(dpi))
+    render_png_impl(
+        graph,
+        positions,
+        clusters,
+        weights,
+        options,
+        Some(dpi),
+        token,
+    )
 }
 
 #[cfg(test)]

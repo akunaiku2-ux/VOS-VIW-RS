@@ -51,6 +51,10 @@ jobs:
     name: Windows portable build
     needs: preflight
     uses: ./.github/workflows/ci-windows.yml
+    # Job `build` di ci-windows.yml meminta contents: write (bot cargo fmt untuk PR).
+    # Pemanggil harus memberi izin yang sama, jika tidak run gagal saat startup.
+    permissions:
+      contents: write
 
   android:
     name: Android arm64-v8a build

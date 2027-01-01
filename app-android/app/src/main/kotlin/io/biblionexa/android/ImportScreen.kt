@@ -82,6 +82,15 @@ private sealed interface ImportPhase {
     data class Done(val summary: ImportSummary) : ImportPhase
     data class Failed(val reason: String) : ImportPhase
     data object EncodingError : ImportPhase
+
+    /** Tinjauan duplikat per pasangan (ADR-0028); `papersJson` adalah hasil impor sebelum dedup. */
+    data class Review(
+        val summary: ImportSummary,
+        val papersJson: String,
+        val auditArray: String,
+        val candidates: List<DedupCandidate>,
+        val choices: List<DedupChoice>,
+    ) : ImportPhase
 }
 
 private fun displayName(context: Context, uri: Uri): String? =
@@ -272,19 +281,50 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
                             }
                         }
                         activeToken = null
-                        phase = result.fold(
-                            onSuccess = { json ->
-                                onImported(JSONObject(json).getJSONArray("papers").toString())
-                                ImportPhase.Done(parseSummary(json))
-                            },
-                            onFailure = { e ->
-                                if (e is FfiException.Cancelled) {
-                                    ImportPhase.Cancelled
-                                } else {
-                                    ImportPhase.Failed(e.message ?: e::class.java.simpleName)
-                                }
-                            },
-                        )
+                        val json = result.getOrElse { e ->
+                            phase = if (e is FfiException.Cancelled) {
+                                ImportPhase.Cancelled
+                            } else {
+                                ImportPhase.Failed(e.message ?: e::class.java.simpleName)
+                            }
+                            return@launch
+                        }
+                        val summary = parseSummary(json)
+                        val papersJson = JSONObject(json).getJSONArray("papers").toString()
+                        // Kandidat dedup dari CORE (`deduplicate_candidates_json`), lalu tinjauan per pasangan.
+                        val candidatesToken = FfiCancellationToken()
+                        activeToken = candidatesToken
+                        val candidatesResult = withContext(Dispatchers.Default) {
+                            runCatching {
+                                EngineConfig.engine().deduplicateCandidatesJsonCancellable(
+                                    papersJson,
+                                    null,
+                                    candidatesToken,
+                                )
+                            }
+                        }
+                        activeToken = null
+                        val candidatesDoc = candidatesResult.getOrElse { e ->
+                            phase = if (e is FfiException.Cancelled) {
+                                ImportPhase.Cancelled
+                            } else {
+                                ImportPhase.Failed(e.message ?: e::class.java.simpleName)
+                            }
+                            return@launch
+                        }
+                        val candidates = parseCandidates(candidatesDoc)
+                        if (candidates.isEmpty()) {
+                            onImported(papersJson)
+                            phase = ImportPhase.Done(summary)
+                        } else {
+                            phase = ImportPhase.Review(
+                                summary = summary,
+                                papersJson = papersJson,
+                                auditArray = candidateAuditArray(candidatesDoc),
+                                candidates = candidates,
+                                choices = defaultChoices(candidates.size),
+                            )
+                        }
                     }
                 },
             ) {
@@ -306,6 +346,7 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
             ImportPhase.Cancelled -> stringResource(R.string.import_cancelled)
             ImportPhase.EncodingError -> stringResource(R.string.import_encoding_error)
             is ImportPhase.Failed -> stringResource(R.string.import_failed, p.reason)
+            is ImportPhase.Review -> stringResource(R.string.dedup_review_status, p.candidates.size)
             is ImportPhase.Done -> stringResource(
                 R.string.import_summary,
                 p.summary.papers,
@@ -321,6 +362,118 @@ internal fun ImportScreen(onImported: (String) -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 16.dp),
             )
+        }
+
+        val review = phase as? ImportPhase.Review
+        if (review != null) {
+            DedupReviewPanel(
+                review = review,
+                running = running,
+                onChoice = { index, choice ->
+                    val current = phase as? ImportPhase.Review
+                    if (current != null) {
+                        phase = current.copy(
+                            choices = current.choices.toMutableList().also { it[index] = choice },
+                        )
+                    }
+                },
+                onApply = {
+                    val token = FfiCancellationToken()
+                    activeToken = token
+                    phase = ImportPhase.Running
+                    val decisions = buildDecisionsJson(review.candidates, review.choices)
+                    scope.launch {
+                        val result = withContext(Dispatchers.Default) {
+                            runCatching {
+                                EngineConfig.engine().deduplicateWithDecisionsJsonCancellable(
+                                    review.papersJson,
+                                    review.auditArray,
+                                    decisions,
+                                    null,
+                                    token,
+                                )
+                            }
+                        }
+                        activeToken = null
+                        phase = result.fold(
+                            onSuccess = { json ->
+                                val papers = JSONObject(json).getJSONArray("papers")
+                                onImported(papers.toString())
+                                ImportPhase.Done(review.summary.copy(papers = papers.length()))
+                            },
+                            onFailure = { e ->
+                                if (e is FfiException.Cancelled) {
+                                    ImportPhase.Cancelled
+                                } else {
+                                    ImportPhase.Failed(e.message ?: e::class.java.simpleName)
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Tinjauan duplikat (A-01, ADR-0028): tiap pasangan kandidat memilih Gabung / Pisah / Tunda.
+ * Default Gabung. Pasangan di luar [MAX_REVIEW_PAIRS] tetap Gabung dan diberi catatan.
+ */
+@Composable
+private fun DedupReviewPanel(
+    review: ImportPhase.Review,
+    running: Boolean,
+    onChoice: (Int, DedupChoice) -> Unit,
+    onApply: () -> Unit,
+) {
+    val shown = minOf(review.candidates.size, MAX_REVIEW_PAIRS)
+    Column(modifier = Modifier.padding(top = 16.dp)) {
+        Text(
+            text = stringResource(R.string.dedup_review_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        for (i in 0 until shown) {
+            val c = review.candidates[i]
+            Text(
+                text = stringResource(R.string.dedup_pair, c.recordA, c.recordB, c.strategy),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Row {
+                listOf(
+                    DedupChoice.MERGE to R.string.dedup_merge,
+                    DedupChoice.SPLIT to R.string.dedup_split,
+                    DedupChoice.DEFER to R.string.dedup_defer,
+                ).forEach { (choice, label) ->
+                    Row(
+                        modifier = Modifier
+                            .selectable(
+                                selected = review.choices[i] == choice,
+                                onClick = { onChoice(i, choice) },
+                                role = Role.RadioButton,
+                            )
+                            .padding(end = 12.dp),
+                    ) {
+                        RadioButton(selected = review.choices[i] == choice, onClick = null)
+                        Text(text = stringResource(label), modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+        }
+        if (review.candidates.size > shown) {
+            Text(
+                text = stringResource(R.string.dedup_limit_note, shown),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        Button(
+            enabled = !running,
+            onClick = onApply,
+            modifier = Modifier.padding(top = 12.dp),
+        ) {
+            Text(stringResource(R.string.dedup_apply))
         }
     }
 }

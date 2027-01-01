@@ -9,9 +9,9 @@
 
 use bibsna_core::{
     AnalyzeOptions, BibSnaEngine, CoreError, CsvColumnMapping, DedupAuditEntry, DedupConfig,
-    DedupPairDecision, EngineConfig, EngineConfigError, GraphImportFormat, LayoutKind, MapFormat,
-    NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters, ViewportBounds,
-    ViewportQueryOptions,
+    DedupPairDecision, EngineConfig, EngineConfigError, GraphImportFormat, LayoutKind,
+    LayoutRequest, MapFormat, NetworkKind, NetworkSnapshot, PaperImportFormat, SnapshotParameters,
+    ViewportBounds, ViewportQueryOptions,
 };
 use bibsna_model::{CancellationToken, Graph, PaperRecord, ResourceLimits};
 use bibsna_netgen::{
@@ -71,6 +71,16 @@ fn map_additive_core_error(err: CoreError) -> FfiError {
             FfiError::InvalidInput(message.clone())
         }
         _ => map_core_error(err),
+    }
+}
+
+fn map_layout_core_error(err: CoreError) -> FfiError {
+    match err {
+        CoreError::Model(bibsna_model::ModelError::LimitExceeded(message))
+        | CoreError::Algo(bibsna_algo::AlgoError::LimitExceeded(message)) => {
+            FfiError::InvalidInput(message)
+        }
+        other => map_additive_core_error(other),
     }
 }
 
@@ -653,6 +663,26 @@ fn analyze_graph_json_impl(
     to_json(&doc)
 }
 
+fn layout_graph_json_impl(
+    graph_json: &str,
+    request_json: &str,
+    token: &CancellationToken,
+) -> Result<String, FfiError> {
+    check_cancellation(token)?;
+    let graph = parse_graph(graph_json)?;
+    check_cancellation(token)?;
+    let request: LayoutRequest = serde_json::from_str(request_json)
+        .map_err(|error| FfiError::InvalidInput(format!("layout request JSON: {error}")))?;
+    check_cancellation(token)?;
+    let outcome = BibSnaEngine::new()
+        .layout_graph(&graph, &request, token, &None)
+        .map_err(map_layout_core_error)?;
+    check_cancellation(token)?;
+    let json = to_json(&outcome)?;
+    check_cancellation(token)?;
+    Ok(json)
+}
+
 fn ego_network_json_impl(
     graph_json: &str,
     seed_id: &str,
@@ -1150,6 +1180,31 @@ impl FfiEngine {
         self.guard(|| {
             analyze_graph_json_impl(graph_json, seed, layout, exact_betweenness, &token.token)
         })
+    }
+
+    /// Compute a layout from an adjacently tagged `LayoutRequest` JSON value.
+    ///
+    /// Examples use `{"layout":"circular","parameters":{...}}`,
+    /// `{"layout":"radial","parameters":{...}}`, or
+    /// `{"layout":"auto","parameters":{...}}`. A wholly empty `{}` request is
+    /// rejected because `layout` is required. The result contains the selected
+    /// preset, positions, and optional display-only radial edges.
+    pub fn layout_graph_json(
+        &self,
+        graph_json: &str,
+        request_json: &str,
+    ) -> Result<String, FfiError> {
+        self.guard(|| layout_graph_json_impl(graph_json, request_json, &CancellationToken::new()))
+    }
+
+    /// Cancellable variant of [`FfiEngine::layout_graph_json`].
+    pub fn layout_graph_json_cancellable(
+        &self,
+        graph_json: &str,
+        request_json: &str,
+        token: Arc<FfiCancellationToken>,
+    ) -> Result<String, FfiError> {
+        self.guard(|| layout_graph_json_impl(graph_json, request_json, &token.token))
     }
 
     /// Build a bibliometric network from a JSON array of `PaperRecord`.

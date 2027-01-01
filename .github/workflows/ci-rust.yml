@@ -23,7 +23,7 @@ on:
         default: false
         type: boolean
       resource:
-        description: Measure process and operation-isolated CPU, RSS, and allocation usage for RIS import/dedup matrices
+        description: Measure process and operation-isolated CPU, RSS, and allocation usage (import formats, dedup strategies, graph/viewport/render workloads)
         required: false
         default: false
         type: boolean
@@ -401,10 +401,14 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test import_dedup_matrix -- --ignored scale_import_dedup_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-import-dedup.log"
+      - name: Run FFI transfer benchmark
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-ffi --locked --test ffi_transfer_matrix -- --ignored scale_ffi_transfer_matrix --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-ffi-transfer.log"
       - name: Surface benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log" "${RUNNER_TEMP}/benchmark-import-throughput.log" "${RUNNER_TEMP}/benchmark-dedup.log" "${RUNNER_TEMP}/benchmark-import-dedup.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-50k.log" "${RUNNER_TEMP}/benchmark-matrix.log" "${RUNNER_TEMP}/benchmark-layout-barnes-hut.log" "${RUNNER_TEMP}/benchmark-viewport.log" "${RUNNER_TEMP}/benchmark-viewport-query.log" "${RUNNER_TEMP}/benchmark-dpi.log" "${RUNNER_TEMP}/benchmark-import.log" "${RUNNER_TEMP}/benchmark-import-throughput.log" "${RUNNER_TEMP}/benchmark-dedup.log" "${RUNNER_TEMP}/benchmark-import-dedup.log" "${RUNNER_TEMP}/benchmark-ffi-transfer.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Benchmark output (${log##*/})"
@@ -551,6 +555,18 @@ jobs:
           grep 'scale_import_dedup_matrix_summary:' "${RUNNER_TEMP}/benchmark-import-dedup.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record FFI transfer benchmark
+        if: success()
+        run: |
+          {
+            echo '## FFI transfer benchmark'
+            echo '```'
+            grep 'ffi_transfer_matrix_summary:' "${RUNNER_TEMP}/benchmark-ffi-transfer.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'ffi_transfer_matrix_summary:' "${RUNNER_TEMP}/benchmark-ffi-transfer.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
       - name: Check benchmark matrix completeness
         if: success()
         run: |
@@ -659,6 +675,23 @@ jobs:
             test "$case_summaries" -eq 1
           done
           echo "::notice::RIS import and deduplication matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check FFI transfer benchmark completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-ffi-transfer.log"
+          samples=$(grep -c 'ffi_transfer_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'ffi_transfer_matrix_summary:.*correctness=passed' "$log" || true)
+          # 3 boundary cases x 3 measured samples = 9 samples/3 cases.
+          test "$samples" -eq 9
+          test "$summaries" -eq 3
+          for case in viewport_query_50k_200k export_vosviewer_map_50k_200k import_edge_list_csv_50k_200k; do
+            case_samples=$(grep -c "ffi_transfer_matrix: case=${case} " "$log" || true)
+            case_summaries=$(grep -c "ffi_transfer_matrix_summary: case=${case} .*correctness=passed" "$log" || true)
+            test "$case_samples" -eq 3
+            test "$case_summaries" -eq 1
+          done
+          echo "::notice::FFI transfer benchmark completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check 50k performance regression
         if: success()
         working-directory: ${{ github.workspace }}
@@ -756,6 +789,13 @@ jobs:
         with:
           name: benchmark-import-dedup-matrix-log
           path: ${{ runner.temp }}/benchmark-import-dedup.log
+          if-no-files-found: ignore
+      - name: Upload FFI transfer benchmark log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-ffi-transfer-log
+          path: ${{ runner.temp }}/benchmark-ffi-transfer.log
           if-no-files-found: ignore
 
   resource-benchmark:
@@ -929,9 +969,9 @@ jobs:
           log="${RUNNER_TEMP}/benchmark-resource-operation.log"
           samples=$(grep -c 'resource_operation_matrix: case=' "$log" || true)
           summaries=$(grep -c 'resource_operation_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
-          test "$samples" -eq 9
-          test "$summaries" -eq 3
-          for case in import_ris dedup_unique_ris dedup_duplicate_ris; do
+          test "$samples" -eq 33
+          test "$summaries" -eq 11
+          for case in import_ris dedup_unique_ris dedup_duplicate_ris import_pubmed_xml import_endnote_xml import_csv import_bibtex import_medline import_endnote_tagged dedup_title_year_ris dedup_fuzzy_title_ris; do
             case_samples=$(grep -c "resource_operation_matrix: case=${case} " "$log" || true)
             case_summaries=$(grep -c "resource_operation_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
             test "$case_samples" -eq 3
@@ -945,6 +985,80 @@ jobs:
         with:
           name: benchmark-resource-operation-log
           path: ${{ runner.temp }}/benchmark-resource-operation.log
+          if-no-files-found: ignore
+
+  resource-graph-benchmark:
+    name: Operation-isolated graph resource benchmark (opt-in)
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.resource == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain version (rust/rust-toolchain.toml)
+        run: |
+          rustc --version
+          cargo --version
+      - name: Cache cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: ${{ runner.os }}-cargo-resource-graph-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-resource-graph-
+      - name: Run operation-isolated graph resource matrix
+        run: |
+          set -euo pipefail
+          export RESOURCE_CLK_TCK="$(getconf CLK_TCK)"
+          cargo test -p bibsna-core --locked --test resource_graph_matrix -- --exact resource_graph_matrix --ignored --nocapture --test-threads=1 2>&1 | tee "${RUNNER_TEMP}/benchmark-resource-graph.log"
+      - name: Record graph resource usage
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-resource-graph.log"
+          {
+            echo '## Operation-isolated graph resource usage'
+            echo '```'
+            grep 'resource_graph_matrix' "$log"
+            echo '```'
+            echo 'Each measured operation runs in a fresh child process after fixture construction (graph, positions, render inputs, engine, synthetic paper corpora). Allocator counters are enabled only around the measured call; CPU and RSS come from procfs. Instrumented wall times include allocator overhead and are not uninstrumented performance baselines.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # GitHub surfaces at most 10 annotations per step; emit notices
+          # for the four cases not documented from earlier dispatches (the
+          # other 18 remain in the step summary/artifact).
+          grep -E 'resource_graph_matrix_summary: case=(netgen_|ego_network_3hop_ring_50k|openalex_execute_oql_precancelled)' "$log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check graph resource benchmark completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-resource-graph.log"
+          samples=$(grep -c 'resource_graph_matrix: case=' "$log" || true)
+          summaries=$(grep -c 'resource_graph_matrix_summary: .*deterministic=true correctness=passed' "$log" || true)
+          # 22 cases x 3 measured samples.
+          test "$samples" -eq 66
+          test "$summaries" -eq 22
+          for case in ego_network_3hop_ring_50k openalex_execute_oql_precancelled louvain_ring_50k louvain_ring_50k_precancelled forceatlas2_components_50k vos_ring_2k fruchterman_reingold_ring_1k viewport_query_50k_200k render_png_300dpi render_png_600dpi betweenness_exact_20k leiden_ring_50k export_vosviewer_map_50k netgen_keyword_cooccurrence_20k netgen_bibliographic_coupling_5k document_export_svg_50k document_export_pdf_50k document_export_png_50k kde_grid_5k_uniform_weights kde_grid_5k_explicit_weights bipartite_projection_raw_2k bipartite_projection_cosine_2k; do
+            case_samples=$(grep -c "resource_graph_matrix: case=${case} " "$log" || true)
+            case_summaries=$(grep -c "resource_graph_matrix_summary: case=${case} .*deterministic=true correctness=passed" "$log" || true)
+            test "$case_samples" -eq 3
+            test "$case_summaries" -eq 1
+          done
+          awk '/resource_graph_matrix: case=/ && ($0 !~ /cpu_supported=true/ || $0 !~ /rss_supported=true/) { bad=1 } END { exit bad }' "$log"
+          echo "::notice::operation-isolated graph resource benchmark completeness passed: ${samples} measured samples, ${summaries} cases"
+      - name: Upload graph resource logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-resource-graph-log
+          path: ${{ runner.temp }}/benchmark-resource-graph.log
           if-no-files-found: ignore
 
   cancellation-benchmark:
@@ -984,10 +1098,42 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p bibsna-core --locked --test import_cancellation_matrix -- --ignored scale_import_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-import-cancellation.log"
+      - name: Run analysis cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-algo --locked --test analysis_cancellation_matrix -- --ignored scale_analysis_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-analysis-cancellation.log"
+      - name: Run export cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test export_cancellation_matrix -- --ignored scale_export_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-export-cancellation.log"
+      - name: Run bipartite projection cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-netgen --locked --test bipartite_projection_cancellation_matrix -- --ignored scale_bipartite_projection_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log"
+      - name: Run KDE heatmap cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test kde_cancellation_matrix -- --ignored scale_kde_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+      - name: Run document export cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-render --locked --test document_export_cancellation_matrix -- --ignored scale_document_export_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
+      - name: Run ego network cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-core --locked --test ego_cancellation_matrix -- --ignored scale_ego_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-ego-cancellation.log"
+      - name: Run shortest path cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-core --locked --test shortest_path_cancellation_matrix -- --ignored scale_shortest_path_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"
+      - name: Run netgen cancellation latency matrix
+        run: |
+          set -o pipefail
+          cargo test -p bibsna-netgen --locked --test netgen_cancellation_matrix -- --ignored scale_netgen_cancellation_latency --nocapture 2>&1 | tee "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
       - name: Surface cancellation benchmark failures
         if: failure()
         run: |
-          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log"; do
+          for log in "${RUNNER_TEMP}/benchmark-cancellation.log" "${RUNNER_TEMP}/benchmark-layout-cancellation.log" "${RUNNER_TEMP}/benchmark-import-cancellation.log" "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" "${RUNNER_TEMP}/benchmark-export-cancellation.log" "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" "${RUNNER_TEMP}/benchmark-kde-cancellation.log" "${RUNNER_TEMP}/benchmark-document-export-cancellation.log" "${RUNNER_TEMP}/benchmark-ego-cancellation.log" "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log" "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"; do
             if [ -f "$log" ]; then
               {
                 echo "## Cancellation benchmark output (${log##*/})"
@@ -1060,6 +1206,190 @@ jobs:
           grep -E 'scale_import_cancellation_latency_summary: case=(bibtex|medline|endnote_tagged) ' "${RUNNER_TEMP}/benchmark-import-cancellation.log" | while IFS= read -r line; do
             echo "::notice::${line}"
           done
+      - name: Record export cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Export cancellation latency matrix'
+            echo '```'
+            grep 'scale_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-export-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-export-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check export cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-export-cancellation.log"
+          samples=$(grep -c 'scale_export_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_export_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 export paths x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::export cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Record bipartite projection cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Bipartite projection cancellation latency matrix'
+            echo '```'
+            grep 'scale_bipartite_projection_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_bipartite_projection_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record KDE heatmap cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## KDE heatmap cancellation latency matrix'
+            echo '```'
+            grep 'scale_kde_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_kde_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-kde-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record document export cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Document export cancellation latency matrix'
+            echo '```'
+            grep 'scale_document_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_document_export_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-document-export-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record ego network cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Ego network cancellation latency matrix'
+            echo '```'
+            grep 'scale_ego_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-ego-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_ego_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-ego-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record shortest path cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Shortest path cancellation latency matrix'
+            echo '```'
+            grep 'scale_shortest_path_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_shortest_path_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Record netgen cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Netgen cancellation latency matrix'
+            echo '```'
+            grep 'scale_netgen_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_netgen_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-netgen-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check document export cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-document-export-cancellation.log"
+          samples=$(grep -c 'scale_document_export_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_document_export_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 3 document formats (SVG/PDF/PNG) x 3 delays x 3 measured samples = 27 samples/9 cases.
+          test "$samples" -eq 27
+          test "$summaries" -eq 9
+          echo "::notice::document export cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check ego network cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-ego-cancellation.log"
+          samples=$(grep -c 'scale_ego_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_ego_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 ego fixtures x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::ego network cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check shortest path cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-shortest-path-cancellation.log"
+          samples=$(grep -c 'scale_shortest_path_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_shortest_path_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 shortest-path fixtures x 2 weightings (BFS + Dijkstra) x 3 delays x 3 measured samples = 36 samples/12 cases.
+          test "$samples" -eq 36
+          test "$summaries" -eq 12
+          echo "::notice::shortest path cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check netgen cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-netgen-cancellation.log"
+          samples=$(grep -c 'scale_netgen_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_netgen_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 netgen operations (cooccurrence 20k, coupling 5k) x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::netgen cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check KDE heatmap cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-kde-cancellation.log"
+          samples=$(grep -c 'scale_kde_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_kde_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 KDE weight paths x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::KDE heatmap cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Check bipartite projection cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-bipartite-projection-cancellation.log"
+          samples=$(grep -c 'scale_bipartite_projection_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_bipartite_projection_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 projection modes x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::bipartite projection cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
+      - name: Record analysis cancellation latency matrix
+        if: success()
+        run: |
+          {
+            echo '## Analysis cancellation latency matrix'
+            echo '```'
+            grep 'scale_analysis_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-analysis-cancellation.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep 'scale_analysis_cancellation_latency_summary:' "${RUNNER_TEMP}/benchmark-analysis-cancellation.log" | while IFS= read -r line; do
+            echo "::notice::${line}"
+          done
+      - name: Check analysis cancellation latency completeness
+        if: success()
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/benchmark-analysis-cancellation.log"
+          samples=$(grep -c 'scale_analysis_cancellation_latency: case=' "$log" || true)
+          summaries=$(grep -c 'scale_analysis_cancellation_latency_summary:.*correctness=passed cancelled=true' "$log" || true)
+          # 2 analysis paths x 3 delays x 3 measured samples = 18 samples/6 cases.
+          test "$samples" -eq 18
+          test "$summaries" -eq 6
+          echo "::notice::analysis cancellation matrix completeness passed: ${samples} samples, ${summaries} cases"
       - name: Check cancellation latency completeness
         if: success()
         run: |
@@ -1119,4 +1449,60 @@ jobs:
         with:
           name: benchmark-import-cancellation-latency-log
           path: ${{ runner.temp }}/benchmark-import-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload analysis cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-analysis-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-analysis-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload export cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-export-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-export-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload bipartite projection cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-bipartite-projection-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-bipartite-projection-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload KDE heatmap cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-kde-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-kde-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload document export cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-document-export-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-document-export-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload ego network cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-ego-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-ego-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload shortest path cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-shortest-path-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-shortest-path-cancellation.log
+          if-no-files-found: ignore
+      - name: Upload netgen cancellation latency log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-netgen-cancellation-latency-log
+          path: ${{ runner.temp }}/benchmark-netgen-cancellation.log
           if-no-files-found: ignore

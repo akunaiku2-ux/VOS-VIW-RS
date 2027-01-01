@@ -19,7 +19,8 @@ Biblionexa adalah mesin bibliometrik dan analisis jaringan sosial yang berjalan
 di Windows x64 dan Android ARM64. Basisnya 11 crate Rust inti (`rust/`),
 aplikasi desktop egui (`windows/`), aplikasi Android Kotlin (`app-android/`),
 dan 17 crate research (`research/`) untuk systematic literature review (SLR)
-dengan kontrak API 1.1.0 yang dibekukan.
+dengan kontrak API 1.1.0 yang dibekukan. Engine intinya murni Rust,
+berjalan in-process, dan deterministik.
 
 > [!NOTE]
 > Kontrak API research 1.1.0 dibekukan: tidak ada ekspor UniFFI baru.
@@ -27,6 +28,20 @@ dengan kontrak API 1.1.0 yang dibekukan.
 
 ## Fitur
 
+- **Impor bibliografis (inti).** Parsing RIS, BibTeX, MEDLINE, PubMed XML,
+  EndNote (Tagged/XML), dan CSV multi-database dengan diagnostics
+  terstruktur. Impor OpenAlex REST/OQL dengan pagination dan cancellation.
+  Deduplikasi berlapis (DOI eksak, judul dan tahun eksak, judul fuzzy)
+  dengan audit log.
+- **NLP, jaringan, dan statistik (inti).** Tokenisasi EN/ID dan stopwords,
+  thesaurus, relevansi KL. Jaringan co-authorship, co-occurrence,
+  citation, coupling, dan co-citation dengan fractional counting. Metrik
+  SNA: betweenness, PageRank, k-core, transitivity, diameter. Komunitas
+  Louvain dan Leiden; layout VOS dan ForceAtlas2. Indeks h/g/m, hukum
+  Bradford dan Lotka, Callon thematic map, burst Kleinberg, trend topics.
+- **Render dan ekspor jaringan (inti).** Heatmap KDE, label quadtree,
+  peta SVG/PDF/PNG hingga 600 DPI, serta ekspor GEXF, GraphML, GML,
+  Pajek, CSV, dan VOSviewer JSON.
 - **Meta dan impor.** Discovery metadata lewat OpenAlex dan Crossref. Impor
   CSV/TSV, spreadsheet XLSX/ODS beserta variannya (xlsm, xlsb, xltx, xls), dan
   Stata `.dta` format 118 yang dibaca native. File SPSS `.sav` dan `.por`
@@ -37,12 +52,20 @@ dengan kontrak API 1.1.0 yang dibekukan.
   29 tabel.
 - **Analisis.** Bibliometrik, analisis jaringan sosial (jaringan dan
   klaster), meta-analisis, dan statistik untuk corpus research.
-- **Ekspor.** Tabel XLSX, bagan SVG, serta peta SVG/PDF/PNG dari aplikasi
-  Windows.
-- **Mutu.** 848 tes `#[test]` (260 workspace inti, 553 research, 35 Windows).
+- **Ekspor research.** Tabel XLSX dan bagan SVG dari workspace research.
+- **Mutu.** 913 tes `#[test]` (299 workspace inti, 553 research, 61 Windows).
   CI menjalankan `cargo fmt --check`, clippy dengan `-D warnings`, pengujian,
   `cargo audit`, dan `cargo deny`. Fuzz untuk crate research berjalan
   terjadwal mingguan dan tidak memblokir PR.
+
+### Batasan yang dinyatakan
+
+- Kompanion API Crossref, Europe PMC, dan Semantic Scholar di lapisan inti
+  belum dimulai; UniFFI async ditunda. Discovery di workspace research
+  tetap memakai OpenAlex dan Crossref seperti disebut di atas.
+- Runtime aplikasi Windows dan Android belum diverifikasi di perangkat
+  fisik. Verifikasi yang dilakukan CI: build Windows x64 dan Android
+  arm64-v8a, termasuk alignment ELF 16 KB.
 
 ## Arsitektur
 
@@ -58,7 +81,8 @@ Antarmuka Windows dan Android berbicara dengan engine melalui bridge UniFFI
 yang binding-nya di-generate dari definisi Rust. Engine inti (`bibsna-core`)
 dan facade research (`res-core`) memakai lapisan penyimpanan yang sama:
 SQLite melalui `bibsna-db` dan `res-db`. Metadata eksternal hanya dipanggil
-saat pengguna memintanya.
+saat pengguna memintanya. Kontrak antarmuka inti (UniFFI) saat ini
+berada di versi 1.12.0 yang aditif.
 
 ## Pipeline riset
 
@@ -117,6 +141,11 @@ sebelum biner dijalankan.
 - [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt): catatan build
   portabel Windows.
 - [AGENTS.md](AGENTS.md): indeks instruksi kerja agen (CORE/RESEARCH/UI).
+- [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md):
+  kontrak API inti 1.12.0.
+- [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md),
+  [docs/security.md](docs/security.md): algoritma, format, keamanan.
+- [docs/core-audit.md](docs/core-audit.md): audit dan bukti engine inti.
 
 <details>
 <summary>Format impor dan batasnya</summary>
@@ -159,4 +188,7 @@ milestone per bagian: `research-ready-v1.0.0`, `research-ready-v1.1.0`,
 ## Lisensi
 
 Biblionexa dilisensikan di bawah Apache License 2.0.
-Teks lengkap: [LICENSE](LICENSE).
+Teks lengkap: [LICENSE](LICENSE). Atribusi:
+[NOTICE-CORE.md](NOTICE-CORE.md), [NOTICE-UI.md](NOTICE-UI.md),
+[NOTICE-RESEARCH.md](NOTICE-RESEARCH.md). Pengembangan inti dinyatakan
+clean-room: tidak memakai kode AGPL/copyleft.

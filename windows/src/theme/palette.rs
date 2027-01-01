@@ -111,9 +111,10 @@ impl Palette {
             accent: [0x00, 0x72, 0xB2],
             on_accent: [0xFF, 0xFF, 0xFF],
             focus_ring: [0x00, 0x72, 0xB2],
-            success: [0x00, 0x9E, 0x73],
-            warning: [0xE6, 0x9F, 0x00],
-            danger: [0xD5, 0x5E, 0x00],
+            // Varian teks-aman (>= 4.5:1 pada #FFFFFF dan bg_surface).
+            success: [0x00, 0x6B, 0x4F],
+            warning: [0x8A, 0x5A, 0x00],
+            danger: [0xA3, 0x45, 0x00],
             info: [0x56, 0xB4, 0xE9],
             canvas_bg: [0xFF, 0xFF, 0xFF],
             canvas_edge: [0x8A, 0x94, 0xA0],
@@ -234,6 +235,26 @@ mod tests {
                 contrast_ratio(p.on_accent, p.accent) >= 4.5,
                 "on_accent on accent must be >= 4.5:1"
             );
+        }
+    }
+
+    #[test]
+    fn status_and_secondary_text_contrast_at_least_4_5() {
+        for p in all_palettes() {
+            for (name, fg) in [
+                ("text_secondary", p.text_secondary),
+                ("accent", p.accent),
+                ("success", p.success),
+                ("warning", p.warning),
+                ("danger", p.danger),
+            ] {
+                for (bg_name, bg) in [("bg_base", p.bg_base), ("bg_surface", p.bg_surface)] {
+                    assert!(
+                        contrast_ratio(fg, bg) >= 4.5,
+                        "{name} on {bg_name} must be >= 4.5:1"
+                    );
+                }
+            }
         }
     }
 

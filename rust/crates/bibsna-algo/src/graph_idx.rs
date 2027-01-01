@@ -33,14 +33,39 @@ pub struct IndexedGraph {
 impl IndexedGraph {
     /// Build and validate the indexed view.
     pub fn build(graph: &Graph) -> Result<Self> {
-        graph.validate()?;
-        let index = graph.index_map();
+        Self::build_impl(graph, None)
+    }
+
+    /// Cancellable variant of [`Self::build`]: validates and indexes with a
+    /// checkpoint every 4.096 nodes/edges (see
+    /// [`bibsna_model::Graph::validate_cancellable`] and
+    /// [`bibsna_model::Graph::index_map_cancellable`]), and checks the token
+    /// every 8.192 stored edges while filling adjacency lists. Returns
+    /// `Err(AlgoError::Cancelled)` when the token is cancelled.
+    pub fn build_cancellable(graph: &Graph, token: &CancellationToken) -> Result<Self> {
+        Self::build_impl(graph, Some(token))
+    }
+
+    fn build_impl(graph: &Graph, token: Option<&CancellationToken>) -> Result<Self> {
+        match token {
+            Some(token) => graph.validate_cancellable(token)?,
+            None => graph.validate()?,
+        }
+        let index = match token {
+            Some(token) => graph.index_map_cancellable(token)?,
+            None => graph.index_map(),
+        };
         let n = graph.nodes.len();
         let mut out_adj = vec![Vec::new(); n];
         let mut in_adj = vec![Vec::new(); n];
         let mut und_adj = vec![Vec::new(); n];
         let mut edges = Vec::with_capacity(graph.edges.len());
-        for e in &graph.edges {
+        for (edge_index, e) in graph.edges.iter().enumerate() {
+            if let Some(token) = token {
+                if edge_index.is_multiple_of(8192) {
+                    token.check()?;
+                }
+            }
             let (Some(&u), Some(&v)) = (index.get(&e.source), index.get(&e.target)) else {
                 return Err(AlgoError::InvalidGraph(format!(
                     "edge endpoint missing: {} -> {}",
@@ -421,6 +446,29 @@ mod tests {
         b.add_edge(GraphEdge::new("a", "b", 1.0)).expect("e");
         b.add_edge(GraphEdge::new("b", "c", 1.0)).expect("e");
         b.build()
+    }
+
+    #[test]
+    fn build_cancellable_precancelled_token() {
+        let g = path_graph();
+        let token = bibsna_model::CancellationToken::new();
+        token.cancel();
+        assert_eq!(
+            IndexedGraph::build_cancellable(&g, &token).map(|idx| idx.n),
+            Err(crate::error::AlgoError::Cancelled)
+        );
+    }
+
+    #[test]
+    fn build_cancellable_matches_build() {
+        let g = path_graph();
+        let token = bibsna_model::CancellationToken::new();
+        let plain = IndexedGraph::build(&g).expect("plain");
+        let cancelled = IndexedGraph::build_cancellable(&g, &token).expect("cancellable");
+        assert_eq!(plain.n, cancelled.n);
+        assert_eq!(plain.edges, cancelled.edges);
+        assert_eq!(plain.out_adj.len(), cancelled.out_adj.len());
+        assert_eq!(plain.und_adj.len(), cancelled.und_adj.len());
     }
 
     #[test]

@@ -4,13 +4,16 @@
 //! Operasi berat berjalan di thread latar; UI hanya memolling kanal
 //! hasil tiap frame. Pembatalan lewat `CancellationToken` engine.
 
-use crate::portable::DataLocation;
+use crate::portable::{self, DataLocation};
 use crate::state::bridge::{self, PAPER_FORMATS};
 use crate::state::builder::{BuilderSettings, Mode, ProjectionKind, Unit};
 use crate::state::i18n::{fill, t, Lang};
+use crate::state::logrot;
+use crate::state::shortcuts::{self, Action};
 use crate::state::table::{self, Field, SortState};
 use crate::theme;
 use crate::theme::palette::ThemeMode;
+use crate::ui::camera;
 use crate::ui::canvas::{self, Overlay, Scene, View};
 use bibsna_core::engine::{AnalysisBundle, AnalyzeOptions, CorpusStatistics, PaperImportFormat};
 use bibsna_core::MapFormat;
@@ -91,6 +94,9 @@ struct PendingFile {
 /// Keadaan utama aplikasi.
 pub struct App {
     location: DataLocation,
+    /// Folder data tidak bisa ditulis: detail error. `Some` memunculkan dialog
+    /// pilihan (§5.18) yang menghalangi pemakaian sampai pengguna memilih.
+    data_problem: Option<String>,
     /// Diagnostik frame (W-10): tampilkan interval frame terakhir di status bar.
     diagnostics: bool,
     /// Pilihan Map Builder (W-04) yang sedang diedit.
@@ -128,6 +134,10 @@ pub struct App {
     selected: Option<usize>,
     /// Sorotan ego/path per node (W-05); None = tanpa sorotan.
     highlight: Option<Vec<bool>>,
+    /// Fokus ke kotak pencarian pada frame berikutnya (Ctrl+F).
+    focus_search: bool,
+    /// Esc pertama sudah ditekan; Esc kedua membatalkan job (master §5.16).
+    esc_armed: bool,
     /// Kueri pencarian node di kanvas (W-05).
     search: String,
     /// Lompatan ego network (1–3).
@@ -164,7 +174,11 @@ pub struct App {
 }
 
 /// Jalankan jendela aplikasi.
-pub fn run(location: DataLocation) -> eframe::Result {
+pub fn run(
+    location: DataLocation,
+    files: Vec<std::path::PathBuf>,
+    data_problem: Option<String>,
+) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Biblionexa")
@@ -175,7 +189,12 @@ pub fn run(location: DataLocation) -> eframe::Result {
     eframe::run_native(
         "Biblionexa",
         options,
-        Box::new(move |_cc| Ok(Box::new(App::new(location)))),
+        Box::new(move |_cc| {
+            let mut app = App::new(location);
+            app.data_problem = data_problem;
+            app.queue_startup_files(&files);
+            Ok(Box::new(app))
+        }),
     )
 }
 
@@ -183,6 +202,7 @@ impl App {
     fn new(location: DataLocation) -> Self {
         Self {
             location,
+            data_problem: None,
             lang: Lang::En,
             mode: ThemeMode::Light,
             screen: Screen::Import,
@@ -209,6 +229,8 @@ impl App {
             overlay: Overlay::Clusters,
             selected: None,
             highlight: None,
+            focus_search: false,
+            esc_armed: false,
             search: String::new(),
             ego_hops: 1,
             path_start: None,
@@ -428,6 +450,32 @@ impl App {
     /// Seret-berkas (W-01): berkas yang dijatuhkan di jendela mana pun masuk
     /// daftar siap impor, lalu layar pindah ke Import untuk ditinjau. Berkas
     /// dengan ekstensi tak dikenal dilewati dengan pesan status.
+    /// Antrekan berkas dari argumen CLI (`<NamaApp>.exe FILE...`) ke layar impor.
+    fn queue_startup_files(&mut self, paths: &[std::path::PathBuf]) {
+        let lang = self.lang;
+        let mut received = 0usize;
+        for path in paths {
+            let name = path.display().to_string();
+            let Ok(text) = std::fs::read_to_string(path) else {
+                self.status = fill(t(lang, "error.read"), &[("detail", &name)]);
+                continue;
+            };
+            let Some(format) = bridge::format_index_for_path(path) else {
+                self.status = fill(t(lang, "drop.unsupported"), &[("name", &name)]);
+                continue;
+            };
+            self.pending.push(PendingFile { name, text, format });
+            received += 1;
+        }
+        if received > 0 {
+            self.screen = Screen::Import;
+            self.status = fill(
+                t(lang, "drop.received"),
+                &[("count", &received.to_string())],
+            );
+        }
+    }
+
     fn accept_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if dropped.is_empty() {
@@ -533,12 +581,32 @@ impl App {
         }
     }
 
+    /// Banner "sedang bekerja" dengan tombol batal (master §8.2: aksi panjang
+    /// punya progres dan batal). Tampil di layar yang memulai job, bukan hanya
+    /// di status bar.
+    fn busy_banner(&self, ui: &mut egui::Ui) {
+        let Some(job) = &self.job else {
+            return;
+        };
+        let lang = self.lang;
+        ui.horizontal(|ui| {
+            ui.spinner();
+            let title = job_title(lang, &job.label);
+            ui.label(fill(t(lang, "common.working"), &[("job", title)]));
+            if ui.button(t(lang, "action.cancel")).clicked() {
+                job.token.cancel();
+            }
+        });
+        ui.separator();
+    }
+
     fn status_bar(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
         ui.horizontal(|ui| {
             ui.label(self.status.as_str());
             if let Some(job) = &self.job {
-                ui.label(fill(t(lang, "status.job_busy"), &[("job", &job.label)]));
+                let title = job_title(lang, &job.label);
+                ui.label(fill(t(lang, "status.job_busy"), &[("job", title)]));
                 if ui.button(t(lang, "action.cancel")).clicked() {
                     job.token.cancel();
                 }
@@ -567,6 +635,7 @@ impl App {
 
     fn import_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.import"));
         ui.label(t(lang, "drop.hint"));
         ui.small(t(lang, "drop.formats"));
@@ -694,6 +763,7 @@ impl App {
     /// Layar Map Builder (W-04): mode, unit, counting, ambang, NLP, thesaurus.
     fn builder_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.build"));
         ui.add_space(8.0);
         if self.papers.is_empty() {
@@ -820,6 +890,7 @@ impl App {
     fn canvas_screen(&mut self, ui: &mut egui::Ui) {
         let pal = self.mode.palette();
         let lang = self.lang;
+        self.busy_banner(ui);
         if self.graph.is_some() && self.scene.is_some() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t(lang, "canvas.hops"));
@@ -849,11 +920,15 @@ impl App {
                     self.run_path();
                 }
                 ui.separator();
-                ui.add(
+                let search_box = ui.add(
                     egui::TextEdit::singleline(&mut self.search)
                         .hint_text(t(lang, "canvas.search_hint"))
                         .desired_width(160.0),
                 );
+                if self.focus_search {
+                    search_box.request_focus();
+                    self.focus_search = false;
+                }
                 if ui.button(t(lang, "canvas.search")).clicked() {
                     self.run_search();
                 }
@@ -910,6 +985,173 @@ impl App {
         let count = hits.len().to_string();
         self.status = fill(t(lang, "canvas.search_done"), &[("count", count.as_str())]);
         self.highlight = Some(bridge::mark(scene.labels.len(), &hits));
+    }
+
+    /// Dispatch pintasan keyboard (master §5.16). Tombol satu huruf dinonaktifkan
+    /// saat input teks berfokus; Ctrl+kombinasi dan Esc tetap aktif.
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let text_focus = ctx.text_edit_focused();
+        let hit = ctx.input_mut(|i| {
+            let mods = i.modifiers;
+            for b in shortcuts::BINDINGS {
+                if b.text_sensitive && text_focus {
+                    continue;
+                }
+                if b.command != mods.command || b.shift != mods.shift {
+                    continue;
+                }
+                let pattern = if b.command {
+                    egui::Modifiers::COMMAND
+                } else if b.shift {
+                    egui::Modifiers::SHIFT
+                } else {
+                    egui::Modifiers::NONE
+                };
+                if i.consume_key(pattern, b.key) {
+                    return Some(b.action);
+                }
+            }
+            None
+        });
+        let Some(action) = hit else {
+            return;
+        };
+        let lang = self.lang;
+        let on_canvas = self.screen == Screen::Canvas;
+        if action != Action::Escape {
+            self.esc_armed = false;
+        }
+        match action {
+            Action::OpenFile => self.pick_file(),
+            Action::Import => self.screen = Screen::Import,
+            Action::Export => self.screen = Screen::Export,
+            Action::Search => {
+                self.screen = Screen::Canvas;
+                self.focus_search = true;
+            }
+            Action::ResetView => self.view = View::default(),
+            Action::ZoomIn => self.view.zoom = (self.view.zoom * 1.2).clamp(0.2, 20.0),
+            Action::RotateCw => {
+                self.view.rotation = camera::step_rotation(self.view.rotation, true);
+            }
+            Action::RotateCcw => {
+                self.view.rotation = camera::step_rotation(self.view.rotation, false);
+            }
+            Action::ZoomOut => self.view.zoom = (self.view.zoom / 1.2).clamp(0.2, 20.0),
+            Action::Ego => {
+                if on_canvas && self.selected.is_some() {
+                    self.run_ego();
+                }
+            }
+            Action::PathPicker => {
+                if on_canvas && self.selected.is_some() {
+                    self.path_start = self.selected;
+                    self.status = t(lang, "canvas.start_set").to_string();
+                }
+            }
+            Action::Escape => self.handle_escape(),
+        }
+    }
+
+    /// Urutan Esc: picker jalur → sorotan (ego/hasil) → seleksi → job (dua kali).
+    fn handle_escape(&mut self) {
+        let lang = self.lang;
+        let step = esc_step(
+            self.path_start.is_some(),
+            self.highlight.is_some(),
+            self.selected.is_some(),
+            self.job.is_some(),
+            self.esc_armed,
+        );
+        match step {
+            EscStep::ClearPath => self.path_start = None,
+            EscStep::ClearHighlight => self.highlight = None,
+            EscStep::ClearSelection => self.selected = None,
+            EscStep::ArmCancel => {
+                self.esc_armed = true;
+                self.status = t(lang, "shortcuts.esc_confirm").to_string();
+            }
+            EscStep::CancelJob => {
+                if let Some(job) = self.job.as_ref() {
+                    job.token.cancel();
+                }
+                self.esc_armed = false;
+            }
+            EscStep::Nothing => {}
+        }
+    }
+
+    /// Dialog saat folder data tidak bisa ditulis (master §5.18). Tidak ada
+    /// peralihan diam-diam: pengguna memilih `%LOCALAPPDATA%` atau keluar.
+    fn data_problem_dialog(&mut self, ctx: &egui::Context) {
+        let Some(detail) = self.data_problem.clone() else {
+            return;
+        };
+        let lang = self.lang;
+        let path = self.location.data_dir.display().to_string();
+        let mut use_local = false;
+        let mut quit = false;
+        egui::Window::new(t(lang, "dataprob.title"))
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(fill(
+                    t(lang, "dataprob.body"),
+                    &[("path", &path), ("detail", &detail)],
+                ));
+                ui.add_space(6.0);
+                ui.label(t(lang, "dataprob.move_hint"));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button(t(lang, "dataprob.use_local")).clicked() {
+                        use_local = true;
+                    }
+                    if ui.button(t(lang, "dataprob.quit")).clicked() {
+                        quit = true;
+                    }
+                });
+            });
+        if quit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if use_local {
+            self.switch_to_local_app_data();
+        }
+    }
+
+    /// Pindah ke `%LOCALAPPDATA%\Biblionexa` atas pilihan pengguna, lalu coba
+    /// siapkan foldernya. Gagal → dialog tetap tampil dengan detail baru.
+    fn switch_to_local_app_data(&mut self) {
+        let lang = self.lang;
+        let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
+        let Some(next) = portable::local_app_data_location(local.as_deref()) else {
+            self.data_problem = Some(t(lang, "dataprob.no_local").to_string());
+            return;
+        };
+        match portable::ensure_data_dirs(&next.data_dir) {
+            Ok(()) => {
+                let _ = logrot::append(
+                    &next.data_dir.join("logs"),
+                    logrot::Level::Info,
+                    "data_dir_switched_local",
+                );
+                self.location = next;
+                self.data_problem = None;
+                self.status = t(lang, "dataprob.switched").to_string();
+            }
+            Err(e) => self.data_problem = Some(e),
+        }
+    }
+
+    /// Daftar pintasan untuk bantuan (ditampilkan di Settings).
+    fn shortcut_help(&self, ui: &mut egui::Ui) {
+        let lang = self.lang;
+        ui.collapsing(t(lang, "shortcuts.title"), |ui| {
+            for b in shortcuts::BINDINGS {
+                ui.label(format!("{}  —  {}", b.label, t(lang, b.desc_key)));
+            }
+        });
     }
 
     /// Sorot ego network dari node terpilih (W-05), dihitung di job latar.
@@ -1054,13 +1296,13 @@ impl App {
                         ui.label(scene.labels[i].as_str());
                         ui.end_row();
                         ui.label(t(lang, "inspector.degree"));
-                        ui.label(scene.degree[i].to_string());
+                        ui.label(theme::numeric(scene.degree[i].to_string()));
                         ui.end_row();
-                        ui.label("PageRank");
-                        ui.label(format!("{:.5}", scene.pagerank[i]));
+                        ui.label(t(lang, "inspector.pagerank"));
+                        ui.label(theme::numeric(format!("{:.5}", scene.pagerank[i])));
                         ui.end_row();
                         ui.label(t(lang, "inspector.cluster"));
-                        ui.label(scene.clusters[i].to_string());
+                        ui.label(theme::numeric(scene.clusters[i].to_string()));
                         ui.end_row();
                     });
             }
@@ -1073,6 +1315,7 @@ impl App {
     /// Export peta (W-09): SVG/PDF/PNG 150–600 DPI, simpan lewat dialog native.
     fn export_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.export"));
         if self.graph.is_none() || self.analysis.is_none() {
             ui.label(t(lang, "exp.empty"));
@@ -1270,7 +1513,12 @@ impl App {
                     let paper = &papers[idx[row.index()]];
                     for field in Field::ALL {
                         row.col(|ui| {
-                            ui.label(table::cell_text(paper, field));
+                            let text = table::cell_text(paper, field);
+                            if matches!(field, Field::Year | Field::Citations) {
+                                ui.label(theme::numeric(text));
+                            } else {
+                                ui.label(text);
+                            }
                         });
                     }
                 });
@@ -1282,6 +1530,7 @@ impl App {
 
     fn stats_screen(&self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.stats"));
         let Some(stats) = &self.stats else {
             ui.label(t(lang, "stats.empty"));
@@ -1607,6 +1856,7 @@ impl App {
     /// Layar Projects (W-01): simpan, buka, duplikat, hapus, dan mulai cepat OQL.
     fn projects_screen(&mut self, ui: &mut egui::Ui) {
         let lang = self.lang;
+        self.busy_banner(ui);
         ui.heading(t(lang, "nav.projects"));
         let dir = bridge::project_dir(&self.location.data_dir);
         ui.horizontal(|ui| {
@@ -1849,6 +2099,8 @@ impl App {
         let lang = self.lang;
         ui.heading(t(lang, "nav.settings"));
         ui.add_space(8.0);
+        self.shortcut_help(ui);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label(t(lang, "settings.language"));
             ui.selectable_value(&mut self.lang, Lang::En, "English");
@@ -1922,6 +2174,9 @@ impl eframe::App for App {
         theme::apply(&ctx, self.mode);
         self.poll_job(&ctx);
         self.accept_dropped_files(&ctx);
+        self.handle_shortcuts(&ctx);
+
+        self.data_problem_dialog(&ctx);
 
         egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -1955,6 +2210,60 @@ impl eframe::App for App {
     }
 }
 
+/// Langkah yang dilakukan Esc (master §5.16). Urutan: picker jalur, sorotan,
+/// seleksi, lalu job (Esc pertama mengaktifkan konfirmasi, Esc kedua membatalkan).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EscStep {
+    ClearPath,
+    ClearHighlight,
+    ClearSelection,
+    ArmCancel,
+    CancelJob,
+    Nothing,
+}
+
+/// Keputusan Esc sebagai fungsi murni agar urutannya bisa diuji.
+pub fn esc_step(
+    has_path: bool,
+    has_highlight: bool,
+    has_selection: bool,
+    has_job: bool,
+    armed: bool,
+) -> EscStep {
+    if has_path {
+        EscStep::ClearPath
+    } else if has_highlight {
+        EscStep::ClearHighlight
+    } else if has_selection {
+        EscStep::ClearSelection
+    } else if has_job {
+        if armed {
+            EscStep::CancelJob
+        } else {
+            EscStep::ArmCancel
+        }
+    } else {
+        EscStep::Nothing
+    }
+}
+
+/// Judul job untuk tampilan. Label internal (`job.label`) tetap dipakai untuk
+/// routing hasil; fungsi ini hanya memetakan ke teks i18n. Label dinamis
+/// (mis. nama berkas ekspor) ditampilkan apa adanya.
+fn job_title(lang: Lang, label: &str) -> &str {
+    match label {
+        "keyword map" => t(lang, "job.keyword_map"),
+        "anonymized map" => t(lang, "job.anonymized_map"),
+        "map builder" => t(lang, "job.map_builder"),
+        "ego network" => t(lang, "job.ego"),
+        "shortest path" => t(lang, "job.path"),
+        "analysis" => t(lang, "job.analysis"),
+        "OpenAlex validate" => t(lang, "job.oa_validate"),
+        "OpenAlex fetch" => t(lang, "job.oa_fetch"),
+        other => other,
+    }
+}
+
 /// Label kuadran Callon dalam bahasa aktif.
 fn quadrant_label(lang: Lang, quadrant: Quadrant) -> &'static str {
     match quadrant {
@@ -1973,5 +2282,95 @@ fn col_key(field: Field) -> &'static str {
         Field::Year => "table.col.year",
         Field::Source => "table.col.source",
         Field::Citations => "table.col.citations",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn esc_clears_in_order_before_job() {
+        // Picker jalur lebih dulu dari sorotan, sorotan dari seleksi.
+        assert_eq!(esc_step(true, true, true, true, true), EscStep::ClearPath);
+        assert_eq!(
+            esc_step(false, true, true, true, true),
+            EscStep::ClearHighlight
+        );
+        assert_eq!(
+            esc_step(false, false, true, true, true),
+            EscStep::ClearSelection
+        );
+    }
+
+    #[test]
+    fn esc_cancels_job_only_on_second_press() {
+        assert_eq!(
+            esc_step(false, false, false, true, false),
+            EscStep::ArmCancel
+        );
+        assert_eq!(
+            esc_step(false, false, false, true, true),
+            EscStep::CancelJob
+        );
+    }
+
+    #[test]
+    fn esc_without_anything_does_nothing() {
+        assert_eq!(
+            esc_step(false, false, false, false, false),
+            EscStep::Nothing
+        );
+        assert_eq!(esc_step(false, false, false, false, true), EscStep::Nothing);
+    }
+
+    #[test]
+    fn job_titles_are_translated_in_both_languages() {
+        for label in [
+            "keyword map",
+            "anonymized map",
+            "map builder",
+            "ego network",
+            "shortest path",
+            "analysis",
+            "OpenAlex validate",
+            "OpenAlex fetch",
+        ] {
+            for lang in [Lang::En, Lang::Id] {
+                assert_ne!(
+                    job_title(lang, label),
+                    label,
+                    "{lang:?} {label} belum diterjemahkan"
+                );
+            }
+        }
+        // Label dinamis (mis. nama berkas) ditampilkan apa adanya.
+        assert_eq!(job_title(Lang::Id, "/tmp/x.csv"), "/tmp/x.csv");
+    }
+
+    #[test]
+    fn quadrant_labels_exist_in_both_languages() {
+        for lang in [Lang::En, Lang::Id] {
+            for q in [
+                Quadrant::Motor,
+                Quadrant::Basic,
+                Quadrant::Niche,
+                Quadrant::EmergingOrDeclining,
+            ] {
+                let label = quadrant_label(lang, q);
+                assert_ne!(label, "", "{lang:?} {q:?}");
+                assert!(!label.starts_with("stats."), "tak terterjemahkan: {label}");
+            }
+        }
+    }
+
+    #[test]
+    fn column_titles_exist_in_both_languages() {
+        for lang in [Lang::En, Lang::Id] {
+            for field in Field::ALL {
+                let key = col_key(field);
+                assert_ne!(t(lang, key), key, "{lang:?} {key} tidak ada");
+            }
+        }
     }
 }

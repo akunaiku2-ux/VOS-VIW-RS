@@ -1335,4 +1335,284 @@ mod tests {
         let cores = core_numbers(&c5).expect("cores");
         assert!(cores.iter().all(|c| *c == 2), "{cores:?}");
     }
+
+    fn directed(edges: &[(&str, &str, f64)], nodes: &[&str]) -> Graph {
+        let mut b = GraphBuilder::new(true);
+        for &id in nodes {
+            b.add_node(id, id);
+        }
+        for &(u, v, w) in edges {
+            b.add_edge(GraphEdge::new(u, v, w)).expect("edge");
+        }
+        b.build()
+    }
+
+    #[test]
+    fn directed_path_analytic_metrics() {
+        // Directed path a -> b -> c -> d.
+        let g = directed(
+            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "d", 1.0)],
+            &["a", "b", "c", "d"],
+        );
+        // Out-degree [1,1,1,0], in-degree [0,1,1,1].
+        assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![1, 1, 1, 0]);
+        assert_eq!(degree(&g, DegreeKind::In).expect("in"), vec![0, 1, 1, 1]);
+        assert_eq!(
+            degree(&g, DegreeKind::Total).expect("total"),
+            vec![1, 2, 2, 1]
+        );
+        // No mutual arcs.
+        let bet = betweenness(
+            &g,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("bet");
+        assert!((bet[1] - 2.0).abs() < 1e-9, "{bet:?}");
+        assert!((bet[2] - 2.0).abs() < 1e-9, "{bet:?}");
+        let bet_n = betweenness(
+            &g,
+            &BetweennessParams {
+                normalized: true,
+                ..BetweennessParams::default()
+            },
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("betn");
+        // directed (n-1)(n-2) = 6
+        assert!((bet_n[1] - 1.0 / 3.0).abs() < 1e-9, "{bet_n:?}");
+        assert!((bet_n[2] - 1.0 / 3.0).abs() < 1e-9, "{bet_n:?}");
+        // Harmonic from source end: 1 + 1/2 + 1/3.
+        let harm = harmonic_centrality(&g).expect("harm");
+        assert!((harm[0] - 11.0 / 6.0).abs() < 1e-12, "{harm:?}");
+        assert_eq!(harm[3], 0.0);
+        // Graph-level: strongly connected components = 4, reciprocity = 0,
+        // largest weakly connected component ratio = 1.
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
+        assert_eq!(gm.strongly_connected_components, 4);
+        assert_eq!(gm.weakly_connected_components, 1);
+        assert_eq!(gm.reciprocity.value, Some(0.0));
+        assert_eq!(gm.largest_wcc_ratio.value, Some(1.0));
+    }
+
+    #[test]
+    fn branching_dag_analytic_metrics() {
+        // Branching DAG: a -> b, a -> c, b -> d, c -> d.
+        let g = directed(
+            &[
+                ("a", "b", 1.0),
+                ("a", "c", 1.0),
+                ("b", "d", 1.0),
+                ("c", "d", 1.0),
+            ],
+            &["a", "b", "c", "d"],
+        );
+        assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![2, 1, 1, 0]);
+        assert_eq!(degree(&g, DegreeKind::In).expect("in"), vec![0, 1, 1, 2]);
+        // Two shortest paths a -> d, each internal node gets 1/2.
+        let bet = betweenness(
+            &g,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("bet");
+        assert_eq!(bet[0], 0.0);
+        assert!((bet[1] - 0.5).abs() < 1e-9, "{bet:?}");
+        assert!((bet[2] - 0.5).abs() < 1e-9, "{bet:?}");
+        assert_eq!(bet[3], 0.0);
+        // Harmonic from source: b=1, c=1, d at distance 2 -> 1/2.
+        let harm = harmonic_centrality(&g).expect("harm");
+        assert!((harm[0] - 2.5).abs() < 1e-12, "{harm:?}");
+    }
+
+    #[test]
+    fn directed_cycle_analytic_metrics() {
+        // Directed 3-cycle a -> b -> c -> a (strongly connected).
+        let g = directed(
+            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)],
+            &["a", "b", "c"],
+        );
+        let bet = betweenness(
+            &g,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("bet");
+        assert!(bet.iter().all(|v| (*v - 1.0).abs() < 1e-9), "{bet:?}");
+        let harm = harmonic_centrality(&g).expect("harm");
+        assert!(harm.iter().all(|v| (*v - 1.5).abs() < 1e-12), "{harm:?}");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
+        assert_eq!(gm.strongly_connected_components, 1);
+        assert_eq!(gm.reciprocity.value, Some(0.0));
+        assert_eq!(gm.largest_wcc_ratio.value, Some(1.0));
+    }
+
+    #[test]
+    fn reciprocity_mutual_and_mixed() {
+        // Full mutual: a <-> b, c <-> d -> 1.0
+        let full = directed(
+            &[
+                ("a", "b", 1.0),
+                ("b", "a", 1.0),
+                ("c", "d", 1.0),
+                ("d", "c", 1.0),
+            ],
+            &["a", "b", "c", "d"],
+        );
+        let gm = graph_metrics(
+            &full,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert_eq!(gm.reciprocity.value, Some(1.0));
+
+        // Mixed: a -> b, b -> a (mutual), c -> d (not): 2/3.
+        let mixed = directed(
+            &[("a", "b", 1.0), ("b", "a", 1.0), ("c", "d", 1.0)],
+            &["a", "b", "c", "d"],
+        );
+        let gm = graph_metrics(
+            &mixed,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert!((gm.reciprocity.value.expect("rec") - 2.0 / 3.0).abs() < 1e-12);
+
+        // No arcs: reciprocity is undefined, never fabricated.
+        let empty = directed(&[], &["a", "b"]);
+        let gm = graph_metrics(
+            &empty,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert!(gm.reciprocity.value.is_none());
+        assert_eq!(gm.reciprocity.status, MetricStatus::Undefined);
+    }
+
+    #[test]
+    fn disconnected_two_components_analytic() {
+        // Two disjoint edges {a-b} and {c-d}: closed-form Reachability.
+        let g = undirected(&[("a", "b", 1.0), ("c", "d", 1.0)], &["a", "b", "c", "d"]);
+        let harm = harmonic_centrality(&g).expect("harm");
+        assert!(harm.iter().all(|v| (*v - 1.0).abs() < 1e-12), "{harm:?}");
+        let close = closeness(&g).expect("close");
+        assert!(close.iter().all(|v| (*v - 1.0 / 3.0).abs() < 1e-12));
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
+        assert_eq!(gm.weakly_connected_components, 2);
+        assert_eq!(gm.largest_wcc_ratio.value, Some(0.5));
+    }
+
+    fn spearman_rank(a: &[f64], b: &[f64]) -> f64 {
+        // Average ranks (ties share the mean rank), then Pearson on ranks.
+        fn ranks(v: &[f64]) -> Vec<f64> {
+            let mut idx: Vec<usize> = (0..v.len()).collect();
+            idx.sort_by(|&i, &j| v[i].partial_cmp(&v[j]).expect("finite"));
+            let mut r = vec![0.0f64; v.len()];
+            let mut i = 0usize;
+            while i < idx.len() {
+                let mut j = i;
+                while j + 1 < idx.len() && v[idx[j + 1]] == v[idx[i]] {
+                    j += 1;
+                }
+                let avg = (i + j + 2) as f64 / 2.0; // ranks 1-based averaged
+                for k in i..=j {
+                    r[idx[k]] = avg;
+                }
+                i = j + 1;
+            }
+            r
+        }
+        let ra = ranks(a);
+        let rb = ranks(b);
+        let n = ra.len() as f64;
+        let ma = ra.iter().sum::<f64>() / n;
+        let mb = rb.iter().sum::<f64>() / n;
+        let (mut cov, mut va, mut vb) = (0.0f64, 0.0f64, 0.0f64);
+        for i in 0..ra.len() {
+            let da = ra[i] - ma;
+            let db = rb[i] - mb;
+            cov += da * db;
+            va += da * da;
+            vb += db * db;
+        }
+        if va == 0.0 || vb == 0.0 {
+            return 0.0;
+        }
+        cov / (va * vb).sqrt()
+    }
+
+    #[test]
+    fn approximate_betweenness_tracks_exact() {
+        // Deterministic path graph N = 60; exact betweenness is the closed
+        // form v * (N - 1 - v). Approximate sampling (seed 42) must (a) be
+        // bitwise deterministic across calls, (b) complete for several
+        // source-sample budgets, and (c) correlate with exact values.
+        // Methodological note: the 0.5 Spearman bound is a smoke sanity
+        // check on this fixture only, not a universal success threshold.
+        let n = 60usize;
+        let nodes: Vec<String> = (0..n).map(|i| format!("n{i}")).collect();
+        let mut edges = Vec::new();
+        for i in 0..(n - 1) {
+            edges.push((nodes[i].clone(), nodes[i + 1].clone(), 1.0));
+        }
+        let node_refs: Vec<&str> = nodes.iter().map(|s| s.as_str()).collect();
+        let edge_refs: Vec<(&str, &str, f64)> = edges
+            .iter()
+            .map(|(u, v, w)| (u.as_str(), v.as_str(), *w))
+            .collect();
+        let g = undirected(&edge_refs, &node_refs);
+
+        let exact = betweenness(
+            &g,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("exact");
+        for (i, e) in exact.iter().enumerate() {
+            let expect = (i * (n - 1 - i)) as f64;
+            assert!((*e - expect).abs() < 1e-9, "node {i}: {e} vs {expect}");
+        }
+
+        let approx_run = |k: usize| {
+            betweenness(
+                &g,
+                &BetweennessParams {
+                    sample_sources: Some(k),
+                    seed: 42,
+                    ..BetweennessParams::default()
+                },
+                &CancellationToken::new(),
+                &None,
+            )
+            .expect("approx")
+        };
+        let a10 = approx_run(10);
+        let a20 = approx_run(20);
+        let a40 = approx_run(40);
+        // (a) deterministic bitwise with the same seed
+        assert_eq!(
+            a20,
+            approx_run(20),
+            "same seed must be bitwise deterministic"
+        );
+        // (b) all budgets complete and stay non-negative
+        for v in [&a10, &a20, &a40] {
+            assert!(v.iter().all(|x| *x >= 0.0));
+            assert!(v.iter().sum::<f64>() > 0.0);
+        }
+        // (c) correlation with exact values on this fixture
+        let rho = spearman_rank(&a20, &exact);
+        assert!(rho >= 0.5, "spearman(approx, exact) = {rho}");
+    }
 }

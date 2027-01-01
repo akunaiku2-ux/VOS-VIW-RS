@@ -54,7 +54,9 @@ static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FixtureKind {
     Unique,
-    Duplicate,
+    DuplicateExactDoi,
+    DuplicateTitleYear,
+    DuplicateFuzzyTitle,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,45 +79,112 @@ struct CaseSpec {
     name: &'static str,
     fixture: FixtureKind,
     operation: OperationKind,
+    format: PaperImportFormat,
+    source_database: &'static str,
     expected_input: usize,
     expected_output: usize,
     expected_audit: usize,
     last_index: usize,
     expected_strategy: Option<&'static str>,
+    title_suffix: &'static str,
+    expect_doi: bool,
+}
+
+fn import_case(name: &'static str, format: PaperImportFormat) -> CaseSpec {
+    CaseSpec {
+        name,
+        fixture: FixtureKind::Unique,
+        operation: OperationKind::Import,
+        format,
+        source_database: match format {
+            PaperImportFormat::Csv => "scopus",
+            PaperImportFormat::Ris => "ris",
+            _ => "",
+        },
+        expected_input: UNIQUE_COUNT,
+        expected_output: UNIQUE_COUNT,
+        expected_audit: 0,
+        last_index: UNIQUE_COUNT - 1,
+        expected_strategy: None,
+        title_suffix: "",
+        expect_doi: true,
+    }
+}
+
+fn dedup_case(
+    name: &'static str,
+    fixture: FixtureKind,
+    expected_strategy: Option<&'static str>,
+) -> CaseSpec {
+    let (expected_input, expected_output, expected_audit, last_index, title_suffix, expect_doi) =
+        match fixture {
+            FixtureKind::Unique => (UNIQUE_COUNT, UNIQUE_COUNT, 0, UNIQUE_COUNT - 1, "", true),
+            FixtureKind::DuplicateExactDoi => (
+                PAIR_COUNT * 2,
+                PAIR_COUNT,
+                PAIR_COUNT,
+                PAIR_COUNT - 1,
+                "",
+                true,
+            ),
+            FixtureKind::DuplicateTitleYear => (
+                PAIR_COUNT * 2,
+                PAIR_COUNT,
+                PAIR_COUNT,
+                PAIR_COUNT - 1,
+                "",
+                false,
+            ),
+            FixtureKind::DuplicateFuzzyTitle => (
+                PAIR_COUNT * 2,
+                PAIR_COUNT,
+                PAIR_COUNT,
+                PAIR_COUNT - 1,
+                " for graph learning",
+                false,
+            ),
+        };
+    CaseSpec {
+        name,
+        fixture,
+        operation: OperationKind::Dedup,
+        format: PaperImportFormat::Ris,
+        source_database: "ris",
+        expected_input,
+        expected_output,
+        expected_audit,
+        last_index,
+        expected_strategy,
+        title_suffix,
+        expect_doi,
+    }
 }
 
 fn case_specs() -> Vec<CaseSpec> {
     vec![
-        CaseSpec {
-            name: "import_ris",
-            fixture: FixtureKind::Unique,
-            operation: OperationKind::Import,
-            expected_input: UNIQUE_COUNT,
-            expected_output: UNIQUE_COUNT,
-            expected_audit: 0,
-            last_index: UNIQUE_COUNT - 1,
-            expected_strategy: None,
-        },
-        CaseSpec {
-            name: "dedup_unique_ris",
-            fixture: FixtureKind::Unique,
-            operation: OperationKind::Dedup,
-            expected_input: UNIQUE_COUNT,
-            expected_output: UNIQUE_COUNT,
-            expected_audit: 0,
-            last_index: UNIQUE_COUNT - 1,
-            expected_strategy: None,
-        },
-        CaseSpec {
-            name: "dedup_duplicate_ris",
-            fixture: FixtureKind::Duplicate,
-            operation: OperationKind::Dedup,
-            expected_input: UNIQUE_COUNT,
-            expected_output: PAIR_COUNT,
-            expected_audit: PAIR_COUNT,
-            last_index: PAIR_COUNT - 1,
-            expected_strategy: Some("exact-doi"),
-        },
+        import_case("import_ris", PaperImportFormat::Ris),
+        dedup_case("dedup_unique_ris", FixtureKind::Unique, None),
+        dedup_case(
+            "dedup_duplicate_ris",
+            FixtureKind::DuplicateExactDoi,
+            Some("exact-doi"),
+        ),
+        import_case("import_pubmed_xml", PaperImportFormat::PubMedXml),
+        import_case("import_endnote_xml", PaperImportFormat::EndNoteXml),
+        import_case("import_csv", PaperImportFormat::Csv),
+        import_case("import_bibtex", PaperImportFormat::Bibtex),
+        import_case("import_medline", PaperImportFormat::MedlineNbib),
+        import_case("import_endnote_tagged", PaperImportFormat::EndNoteTagged),
+        dedup_case(
+            "dedup_title_year_ris",
+            FixtureKind::DuplicateTitleYear,
+            Some("exact-title-year"),
+        ),
+        dedup_case(
+            "dedup_fuzzy_title_ris",
+            FixtureKind::DuplicateFuzzyTitle,
+            Some("fuzzy-title-jaro-winkler"),
+        ),
     ]
 }
 
@@ -129,6 +198,12 @@ fn case_spec(name: &str) -> CaseSpec {
 fn push_ris(content: &mut String, index: usize) {
     content.push_str(&format!(
         "TY  - JOUR\nTI  - Benchmark paper {index}\nAU  - Benchmark Author{index}\nPY  - 2020\nDO  - 10.1000/benchmark-{index}\nER  - \n"
+    ));
+}
+
+fn push_ris_without_doi(content: &mut String, index: usize, title: &str) {
+    content.push_str(&format!(
+        "TY  - JOUR\nTI  - {title}\nAU  - Benchmark Author{index}\nPY  - 2020\nER  - \n"
     ));
 }
 
@@ -149,37 +224,182 @@ fn build_duplicate_ris() -> String {
     content
 }
 
-fn validate_papers(papers: &[PaperRecord], expected_count: usize, last_index: usize) {
+fn build_title_year_ris() -> String {
+    let mut content = String::with_capacity(PAIR_COUNT * 2 * 150);
+    for index in 0..PAIR_COUNT {
+        let title = format!("Benchmark paper {index}");
+        push_ris_without_doi(&mut content, index, &title);
+        push_ris_without_doi(&mut content, index, &title);
+    }
+    content
+}
+
+fn build_fuzzy_title_ris() -> String {
+    let mut content = String::with_capacity(PAIR_COUNT * 2 * 180);
+    for index in 0..PAIR_COUNT {
+        let title_a = format!("Benchmark paper {index} for graph learning");
+        let title_b = format!("Benchmark paper {index} for graph learnin");
+        push_ris_without_doi(&mut content, index, &title_a);
+        push_ris_without_doi(&mut content, index, &title_b);
+    }
+    content
+}
+
+fn build_pubmed_xml() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 700);
+    content.push_str("<PubmedArticleSet>");
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "<PubmedArticle><MedlineCitation><Article><ArticleTitle>Benchmark paper {index}</ArticleTitle><AuthorList><Author><LastName>Author</LastName><ForeName>Benchmark</ForeName></Author></AuthorList><Journal><Title>Benchmark Journal</Title><JournalIssue><PubDate><Year>2020</Year></PubDate></JournalIssue></Journal></Article></MedlineCitation><PubmedData><ArticleIdList><ArticleId IdType=\"pubmed\">{index}</ArticleId><ArticleId IdType=\"doi\">10.1000/benchmark-{index}</ArticleId></ArticleIdList></PubmedData></PubmedArticle>"
+        ));
+    }
+    content.push_str("</PubmedArticleSet>");
+    content
+}
+
+fn build_endnote_xml() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 400);
+    content.push_str("<xml><records>");
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "<Record><Titles><Title>Benchmark paper {index}</Title><SecondaryTitle>Benchmark Journal</SecondaryTitle></Titles><Authors><Author>Author {index}</Author></Authors><Dates><Year>2020</Year></Dates><ElectronicResourceNum>10.1000/benchmark-{index}</ElectronicResourceNum></Record>"
+        ));
+    }
+    content.push_str("</records></xml>");
+    content
+}
+
+fn build_csv() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 110);
+    content.push_str("Title,Authors,Publication Year,DOI\n");
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "Benchmark paper {index},Author {index},2020,10.1000/benchmark-{index}\n"
+        ));
+    }
+    content
+}
+
+fn build_bibtex() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 180);
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "@article{{key{index}, title={{Benchmark paper {index}}}, author={{Author {index}}}, year={{2020}}, doi={{10.1000/benchmark-{index}}}}}\n"
+        ));
+    }
+    content
+}
+
+fn build_medline() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 180);
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "PMID- {index}\nTI  - Benchmark paper {index}\nFAU - Author {index}\nDP  - 2020\nLID - 10.1000/benchmark-{index} [doi]\n\n"
+        ));
+    }
+    content
+}
+
+fn build_endnote_tagged() -> String {
+    let mut content = String::with_capacity(UNIQUE_COUNT * 140);
+    for index in 0..UNIQUE_COUNT {
+        content.push_str(&format!(
+            "%0 Journal Article\n%T Benchmark paper {index}\n%A Author {index}\n%D 2020\n%R 10.1000/benchmark-{index}\n\n"
+        ));
+    }
+    content
+}
+
+fn build_unique(format: PaperImportFormat) -> String {
+    match format {
+        PaperImportFormat::Ris => build_unique_ris(),
+        PaperImportFormat::PubMedXml => build_pubmed_xml(),
+        PaperImportFormat::EndNoteXml => build_endnote_xml(),
+        PaperImportFormat::Csv => build_csv(),
+        PaperImportFormat::Bibtex => build_bibtex(),
+        PaperImportFormat::MedlineNbib => build_medline(),
+        PaperImportFormat::EndNoteTagged => build_endnote_tagged(),
+    }
+}
+
+fn build_fixture(case: &CaseSpec) -> String {
+    match case.operation {
+        OperationKind::Import => build_unique(case.format),
+        OperationKind::Dedup => {
+            assert_eq!(
+                case.format,
+                PaperImportFormat::Ris,
+                "dedup resource fixtures use RIS setup import"
+            );
+            match case.fixture {
+                FixtureKind::Unique => build_unique_ris(),
+                FixtureKind::DuplicateExactDoi => build_duplicate_ris(),
+                FixtureKind::DuplicateTitleYear => build_title_year_ris(),
+                FixtureKind::DuplicateFuzzyTitle => build_fuzzy_title_ris(),
+            }
+        }
+    }
+}
+
+fn validate_papers(
+    papers: &[PaperRecord],
+    expected_count: usize,
+    last_index: usize,
+    title_suffix: &str,
+    expect_doi: bool,
+) {
     assert_eq!(papers.len(), expected_count);
+    let expected_first_title = format!("Benchmark paper 0{title_suffix}");
     assert_eq!(
         papers.first().and_then(|paper| paper.title.as_deref()),
-        Some("Benchmark paper 0")
+        Some(expected_first_title.as_str())
     );
-    assert_eq!(
-        papers.first().and_then(|paper| paper.doi.as_deref()),
-        Some("10.1000/benchmark-0")
-    );
-    let expected_last_title = format!("Benchmark paper {last_index}");
+    let expected_last_title = format!("Benchmark paper {last_index}{title_suffix}");
     assert_eq!(
         papers.last().and_then(|paper| paper.title.as_deref()),
         Some(expected_last_title.as_str())
     );
-    let expected_last_doi = format!("10.1000/benchmark-{last_index}");
-    assert_eq!(
-        papers.last().and_then(|paper| paper.doi.as_deref()),
-        Some(expected_last_doi.as_str())
-    );
+    if expect_doi {
+        assert_eq!(
+            papers.first().and_then(|paper| paper.doi.as_deref()),
+            Some("10.1000/benchmark-0")
+        );
+        let expected_last_doi = format!("10.1000/benchmark-{last_index}");
+        assert_eq!(
+            papers.last().and_then(|paper| paper.doi.as_deref()),
+            Some(expected_last_doi.as_str())
+        );
+    } else {
+        assert!(papers.iter().all(|paper| paper.doi.is_none()));
+    }
 }
 
-fn validate_import(case: &CaseSpec, outcome: &ImportOutcome) {
-    validate_papers(&outcome.papers, case.expected_input, case.last_index);
+fn validate_import_counts(case: &CaseSpec, outcome: &ImportOutcome) {
+    assert_eq!(outcome.papers.len(), case.expected_input);
     assert_eq!(outcome.report.rows_read, case.expected_input);
     assert_eq!(outcome.report.records_valid, case.expected_input);
     assert_eq!(outcome.report.records_rejected, 0);
 }
 
+fn validate_import(case: &CaseSpec, outcome: &ImportOutcome) {
+    validate_import_counts(case, outcome);
+    validate_papers(
+        &outcome.papers,
+        case.expected_input,
+        case.last_index,
+        case.title_suffix,
+        case.expect_doi,
+    );
+}
+
 fn validate_dedup(case: &CaseSpec, outcome: &DedupOutcome) {
-    validate_papers(&outcome.papers, case.expected_output, case.last_index);
+    validate_papers(
+        &outcome.papers,
+        case.expected_output,
+        case.last_index,
+        case.title_suffix,
+        case.expect_doi,
+    );
     assert_eq!(outcome.audit.len(), case.expected_audit);
     if let Some(expected_strategy) = case.expected_strategy {
         assert!(
@@ -368,9 +588,9 @@ fn resource_operation_child() {
     // Dedup input preparation is setup, not part of the dedup measurement.
     let imported_papers = if case.operation == OperationKind::Dedup {
         let imported = engine
-            .import_papers(&content, PaperImportFormat::Ris, "ris", &token, &None)
-            .expect("setup RIS import must succeed");
-        validate_import(&case, &imported);
+            .import_papers(&content, case.format, case.source_database, &token, &None)
+            .unwrap_or_else(|error| panic!("{} setup import must succeed: {error}", case.name));
+        validate_import_counts(&case, &imported);
         Some(imported.papers)
     } else {
         None
@@ -384,8 +604,10 @@ fn resource_operation_child() {
     let outcome = match case.operation {
         OperationKind::Import => OperationOutcome::Import(
             engine
-                .import_papers(&content, PaperImportFormat::Ris, "ris", &token, &None)
-                .expect("measured RIS import must succeed"),
+                .import_papers(&content, case.format, case.source_database, &token, &None)
+                .unwrap_or_else(|error| {
+                    panic!("{} measured import must succeed: {error}", case.name)
+                }),
         ),
         OperationKind::Dedup => OperationOutcome::Dedup(
             engine
@@ -395,7 +617,7 @@ fn resource_operation_child() {
                     &token,
                     &None,
                 )
-                .expect("measured RIS deduplication must succeed"),
+                .expect("measured deduplication must succeed"),
         ),
     };
     let wall_secs = started.elapsed().as_secs_f64();
@@ -633,6 +855,39 @@ fn print_summary(case: &CaseSpec, samples: &[ChildSample]) {
     );
 }
 
+#[test]
+fn resource_case_matrix_covers_all_import_formats_and_dedup_strategies() {
+    let cases = case_specs();
+    assert_eq!(cases.len(), 11);
+    for format in [
+        PaperImportFormat::Ris,
+        PaperImportFormat::PubMedXml,
+        PaperImportFormat::EndNoteXml,
+        PaperImportFormat::Csv,
+        PaperImportFormat::Bibtex,
+        PaperImportFormat::MedlineNbib,
+        PaperImportFormat::EndNoteTagged,
+    ] {
+        assert!(
+            cases
+                .iter()
+                .any(|case| case.operation == OperationKind::Import && case.format == format),
+            "missing import resource case for {format:?}"
+        );
+    }
+    for strategy in ["exact-doi", "exact-title-year", "fuzzy-title-jaro-winkler"] {
+        assert!(
+            cases
+                .iter()
+                .any(|case| case.expected_strategy == Some(strategy)),
+            "missing dedup resource case for {strategy}"
+        );
+    }
+    assert!(cases
+        .iter()
+        .any(|case| { case.name == "dedup_unique_ris" && case.expected_audit == 0 }));
+}
+
 /// Opt-in operation-isolated resource matrix for master §26. Each measured
 /// operation runs in a fresh child process after setup. Allocator counters are
 /// process-wide and enabled only around the facade call; CPU/RSS come from
@@ -642,19 +897,15 @@ fn print_summary(case: &CaseSpec, samples: &[ChildSample]) {
 #[ignore = "operation-isolated resource matrix: run explicitly with --ignored"]
 fn resource_operation_matrix() {
     let temp = TempDir::new();
-    let unique_fixture = temp.write("unique.ris", &build_unique_ris());
-    let duplicate_fixture = temp.write("duplicate.ris", &build_duplicate_ris());
     let executable = std::env::current_exe().expect("current test executable must be available");
 
     for case in case_specs() {
-        let fixture = match case.fixture {
-            FixtureKind::Unique => &unique_fixture,
-            FixtureKind::Duplicate => &duplicate_fixture,
-        };
-        let warmup = run_child(&executable, &case, fixture, 0, "warmup");
+        let content = build_fixture(&case);
+        let fixture = temp.write(&format!("{}.fixture", case.name), &content);
+        let warmup = run_child(&executable, &case, &fixture, 0, "warmup");
         let mut samples = Vec::with_capacity(MEASURED_RUNS);
         for repeat in 1..=MEASURED_RUNS {
-            let sample = run_child(&executable, &case, fixture, repeat, "measured");
+            let sample = run_child(&executable, &case, &fixture, repeat, "measured");
             assert_eq!(
                 sample.fingerprint(),
                 warmup.fingerprint(),

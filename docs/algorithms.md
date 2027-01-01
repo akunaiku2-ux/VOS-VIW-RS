@@ -97,10 +97,42 @@ toleransi terdokumentasi (ADR-0008).
 
 ## 7. Circular & Radial (ego) layout
 
-- Circular: urutan = indeks (atau degree/label dengan tie-break deterministik
-  pada ID); sudut seragam. Radial: ego di pusat, alter 1-hop radius r1,
-  2-hop radius r2; sudut alter diurutkan (cluster/degree lalu ID) dengan
-  spacing anti-tabrakan sederhana. Topologi tidak diubah.
+- Circular (`geometric::circular_layout`) memakai sudut seragam pada satu
+  lingkaran. `CircularOrder` mendukung index, degree descending (incident
+  degree; self-loop dihitung dua kali), label alphabetical, dan custom
+  attribute. Attribute numeric dibanding numerik; tipe lain mengikuti rank
+  Number/Text/Bool, missing attribute ditempatkan terakhir. Cluster dapat
+  menjadi primary key (`group_by_cluster`). Tie-break adalah stable node ID
+  lalu graph index; tidak ada urutan yang bergantung pada hash map.
+- Radial (`geometric::radial_layout`) memakai BFS pada adjacency weak
+  (directed edge dibaca dua arah untuk ego exploration). Selected node ada di
+  origin, ring k pada radius yang direquest `inner_radius + (k-1)*ring_spacing`;
+  dengan demikian ring 1 tepat pada `inner_radius`.
+  `max_hops` membatasi ring yang ditampilkan; node disconnected atau terpotong
+  tetap ditempatkan pada ring overflow, tidak dibuang. Progress BFS memakai
+  processed/total node aktual; batas `max_hops` atau node disconnected dapat
+  membuat stage BFS berhenti di bawah 100%, lalu stage positioning mencakup
+  seluruh node hingga 100%. Cluster-aware ordering memakai cluster lalu BFS
+  discovery order dan node index. Self-loop tidak menciptakan hop baru.
+- Collision-aware radial menghitung radius minimum agar jarak chord antar
+  node yang berjarak sudut sama memenuhi `min_node_separation`; outer ring
+  didorong keluar bila perlu agar urutan ring tetap. Optional alter–alter
+  edges hanya untuk true 1-hop ring, dikembalikan sebagai `alter_alter_edges`
+  display metadata dan tidak pernah ditambahkan ke `Graph::edges`.
+- Transformasi `rotate`, `flip_x` (negate x), `flip_y` (negate y), dan
+  `normalize_bounds` mengubah positions saja. Normalisasi tiap sumbu ke bounds;
+  sumbu konstan dipusatkan. Varian `*_cancellable` menyediakan checkpoint dan
+  progress per node.
+- Auto-select (`auto_select_layout`) memakai prioritas ego exploration →
+  bibliometric mapping → comparative display → small graph (`<2000` node oleh
+  default) → general SNA. Alasan dipulangkan dan pengguna dapat override dengan
+  request eksplisit; tidak ada klaim satu layout selalu terbaik.
+- Kompleksitas circular O(V log V) karena sorting dan O(V) untuk positioning;
+  radial O(V+E) untuk BFS ditambah sorting ring, memori O(V+E). Oracle test
+  mencakup geometri exact, deterministic repeat, disconnected/overflow nodes,
+  collision spacing, display-edge separation, transforms, empty/single graph,
+  invalid parameters, dan cancellation. Benchmark skala tetap dilaporkan secara
+  terpisah pada §26; test unit bukan bukti performa skala.
 
 ## 8. Louvain (`algo::community::louvain`)
 
@@ -298,4 +330,87 @@ Dataset sintetis berlabel parameter (V 1k/10k/50k, E bervariasi, komponen
 terputus) diuji sebagai test yang diabaikan default (`--ignored`) yang
 dicatat developer di CI bila perlu; angka target master §26 adalah target
 engineering, bukan jaminan universal, dan tidak diklaim tanpa run aktual.
-Fungsi `estimate_memory` memakai checked arithmetic.
+Fungsi `estimate_memory` memakai checked arithmetic. Peta cakupan §26→evidence,
+termasuk gap eksplisit untuk fixture nyata, resource metrics untuk operasi
+lain, dan baseline lintas-runner, ada di
+[`benchmarks/section26-coverage.md`](benchmarks/section26-coverage.md);
+metodologi dan batas klaim ada di ADR-0015 dan
+[`benchmarks/import-dedup-matrix.md`](benchmarks/import-dedup-matrix.md);
+resource terinstrumentasi per operasi untuk workload
+graf/viewport/render/analysis/export/network-build/ego-network/OQL-boundary
+(dispatch `52250960578`, 45/15; sebelumnya `52180584439` 39/13,
+`52173639358` 33/11, `52128595542` 24/8) ada di
+[`benchmarks/resource-graph-matrix.md`](benchmarks/resource-graph-matrix.md);
+cancellation untuk permukaan analisis non-import/non-layout/non-Louvain
+(exact betweenness 20k, Leiden 50k; dispatch `52132673197`) ada di
+[`benchmarks/analysis-cancellation-matrix.md`](benchmarks/analysis-cancellation-matrix.md);
+overhead boundary UniFFI JSON untuk payload besar (viewport query / export
+VOSviewer / import edge-list CSV pada grid 50k/200k, boundary vs typed
+internal; dispatch `52141760797`) ada di
+[`benchmarks/ffi-transfer-matrix.md`](benchmarks/ffi-transfer-matrix.md);
+cancellation untuk export besar VOSviewer `.map` 50k dua jalur
+(positions/atribut; dispatch `52170829691`) ada di
+[`benchmarks/export-cancellation-matrix.md`](benchmarks/export-cancellation-matrix.md);
+cancellation untuk bipartite projection Raw/Cosine (dispatch `52231112628`) ada di
+[`benchmarks/bipartite-projection-cancellation-matrix.md`](benchmarks/bipartite-projection-cancellation-matrix.md);
+cancellation untuk KDE heatmap (dispatch `52239169873`) ada di
+[`benchmarks/kde-cancellation-matrix.md`](benchmarks/kde-cancellation-matrix.md);
+cancellation untuk render dokumen SVG/PDF/PNG (dispatch `52242508545`) ada di
+[`benchmarks/document-export-cancellation-matrix.md`](benchmarks/document-export-cancellation-matrix.md);
+cancellation untuk ego network (facade engine, seed `0`/`12500`, hop ≤3; dispatch `52253262295`, 18/6) ada di
+[`benchmarks/ego-cancellation-matrix.md`](benchmarks/ego-cancellation-matrix.md);
+cancellation untuk shortest path (facade engine, BFS unweighted + Dijkstra non-negatif; ring 50k `0`→`25000`, grid 50k/200k `12500`→`49999`, weights non-uniform deterministik; dispatch `53033488768`/`53033491652`, 36/12; unweighted awal `53029355868`/`53029359120`, 18/6) ada di
+[`benchmarks/shortest-path-cancellation-matrix.md`](benchmarks/shortest-path-cancellation-matrix.md);
+cancellation untuk netgen network-build (cooccurrence 20k dan bibliographic coupling 5k; dispatch `53035798039`/`53035801139`, 18/6) ada di
+[`benchmarks/netgen-cancellation-matrix.md`](benchmarks/netgen-cancellation-matrix.md);
+bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sebelas matrix;
+dispatch `52245018838`) ada di
+[`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).
+
+## 32. Validasi analitik fixtures (master §22)
+
+Fixture klasik dengan nilai analitis yang diverifikasi di
+`rust/crates/bibsna-algo/src/metrics.rs` (modul `tests`):
+
+- **K5** (lengkap): degree 4, transitivity 1, density 1, diameter 1,
+  betweenness 0 — `classic_fixtures_analytic`.
+- **C5** (cycle): degree 2, diameter 2, APL 1.5, betweenness 1 (tak
+  ternormalisasi), k-core 2 — `classic_fixtures_analytic`.
+- **Star**: degree/strength, center betweenness = C(4,2) = 6 —
+  `degree_and_strength_star`, `betweenness_path_and_star`.
+- **Path**: a-b-c-d betweenness 2.0 (unnormalized) dan 1/3 (ternormalisasi
+  directred, (n-1)(n-2)) — `betweenness_path_and_star`,
+  `directed_path_analytic_metrics`.
+- **Directed path** `a→b→c→d`: out/in/total degree, betweenness 2.0 →
+  1/3 (normalized), harmonic `1+1/2+1/3`, SCC = 4, WCC = 1, reciprocity
+  0.0, `largest_wcc_ratio` = 1.0 — `directed_path_analytic_metrics`.
+- **Branching DAG** `a→{b,c}→d`: betweenness b = c = 1/2 (dua jalur
+  terpendek a→d), harmonic source = 2.5 — `branching_dag_analytic_metrics`.
+- **Directed 3-cycle**: betweenness 1.0 dan harmonic 1.5 per node, SCC = 1 —
+  `directed_cycle_analytic_metrics`.
+- **Reciprocity**: penuh mutual = 1.0; campuran (2 dari 3 arc mutual) =
+  2/3; graf tanpa arc → `MetricStatus::Undefined` (bukan angka
+  fabrikasi) — `reciprocity_mutual_and_mixed`.
+- **Dua komponen diskrit** `{a-b}`+`{c-d}`: harmonic 1.0, closeness WF
+  1/3, WCC = 2, `largest_wcc_ratio` = 0.5 —
+  `disconnected_two_components_analytic`.
+- **Approximate vs exact betweenness** (master §22.4): graph path
+  N=60; exact adalah bentuk tertutup `i*(N-1-i)`; sampling 10/20/40
+  sumber (seed 42) — bitwise deterministik lintas-panggilan;
+  Spearman rank correlation pada fixture ini ≥ 0.5 (batas smoke sanity,
+  **bukan ambang universal** — master melarang satu nilai korelasi
+  sebagai keberhasilan universal) — `approximate_betweenness_tracks_exact`.
+
+**Belum divalidasi / tidak didukung (dinyatakan, bukan disembunyikan):**
+
+- **Florentine Families**: fixture ini belum ditanamkan — tidak ada
+  nilai referensi tepercaya yang tersedia secara offline untuk
+  validasi analitik/oracle, dan kami tidak akan mengarang angka
+  (CORE-HC-11). Validasi sejauh ini memakai fixture analitik di atas.
+- **Graf signed**: belum didukung (tidak ada metrik signed di
+  `bibsna-algo`); master §22.2 menyatakan fixture signed *jika
+  didukung*.
+- **OpenAlex JSON / abstract inverted index**: fixture parser ada di
+  `bibsna-ingest`; validasi reference external (bukan oracle eksternal)
+  tetap berupa unit test deterministis, bukan perbandingan ke sistem
+  VOSviewer/Gephi.

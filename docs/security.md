@@ -85,14 +85,51 @@ hardcoded. OpenAlex hanya dipanggil atas tindakan eksplisit pengguna
   berjalan pada dispatch opt-in. Fuzzing berkelanjutan tetap di luar cakupan v1.
 - Benchmark ring 50k dan matrix enam dataset pada ADR-0015 mengukur wall-clock
   Louvain, bukan ketahanan parser atau pemakaian memori. Ring memiliki gate
-  relatif awal; dua run matrix (`51625827104` / `51626056955`) mencatat
-  correctness/determinism dan variasi lintas-run, tetapi bukan gate performa
-  penuh. Viewport node-filter 50k/200k telah diverifikasi pada satu run
-  `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
+  relatif awal; dua run matrix (`51625827104` / `51626056955`) serta dispatch
+  `52125964389` mencatat correctness/determinism dan variasi lintas-run,
+  tetapi bukan gate performa penuh. Viewport node-filter 50k/200k telah
+  diverifikasi pada satu run `51627690723` (commit `d7d5bb5`), dan visible-edge/LOD pada dispatch
   `51631880946`/`51632524346` (head `b23cb4b`) dengan 36 samples/12 cases.
-  Metrik parser skala besar yang diisolasi, memory/CPU/allocation untuk workload
-  selain RIS import, fixture nyata berskala, dan cakupan §26 lainnya tetap
-  `not-started`. Resource usage process-level RIS import dicatat di
-  `docs/benchmarks/resource-usage.md`. Audit lisensi/atribusi fixture dan
-  dataset real-graph tidak menyetujui atau mengganti dataset; lihat
-  `docs/core-audit/license-and-attribution.md`.
+  Resource terinstrumentasi untuk workload graf/viewport/render/analysis/export/
+  network-build serta cancellation path tersedia pada dispatch `52180584439`
+  (39 measured samples/13 cases; sebelumnya `52173639358` 33/11,
+  `52128595542` 24/8; lihat `docs/benchmarks/resource-graph-matrix.md`);
+  operasi lain di luar
+  workload skala, fixture nyata berskala, dan cakupan §26 lainnya tetap
+  `not-started`; peta lengkap gap ada di
+  `docs/benchmarks/section26-coverage.md`. Cancellation untuk permukaan
+  analisis non-import/non-layout/non-Louvain (exact Brandes betweenness ring
+  20k dan Leiden ring 50k) diverifikasi pada dispatch `52132673197`
+  (head `29bfad7`, job `161204295591`) dengan 18 measured samples/6 cases;
+  detail di `docs/benchmarks/analysis-cancellation-matrix.md`. Overhead
+  boundary UniFFI JSON untuk payload besar terukur pada dispatch
+  `52141760797` (head `0eccccd`, job `161232133360`) — 9 measured
+  samples/3 cases, output boundary == output internal, tanpa perubahan
+  kontrak/envelope; detail di `docs/benchmarks/ffi-transfer-matrix.md`.
+  Cancellation untuk export besar VOSviewer `.map` 50k (jalur positions
+  eksplisit dan jalur atribut `x`/`y`/`cluster`/`weight`) diverifikasi pada
+  dispatch `52170829691` (head `c6af6c8`, job `161325527146`) dengan 18
+  measured samples/6 cases; detail di
+  `docs/benchmarks/export-cancellation-matrix.md`. Cancellation untuk
+  bipartite projection (Raw/Cosine) diverifikasi pada dispatch
+  `52231112628` (head `6e403fe`, job `161519065934`) dengan 18
+  measured samples/6 cases; detail di
+  `docs/benchmarks/bipartite-projection-cancellation-matrix.md`. Cancellation
+  untuk KDE heatmap (jalur unit/explicit weights) diverifikasi pada
+  dispatch `52239169873` (head `c978db9`, job `161545123540`) dengan
+  18 measured samples/6 cases; detail di
+  `docs/benchmarks/kde-cancellation-matrix.md`. Cancellation untuk render
+  dokumen (SVG/PDF/PNG) diverifikasi pada dispatch `52242508545`
+  (head `6e43b46`, job `161555700040`) dengan 27 measured samples/9 cases;
+  detail di `docs/benchmarks/document-export-cancellation-matrix.md`. Bukti
+  cancellation lintas-runner (ubuntu + windows-latest; delapan matrix pada
+  dispatch `52245018838`, sembilan matrix termasuk ego pada dispatch
+  `52253266332`, sepuluh matrix termasuk shortest path pada dispatch
+  `53029359120`; diperluas 36/12 pada `53033491652`; sebelas matrix termasuk netgen pada `53035801139`) ada di
+  `docs/benchmarks/windows-cancellation-matrix.md`. Resource usage
+  process-level RIS import dicatat di `docs/benchmarks/resource-usage.md`;
+  resource terinstrumentasi untuk ego network dan boundary cancellation
+  OpenAlex OQL dicatat di `docs/benchmarks/resource-graph-matrix.md`
+  (dispatch `52250960578`; CI tidak pernah memanggil OpenAlex live).
+  Audit lisensi/atribusi fixture dan dataset real-graph tidak menyetujui atau
+  mengganti dataset; lihat `docs/core-audit/license-and-attribution.md`.

@@ -397,26 +397,45 @@ pub fn bibliographic_coupling(
         .filter(|(_, p)| p.cited_by_count.unwrap_or(0) >= config.min_citations)
         .map(|(i, _)| i)
         .collect();
-    let ref_lists: Vec<Vec<String>> = eligible
-        .iter()
-        .map(|&i| normalized_ref_keys(&papers[i]))
-        .collect();
+    let mut ref_lists: Vec<Vec<String>> = Vec::with_capacity(eligible.len());
+    for (pos, &i) in eligible.iter().enumerate() {
+        if pos % 1_024 == 0 {
+            token.check()?;
+        }
+        ref_lists.push(normalized_ref_keys(&papers[i]));
+    }
 
     // Inverted index reference -> eligible positions.
     let mut postings: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut posting_steps = 0usize;
     for (pos, refs) in ref_lists.iter().enumerate() {
+        if pos % 1_024 == 0 {
+            token.check()?;
+        }
         for r in refs {
             postings.entry(r.clone()).or_default().push(pos);
+            posting_steps += 1;
+            if posting_steps == 8_192 {
+                token.check()?;
+                posting_steps = 0;
+            }
         }
     }
     let mut pair_shared: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut pair_steps = 0usize;
     for posting in postings.values() {
         if posting.len() < 2 {
             continue;
         }
+        token.check()?;
         for x in 0..posting.len() {
             for y in (x + 1)..posting.len() {
                 *pair_shared.entry((posting[x], posting[y])).or_default() += 1;
+                pair_steps += 1;
+                if pair_steps == 8_192 {
+                    token.check()?;
+                    pair_steps = 0;
+                }
             }
         }
     }

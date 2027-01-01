@@ -80,8 +80,9 @@ tersebut; angka pada tabel ini tidak dicampur dengan run atau runner lain.
   fixture bibliographic nyata, atau variasi lintas beberapa run/runner; item
   tersebut tetap `not-started`.
 - Checkpoint layout tidak otomatis menutup cancellation latency untuk KDE,
-  export besar, RIS, atau operasi lain. Cakupan penuh performance gate master
-  §26 tetap `not-started`.
+  export besar, RIS, atau operasi lain. KDE dan mayoritas export masih belum
+  terukur (export VOSviewer `.map` 50k tercakup pada dispatch `52170829691`);
+  Cakupan penuh performance gate master §26 tetap `not-started`.
 - Barnes–Hut adalah aproksimasi pada `theta > 0`; hasil cancellation pada jalur
   ini tidak berarti posisi identik dengan exact all-pairs. Determinisme dan
   correctness yang diperiksa adalah pada lingkungan dan fixture yang sama.

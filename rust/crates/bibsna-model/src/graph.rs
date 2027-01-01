@@ -9,6 +9,21 @@ use crate::error::{ModelError, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
+/// Cooperative cancellation checkpoint: every `every` items, observe the
+/// token (when present) and return `Err(ModelError::Cancelled)` if cancelled.
+fn checkpoint(
+    token: Option<&crate::job::CancellationToken>,
+    index: usize,
+    every: usize,
+) -> Result<()> {
+    if let Some(token) = token {
+        if index.is_multiple_of(every) {
+            token.check()?;
+        }
+    }
+    Ok(())
+}
+
 /// Typed node/edge attribute value. Types are preserved when they can be
 /// identified reliably; values are never forced to strings (master §10.2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -139,17 +154,47 @@ impl Graph {
 
     /// Map stable node id → position index (insertion order).
     pub fn index_map(&self) -> HashMap<String, usize> {
+        self.index_map_impl(None)
+            .expect("index_map without cancellation cannot fail")
+    }
+
+    /// Cancellable variant of [`Self::index_map`]: checks the token every
+    /// 4.096 nodes. Returns `Err(ModelError::Cancelled)` when cancelled.
+    pub fn index_map_cancellable(
+        &self,
+        token: &crate::job::CancellationToken,
+    ) -> Result<HashMap<String, usize>> {
+        self.index_map_impl(Some(token))
+    }
+
+    fn index_map_impl(
+        &self,
+        token: Option<&crate::job::CancellationToken>,
+    ) -> Result<HashMap<String, usize>> {
         let mut map = HashMap::with_capacity(self.nodes.len());
         for (i, node) in self.nodes.iter().enumerate() {
+            checkpoint(token, i, 4096)?;
             map.entry(node.id.clone()).or_insert(i);
         }
-        map
+        Ok(map)
     }
 
     /// Structural validation: unique node ids, existing endpoints, finite weights.
     pub fn validate(&self) -> Result<()> {
+        self.validate_impl(None)
+    }
+
+    /// Cancellable variant of [`Self::validate`]: checks the token every
+    /// 4.096 nodes and every 4.096 edges. Returns
+    /// `Err(ModelError::Cancelled)` when cancelled.
+    pub fn validate_cancellable(&self, token: &crate::job::CancellationToken) -> Result<()> {
+        self.validate_impl(Some(token))
+    }
+
+    fn validate_impl(&self, token: Option<&crate::job::CancellationToken>) -> Result<()> {
         let mut seen = std::collections::HashSet::with_capacity(self.nodes.len());
-        for node in &self.nodes {
+        for (i, node) in self.nodes.iter().enumerate() {
+            checkpoint(token, i, 4096)?;
             if !seen.insert(node.id.clone()) {
                 return Err(ModelError::InvalidInput(format!(
                     "duplicate node id: {}",
@@ -157,7 +202,8 @@ impl Graph {
                 )));
             }
         }
-        for edge in &self.edges {
+        for (i, edge) in self.edges.iter().enumerate() {
+            checkpoint(token, i, 4096)?;
             if !seen.contains(&edge.source) {
                 return Err(ModelError::InvalidInput(format!(
                     "edge source not found: {}",
@@ -270,6 +316,37 @@ impl GraphBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::CancellationToken;
+
+    #[test]
+    fn cancellable_validate_and_index_map_precancelled() {
+        let mut b = GraphBuilder::new(false);
+        for id in ["a", "b", "c"] {
+            b.add_node(id, id);
+        }
+        b.add_edge_auto(GraphEdge::new("a", "b", 1.0)).expect("e");
+        let g = b.build();
+        let token = CancellationToken::new();
+        token.cancel();
+        assert_eq!(g.validate_cancellable(&token), Err(ModelError::Cancelled));
+        assert_eq!(
+            g.index_map_cancellable(&token).map(|m| m.len()),
+            Err(ModelError::Cancelled)
+        );
+    }
+
+    #[test]
+    fn cancellable_validate_matches_plain_validate() {
+        let mut b = GraphBuilder::new(false);
+        for id in ["a", "b"] {
+            b.add_node(id, id);
+        }
+        b.add_edge_auto(GraphEdge::new("a", "b", 1.0)).expect("e");
+        let g = b.build();
+        let token = CancellationToken::new();
+        assert_eq!(g.validate_cancellable(&token), g.validate());
+        assert_eq!(g.index_map_cancellable(&token).unwrap(), g.index_map());
+    }
 
     #[test]
     fn builder_dedups_and_validates() {

@@ -61,6 +61,15 @@ pub fn resolve_data_location(exe_dir: &Path, appdata: Option<&Path>) -> DataLoca
     }
 }
 
+/// Lokasi data di `%LOCALAPPDATA%\Biblionexa` (pilihan pengguna bila folder
+/// EXE tidak bisa ditulis, master §5.18). `None` bila variabel tidak ada.
+pub fn local_app_data_location(local_app_data: Option<&Path>) -> Option<DataLocation> {
+    local_app_data.map(|p| DataLocation {
+        data_dir: p.join(APP_DIR_NAME),
+        portable: false,
+    })
+}
+
 /// Lokasi data untuk proses yang sedang berjalan.
 pub fn current_data_location() -> DataLocation {
     let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
@@ -74,10 +83,21 @@ fn dirs_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Subfolder standar `data/` (master §5.18). `projects` dipakai proyek W-01.
+pub const DATA_SUBDIRS: [&str; 7] = [
+    "db",
+    "cache/openalex",
+    "thesaurus",
+    "snapshots",
+    "logs",
+    "settings",
+    "projects",
+];
+
 /// Buat direktori data (dan subdirektori standar) bila belum ada.
 /// Mengembalikan error sebagai string (tanpa panic).
 pub fn ensure_data_dirs(data_dir: &Path) -> Result<(), String> {
-    for sub in ["projects", "cache/openalex", "snapshots", "logs"] {
+    for sub in DATA_SUBDIRS {
         let dir = data_dir.join(sub);
         std::fs::create_dir_all(&dir)
             .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
@@ -88,6 +108,14 @@ pub fn ensure_data_dirs(data_dir: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_app_data_location_is_app_subfolder() {
+        let loc = local_app_data_location(Some(Path::new("C:/Local"))).expect("some");
+        assert_eq!(loc.data_dir, Path::new("C:/Local").join(APP_DIR_NAME));
+        assert!(!loc.portable);
+        assert!(local_app_data_location(None).is_none());
+    }
 
     fn temp_dir(tag: &str) -> PathBuf {
         let mut p = std::env::temp_dir();
@@ -135,10 +163,9 @@ mod tests {
         let dir = temp_dir("ensure");
         let data = dir.join("data");
         ensure_data_dirs(&data).expect("ensure dirs");
-        assert!(data.join("projects").is_dir());
-        assert!(data.join("cache/openalex").is_dir());
-        assert!(data.join("snapshots").is_dir());
-        assert!(data.join("logs").is_dir());
+        for sub in DATA_SUBDIRS {
+            assert!(data.join(sub).is_dir(), "{sub}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
