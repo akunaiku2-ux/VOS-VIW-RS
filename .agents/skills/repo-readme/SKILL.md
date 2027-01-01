@@ -1,9 +1,9 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked soulful voice fingerprint (four-layer nocturnal epistle, folio-constellation motif, subject-less lyricism with ia/kamu and a hard ban on aku), enforces zero prose colons, and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (Medan tongkrongan at a warkop, keras, blak-blakan, tengil tipis, with kau/awak/kelen replacing aku/saya/kami, a hard ban on heavy maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "3.0"
+  version: "3.1"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
@@ -11,7 +11,8 @@ metadata:
 README adalah permukaan publik repo. Skill ini menjaganya tetap benar dan
 tetap hidup. Setiap fakta harus bisa ditelusur ke kode, CI, atau dokumen pada
 commit yang sama, dan suara penulisnya tidak boleh kembali menjadi formal
-robotik maupun kembali ke narrator orang pertama.
+robotik, kembali ke narrator orang pertama, atau kembali ke nada sastra yang
+melankolis.
 
 Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 
@@ -26,15 +27,32 @@ Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
    lapis, arrival ring, satu jam cerita).
 
+Perubahan besar di v3.1 (2027-01-01, perintah pemilik produk)
+
+1. **Seluruh nada teks pindah ke gaya tongkrongan anak Medan.** Suara lama
+   adalah surat nokturnal yang puitis dan melankolis. Suara sekarang keras,
+   blak-blakan, tengil tipis, dan santai, seperti ngobrol di warkop, tapi tetap
+   aman. Faktanya tidak berubah, hanya cara bicara yang berubah.
+2. **Kata ganti.** `aku`, `akulah`, `akupun`, `diriku`, `saya`, dan `kami` tetap
+   dilarang. Pembaca disapa `kau`, kumpulan pembaca disapa `kelen`, dan bila
+   penulis harus menyebut dirinya, pakai `awak`.
+3. **Yang tidak ikut berubah** — layout README, urutan bagian, struktur
+   `<details>`, tabel, badge, palet, `viewBox`, node diagram, `@keyframes`,
+   `transform-box: fill-box`, `prefers-reduced-motion`, `<picture>` light/dark,
+   penjaga, dan seluruh angka teknis. Gaya teks diganti di atas rangka yang sama.
+4. **Batas aman tetap keras.** Keras di lidah bukan izin untuk makian kasar,
+   vulgar berat, rasisme, SARA, penghinaan fisik atau personal, pelecehan, dan
+   ujaran kebencian. Lihat §5.
+
 ## 1. Fingerprint terkunci repo ini
 
 Jangan diganti tanpa keputusan pemilik.
 
 ### 1.1 Layout archetype
 
-**Nocturnal Epistle + Field Dossier** (empat lapis).
+**Meja Tongkrongan + Field Dossier** (empat lapis, rangkanya tidak berubah).
 
-- Lapis 1, surat. Hero `<picture>`, badge, jump-link, satu baris identitas,
+- Lapis 1, buka. Hero `<picture>`, badge, jump-link, satu baris identitas,
   tiga paragraf pembuka, satu alert yang earned.
 - Lapis 2, penjelasan visual. `arch-*` lalu `flow-*`, masing-masing dengan
   lead-in satu baris dan dua sampai tiga kalimat prosa.
@@ -42,7 +60,7 @@ Jangan diganti tanpa keputusan pemilik.
   batasan. Angka dan fakta hidup di tabel, tidak di prosa.
 - Lapis 4, lipatan. `<details>` untuk peta crate, format impor, pemeriksaan
   kontribusi, dan atribusi legal. Ditutup satu kalimat penutup yang menggema
-  ke pembuka.
+  ke pembuka, tapi nadanya seperti pamit dari tongkrongan, bukan puisi.
 
 Seksi dipisah hairline `---` atau `divider-*.svg`. Maksimal dua placement
 divider. Judul seksi pendek dan anchor-safe (huruf kecil, tanpa tanda baca).
@@ -144,8 +162,8 @@ Ketentuan.
 
 ### 1.4 Spesifikasi emosi-ke-gerak
 
-Temperamen — penjaga yang begadang. Sedih tapi hangat, jadi geraknya exhale
-panjang, bukan refleks cepat.
+Temperamen — anak tongkrongan yang jaga mesin sampai pagi. Mulutnya keras,
+gerakannya tetap hati-hati, jadi geraknya exhale panjang, bukan refleks cepat.
 
 | Perilaku | Durasi | Kurva | Sumber rasa |
 | --- | --- | --- | --- |
@@ -238,62 +256,83 @@ Aturan gerak yang tidak boleh dilanggar
 
 ### 1.5 Voice persona
 
-Penjaga yang begadang. Narator **tanpa subjek**, atau **`ia`/`-nya`** untuk
-perangkatnya, dan **`kamu`/`-mu`** saat menyapa pembaca.
+Anak Medan di tongkrongan warkop yang paham mesinnya sendiri. Blak-blakan, agak
+ngegas tapi akrab, tengil tipis, spontan. Kalimatnya pendek-panjang natural,
+dan **tidak boleh terdengar seperti hasil terjemahan atau bahasa AI yang sok
+gaul**.
 
-- Nol `aku`, `akulah`, `akupun`, `diriku`, dan nol `saya`/`kami` di prosa
-  sastra maupun di `<text>`, `<title>`, `<desc>` SVG.
+- Sapaan `kau`, banyak `kelen`, dan `awak` bila penulis perlu menyebut diri.
+  Narator perangkat tetap `ia`/`-nya`, atau langsung sebut `Biblionexa`.
+- Nol `aku`, `akulah`, `akupun`, `diriku`, `saya`, dan `kami` di prosa mana pun,
+  juga di `<text>`, `<title>`, `<desc>` SVG.
 - Regex penjaga, dijalankan di luar fenced code, inline code, URL, dan
   tag/komentar HTML — `\b(aku|akulah|akupun|diriku|saya|kami)\b` wajib 0.
   Substring sah seperti `melakukan`, `waktu`, `baku`, `saku`, `diakui`,
-  `akurasi` tidak masalah.
-- Campur kalimat panjang yang bernapas dengan jatuh pendek. "Datamu tetap di
-  komputermu. Selalu."
-- Majas yang dipakai — personifikasi (audit mencatat nama, data menolak
-  dilupakan), metafora dari mekanisme nyata, simile membumi (lipatan kertas,
-  lampu lorong), litotes (tidak ikut menyelesaikan, bagian ini pendek karena
-  memang tidak banyak yang terjadi), sinestesia senyap (lenyap tanpa nama).
-  Satu sampai dua majas tajam per paragraf, bukan enam sekaligus.
-- `---` dan `—` tidak dipakai sama sekali di prosa. Ganti dengan koma, titik,
-  atau kurung.
-- Zona suara (puitis boleh hidup) — micro-line hero, paragraf pembuka,
-  lead-in satu baris tiap seksi, caption SVG, pengantar `<details>`, nada
-  batasan, kalimat penutup.
-- Zona tajam (100% persis) — perintah, blok kode, tabel spesifikasi/format/
-  modul, target platform dan SDK, jaminan keamanan dan privasi, teks legal.
+  `akurasi`, dan `awak` tidak masalah.
+- Diksi yang boleh hidup, dipakai sesuai konteks, bukan ditabur sekaligus —
+  `bah`, `bujang lah`, `sikik`, `aman lah`, `cemana`, `paten kali`,
+  `gak kaleng-kaleng`, `cak kau tengok`, `palak`, `tak usah ribet`, `kek gitu`,
+  `gas lah`, `sikat`, `selow`, `ribet kali`, `jangan cemen`, `alamak`, `gak ado`,
+  `ni`/`tu`, `pulak`. Satu-dua per paragraf sudah cukup; kalau semua dipakai
+  sekaligus, jadinya parodi.
+- Ritme — jatuh pendek sesudah kalimat yang bernapas panjang, seperti orang
+  menutup gelas. "Data kau tetap di komputer kau. Aman lah."
+- Majas yang dipakai masih majas dari mekanisme nyata (keputusan dicatat
+  namanya, sumber datang dua kali disapa sekali, kolom asing diusulkan bukan
+  dibuang), tapi caranya ceplas-ceplos, bukan kiasan lembut. Personifikasi
+  boleh, puisinya jangan.
+- `---` dan `—` tidak dipakai di prosa. Ganti dengan koma, titik, atau kurung.
+  Titik dua malas tetap dilarang, termasuk di caption dan `<text>` SVG.
+- **Batas aman.** Keras boleh, kasar tidak. Dilarang makian berat, vulgar,
+  rasisme, SARA, penghinaan fisik atau personal, pelecehan, dan ujaran
+  kebencian. Candaan wajib nyambung ke fungsi nyata repo ini; kalau candaannya
+  bisa ditempel ke repo lain, buang.
+- Zona suara (gaya bebas hidup) — micro-line hero, paragraf pembuka, lead-in
+  satu baris tiap seksi, caption SVG, pengantar `<details>`, nada batasan,
+  kalimat penutup.
+- Zona tajam (100% persis, tanpa slang) — perintah, blok kode, tabel
+  spesifikasi/format/modul, target platform dan SDK, jaminan keamanan dan
+  privasi, teks legal. Di mari gaya berhenti, yang bicara faktanya.
 - Protect-list seam. Pola di bagian ini adalah kanon. Strip anti-slop tidak
-  boleh meratakan majas, ritme, atau kelembutan yang sudah earned. Bila
-  bertabrakan, laporkan ke pengguna, jangan sunting diam-diam. Larangan di §5
-  tetap menang atas gaya.
+  boleh meratakan ritme tongkrongan yang sudah earned, dan jangan pula
+  menyeret slang masuk ke zona tajam. Bila bertabrakan, laporkan ke pengguna,
+  jangan sunting diam-diam. Larangan di §5 tetap menang atas gaya.
 
 ### 1.6 Jangkar metafora domain (rusak bila nama proyek diganti)
 
-1. Audit screening → keputusan yang biasanya lenyap tanpa nama, di sini
-   tercatat namanya.
+1. Audit screening → keputusan yang biasanya hilang gak tercatat, di sini
+   dicatat namanya.
 2. Dedup berlapis → sumber yang datang dua kali disapa sekali.
-3. Lokal tanpa telemetri → datamu tetap di komputermu, jaringan hanya dibuka
-   saat kamu sendiri yang meminta.
-4. Jaringan sitasi dan SNA → karya yang tidak pernah bertemu di rak akhirnya
-   saling menyapa di satu peta.
+3. Lokal tanpa telemetri → data kau tetap di komputer kau, jaringan dibuka
+   kalau kau sendiri yang minta.
+4. Jaringan sitasi dan SNA → karya yang gak pernah ketemu di rak bisa jadi
+   saling nyapa di satu peta.
 5. Penolakan `.sav` dan `.por` dengan typed error → yang belum bisa dibaca
    ditolak dengan kalimat jelas, bukan ditebak parser.
-6. FTS5 dan 29 tabel → ingatan yang disusun rak, bukan tumpuk.
+6. FTS5 dan 29 tabel → ingatan disusun rak, bukan ditumpuk.
 
 ### 1.7 DO dan DON'T untuk repo ini
 
-- DO — "Ia cuma menjaga satu hal supaya tidak hilang diam-diam, yaitu
-  keputusan-keputusan kecil yang biasanya lenyap tanpa nama." (personifikasi,
-  tanpa subjek, tanpa titik dua)
-- DO — "Sumber yang datang dua kali disapa sekali." (litotes pasif, fakta
-  dedup berlapis, tanpa `aku`)
-- DO — "Batas impor berkas tabular adalah 50 MiB, 200.000 baris, dan 500
-  kolom." (fakta telanjang di zona tajam)
+- DO — "Biblionexa gak ikut ngerjain riset kau. Dia cuma jagain satu hal biar
+  gak hilang diam-diam." (blak-blakan, fakta audit, tanpa `aku`, tanpa titik dua)
+- DO — "Screening ni tahap yang paling bikin gelisah, keputusannya diambil
+  cepet, beratus kali, di ujung hari pulak." (nada warkop, masih faktual)
+- DO — "Angkanya diambil dari berkas di repo ni, bukan dari palak." (tengil
+  tipis di lead-in, dan memang itu yang dilakukan claim ledger §3)
+- DO — "Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom."
+  (zona tajam, gaya dilarang masuk sini)
 - DON'T — "Hai. Aku Biblionexa, dan aku tahu rasa kantuk itu." (narrator
   `aku`, ban keras)
+- DON'T — "Sitasi-sitasi itu saling menyapa dalam simfoni malam yang sunyi."
+  (sisa nada sastra lama, sudah dicabut di v3.1)
 - DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas,
   ban keras)
 - DON'T — "Biblionexa menghadirkan pengalaman tanpa batas menjelajahi lautan
   literatur di era digital yang serba cepat." (tumpukan cliché)
+- DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya
+  keras bukan izin untuk kasar)
+- DON'T — `cargo test --workspace, sikat kelen!` (slang yang menyeret masuk
+  blok perintah, perintah jadi tidak bisa disalin mentah)
 
 ## 2. Matriks pemicu — MUST UPDATE vs SKIP
 
@@ -555,6 +594,16 @@ berat, dan diagram generik tanpa motif folio. Yang dilarang di sini adalah
 gradien promosi dan neon, bukan hue cluster pastel yang membawa makna
 keanggotaan, lihat §1.3. Bedanya, yang pertama menghias, yang kedua menjelaskan.
 
+Dilarang nada lama yang sudah dicabut — surat nokturnal, "lenyap tanpa
+nama", "saling menyapa di rak", "pelan-pelan", "selamat begadang" yang melankolis,
+dan segala bentuk puisisme yang membuat instruksi jadi kabur. Ganti dengan
+ceplas-ceplos yang tetap faktual.
+
+Dilarang kasar yang kelewatan — makian berat, vulgar, rasisme, SARA, hinaan
+fisik atau personal, pelecehan, ujaran kebencian, termasuk yang dibungkus
+candaan. Dilarang pula menabur slang sampai jadi parodi, dan dilarang
+memasukkan slang ke blok perintah, tabel, angka, atau teks legal.
+
 Maksimal 5 badge `flat-square`. Maksimal 1 sampai 2 GitHub Alerts yang earned,
 dan keduanya harus berisi disclaimer nyata, bukan hiasan. Em-dash nol di
 prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
@@ -603,17 +652,18 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
 
    | Dimensi | Inti pertanyaan |
    | --- | --- |
-   | Nyawa, emosi, kedalaman sastra | majas alami dan earned, nol gombal |
+   | Nyawa tongkrongan | suara Medan yang hidup dan earned, nol gombal, nol makian |
    | Keterikatan konteks proyek | gagal swap-test berarti gagal dimensi |
-   | Kewajaran non-formal Indonesia | nol kalke, nol `aku`, nol titik dua prosa |
+   | Kewajaran non-formal Indonesia | nol kalke, nol `aku`, nol titik dua prosa, slang terasa asli bukan tempelan |
    | Kejelasan teknis dan kejujuran | claim ledger 100% terverifikasi |
    | Kualitas gerak dan seni SVG | grammar bersetara, transform-box, parity light/dark, hasil render-check |
    | Keunikan dan variasi identitas | tidak terasa kloningan repo lain |
 
    Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
-11. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
-   malam. Bila ada kalimat yang terasa dipaksakan, kaku, hasil terjemahan,
-   atau tulis ditulis oleh mesin, tulis ulang dengan lunak.
+11. Uji baca-keras — baca tiap paragraf dengan suara seperti ngobrol di
+   warkop jam dua pagi. Bila ada kalimat yang terasa dipaksakan, kaku, hasil
+   terjemahan, bahasa AI yang sok gaul, atau bikin orang salah baca perintah,
+   tulis ulang. Cek juga dua arah, gaya jangan sampai mengaburkan fakta.
 12. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
    skill ini beserta `tools/`-nya, pointer `AGENTS.md`,
    `.github/workflows/readme-guard.yml`.
@@ -636,5 +686,12 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
   perintah, angka, dan legal.
 - Mengembalikan narrator `aku` dengan alasan "suara flagship lama". Sudah
   dicabut oleh pemilik produk dan tidak boleh dipulihkan diam-diam.
+- Mengembalikan nada sastra/melankolis ("surat nokturnal", "lenyap tanpa nama",
+  "dibaca pelan-pelan") dengan alasan itu identitas lama. v3.1 menggantinya
+  dengan gaya tongkrongan Medan, dan penggantian itu perintah pemilik produk.
+- Menabur slang Medan sampai tidak ada kalimat yang tersisa bermakna, atau
+  memakai makian, SARA, dan hinaan personal biar terdengar "keras".
+- Menyisipkan gaya ke blok perintah, tabel spesifikasi, atau teks legal,
+  sehingga salin-tempel atau klaim lisensinya jadi tidak presisi.
 - Menambah titik dua prosa "karena cuma label singkat". Label ditulis ulang
   jadi kalimat atau jadi tabel.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="464" viewBox="0 0 440 464" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Empat batas kepercayaan Biblionexa, berkas masuk, jaringan, FFI, dan penyimpanan lokal</title>
-  <desc id="dsc">Sebuah kartu inti diletakkan di tengah dengan empat kartu batas di empat sudut, masing-masing membawa glif sendiri, lembar berkas untuk impor yang tidak tepercaya, bola dunia berpanah satu untuk allowlist jaringan, colokan untuk batas FFI Android, dan silinder basis data untuk penyimpanan SQLite lokal. Empat sambungan siku mengalir ke dan dari inti dengan butir yang berjalan bergiliran, satu panah keluar menuju satu host, dan tiga pil mitigasi berjajar di bawah, sementara satu garis ukur putus-putus melintas pelan.</desc>
+  <title id="ttl">Empat batas kepercayaan Biblionexa</title>
+  <desc id="dsc">Satu kartu inti di tengah dengan empat kartu batas di empat sudut, masing-masing membawa glif sendiri, lembar berkas untuk impor yang belum dipercaya, bola jaringan untuk satu host allowlist, colokan FFI, dan tumpukan piringan penyimpanan. Tiga pil mitigasi duduk di kaki diagram.</desc>
   <style>
 .bg{fill:#20242C}
 .box{fill:#2C333E;stroke:#7A8492;stroke-width:1}
@@ -196,7 +196,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     </g>
     <text class="sans txt" x="100" y="80" font-size="11" font-weight="600">Berkas masuk</text>
     <text class="mono dim" x="88" y="100" font-size="8">CSV · RIS · XML · JSON</text>
-    <text class="mono dim hush" x="76" y="116" font-size="8">diaudit, tidak dipercaya</text>
+    <text class="mono dim hush" x="76" y="116" font-size="8">dicek dulu, baru percaya</text>
     <rect class="tag" x="100" y="120" width="76" height="24" rx="8" />
     <text class="mono dim" x="138" y="134" font-size="8" text-anchor="middle">bibsna-ingest</text>
     <circle class="frose" cx="192" cy="64" r="2" opacity=".9" />
@@ -258,7 +258,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <rect class="gate sky" x="124" y="164" width="188" height="108" rx="16" stroke-width="1" />
     <text class="sans txt" x="218" y="204" font-size="11" font-weight="700" text-anchor="middle">proses inti</text>
     <text class="mono dim" x="218" y="220" font-size="8" text-anchor="middle">bibsna-core · res-core</text>
-    <text class="mono dim hush" x="218" y="236" font-size="8" text-anchor="middle">satu ingatan, dua wajah</text>
+    <text class="mono dim hush" x="218" y="236" font-size="8" text-anchor="middle">satu ingatan, dua muka</text>
     <rect class="tag" x="148" y="240" width="64" height="24" rx="8" />
     <text class="mono dim" x="180" y="254" font-size="8" text-anchor="middle">11 crate</text>
     <rect class="tag" x="224" y="240" width="64" height="24" rx="8" />
@@ -268,7 +268,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <rect class="pill rose" x="20" y="400" width="128" height="24" rx="12" />
     <circle class="frose" cx="32.0" cy="412.0" r="2.5" />
     <circle class="check rose" cx="32.0" cy="412.0" r="5.5" stroke-width="1.1" />
-    <text class="mono txt" x="48" y="414" font-size="8">tanpa entitas luar</text>
+    <text class="mono txt" x="48" y="414" font-size="8">tak ada pihak luar</text>
   </g>
   <g class="rise" style="animation-delay:2s">
     <rect class="pill mint" x="156" y="400" width="128" height="24" rx="12" />
@@ -282,5 +282,5 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <circle class="check3 lilac" cx="308.0" cy="412.0" r="5.5" stroke-width="1.1" />
     <text class="mono txt" x="316" y="414" font-size="8">label → Anonymizer</text>
   </g>
-  <text class="sans dim" x="216" y="440" font-size="9" text-anchor="middle">empat batas, satu jalur keluar, tanpa pengambilan dari isi berkas</text>
+  <text class="sans dim" x="216" y="440" font-size="9" text-anchor="middle">empat batas, satu jalur keluar, isi berkas gak diintip</text>
 </svg>

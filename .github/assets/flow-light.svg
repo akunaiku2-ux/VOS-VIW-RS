@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 440 440" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Pipeline riset Biblionexa</title>
-  <desc id="dsc">Diagram alir enam tahap yang disusun zigzag tiga baris dan menyala urut, mulai dari temukan, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan. Satu titik cahaya menaiki tiap sambungan dan setiap tahap yang disambungi berdenyut satu kali, tahap yang baru disinggahi menyala sejenak, dan enam detik langkah di kepala diagram menghitung maju sampai laporan, dengan satu penanda halaman yang jatuh lalu bergoyang halus pada tahap screening, dan hue tepi kotak bergerak seirama langkah, mint, lilac, biru, lalu aprikot.</desc>
+  <title id="ttl">Pipeline riset Biblionexa, enam tahap</title>
+  <desc id="dsc">Diagram alir enam tahap disusun zigzag tiga baris dan menyala urut, temukan, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan. Di bawahnya ada enam pil artefak dan satu baris catatan tentang keputusan screening yang dicatat, bukan disimpan di kepala.</desc>
   <style>
 .bg{fill:#F5F7FB}
 .txt{fill:#363D4B}
@@ -327,6 +327,6 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
     <text class="mono txt" x="390" y="350" font-size="8" text-anchor="middle" opacity=".9">laporan</text>
   </g>
   <text class="sans dim rise" x="220" y="392" font-size="11" text-anchor="middle" style="animation-delay:1.32s">keputusan screening dicatat namanya,</text>
-  <text class="sans dim rise" x="220" y="408" font-size="11" text-anchor="middle" style="animation-delay:1.4s">bukan disimpan sebagai firasat</text>
+  <text class="sans dim rise" x="220" y="408" font-size="11" text-anchor="middle" style="animation-delay:1.4s">bukan di palak doang</text>
   <text class="mono dim rise" x="220" y="420" font-size="8" letter-spacing="1.2" text-anchor="middle" style="animation-delay:1.48s">res-corpus · res-slr · res-core</text>
 </svg>

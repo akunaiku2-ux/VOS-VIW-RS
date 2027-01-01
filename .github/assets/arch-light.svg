@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="488" viewBox="0 0 440 488" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Arsitektur Biblionexa</title>
-  <desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor. Jembatan itu memegang cahaya sendiri, sepasang chevron menunjuk arah kerja, dan sehelai garis ukur turun perlahan menutup seluruh diagram sekali tiap dua puluh satu detik, dan tiap lapis diberi hue sendiri, mint di dua antarmuka, aprikot di engine dan facade, lilac di simpanan dan ekspor, jembatan tetap biru.</desc>
+  <title id="ttl">Arsitektur Biblionexa, empat lapis</title>
+  <desc id="dsc">Diagram tumpuk empat lapis dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI, bridge membagi kerja ke engine inti dan facade riset, keduanya berbagi lapisan penyimpanan dan jalur ekspor. Tiap kartu membawa kapsul teknologi sendiri.</desc>
   <style>
 .bg{fill:#F5F7FB}
 .txt{fill:#363D4B}
@@ -311,5 +311,5 @@
     <circle class="f4" cx="312.0" cy="436.0" r="2.5" />
     <text class="mono txt" x="360" y="438" font-size="8" text-anchor="middle">kontrak beku</text>
   </g>
-  <text class="sans dim rise" x="220" y="464" font-size="11" text-anchor="middle" style="animation-delay:.84s">dua wajah, satu ingatan, jaringan hanya dibuka saat diminta</text>
+  <text class="sans dim rise" x="220" y="464" font-size="11" text-anchor="middle" style="animation-delay:.84s">dua muka, satu ingatan, jaringan dibuka kalau diminta</text>
 </svg>
