@@ -138,10 +138,10 @@ dikerjakan pada PR #89 Bagian 14–22. Kontrak beku:
 
 | Kelompok | Crate | Status |
 | --- | --- | --- |
-| T4-01/02 impor tabular | `res-tabular` | Verified (CSV `;`+BOM, sniff spreadsheet, guard 50 MiB, escape formula). `.dta`/`.sav` **beserta** `readstat` tidak aktif — deviasi tercatat. |
+| T4-01/02 impor tabular | `res-tabular` | Verified (CSV `;`+BOM, sniff spreadsheet, guard 50 MiB, escape formula, `list_sheets` sejak Bagian 29). `.dta` format 118 dibaca native sejak Bagian 29 (missing `.`/`.a`–`.z`, strL, value-labels); `.sav` masih ditolak presisi — deviasi tercatat menyempit. |
 | T4-03..06 Chart Studio | `res-studio` + facade `render_chart_svg` | Verified untuk geom yang teruji per nama + determinisme seed; renderer sendiri (ADR-0208, bukan `ggplot-rs`). |
 | T4-07..10 QualViz | `res-qualviz` | Verified (sunburst/treemap, code matrix, portrait, joint display). |
-| X-01..07, X-09, X-11, X-12 | `res-quality` | Verified (doctor, drilldown, watchlist, colorblind, preflight, captions, ARI/NMI+sweep, KWIC, asumsi statistik, undo/checkpoint). Deviasi: p-value Shapiro–Francia MC. |
+| X-01..07, X-09, X-11, X-12 | `res-quality` | Verified (doctor, drilldown, watchlist, colorblind, preflight, captions, ARI/NMI+sweep, KWIC, asumsi statistik, undo/checkpoint). Deviasi menyempit: p-value Shapiro–Francia MC presisi tinggi (5rb–200rb sims seeded; tabel Royston by design tidak dipakai). |
 | X-10 ekspor Excel | `res-export-xlsx` + facade | Verified (9 sheet, string inert anti-formula, Table 1 HTML/TSV). |
 | X-08 CLI headless | `res-cli` | Verified (`validate`/`run`/`doctor`/`chart`/`export-xlsx`/`prisma` e2e di tempdir). |
 
@@ -171,7 +171,7 @@ enam bug nyata diperbaiki dengan tes regresi — overflow numerik diam-diam di
 chunked pada parser HTTP, panic via `flip_coords` pada Density, dan `1e999` menjadi
 `Numeric(inf)` pada tabular — putaran kedua audit yang sama menutup divergensi
 NMF, overflow residual CA, dan validasi efek yang hilang di entry point bias
-(`forest_rows`/`funnel`/`egger`/`begg`/`subgroup`/`leave-one-out`) — total kini 549 tes.
+(`forest_rows`/`funnel`/`egger`/`begg`/`subgroup`/`leave-one-out`) — total kini 553 tes (Bagian 29 menambah reader `.dta` native, `list_sheets`, presisi MC Shapiro–Francia; fuzz terjadwal berjalan di workflow terpisah).
 Bukti tes per butir wajib §14 addendum ada di
 `docs/research-traceability-matrix.md` bagian addendum v1.1. Verifikasi visual legenda dilewati atas instruksi pengguna (skip pengujian
 perangkat asli, 2026-12-31); bukti mesin lengkap dan tidak ada klaim visual yang dibuat.

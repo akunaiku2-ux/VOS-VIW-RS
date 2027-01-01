@@ -26,8 +26,8 @@
 //! consumers never see text where a number belongs).
 
 use super::{
-    dedupe_names, detect_type, Cell, Column, ColumnType, Kind, Table, TabularError,
-    CATEGORICAL_MAX_DISTINCT, DISTINCT_SAMPLE_CAP, MAX_COLS, MAX_ROWS,
+    CATEGORICAL_MAX_DISTINCT, Cell, Column, ColumnType, DISTINCT_SAMPLE_CAP, Kind, MAX_COLS,
+    MAX_ROWS, Table, TabularError, dedupe_names, detect_type,
 };
 use std::collections::BTreeMap;
 
@@ -287,9 +287,7 @@ fn coerce(cell: Cell, column_type: ColumnType) -> Cell {
     match column_type {
         ColumnType::Integer => match cell {
             Cell::Integer(v) => Cell::Integer(v),
-            Cell::Numeric(v) if v.fract() == 0.0 && v.abs() < 9.0e18 => {
-                Cell::Integer(v as i64)
-            }
+            Cell::Numeric(v) if v.fract() == 0.0 && v.abs() < 9.0e18 => Cell::Integer(v as i64),
             _ => Cell::Missing,
         },
         ColumnType::Numeric => match cell {
@@ -642,7 +640,7 @@ pub(super) fn import_dta(bytes: &[u8]) -> Result<Table, TabularError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{import_bytes, Cell, ColumnType, ImportOptions, TabularError};
+    use super::super::{Cell, ColumnType, ImportOptions, TabularError, import_bytes};
 
     /// Raw datum for the fixture builder (LSF / little-endian files).
     enum Datum {
@@ -731,7 +729,10 @@ mod tests {
             for label in &self.var_labels {
                 out.extend_from_slice(&field(label, 321));
             }
-            tag(&mut out, "</variable_labels><characteristics></characteristics><data>");
+            tag(
+                &mut out,
+                "</variable_labels><characteristics></characteristics><data>",
+            );
             for row in &self.rows {
                 assert_eq!(row.len(), self.types.len());
                 for (datum, ty) in row.iter().zip(self.types.iter()) {
@@ -845,10 +846,10 @@ mod tests {
                     Datum::Byte(1),
                 ],
                 vec![
-                    Datum::Byte(101), // .
-                    Datum::Int(32742), // .a
-                    Datum::Long(2147483621), // .
-                    Datum::Float(f32::from_bits(0x7F00_0000)), // .
+                    Datum::Byte(101),                                     // .
+                    Datum::Int(32742),                                    // .a
+                    Datum::Long(2147483621),                              // .
+                    Datum::Float(f32::from_bits(0x7F00_0000)),            // .
                     Datum::Double(f64::from_bits(0x7FE0_1A00_0000_0000)), // .z
                     Datum::Str("007".to_string()),
                     Datum::StrL(0, 0),

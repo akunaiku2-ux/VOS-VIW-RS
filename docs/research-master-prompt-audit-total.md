@@ -223,16 +223,23 @@ teruji; backup/restore + retensi checkpoint (ADR-0207, Bagian 23 V22 teruji).
    pengujian perangkat asli/visual **dilewati atas instruksi eksplisit pengguna**
    ("skip segala macam pengujian perangkat asli", 2026-12-31) — statusnya menjadi
    dilewati-atas-instruksi; bukti mesin tidak berubah dan tidak ada klaim visual dibuat.
-2. **V4 `.dta`/`.sav`**: hanya gerbang penolakan; feature `readstat` tidak
-   aktif di build mana pun; nilai round-trip tidak diklaim (deviasi kontrak
-   addendum §2; kelanjutan memerlukan keputusan lisensi/dependensi baru).
-3. **`list_sheets` facade (§10 kontrak)**: belum ada; pemilihan sheet tersedia
-   per-impor via `ImportOptions.sheet`. Perilaku tingkat crate mampu; permukaan
-   facade menyatakannya jujur sebagai belum diimplementasikan.
+2. **V4 `.dta`/`.sav`**: **DIPERSEMPIT Bagian 29** — `.dta` format 118 kini dibaca
+   native (reader tanpa dependensi mengikuti spesifikasi StataCorp `[P] File
+   formats .dta` §4–§5: missing `.`/`.a`–`.z` per tipe, strL/GSO, value-labels ke
+   `variable_labels`, autodetect magic `<stata_dta>`, cap kolom/baris konsisten);
+   feature `readstat` placeholder dihapus. `.sav` masih gerbang penolakan
+   presisi (hint & sniff `$FL2`) dan `.por` tidak didukung — kelanjutan `.sav`
+   memerlukan spesifikasi terverifikasi / keputusan dependensi baru.
+3. **`list_sheets` facade (§10 kontrak)**: **DITUTUP Bagian 29** —
+   `res-tabular::list_sheets(bytes, format)` mendaftar nama sheet tanpa impor
+   baris (dispatch sniff/hint identik dengan jalur impor, cap 50 MiB sama);
+   pemilihan sheet per-impor via `ImportOptions.sheet` tetap tersedia.
 4. **Sheet `Clusters`/`SNA_Metrics`** pada facade ekspor Excel: header-only;
    data per-cluster ada di `res-discovery` tetapi facade belum mengisinya.
-5. **Shapiro–Francia**: p-value Monte-Carlo bersubin, bukan tabel Royston
-   (tercatat di kontrak v1.1).
+5. **Shapiro–Francia**: **DIPERSEMPIT Bagian 29** — p-value MC kini presisi tinggi
+   (sims `clamp(1e7/n, 5000, 200000)` deterministik seeded, resolusi ≤ 1/5001,
+   skor Blom ter-cache; aritmetika identik). Tabel Royston tetap tidak
+   diimplementasikan by design (error MC bersifat simulation-bound).
 6. **Konkurensi screening**: bukti bersifat sekuensial (keputusan+audit satu
    transaksi; cascade hapus proyek). Harness multi-reviewer *simultan* tidak ada.
    **Bagian 27:** model single-writer kini terdokumentasi eksplisit pada doc
@@ -252,8 +259,11 @@ teruji; backup/restore + retensi checkpoint (ADR-0207, Bagian 23 V22 teruji).
    dari publikasi; teks resmi reviewer adalah sumber kebenaran eksternal.
 10. **Performa**: perf budget kasar (30 dtk, sintetis, `#[ignore]` di CI
     performance) + benchmark representatif berjalan di CI; bukan gate §30.1 penuh.
-11. **Fuzzing berkelanjutan**: mutation-smoke deterministik ada (Bagian 26);
-    coverage-guided cargo-fuzz terjadwal belum dipasang untuk workspace riset.
+11. **Fuzzing berkelanjutan**: **DITUTUP Bagian 29** — mutation-smoke
+    deterministik (Bagian 26) ditambah coverage-guided cargo-fuzz terjadwal
+    (`.github/workflows/ci-research-fuzz.yml`, mingguan + dispatch; target
+    `import_bytes`/`list_sheets` di paket `research/fuzz` terpisah dari
+    workspace & lockfile utama; bukan gate PR).
 12. **Report Builder (T3-18)**: format langsung HTML/MD + manifest hash;
     PDF/PNG tersedia lewat jalur SVG (`svg_to_pdf`, 72–600 DPI) dan PRISMA.
 
@@ -370,6 +380,19 @@ saling menjaga, modularity `two_m` ter-guard, `span` historiograph `.max(1)`,
 `max_c` bubble `.max(1)`, force-layout `d.max(1e-6)`, Jaro char-based saturating,
 `build_table` ragged-safe via `.get()`, SQL papers berfragment konstan +
 parameter `?1`. Total tes kini **549**.
+
+**Addendum Bagian 29 (utang deviasi §14 dikerjakan atas instruksi pengguna):**
+reader Stata `.dta` format 118 native di `res-tabular` (spesifikasi StataCorp §4–§5;
+missing `.`/`.a`–`.z`, strL/GSO termasuk cross-reference, value-labels ke
+`Table::variable_labels`, autodetect `<stata_dta>`, penolakan typed untuk rilis
+selain 118; feature `readstat` placeholder dihapus); `.sav`/`.por` pesan typed
+presisi (`.sav` native sengaja tidak ditulis buta — menunggu spesifikasi
+terverifikasi/keputusan dependensi); facade `list_sheets` (§10 kini jujur:
+crate-level ada); Shapiro–Francia MC presisi tinggi (5rb–200rb sims, cache Blom,
+tes lantai sims); fuzzing terjadwal mingguan (`ci-research-fuzz.yml`). Clusters/
+SNA header-only dan perf budget 30 dtk dipertahankan sebagai keputusan desain
+tercatat (bukan kelalaian). Total tes kini **553** (549 + 5 tes baru − 1 tes
+gerbang lama yang digantikan).
 
 ### Terverifikasi bersih (dengan bukti mekanis)
 

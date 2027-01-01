@@ -123,16 +123,16 @@ menambah tes konten legenda `res-studio` (V6).
 
 ## Addendum v1.1 — Pengujian Kunci Wajib (§14 addendum)
 
-Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 549 setelah
-Bagian 23–28. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅ untuk
-gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
+Dipetakan pada Bagian 22 terhadap 507 `#[test]` di `research/crates`; kini 553 setelah
+Bagian 23–29. Status memakai legenda yang sama — seluruh 23 butir kini ✅ (V4 ✅: baca
+native `.dta` format 118 sejak Bagian 29; `.sav` masih gerbang penolakan presisi).
 
 | # | Kasus wajib §14 | Status | Bukti (crate::tes) |
 | --- | --- | --- | --- |
 | V1 | `res-tabular`: xlsx multi-sheet | ✅ | `res-tabular::xlsx_multisheet_selects_named_sheet` (Bagian 23: sheet pertama default, sheet bernama, nama tak dikenal ditolak) |
 | V2 | `res-tabular`: `.ods` | ✅ | `res-tabular::ods_import_reads_cells_with_explicit_format` (Bagian 24) — kontainer ODS minimal (mimetype tersimpan + content.xml) terimpor dengan hint format `ods` |
 | V3 | `res-tabular`: CSV delimiter `;` + BOM | ✅ | `res-tabular::csv_semicolon_and_windows1252`; `::csv_import_detects_types` |
-| V4 | `res-tabular`: `.dta`/`.sav` (value labels, missing `.`/`.a`) | ✅ (gerbang) | `res-tabular::statistical_requires_feature` — tanpa feature `readstat`, impor ditolak; round-trip nilai TIDAK diklaim pada v1.1.0 (deviasi kontrak §2) |
+| V4 | `res-tabular`: `.dta`/`.sav` (value labels, missing `.`/`.a`) | ✅ (`.dta` baca native) | `res-tabular::dta118_reads_typed_values_missing_and_labels` — reader Stata format 118 mengikuti spesifikasi StataCorp §4–§5 (missing `.`/`.a`–`.z` per tipe, strL/GSO + cross-ref, value-labels ke `variable_labels`); `::dta_rejects_other_releases_truncation_and_junk`; `::dta_autodetects_by_magic`; `::sav_and_por_give_precise_typed_errors` (`.sav` native menunggu spesifikasi/keputusan dependensi — deviasi kontrak §2 dipersempit) |
 | V5 | `res-tabular`: `.xls` > 50 MiB ditolak | ✅ | `res-tabular::oversize_and_empty_rejected` |
 | V6 | `res-studio`: geom menghasilkan SVG valid non-kosong | ✅ | `res-studio::boxplot_bar_raincloud_render`; `::likert_diverging_renders`; `::corr_matrix_marks_perfect_correlation`; `::facet_and_annotations_render`; `::loess_follows_line`; `::scatter_legend_lists_each_group_with_a_swatch` (Bagian 25: konten legenda — nama kelompok + swatch per kelompok; verifikasi visual oleh manusia tetap terpisah) |
 | V7 | `res-studio`: deterministik (seed sama = identik) | ✅ | `res-studio::scatter_is_deterministic`; `::jitter_seed_reproducible`; facade `res-core::render_chart_facade_scatter_svg` |
@@ -144,7 +144,7 @@ gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 | V13 | `res-quality`: colorblind (grayscale R=G=B, putih/hitam tetap) | ✅ | `res-quality::normal_mode_is_identity`; `::grayscale_matches_rec709_weights`; `::lab_white_point_and_delta`; `::buffer_preserves_alpha_and_tail` |
 | V14 | `res-quality`: preflight font `< 6 pt` & DPI `< 300` | ✅ | `res-quality::tiny_text_warns_at_single_column`; `::dpi_thresholds`; `::presets_match_spec_widths`; `::effective_pt_formula` |
 | V15 | `res-quality`: ARI identik = 1.0; acak ≈ 0; NMI ∈ [0,1] | ✅ | `res-quality::ari_identical_is_one`; `::ari_known_value`; `::ari_independent_partitions_near_zero` (−0.25 eksak untuk ortogonal 4×4); `::nmi_identical_is_one_and_independent_is_zero` (Bagian 23) |
-| V16 | `res-quality`: Shapiro/Levene vs nilai rujukan | ✅ | `res-quality::shapiro_francia_normal_vs_exponential`; `::brown_forsythe_equal_vs_unequal_spread`; `::lilliefors_large_normal_sample`; `::moments_known_dataset` (p-value MC bersubin — deviasi tercatat) |
+| V16 | `res-quality`: Shapiro/Levene vs nilai rujukan | ✅ | `res-quality::shapiro_francia_normal_vs_exponential`; `::brown_forsythe_equal_vs_unequal_spread`; `::lilliefors_large_normal_sample`; `::moments_known_dataset` (p-value MC presisi tinggi 5rb–200rb sims seeded sejak Bagian 29; tabel Royston tetap tak diimplementasikan by design) |
 | V17 | `res-export-xlsx`: ZIP valid tepat 9 sheet | ✅ | `res-export-xlsx::workbook_has_nine_sheets_in_spec_order`; `::empty_workbook_still_has_nine_sheets`; dibaca-balik via calamine pada tes yang sama |
 | V18 | `res-export-xlsx`: header freeze | ✅ | `res-export-xlsx::data_sheets_freeze_the_header_row` (Bagian 23: XML sheet Papers memuat pane `state="frozen"`, `ySplit="1"`, `topLeftCell="A2"`, autofilter) |
 | V19 | `res-export-xlsx`: string `"=cmd|…"` tersimpan literal | ✅ | `res-export-xlsx::formula_like_title_stays_an_inert_string`; `::table1_tsv_sanitizes_and_escapes_formulas` |
@@ -153,15 +153,15 @@ gerbang penolakan `.dta`/`.sav`; kemampuan baca round-trip tidak diklaim).
 | V22 | `X-12`: checkpoint `VACUUM INTO` memulihkan DB setelah bulk delete | ✅ | `res-quality::checkpoint_restores_rows_after_bulk_delete` (Bagian 23: insert → checkpoint → DELETE massal → `restore_from` → baris kembali) |
 | V23 | Facade v1.1 (`res-core`) | ✅ | `res-core::import_dataset_facade_detects_csv`; `::export_xlsx_workbook_assembles_all_sheets` |
 
-Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk gerbang penolakan;
-kemampuan baca `.dta`/`.sav` sendiri tidak diklaim). V2 (impor ODS bernama) ditutup pada
-Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI, Bagian 27 varian timeout khusus, Bagian 28 audit kode total (9 perbaikan dua putaran) — total tes workspace kini 549.
+Ringkasan v1.1: **23 ✅ · 0 🟡 · 0 ❌** dari 23 butir (V4 ✅ untuk baca native `.dta`
+format 118; `.sav` masih gerbang penolakan presisi). V2 (impor ODS bernama) ditutup pada
+Bagian 24; Bagian 25 menambah tes konten legenda `res-studio`, Bagian 26 mutation-smoke boundary JSON FFI, Bagian 27 varian timeout khusus, Bagian 28 audit kode total (9 perbaikan dua putaran), Bagian 29 menutup utang deviasi (`.dta` native, `list_sheets`, Shapiro presisi tinggi, fuzz terjadwal) — total tes workspace kini 553.
 
 ## Cara memverifikasi / merawat
 
 1. Nama tes di atas dapat dicari langsung: `grep -rn "fn <nama>" research/crates`.
 2. Jumlah tes hidup: `grep -rn '#\[test\]' research/crates --include='*.rs' | wc -l`
-   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26; 538 setelah Bagian 27; 546 setelah Bagian 28 putaran pertama; 549 setelah putaran kedua). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
+   (394 pada pembuatan dokumen; 507 setelah Bagian 14–21; 512 setelah Bagian 23; 535 setelah Bagian 24; 536 setelah Bagian 25; 537 setelah Bagian 26; 538 setelah Bagian 27; 546 setelah Bagian 28 putaran pertama; 549 setelah putaran kedua; 553 setelah Bagian 29). CI menegakkan angka ini: langkah "Verify docs test-count claim" di `ci-research.yml` membandingkan hitungan aktual dengan klaim "kini <N>" di dokumen ini.
 3. Bila micro-test baru menutup butir 🟡, naikkan statusnya pada commit yang sama —
    jangan biarkan matriks menyimpang dari kode.
 4. Seluruh butir 🟡 historis telah ditutup (Bagian 23–24); matriks ini kini 77 ✅/0 🟡
