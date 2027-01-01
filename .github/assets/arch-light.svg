@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="500" viewBox="0 0 440 500" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Arsitektur Biblionexa</title>
-<desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor. Jembatan itu memegang cahaya sendiri, sepasang chevron menunjuk arah kerja, dan sehelai garis ukur turun perlahan menutup seluruh diagram sekali tiap dua puluh satu detik.</desc>
+<desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor. Jembatan itu memegang cahaya sendiri, sepasang chevron menunjuk arah kerja, dan sehelai garis ukur turun perlahan menutup seluruh diagram sekali tiap dua puluh satu detik, dan tiap lapis diberi hue sendiri, mint di dua antarmuka, aprikot di engine dan facade, lilac di simpanan dan ekspor, jembatan tetap biru.</desc>
 <style>
 .bg{fill:#F5F7FB}
 .txt{fill:#363D4B}
@@ -11,6 +11,13 @@
 .acc{fill:#3F6B99}
 .accs{stroke:#3F6B99;fill:none}
 .focal{stroke:#3F6B99}
+/* tier hues, declared after .box so they win without touching its fill */
+.t1{stroke:#3F8C79}
+.t3{stroke:#A9762F}
+.t4{stroke:#7B6BA6}
+.f3{fill:#A9762F}
+.h3{stroke:#A9762F;fill:none}
+.h4{stroke:#7B6BA6;fill:none}
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
 /* same entry grammar as the hero, rows land top to bottom in reading order */
@@ -76,7 +83,15 @@
 </style>
 <rect class="bg" width="440" height="500"/>
 <text class="mono dim rise" x="16" y="28" font-size="11" letter-spacing="2.4" style="animation-delay:.05s">BIBLIONEXA · ARSITEKTUR</text>
-<path class="edge ink quick" pathLength="1" opacity=".2" style="animation-delay:.12s" d="M16,40 H424"/>
+<defs>
+<linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#3F6B99"/>
+<stop offset=".34" stop-color="#3F8C79"/>
+<stop offset=".67" stop-color="#A9762F"/>
+<stop offset="1" stop-color="#7B6BA6"/>
+</linearGradient>
+</defs>
+<path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".4" style="animation-delay:.12s" d="M16,40 H424"/>
 <path class="edge ink draw hush" pathLength="1" d="M110,124 V146 H178 V168" opacity=".55" style="animation-delay:.5s"/>
 <path class="edge ink draw hush2" pathLength="1" d="M330,124 V146 H262 V168" opacity=".55" style="animation-delay:.58s"/>
 <path class="edge ink draw hush" pathLength="1" d="M178,228 V250 H110 V272" opacity=".55" style="animation-delay:.66s"/>
@@ -90,17 +105,17 @@
 <path class="accs pkt" pathLength="100" d="M110,332 V376" stroke-dasharray="34 66" style="animation-delay:5.9s"/>
 <path class="accs pkt" pathLength="100" d="M330,332 V376" stroke-dasharray="34 66" style="animation-delay:6.6s"/>
 <rect class="ring accs" x="110" y="168" width="220" height="60" rx="14" style="animation-delay:1.6s"/>
-<rect class="ring accs" x="16" y="272" width="188" height="60" rx="14" style="animation-delay:5.1s"/>
-<rect class="ring accs" x="244" y="272" width="188" height="60" rx="14" style="animation-delay:5.8s"/>
-<rect class="ring accs" x="16" y="376" width="188" height="60" rx="14" style="animation-delay:7.5s"/>
-<rect class="ring accs" x="244" y="376" width="188" height="60" rx="14" style="animation-delay:8.2s"/>
+<rect class="ring h3" x="16" y="272" width="188" height="60" rx="14" style="animation-delay:5.1s"/>
+<rect class="ring h3" x="244" y="272" width="188" height="60" rx="14" style="animation-delay:5.8s"/>
+<rect class="ring h4" x="16" y="376" width="188" height="60" rx="14" style="animation-delay:7.5s"/>
+<rect class="ring h4" x="244" y="376" width="188" height="60" rx="14" style="animation-delay:8.2s"/>
 <g class="rise" style="animation-delay:.16s">
-<rect class="box" x="16" y="64" width="188" height="60" rx="14"/>
+<rect class="box t1" x="16" y="64" width="188" height="60" rx="14"/>
 <text class="sans txt" x="32" y="90" font-size="15" font-weight="600">Antarmuka</text>
 <text class="sans txt" x="32" y="109" font-size="15" font-weight="600">Windows</text>
 </g>
 <g class="rise" style="animation-delay:.24s">
-<rect class="box" x="236" y="64" width="188" height="60" rx="14"/>
+<rect class="box t1" x="236" y="64" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="90" font-size="15" font-weight="600">Aplikasi</text>
 <text class="sans txt" x="252" y="109" font-size="15" font-weight="600">Android</text>
 </g>
@@ -115,12 +130,13 @@
 <path class="accs bloom" stroke-width="1.5" d="M110,216 V224 H122" opacity=".85" style="animation-delay:.72s"/>
 <path class="accs bloom" stroke-width="1.5" d="M330,216 V224 H318" opacity=".85" style="animation-delay:.78s"/>
 <g class="rise" style="animation-delay:.4s">
-<rect class="box" x="16" y="272" width="188" height="60" rx="14"/>
-<text class="sans txt" x="32" y="298" font-size="16" font-weight="600">Engine inti</text>
+<rect class="box t3" x="16" y="272" width="188" height="60" rx="14"/>
+<rect class="f3" x="24" y="284" width="3" height="36" rx="1.5" opacity=".9"/>
+<text class="sans txt" x="36" y="298" font-size="16" font-weight="600">Engine inti</text>
 <text class="sans dim" x="32" y="317" font-size="11.5">bibsna-core · 11 crate</text>
 </g>
 <g class="rise" style="animation-delay:.48s">
-<rect class="box" x="236" y="272" width="188" height="60" rx="14"/>
+<rect class="box t3" x="236" y="272" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="298" font-size="16" font-weight="600">Facade riset</text>
 <text class="sans dim" x="252" y="317" font-size="11.5">res-core · 17 crate</text>
 </g>
@@ -130,12 +146,12 @@
 <circle class="acc bloom" cx="220" cy="302" r="3" style="animation-delay:.86s"/>
 <circle class="ring accs" cx="220" cy="302" r="9" stroke-width="1.2" style="animation-delay:4.8s"/>
 <g class="rise" style="animation-delay:.56s">
-<rect class="box" x="16" y="376" width="188" height="60" rx="14"/>
+<rect class="box t4" x="16" y="376" width="188" height="60" rx="14"/>
 <text class="sans txt" x="32" y="402" font-size="15" font-weight="600">Simpanan</text>
 <text class="sans txt" x="32" y="421" font-size="15" font-weight="600">SQLite</text>
 </g>
 <g class="rise" style="animation-delay:.64s">
-<rect class="box" x="236" y="376" width="188" height="60" rx="14"/>
+<rect class="box t4" x="236" y="376" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="402" font-size="15" font-weight="600">Ekspor</text>
 <text class="sans dim" x="252" y="421" font-size="11">XLSX · SVG · PDF · GEXF</text>
 </g>

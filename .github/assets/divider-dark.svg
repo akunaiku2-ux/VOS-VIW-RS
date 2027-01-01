@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="28" viewBox="0 0 440 28" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Pemisah folio</title>
-<desc id="dsc">Dua garis rambut digambar keluar dari tengah sampai ke dua ujung bertanda, diterangi sapuan cahaya yang lewat sekali-sekali, dilintasi dua titik cahaya berlawanan arah yang bergerak pelan seperti dua lampu lorong yang masih menyala selepas tengah malam, dan sebuah permata kecil yang sesekali memancarkan satu cincin cahaya.</desc>
+<desc id="dsc">Dua garis rambut digambar keluar dari tengah sampai ke dua ujung bertanda, diterangi sapuan cahaya yang lewat sekali-sekali, dilintasi dua titik cahaya berlawanan arah yang bergerak pelan seperti dua lampu lorong yang masih menyala selepas tengah malam, dan sebuah permata mawar kecil yang sesekali memancarkan satu cincin lilac, dengan butir penghitung mint dan dua noktah aprikot serta mint yang bertahan samar.</desc>
 <style>
 .rule{stroke:#7A8492;stroke-width:1}
 .cap{fill:#A9CBEB}
 .tin{stroke:#A9CBEB;stroke-width:1;fill:none}
+/* the fold keeps a small spectrum of its own */
+.rose{fill:#EC9A90}
+.lilac{fill:#A99BD0}
+.mint{fill:#7FC6B2}
+.apricot{fill:#F0B87C}
+.mintS{stroke:#A99BD0;stroke-width:1;fill:none}
 /* the rule is drawn outward from the middle, once, like a hand-drawn folio fold */
 .ink{stroke-linecap:round;
      animation:draw 1.9s cubic-bezier(.45,0,.3,1) both}
@@ -55,22 +61,23 @@
 </style>
 <defs>
 <linearGradient id="fold" x1="0" y1="0" x2="1" y2="0">
-<stop offset="0" stop-color="#A9CBEB" stop-opacity="0"/>
-<stop offset=".5" stop-color="#A9CBEB" stop-opacity=".5"/>
-<stop offset="1" stop-color="#A9CBEB" stop-opacity="0"/>
+<stop offset="0" stop-color="#7FC6B2" stop-opacity="0"/>
+<stop offset=".3" stop-color="#A9CBEB" stop-opacity=".5"/>
+<stop offset=".62" stop-color="#F0B87C" stop-opacity=".42"/>
+<stop offset="1" stop-color="#A99BD0" stop-opacity="0"/>
 </linearGradient>
 </defs>
 <line class="rule dip" x1="30" y1="14" x2="410" y2="14" opacity=".26"/>
 <g class="rule"><path class="ink" pathLength="1" d="M220,14 H30"/><path class="ink" pathLength="1" d="M220,14 H410"/></g>
 <path class="tin ink" pathLength="1" d="M30,10 V18" opacity=".5" style="animation-delay:.42s"/>
 <path class="tin ink" pathLength="1" d="M410,10 V18" opacity=".5" style="animation-delay:.42s"/>
-<circle class="cap d1" cx="126" cy="14" r="1.6" opacity=".22"/>
-<circle class="cap d2" cx="314" cy="14" r="1.6" opacity=".22"/>
+<circle class="apricot d1" cx="126" cy="14" r="1.6" opacity=".22"/>
+<circle class="mint d2" cx="314" cy="14" r="1.6" opacity=".22"/>
 <g class="sheen"><rect x="-160" y="7" width="130" height="14" fill="url(#fold)"/></g>
 <g transform="translate(220,14)">
-<circle class="lamp" cx="0" cy="0" r="8"/>
-<g class="bead"><circle class="cap" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="cap" cx="0" cy="0" r="1.7" opacity=".55"/></g>
-<circle class="tin gemring" cx="0" cy="0" r="7" stroke-width="1"/>
-<g class="gem"><rect class="cap" x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)"/></g>
+<circle class="lilac lamp" cx="0" cy="0" r="8"/>
+<g class="bead"><circle class="cap" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="mint" cx="0" cy="0" r="1.7" opacity=".6"/></g>
+<circle class="mintS gemring" cx="0" cy="0" r="7" stroke-width="1"/>
+<g class="gem"><rect class="rose" x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)"/></g>
 </g>
 </svg>

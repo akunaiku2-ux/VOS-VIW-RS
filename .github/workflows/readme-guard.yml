@@ -54,10 +54,19 @@ jobs:
 
           # Soft-pastel README suite, a deliberate derivative of the app
           # palette (owner decision 2027-01-01). See SKILL.md section 1.3.
+          # Five base tokens plus four cluster hues: the hero reads as an
+          # author-metadata network map, and in VOSviewer colour encodes cluster
+          # membership (see CWTS, "Farewell rainbow!", 2018-02-16). The cluster
+          # set stays low-chroma pastel; the light twins use the muted mid tone
+          # of the same hue family because pale fills measure only 1.2-1.7
+          # against the light surface.
           PALETTE = {
-              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#A9CBEB", "#7A8492"},
-              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#3F6B99", "#7A8492"},
+              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#A9CBEB", "#7A8492",
+                       "#7FC6B2", "#A99BD0", "#F0B87C", "#EC9A90"},
+              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#3F6B99", "#7A8492",
+                        "#3F8C79", "#7B6BA6", "#A9762F", "#C9736A"},
           }
+          HEX_CEILING = 9  # 5 base tokens + up to 4 cluster hues per file
           AKU = re.compile(r"\b(aku|akulah|akupun|diriku|saya|kami)\b", re.I)
 
           assets = Path(".github/assets")
@@ -204,8 +213,26 @@ jobs:
               check(not animated - listed,
                     f"{f.name}: reduced-motion lists every animated class {sorted(animated - listed) or ''}")
               check(len(KN) == len(set(KN)), f"{f.name}: no duplicate @keyframes blocks")
+              # Every class in markup must be declared in the style block. A dead
+              # hook is how a sheet silently loses its base state on a later edit.
+              declared = set()
+              for sel, _b in re.findall(r"([^\n{}]+)\{([^{}]*)\}", base):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@") or re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  for s2 in sel.split(","):
+                      s2 = s2.strip()
+                      if re.fullmatch(r"\.[\w-]+", s2):
+                          declared.add(s2[1:])
+              markup = set()
+              for grp in re.findall(r'class="([^"]+)"', t):
+                  markup.update(grp.split())
+              check(not markup - declared,
+                    f"{f.name}: markup classes without CSS rules "
+                    f"{sorted(markup - declared)[:4] or ''}")
               hexes = set(h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", t))
-              check(len(hexes) <= 5, f"{f.name}: <= 5 unique hex colors (found {len(hexes)})")
+              check(len(hexes) <= HEX_CEILING,
+                    f"{f.name}: <= {HEX_CEILING} unique hex colors (found {len(hexes)})")
               stray = hexes - set(h.upper() for h in PALETTE[mode])
               check(not stray, f"{f.name}: all hexes on {mode} palette {sorted(stray) or ''}")
               for attr in ("viewBox", "width=", "height=", 'role="img"'):
@@ -235,6 +262,31 @@ jobs:
                   wires = len(re.findall(r"<path[^>]*class=\"[^\"]*\bedge\b", t))
                   check(nodes <= 9, f"{f.name}: <= 9 diagram nodes (found {nodes})")
                   check(wires <= 12, f"{f.name}: <= 12 connectors (found {wires})")
+
+          # Twin parity: the light sheet must be the dark sheet with only its
+          # palette swapped. Hand-editing one twin alone is how the two modes
+          # drift apart and reduced-motion frames stop matching.
+          def sig(text):
+              return (sorted(re.findall(r"@keyframes\s+([\w-]+)", text)),
+                      sorted(set(re.findall(r"\.([A-Za-z][\w-]*)\s*\{", text))),
+                      sorted(set(re.findall(r'\bid="([^"]+)"', text))),
+                      sorted(set(re.findall(r"url\(#([\w-]+)\)", text))),
+                      sorted(re.findall(r"animation-delay:([\w.]+)s", text)),
+                      sorted(re.findall(r"<([a-zA-Z][\w-]*)[\s/>]", text)))
+
+          HUE_MAP = {"#20242C": "#F5F7FB", "#2C333E": "#E9EDF5", "#E9ECF3": "#363D4B",
+                     "#7A8492": "#7A8492", "#A9CBEB": "#3F6B99", "#7FC6B2": "#3F8C79",
+                     "#A99BD0": "#7B6BA6", "#F0B87C": "#A9762F", "#EC9A90": "#C9736A"}
+          for stem in ("hero", "arch", "flow", "divider"):
+              d, l = assets / f"{stem}-dark.svg", assets / f"{stem}-light.svg"
+              if not (d.is_file() and l.is_file()):
+                  continue
+              td, tl = d.read_text(encoding="utf-8"), l.read_text(encoding="utf-8")
+              check(sig(td) == sig(tl), f"{stem}: dark and light twins share structure")
+              derived = re.sub(r"#[0-9A-Fa-f]{6}",
+                               lambda m: HUE_MAP.get(m.group(0).upper(), m.group(0)), td)
+              check(derived == tl, f"{stem}: light twin derives from dark by hue map")
+              check(len(td) == len(tl), f"{stem}: twins same byte length")
 
           readme = Path("README.md")
           check(readme.is_file(), "README.md exists")

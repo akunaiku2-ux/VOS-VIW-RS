@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.svg">
-    <img alt="Biblionexa, selembar folio bergaris dengan konstelasi titik sitasi yang saling terhubung, di bawahnya wordmark BIBLIONEXA dan satu baris kalimat" src=".github/assets/hero-light.svg" width="520">
+    <img alt="Biblionexa, peta jaringan sitasi di atas selembar folio bergaris, simpul berwarna menurut cluster sitasi inti, metode, terapan, dan rujukan jauh, di bawahnya wordmark BIBLIONEXA dan satu baris kalimat" src=".github/assets/hero-light.svg" width="520">
   </picture>
 </p>
 
@@ -32,7 +32,7 @@ Datamu tetap di komputermu. Selalu.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
-    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="440">
+    <img alt="Garis rambut tipis dengan dua titik cahaya pastel yang bergerak pelan dan sebuah permata kecil di tengah" src=".github/assets/divider-light.svg" width="440">
   </picture>
 </p>
 
@@ -144,7 +144,7 @@ Ada yang belum bisa, dan itu lebih baik dibaca sekarang daripada ditemukan sendi
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
-    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="440">
+    <img alt="Garis rambut tipis dengan dua titik cahaya pastel yang bergerak pelan dan sebuah permata kecil di tengah" src=".github/assets/divider-light.svg" width="440">
   </picture>
 </p>
 

@@ -55,10 +55,12 @@ Domain-native, lulus swap-test, jangan ditukar motif generik repo lain.
 Semua kanvas **hampir bujur sangkar atau tegak**, bukan banner melebar. Ini
 keharusan, lihat §4 soal ponsel.
 
-- Hero — `520×440` (rasio 1,18). Folio ruling dan konstelasi tiga belas titik
-  dalam tiga lapisan kedalaman menempati blok atas, pita menggantung dari
-  pin-nya di kanan atas, lalu wordmark terpusat, garis aksen, micro-line, dan
-  satu baris mono platform di blok bawah.
+- Hero — `520×440` (rasio 1,18). Folio ruling dan **peta jaringan beraut metrodata**
+  dalam tiga lapisan kedalaman menempati blok atas, 31 simpul beradius bobot,
+  13 halo dan medan cluster, 38 jalur tergambar, empat hue menandai keanggotaan
+  cluster, pita menggantung dari pin-nya di kanan atas, lalu wordmark terpusat,
+  garis aksen, micro-line, dan satu baris mono platform di blok bawah. Radius
+  lingkaran membawa bobot, jumlah simpul per hue tidak membawa peringkat.
 - Arch — `440×500` (rasio 0,88, portrait). Tumpuk empat lapis, dua kolom 188
   dengan gap 32, bridge UniFFI lebar penuh sebagai focal, satu jahitan
   putus-putus antar engine dan facade. 7 node `.box`, 6 kawat.
@@ -79,17 +81,38 @@ memakai nilai di bawah ini.
 | canvas / base | `#20242C` | `#F5F7FB` |
 | surface | `#2C333E` | `#E9EDF5` |
 | text | `#E9ECF3` | `#363D4B` |
-| accent tunggal | `#A9CBEB` | `#3F6B99` |
+| accent tunggal (cluster inti sitasi) | `#A9CBEB` | `#3F6B99` |
 | edge (garis, non-teks) | `#7A8492` | `#7A8492` (bersama) |
+| cluster metode | `#7FC6B2` | `#3F8C79` |
+| cluster terapan | `#A99BD0` | `#7B6BA6` |
+| cluster rujukan jauh | `#F0B87C` | `#A9762F` |
+| aksen permata divider | `#EC9A90` | `#C9736A` |
 
 Ketentuan.
 
 - Dark tidak memakai hitam pekat maupun putih murni, supaya kontrasnya lembut.
-- Maksimal 5 hex per berkas, dan itu harga mati.
+- Hue bukan hiasan dan tidak berpindah makna antar berkas. Di hero warna membaca
+  keanggotaan cluster dan itu satu-satunya berkas yang punya legenda; di arch hue
+  menandai lapis, di flow menandai tahap, di divider ia hanya bahan rambut garis.
+  Di moda gelap keempat cluster memakai pastel murni (terang
+  78-95%, satura 30-55%, diambil dari set Set3 ColorBrewer), dan tiap hue punya
+  satu nada tengah untuk moda terang. VOSviewer membuang pelangi penuh pada 2018
+  karena warna seharusnya membaca keanggotaan cluster, bukan bersaing dengan
+  bentuk, jadi suite ini memakai empat hue saja, satu per cluster.
+- Mode terang **tidak** menyalin pastel mentah. Kontras `#A9CBEB`, `#7FC6B2`,
+  `#A99BD0`, `#F0B87C` terhadap `#F5F7FB` cuma 1,3 sampai 1,7, jadi berkas terang
+  adalah turunan dengan peta hue tetap — `#20242C` ke `#F5F7FB`, `#2C333E` ke
+  `#E9EDF5`, `#E9ECF3` ke `#363D4B`, `#A9CBEB` ke `#3F6B99`, `#7FC6B2` ke
+  `#3F8C79`, `#A99BD0` ke `#7B6BA6`, `#F0B87C` ke `#A9762F`, `#EC9A90` ke
+  `#C9736A`, `#7A8492` tidak berubah. Peta itu invertibel, dan CI membuktikannya.
+- Maks 9 hex per berkas — lima token dasar plus maksimal empat hue cluster.
+  Sebelumnya harga mati di 5, dilebarkan 2027-01-02 ketika pemilik meminta palet
+  cluster; naik sendiri tanpa permintaan adalah penolakan.
 - Kontras terverifikasi di kedua moda — teks ke canvas 13,2:1 (dark) dan
   10,2:1 (light), teks ke surface 10,8:1 dan 9,3:1, aksen ke surface 7,5:1
-  dan 4,7:1.
-- `.dim` memakai `opacity:.78`, hasil kontras 7,5:1 (dark) dan 5,4:1 (light).
+  dan 4,7:1. Hue cluster terhadap canvas gelap 6,1 sampai 7,9 (lilac terendah,
+  mint tertinggi), nada terangnya terhadap surface 2,7 sampai 4,7 — semua dipakai
+  sebagai isi dan garis, tidak pernah sebagai teks.- `.dim` memakai `opacity:.78`, hasil kontras 7,5:1 (dark) dan 5,4:1 (light).
   Nilai `.7` atau `.72` **tidak lagi aman** di light, ia jatuh ke 4,36:1.
 - `#7A8492` adalah edge bersama, hanya untuk garis dan border, tidak pernah
   untuk teks (3,2 sampai 4,1:1).
@@ -130,6 +153,10 @@ panjang, bukan refleks cepat.
 | Step ticks (flow) | 12 s, delay .2 / 1,3 / 3,9 / 6 / 8,5 / 10,5 s | `cubic-bezier(.45,0,.55,1)` | enam hitungan langkah di kepala diagram |
 | Counter bead (divider) | 18 s | `cubic-bezier(.45,0,.55,1)` alternate | lampu kedua, arah berlawanan |
 | Gem ring (divider) | 15 s | `cubic-bezier(.16,1,.3,1)` | satu cincin keluar, lalu garis tenang lagi |
+| Cluster field (hero) | jam halo 7,6 / 9,4 / 12,2 s | `cubic-bezier(.45,0,.55,1)` | tiap kelompok bernapas pada waktunya sendiri |
+| Spectrum rule (arch, flow) | quick draw 1,5 s | `cubic-bezier(.45,0,.3,1)` | satu garis rambut membawa keempat hue sekaligus |
+| Second comet (hero) | 19 s di tautan terpanjang kedua | `cubic-bezier(.3,0,.2,1)` | dua sitasi sedang menempuh jalan, bukan satu |
+| Legend row (hero) | tanpa gerak, opacity tetap | — | peta tanpa keterangan warna hanyalah hiasan |
 
 Aturan gerak yang tidak boleh dilanggar
 
@@ -304,10 +331,14 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 5 hex, maks 81.920 byte (suite hidup sekarang 4,9 sampai 12,5 KB per
-  berkas, 75,2 KB untuk delapan berkas, 10 sampai 18 `@keyframes` per lembar), `4px` grid, padding
-  teks minimal 16px, diagram maksimal 9 node `.box` dan 12 konektor orthogonal,
-  tanpa garis menembus node, tanpa teks terpotong viewBox.
+- Maks 9 hex, maks 81.920 byte (suite hidup sekarang 5,2 sampai 20,4 KB per
+  berkas, 91,6 KB untuk delapan berkas, 10 sampai 19 `@keyframes` per lembar),
+  `4px` grid, padding teks minimal 16px, diagram maksimal 9 node `.box` dan
+  12 konektor orthogonal, tanpa garis menembus node, tanpa teks terpotong viewBox.
+- Berkas terang adalah **turunan** berkas gelap lewat peta hue §1.3, bukan salinan
+  yang disunting tangan. CI membandingkan sidik jari struktur (nama `@keyframes`,
+  selektor kelas, `id`, referensi `url(#...)`, daftar `animation-delay`, multiset
+  tag) dan hasil penerapan peta, lalu menuntut panjang byte yang sama.
 - Font stack sistem — `system-ui` dan `ui-monospace`. Lebar teks diverifikasi
   dengan renderer memakai **DejaVu Sans**, yang lebih lebar dari `system-ui`,
   supaya muat di DejaVu berarti muat di browser.
