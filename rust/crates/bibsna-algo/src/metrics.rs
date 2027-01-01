@@ -1357,7 +1357,10 @@ mod tests {
         // Out-degree [1,1,1,0], in-degree [0,1,1,1].
         assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![1, 1, 1, 0]);
         assert_eq!(degree(&g, DegreeKind::In).expect("in"), vec![0, 1, 1, 1]);
-        assert_eq!(degree(&g, DegreeKind::Total).expect("total"), vec![1, 2, 2, 1]);
+        assert_eq!(
+            degree(&g, DegreeKind::Total).expect("total"),
+            vec![1, 2, 2, 1]
+        );
         // No mutual arcs.
         let bet = betweenness(
             &g,
@@ -1387,12 +1390,8 @@ mod tests {
         assert_eq!(harm[3], 0.0);
         // Graph-level: strongly connected components = 4, reciprocity = 0,
         // largest weakly connected component ratio = 1.
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.strongly_connected_components, 4);
         assert_eq!(gm.weakly_connected_components, 1);
         assert_eq!(gm.reciprocity.value, Some(0.0));
@@ -1403,7 +1402,12 @@ mod tests {
     fn branching_dag_analytic_metrics() {
         // Branching DAG: a -> b, a -> c, b -> d, c -> d.
         let g = directed(
-            &[("a", "b", 1.0), ("a", "c", 1.0), ("b", "d", 1.0), ("c", "d", 1.0)],
+            &[
+                ("a", "b", 1.0),
+                ("a", "c", 1.0),
+                ("b", "d", 1.0),
+                ("c", "d", 1.0),
+            ],
             &["a", "b", "c", "d"],
         );
         assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![2, 1, 1, 0]);
@@ -1428,7 +1432,10 @@ mod tests {
     #[test]
     fn directed_cycle_analytic_metrics() {
         // Directed 3-cycle a -> b -> c -> a (strongly connected).
-        let g = directed(&[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)], &["a", "b", "c"]);
+        let g = directed(
+            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)],
+            &["a", "b", "c"],
+        );
         let bet = betweenness(
             &g,
             &BetweennessParams::default(),
@@ -1439,12 +1446,8 @@ mod tests {
         assert!(bet.iter().all(|v| (*v - 1.0).abs() < 1e-9), "{bet:?}");
         let harm = harmonic_centrality(&g).expect("harm");
         assert!(harm.iter().all(|v| (*v - 1.5).abs() < 1e-12), "{harm:?}");
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.strongly_connected_components, 1);
         assert_eq!(gm.reciprocity.value, Some(0.0));
         assert_eq!(gm.largest_wcc_ratio.value, Some(1.0));
@@ -1454,7 +1457,12 @@ mod tests {
     fn reciprocity_mutual_and_mixed() {
         // Full mutual: a <-> b, c <-> d -> 1.0
         let full = directed(
-            &[("a", "b", 1.0), ("b", "a", 1.0), ("c", "d", 1.0), ("d", "c", 1.0)],
+            &[
+                ("a", "b", 1.0),
+                ("b", "a", 1.0),
+                ("c", "d", 1.0),
+                ("d", "c", 1.0),
+            ],
             &["a", "b", "c", "d"],
         );
         let gm = graph_metrics(
@@ -1498,12 +1506,8 @@ mod tests {
         assert!(harm.iter().all(|v| (*v - 1.0).abs() < 1e-12), "{harm:?}");
         let close = closeness(&g).expect("close");
         assert!(close.iter().all(|v| (*v - 1.0 / 3.0).abs() < 1e-12));
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.weakly_connected_components, 2);
         assert_eq!(gm.largest_wcc_ratio.value, Some(0.5));
     }
@@ -1597,7 +1601,11 @@ mod tests {
         let a20 = approx_run(20);
         let a40 = approx_run(40);
         // (a) deterministic bitwise with the same seed
-        assert_eq!(a20, approx_run(20), "same seed must be bitwise deterministic");
+        assert_eq!(
+            a20,
+            approx_run(20),
+            "same seed must be bitwise deterministic"
+        );
         // (b) all budgets complete and stay non-negative
         for v in [&a10, &a20, &a40] {
             assert!(v.iter().all(|x| *x >= 0.0));

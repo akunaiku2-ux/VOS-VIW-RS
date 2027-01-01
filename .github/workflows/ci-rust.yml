@@ -134,25 +134,7 @@ jobs:
           fi
 
       - name: cargo fmt --check
-        shell: bash
-        run: |
-          cargo fmt --all -- --check > /tmp/fmt.out 2>&1 || true
-          wc -lc /tmp/fmt.out
-      - name: fmt diff tail dump (temporary)
-        shell: bash
-        run: wc -lc /tmp/fmt.out > /tmp/fmt.meta; awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '97,108p'
-      - name: fmt diff tail dump 2 (temporary)
-        shell: bash
-        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '109,120p'
-      - name: fmt diff tail dump 3 (temporary)
-        shell: bash
-        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '121,132p'
-      - name: fmt diff tail dump 4 (temporary)
-        shell: bash
-        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '133,144p'
-      - name: fmt diff tail dump 5 (temporary)
-        shell: bash
-        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '145,156p'
+        run: cargo fmt --all -- --check
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
