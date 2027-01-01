@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="422.6" viewBox="0 0 440 422.6" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Biblionexa, mesin bibliometrik dan jaringan sosial buat yang begadang</title>
+  <title id="ttl">Biblionexa, bibliometrik dan jaringan sosial di mesin sendiri</title>
   <desc id="dsc">Komposisi tegak meniru peta jaringan bibliometrik. Selembar folio bergaris berlubang tembus di tepi kiri memuat konstelasi titik sitasi yang grouping-nya berwarna menurut cluster, simpul digambar bobot sitasi, halo menandai kepadatan lokal. Di bawah peta ada satu baris legenda lima hue, wordmark BIBLIONEXA, garis aksen, dan dua baris penutup yang menyebut target platform dan lisensi.</desc>
   <style>
 .bg{fill:#F5F7FB}
@@ -423,6 +423,6 @@
   <path class="accs ink" d="M 104 356 H 336" opacity=".5" />
   <circle class="ride5" cx="104.0" cy="356.0" r="2.5" />
   <path class="accs ink quick" stroke-width="1" pathLength="1" d="M 148 368 H 292" opacity=".45" style="animation-delay:2.05s" />
-  <text class="sans txt rise" x="220" y="384" font-size="16" text-anchor="middle" style="animation-delay:1.28s">yang kau simpan aman sampai pagi</text>
+  <text class="sans txt rise" x="220" y="384" font-size="16" text-anchor="middle" style="animation-delay:1.28s">data riset tetap di mesin sendiri</text>
   <text class="mono dim rise" x="220" y="400" font-size="11" text-anchor="middle" style="animation-delay:1.42s">Windows x64 · Android ARM64 · Apache-2.0</text>
 </svg>
