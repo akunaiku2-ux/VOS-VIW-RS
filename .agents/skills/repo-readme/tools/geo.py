@@ -388,3 +388,155 @@ def inter(a, b):
 
 def contains(o, i, tol=0.5):
     return o[0] - tol <= i[0] and i[2] <= o[2] + tol and o[1] - tol <= i[1] and i[3] <= o[3] + tol
+
+
+# ── pemetaan affine untuk data path ────────────────────────────────────────
+# Dipakai tata.py untuk memindahkan/menskalakan satu lembar utuh tanpa
+# membungkusnya dalam <g transform>, supaya koordinat hasil bisa dibulatkan ke
+# grid. Perintah relatif dihitung ulang terhadap titik berjalan, jadi
+# "l 4 -2" tetap mendarat di tempat yang sama setelah diskalakan.
+_ARITY = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "Q": 4, "S": 4, "T": 2,
+          "A": 7, "Z": 0}
+_TOK = re.compile(r"([MmLlHhVvCcSsQqTtAaZz])|(-?\d*\.?\d+(?:e-?\d+)?)")
+
+
+def _fmt(v):
+    s = ("%.3f" % v).rstrip("0").rstrip(".")
+    return s if s not in ("", "-") else "0"
+
+
+def transform_path(d, sx, sy=None, tx=0.0, ty=0.0, snap=None):
+    """Terapkan affine (skala lalu geser) pada string path `d`.
+
+    `snap` opsional: fungsi pembulatur yang dipanggil pada setiap TITIK hasil
+    (bukan pada delta relatif, dan bukan pada parameter busur rx/ry/rot/flag),
+    sehingga semua titik mendarat di grid sementara bentuk kurvanya tetap benar.
+    """
+    if sy is None:
+        sy = sx
+
+    def Q(x, y):
+        x, y = x * sx + tx, y * sy + ty
+        if snap:
+            x, y = snap(x, y)
+        return x, y
+
+    toks = []
+    for m in _TOK.finditer(d or ""):
+        toks.append(("c", m.group(1)) if m.group(1) else ("n", float(m.group(2))))
+    out = []
+    i = 0
+    px = py = 0.0          # titik berjalan, ruang asli
+    nx = ny = 0.0          # titik berjalan, ruang hasil
+    stx = sty = 0.0        # awal subpath, ruang asli
+    while i < len(toks):
+        if toks[i][0] != "c":
+            i += 1
+            continue
+        cmd = toks[i][1]
+        i += 1
+        U = cmd.upper()
+        rel = cmd.islower()
+        if U == "Z":
+            out.append(cmd)
+            px, py = stx, sty
+            nx, ny = Q(px, py)
+            continue
+        nums = []
+        while i < len(toks) and toks[i][0] == "n":
+            nums.append(toks[i][1])
+            i += 1
+        ar = _ARITY[U]
+        groups = [nums[k:k + ar] for k in range(0, len(nums) - ar + 1, ar)] if ar else []
+        parts = []
+        for g in groups:
+            if U == "H":
+                ax = (px + g[0]) if rel else g[0]
+                axx = Q(ax, ny)[0]
+                parts.append(_fmt(axx - nx) if rel else _fmt(axx))
+                px, nx = ax, axx
+            elif U == "V":
+                ay = (py + g[0]) if rel else g[0]
+                ayy = Q(nx, ay)[1]
+                parts.append(_fmt(ayy - ny) if rel else _fmt(ayy))
+                py, ny = ay, ayy
+            elif U == "A":
+                rx, ry, rot, fa, sf, ex, ey = g
+                ax = (px + ex) if rel else ex
+                ay = (py + ey) if rel else ey
+                axx, ayy = Q(ax, ay)
+                parts.append("%s %s %s %d %d %s %s"
+                             % (_fmt(rx * sx), _fmt(ry * sy), _fmt(rot), fa, sf,
+                                _fmt(axx - nx) if rel else _fmt(axx),
+                                _fmt(ayy - ny) if rel else _fmt(ayy)))
+                px, py, nx, ny = ax, ay, axx, ayy
+            else:
+                seg = []
+                for k in range(0, len(g), 2):
+                    vx, vy = g[k], g[k + 1]
+                    ax = (px + vx) if rel else vx
+                    ay = (py + vy) if rel else vy
+                    axx, ayy = Q(ax, ay)
+                    seg.append(_fmt(axx - nx) if rel else _fmt(axx))
+                    seg.append(_fmt(ayy - ny) if rel else _fmt(ayy))
+                    px, py, nx, ny = ax, ay, axx, ayy
+                parts.append(" ".join(seg))
+            if U == "M" and parts:
+                stx, sty = px, py
+        out.append(cmd + " " + " ".join(parts))
+    return " ".join(out)
+
+
+def clip_boxes(root):
+    """peta id -> bbox gabungan rect dalam <clipPath>, dalam koordinat root"""
+    out = {}
+    for d in root.iter():
+        if d.tag.split("}")[-1] != "clipPath":
+            continue
+        cid = d.get("id")
+        if not cid:
+            continue
+        acc = parse_transform(d.get("transform"))
+        bs = [el_bbox(c, acc) for c in list(d) if c.tag.split("}")[-1] in
+              ("rect", "circle", "ellipse", "path", "polygon", "polyline")]
+        bs = [b for b in bs if b]
+        if bs:
+            out[cid.lstrip("#")] = (min(b[0] for b in bs), min(b[1] for b in bs),
+                                    max(b[2] for b in bs), max(b[3] for b in bs))
+    return out
+
+
+def walk_clipped(el, acc=None, out=None, clip=None, clips=None):
+    """seperti walk(), tapi bbox setiap daun dipotong ke clipPath leluhurnya.
+
+    Elemen di dalam <g clip-path="url(#fld)"> genuinely tidak bisa menggambar di
+    luar klip itu, jadi tabrakan teks-vs-garis yang seluruhnya terpotong bukan
+    temuan nyata. Ini yang membuat audit teks-di-atas-graf bisa dipercaya pada
+    lembar dengan panel ber-clip.
+    """
+    if acc is None:
+        acc = (0, 0, 0, 1, 1)
+        clips = clip_boxes(el)
+        out = [] if out is None else out
+    m = compose(acc, parse_transform(el.get("transform")))
+    ref = el.get("clip-path") or ""
+    if ref:
+        cid = ref.strip()[5:-1] if ref.startswith("url(") else ref
+        c = clips.get(cid.lstrip("#"))
+        if c:
+            clip = c if clip is None else (max(clip[0], c[0]), max(clip[1], c[1]),
+                                           min(clip[2], c[2]), min(clip[3], c[3]))
+    t = el.tag.split("}")[-1]
+    if t in ("text", "rect", "circle", "ellipse", "path", "line", "polygon", "polyline"):
+        b = el_bbox(el, m)
+        if b:
+            if clip:
+                b = (max(b[0], clip[0]), max(b[1], clip[1]),
+                     min(b[2], clip[2]), min(b[3], clip[3]))
+                if b[2] <= b[0] or b[3] <= b[1]:
+                    b = None
+        if b:
+            out.append((t, cls(el), "".join(el.itertext()) if t == "text" else "", b, el))
+    for c in list(el):
+        walk_clipped(c, m, out, clip, clips)
+    return out
