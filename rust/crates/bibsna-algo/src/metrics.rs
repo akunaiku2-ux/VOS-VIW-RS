@@ -1640,15 +1640,13 @@ mod tests {
         assert_eq!(k_core_nodes(&g, 4).expect("k4").len(), 5);
         assert_eq!(core_numbers(&g).expect("cores"), vec![4; 5]);
         // PageRank (uniform graph -> uniform rank).
-        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
         for &p in &pr {
             assert!((p - 0.2).abs() < 1e-12);
         }
         // Eigenvector centrality: adjacency of K_5 maps the all-ones vector
         // to 4x it, so power iteration returns the same unit vector.
-        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new())
-            .expect("eig");
+        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new()).expect("eig");
         let inv_sqrt5 = 1.0 / 5.0f64.sqrt();
         for &v in &ev {
             assert!((v - inv_sqrt5).abs() < 1e-9);
@@ -1658,7 +1656,11 @@ mod tests {
         // = 4 * (1/4 + 3/16)^2 = 49/64; effective size = 1; efficiency = 1/4.
         let sh = structural_holes(&g).expect("sh");
         for s in &sh {
-            assert!((s.constraint - 49.0 / 64.0).abs() < 1e-12, "{}", s.constraint);
+            assert!(
+                (s.constraint - 49.0 / 64.0).abs() < 1e-12,
+                "{}",
+                s.constraint
+            );
             assert!((s.effective_size - 1.0).abs() < 1e-12);
             assert!((s.efficiency - 0.25).abs() < 1e-12);
         }
@@ -1705,15 +1707,13 @@ mod tests {
         assert_eq!(k_core_nodes(&g, 2).expect("k2").len(), 5);
         assert_eq!(core_numbers(&g).expect("cores"), vec![2; 5]);
         // PageRank: regular symmetric graph -> uniform 1/5.
-        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
         for &p in &pr {
             assert!((p - 0.2).abs() < 1e-12);
         }
         // Eigenvector centrality: the all-ones vector is the eigenvector of
         // C_5's adjacency with eigenvalue 2, so it returns immediately.
-        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new())
-            .expect("eig");
+        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new()).expect("eig");
         let inv_sqrt5 = 1.0 / 5.0f64.sqrt();
         for &v in &ev {
             assert!((v - inv_sqrt5).abs() < 1e-9);
@@ -1727,8 +1727,7 @@ mod tests {
             &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)],
             &["a", "b", "c"],
         );
-        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
         for &p in &pr {
             assert!((p - 1.0 / 3.0).abs() < 1e-12);
         }
@@ -1766,8 +1765,8 @@ mod tests {
         // exact fixed point a = 0.32567567…, b = 0.48648648…, c = 0.18783783…
         let path = undirected(&[("a", "b", 2.0), ("b", "c", 1.0)], &["a", "b", "c"]);
         // Default solver tolerance is 1e-6; assert within that bound.
-        let pr = pagerank(&path, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
+        let pr =
+            pagerank(&path, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
         assert!((pr[0] - 0.3256756756756758).abs() < 1e-6, "{pr:?}");
         assert!((pr[1] - 0.48648648648648624).abs() < 1e-6);
         assert!((pr[2] - 0.18783783783783792).abs() < 1e-6);
