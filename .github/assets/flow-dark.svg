@@ -1,41 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="248" viewBox="0 0 960 248" role="img" aria-labelledby="t d">
-<title id="t">Pipeline riset Biblionexa (SLR)</title>
-<desc id="d">Diagram alur riset: temukan sumber, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan dan ekspor.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 440 440" role="img" aria-labelledby="ttl dsc">
+<title id="ttl">Pipeline riset Biblionexa</title>
+<desc id="dsc">Diagram alir enam tahap yang disusun zigzag tiga baris, mulai dari temukan, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan. Satu titik cahaya menaiki tiap sambungan dan setiap tahap yang disambungi berdenyut satu kali.</desc>
 <style>
-  .bg{fill:#121417}
-  .surface{fill:#1B1E23}
-  .txt{fill:#F2F4F6}
-  .acc{fill:#56B4E9}
-  .accs{stroke:#56B4E9}
-  .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
-  .flow{stroke-dasharray:7 5;animation:dash 1.3s linear infinite}
-  @keyframes dash{to{stroke-dashoffset:-24}}
-  .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}
-  @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{opacity:0}100%{transform:scale(1.6);opacity:0}}
-  .bead{animation:bead 7s ease-in-out infinite alternate}
-  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(520px)}}
-  .breathe{animation:breathe 5s ease-in-out infinite}
-  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
-  @media (prefers-reduced-motion: reduce){.flow,.pulse,.bead,.breathe{animation:none}}
+.bg{fill:#20242C}
+.txt{fill:#E9ECF3}
+.dim{fill:#E9ECF3;opacity:.78}
+.edge{stroke:#7A8492;fill:none}
+.box{stroke:#7A8492;stroke-width:1;fill:#2C333E}
+.acc{fill:#A9CBEB}
+.accs{stroke:#A9CBEB;fill:none}
+.focal{stroke:#A9CBEB}
+.sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+/* one 12s clock, five hops, then a rest; the walk is the story */
+.pkt{stroke-width:2.5;stroke-linecap:round;stroke-dasharray:26 74;opacity:0;
+     animation:hop 12s cubic-bezier(.3,0,.2,1) infinite}
+@keyframes hop{0%{stroke-dashoffset:0;opacity:0}2%{opacity:1}
+               12%{stroke-dashoffset:-100;opacity:1}14%{opacity:0}
+               100%{stroke-dashoffset:-100;opacity:0}}
+.ring{stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center;
+      animation:land 12s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes land{0%{opacity:0;transform:scale(1)}
+                1%{opacity:.85;transform:scale(1)}
+                6%{opacity:0;transform:scale(1.05)}
+                100%{opacity:0;transform:scale(1.05)}}
+/* the page you stopped on, still marked */
+.mark{animation:mark 12s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes mark{0%,100%{opacity:.5}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){
+.pkt,.ring,.mark{animation:none}
+}
 </style>
-<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B747E"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#56B4E9"/></marker></defs>
-<rect class="bg" width="960" height="248"/>
-<text x="32" y="44" class="mono txt" font-size="11" letter-spacing="2">BIBLIONEXA · PIPELINE RISET (SLR)</text>
-<line x1="32" y1="196" x2="928" y2="196" stroke="#6B747E" stroke-width="1" opacity="0.3"/>
-<path class="flow" d="M152,128 H174" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
-<path class="flow" d="M310,128 H332" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
-<path class="flow" d="M468,128 H490" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
-<path class="flow" d="M626,128 H648" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
-<path class="flow" d="M784,128 H806" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
-<rect x="16" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="84" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Temukan</text><text x="84" y="143" text-anchor="middle" class="sans txt" font-size="10">OpenAlex · Crossref</text>
-<rect x="174" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="242" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Impor &amp; dedup</text><text x="242" y="143" text-anchor="middle" class="sans txt" font-size="10">CSV/XLSX/ODS/DTA</text>
-<rect x="332" y="96" width="136" height="64" rx="10" class="surface" stroke="#56B4E9" stroke-width="1.5"/><text x="400" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Screening</text><text x="400" y="143" text-anchor="middle" class="sans txt" font-size="10">Keputusan + audit</text>
-<polygon points="440,96 456,96 456,122 448,114 440,122" fill="#56B4E9"/>
-<rect x="490" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="558" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Ekstraksi</text><text x="558" y="143" text-anchor="middle" class="sans txt" font-size="10">CASP · JBI</text>
-<rect x="648" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="716" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Sintesis</text><text x="716" y="143" text-anchor="middle" class="sans txt" font-size="10">meta · jaringan</text>
-<rect x="806" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="874" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Laporan</text><text x="874" y="143" text-anchor="middle" class="sans txt" font-size="10">ekspor XLSX/SVG</text>
-<rect class="accs pulse" x="332" y="96" width="136" height="64" rx="10" fill="none" stroke-width="1.5"/>
-<text x="480" y="224" text-anchor="middle" class="sans txt" font-size="12">Setiap keputusan screening tercatat — tidak ada yang dibuang diam-diam.</text>
+<rect class="bg" width="440" height="440"/>
+<text class="mono dim" x="16" y="28" font-size="11" letter-spacing="2.4">BIBLIONEXA · PIPELINE RISET</text>
+<line class="edge" x1="16" y1="40" x2="424" y2="40" opacity=".2"/>
+<path class="edge" d="M204,94 H236" opacity=".55"/>
+<path class="edge" d="M330,124 V156 H110 V188" opacity=".55"/>
+<path class="edge" d="M204,218 H236" opacity=".55"/>
+<path class="edge" d="M330,248 V280 H110 V312" opacity=".55"/>
+<path class="edge" d="M204,342 H236" opacity=".55"/>
+<path class="accs pkt" pathLength="100" d="M204,94 H236" style="animation-delay:0s"/>
+<path class="accs pkt" pathLength="100" d="M330,124 V156 H110 V188" stroke-dasharray="10 90" style="animation-delay:1.9s"/>
+<path class="accs pkt" pathLength="100" d="M204,218 H236" style="animation-delay:4.6s"/>
+<path class="accs pkt" pathLength="100" d="M330,248 V280 H110 V312" stroke-dasharray="10 90" style="animation-delay:6.5s"/>
+<path class="accs pkt" pathLength="100" d="M204,342 H236" style="animation-delay:9.2s"/>
+<rect class="ring accs" x="236" y="64" width="188" height="60" rx="14" style="animation-delay:1.3s"/>
+<rect class="ring accs" x="16" y="188" width="188" height="60" rx="14" style="animation-delay:3.9s"/>
+<rect class="ring accs" x="236" y="188" width="188" height="60" rx="14" style="animation-delay:6s"/>
+<rect class="ring accs" x="16" y="312" width="188" height="60" rx="14" style="animation-delay:8.5s"/>
+<rect class="ring accs" x="236" y="312" width="188" height="60" rx="14" style="animation-delay:10.5s"/>
+<rect class="box" x="16" y="64" width="188" height="60" rx="14"/>
+<text class="sans txt" x="32" y="90" font-size="16" font-weight="600">Temukan</text>
+<text class="sans dim" x="32" y="109" font-size="11.5">OpenAlex · Crossref</text>
+<rect class="box" x="236" y="64" width="188" height="60" rx="14"/>
+<text class="sans txt" x="252" y="90" font-size="16" font-weight="600">Impor &amp; dedup</text>
+<text class="sans dim" x="252" y="109" font-size="11">CSV · XLSX · ODS · DTA</text>
+<rect class="box focal" x="16" y="188" width="188" height="60" rx="14" stroke-width="1.5"/>
+<text class="sans txt" x="32" y="214" font-size="16" font-weight="600">Screening</text>
+<text class="sans dim" x="32" y="233" font-size="11.5">keputusan + audit</text>
+<path class="acc mark" d="M180,188 h16 v26 l-8,-7 -8,7 z"/>
+<rect class="box" x="236" y="188" width="188" height="60" rx="14"/>
+<text class="sans txt" x="252" y="214" font-size="16" font-weight="600">Ekstraksi</text>
+<text class="sans dim" x="252" y="233" font-size="11.5">CASP · JBI</text>
+<rect class="box" x="16" y="312" width="188" height="60" rx="14"/>
+<text class="sans txt" x="32" y="338" font-size="16" font-weight="600">Sintesis</text>
+<text class="sans dim" x="32" y="357" font-size="11.5">meta · jaringan</text>
+<rect class="box" x="236" y="312" width="188" height="60" rx="14"/>
+<text class="sans txt" x="252" y="338" font-size="16" font-weight="600">Laporan</text>
+<text class="sans dim" x="252" y="357" font-size="11.5">ekspor XLSX · SVG</text>
+<text class="sans dim" x="220" y="404" font-size="12" text-anchor="middle">keputusan screening dicatat namanya,</text>
+<text class="sans dim" x="220" y="422" font-size="12" text-anchor="middle">bukan disimpan sebagai firasat</text>
 </svg>
