@@ -54,16 +54,31 @@ jobs:
 
           # Soft-pastel README suite, a deliberate derivative of the app
           # palette (owner decision 2027-01-01). See SKILL.md section 1.3.
+          # Five base tokens plus four cluster hues: the hero reads as an
+          # author-metadata network map, and in VOSviewer colour encodes cluster
+          # membership (see CWTS, "Farewell rainbow!", 2018-02-16). The cluster
+          # set stays low-chroma pastel; the light twins use the muted mid tone
+          # of the same hue family because pale fills measure only 1.2-1.7
+          # against the light surface.
           PALETTE = {
-              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#A9CBEB", "#7A8492"},
-              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#3F6B99", "#7A8492"},
+              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#7A8492",
+                       "#A9CBEB", "#7FC6B2", "#A99BD0", "#F0B87C", "#EC9A90",
+                       "#B3DE69", "#9BD5E8", "#F4B6D2"},
+              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#7A8492",
+                        "#3F6B99", "#3F8C79", "#7B6BA6", "#A9762F", "#C9736A",
+                        "#5E8C2E", "#2E7F9E", "#A8557F"},
           }
+          HEX_CEILING = 12  # 5 base tokens + up to 7 hues per file
           AKU = re.compile(r"\b(aku|akulah|akupun|diriku|saya|kami)\b", re.I)
 
           assets = Path(".github/assets")
-          expected = [f"{n}-{t}.svg" for n in ("hero", "arch", "flow", "divider")
-                      for t in ("dark", "light")]
           all_svgs = sorted(assets.glob("*.svg")) if assets.is_dir() else []
+          # The suite list is derived from the directory, so a new sheet is
+          # governed by every rule below the moment it is added.
+          stems = sorted({f.name[: -len("-dark.svg")] for f in all_svgs
+                          if f.name.endswith("-dark.svg")})
+          expected = [f"{n}-{m}.svg" for n in stems for m in ("dark", "light")]
+          check(len(stems) >= 7, f"suite holds >= 7 sheets (found {len(stems)})")
           for name in expected:
               check((assets / name).is_file(), f"asset exists: .github/assets/{name}")
 
@@ -118,8 +133,112 @@ jobs:
                     f"{f.name}: scale/rotate selectors need transform-box: fill-box {offenders or ''}")
               check("transform-box" in css or "@keyframes" not in css,
                     f"{f.name}: uses transform-box: fill-box for transformed motion")
+              # A url(#id) that points at nothing silently drops a fill or a
+              # clip, and a CSS transform on an element carrying a transform
+              # attribute replaces that attribute. Both look fine until they do not.
+              ids = set(re.findall(r'\bid="([^"]+)"', t))
+              refs = set(re.findall(r"url\(#([\w-]+)\)", t))
+              check(refs <= ids, f"{f.name}: every url(#id) resolves {sorted(refs - ids) or ''}")
+
+              def kf_blocks(text):
+                  out = {}
+                  for m in re.finditer(r"@keyframes\s+([\w-]+)\s*\{", text):
+                      i, depth = m.end(), 1
+                      while i < len(text) and depth:
+                          if text[i] == "{":
+                              depth += 1
+                          elif text[i] == "}":
+                              depth -= 1
+                          i += 1
+                      out[m.group(1)] = text[m.end():i - 1]
+                  return out
+
+              moving = {k for k, v in kf_blocks(css).items() if "transform:" in v}
+              cls_move = set()
+              for sel, body in re.findall(r"([^\n{}]+)\{([^{}]*)\}", css):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@") or re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  m = re.search(r"animation\s*:\s*([^;}]+)", body)
+                  if not m:
+                      continue
+                  if moving & set(re.sub(r"\([^)]*\)", " ", m.group(1)).split()):
+                      for s in sel.split(","):
+                          cls_move.add(s.strip().lstrip("."))
+              clash = []
+              for tag in re.findall(r"<[a-zA-Z]+\b[^>]*>", t):
+                  if "transform=" not in tag:
+                      continue
+                  cm = re.search(r'class="([^"]*)"', tag)
+                  if cm and cls_move & set(cm.group(1).split()):
+                      clash.append(cm.group(1))
+              check(not clash,
+                    f"{f.name}: transform attribute not overwritten by a transform "
+                    f"animation {clash[:3] or ''}")
+              # Two ways a draw-on silently becomes a beaded rule: a dash
+              # declared on a base class, or pathLength on a <line>. Both are
+              # invisible in Chrome and obvious in resvg, so they fail hard.
+              base = re.sub(r"@keyframes[^{]*\{(?:[^{}]|\{[^{}]*\})*\}", "", css)
+              check(not re.search(r"stroke-dasharray:\s*1(?![\d.])",
+                                 base.replace(" ", "")),
+                    f"{f.name}: draw-on dasharray belongs in @keyframes, not a base rule")
+              check(not re.search(r"<line[^>]*\bpathLength=", t),
+                    f"{f.name}: pathLength only on <path>, never <line>")
+              # Motion contract: no animation name without a matching keyframe,
+              # no animated class left out of the reduced-motion block, no
+              # duplicated keyframe block.
+              KN = re.findall(r"@keyframes\s+([\w-]+)", css)
+              KW = {"none", "infinite", "alternate", "alternate-reverse", "reverse",
+                    "normal", "both", "forwards", "backwards", "running", "paused",
+                    "ease", "ease-in", "ease-out", "ease-in-out", "linear",
+                    "initial", "inherit", "unset", "cubic-bezier"}
+              used, animated = set(), set()
+              for sel, body in re.findall(r"([^\n{}]+)\{([^{}]*)\}", css):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@") or re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  m = re.search(r"animation\s*:\s*([^;}]+)", body)
+                  if not m:
+                      continue
+                  for grp in re.sub(r"\([^)]*\)", "", m.group(1)).split(","):
+                      for tok in grp.split():
+                          if re.fullmatch(r"-?[\d.]+m?s", tok):
+                              continue
+                          if re.fullmatch(r"[A-Za-z_-][\w-]*", tok) and tok not in KW:
+                              used.add(tok)
+                  for s in sel.split(","):
+                      animated.add(s.strip().lstrip("."))
+              tail = css.split("prefers-reduced-motion", 1)
+              listed = set()
+              if len(tail) > 1:
+                  blk = re.search(r"\{([^{}]*\{[^{}]*\}[^{}]*)\}", tail[1])
+                  if blk:
+                      for s in blk.group(1).split("{")[0].split(","):
+                          listed.add(s.strip().lstrip("."))
+              check(not used - set(KN), f"{f.name}: animation names resolve {sorted(used - set(KN)) or ''}")
+              check(not animated - listed,
+                    f"{f.name}: reduced-motion lists every animated class {sorted(animated - listed) or ''}")
+              check(len(KN) == len(set(KN)), f"{f.name}: no duplicate @keyframes blocks")
+              # Every class in markup must be declared in the style block. A dead
+              # hook is how a sheet silently loses its base state on a later edit.
+              declared = set()
+              for sel, _b in re.findall(r"([^\n{}]+)\{([^{}]*)\}", base):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@") or re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  for s2 in sel.split(","):
+                      s2 = s2.strip()
+                      if re.fullmatch(r"\.[\w-]+", s2):
+                          declared.add(s2[1:])
+              markup = set()
+              for grp in re.findall(r'class="([^"]+)"', t):
+                  markup.update(grp.split())
+              check(not markup - declared,
+                    f"{f.name}: markup classes without CSS rules "
+                    f"{sorted(markup - declared)[:4] or ''}")
               hexes = set(h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", t))
-              check(len(hexes) <= 5, f"{f.name}: <= 5 unique hex colors (found {len(hexes)})")
+              check(len(hexes) <= HEX_CEILING,
+                    f"{f.name}: <= {HEX_CEILING} unique hex colors (found {len(hexes)})")
               stray = hexes - set(h.upper() for h in PALETTE[mode])
               check(not stray, f"{f.name}: all hexes on {mode} palette {sorted(stray) or ''}")
               for attr in ("viewBox", "width=", "height=", 'role="img"'):
@@ -140,15 +259,41 @@ jobs:
               vb = re.search(r'viewBox="0 0 (\d+) (\d+)"', t)
               if vb:
                   vw, vh = int(vb.group(1)), int(vb.group(2))
-                  if f.name.startswith(("arch", "flow", "hero")):
+                  if not f.name.startswith("divider"):
                       check(vw <= 560, f"{f.name}: viewBox width {vw} <= 560 for phone legibility")
                       check(vw / vh <= 1.45,
                             f"{f.name}: aspect {vw/vh:.2f} <= 1.45, no landscape banner")
-              if f.name.startswith(("arch", "flow")):
+              if f.name.startswith(("arch", "flow", "formats", "layout", "trust")):
                   nodes = len(re.findall(r'<rect[^>]*class="[^"]*\bbox\b', t))
                   wires = len(re.findall(r"<path[^>]*class=\"[^\"]*\bedge\b", t))
-                  check(nodes <= 9, f"{f.name}: <= 9 diagram nodes (found {nodes})")
-                  check(wires <= 12, f"{f.name}: <= 12 connectors (found {wires})")
+                  check(nodes <= 12, f"{f.name}: <= 12 diagram cards (found {nodes})")
+                  check(wires <= 16, f"{f.name}: <= 16 connectors (found {wires})")
+
+          # Twin parity: the light sheet must be the dark sheet with only its
+          # palette swapped. Hand-editing one twin alone is how the two modes
+          # drift apart and reduced-motion frames stop matching.
+          def sig(text):
+              return (sorted(re.findall(r"@keyframes\s+([\w-]+)", text)),
+                      sorted(set(re.findall(r"\.([A-Za-z][\w-]*)\s*\{", text))),
+                      sorted(set(re.findall(r'\bid="([^"]+)"', text))),
+                      sorted(set(re.findall(r"url\(#([\w-]+)\)", text))),
+                      sorted(re.findall(r"animation-delay:([\w.]+)s", text)),
+                      sorted(re.findall(r"<([a-zA-Z][\w-]*)[\s/>]", text)))
+
+          HUE_MAP = {"#20242C": "#F5F7FB", "#2C333E": "#E9EDF5", "#E9ECF3": "#363D4B",
+                     "#7A8492": "#7A8492", "#A9CBEB": "#3F6B99", "#7FC6B2": "#3F8C79",
+                     "#A99BD0": "#7B6BA6", "#F0B87C": "#A9762F", "#EC9A90": "#C9736A",
+                     "#B3DE69": "#5E8C2E", "#9BD5E8": "#2E7F9E", "#F4B6D2": "#A8557F"}
+          for stem in stems:
+              d, l = assets / f"{stem}-dark.svg", assets / f"{stem}-light.svg"
+              if not (d.is_file() and l.is_file()):
+                  continue
+              td, tl = d.read_text(encoding="utf-8"), l.read_text(encoding="utf-8")
+              check(sig(td) == sig(tl), f"{stem}: dark and light twins share structure")
+              derived = re.sub(r"#[0-9A-Fa-f]{6}",
+                               lambda m: HUE_MAP.get(m.group(0).upper(), m.group(0)), td)
+              check(derived == tl, f"{stem}: light twin derives from dark by hue map")
+              check(len(td) == len(tl), f"{stem}: twins same byte length")
 
           readme = Path("README.md")
           check(readme.is_file(), "README.md exists")
@@ -183,6 +328,32 @@ jobs:
               for r in dark_refs:
                   twin = r.replace("-dark.svg", "-light.svg")
                   check(twin in set(svg_refs), f"README: dark asset has light twin {r}")
+              # Multi-agent rails. The suite is owned through this guard, so a
+              # README that silently shrinks back to a stub, drops an asset, or
+              # rescales an <img> away from its viewBox must fail hard.
+              check(len(t) >= 6000, f"README: substantive document, not a stub ({len(t)} B)")
+              suite = {f".github/assets/{n}" for n in expected}
+              missing = sorted(suite - set(svg_refs))
+              check(not missing,
+                    f"README: references all {len(expected)} suite assets {missing or ''}")
+              heads = re.findall(r"^##\s+\S", t, re.M)
+              check(len(heads) >= 6, f"README: >= 6 sections (found {len(heads)})")
+              det = t.count("<details>")
+              check(det >= 2, f"README: >= 2 collapsed sections (found {det})")
+              check(t.lstrip().startswith('<p align="center">'),
+                    "README: hero picture sits at the top")
+              for tag in re.findall(r"<img\b[^>]*>", t):
+                  src = re.search(r'src="\.github/assets/([^"]+\.svg)"', tag)
+                  wid = re.search(r'\bwidth="(\d+)"', tag)
+                  if src and wid:
+                      vf = assets / src.group(1)
+                      if vf.is_file():
+                          vb = re.search(r'viewBox="0 0 (\d+) (\d+)"',
+                                         vf.read_text(encoding="utf-8"))
+                          if vb:
+                              check(int(wid.group(1)) == int(vb.group(1)),
+                                    f"README: {src.group(1)} width {wid.group(1)} "
+                                    f"== viewBox width {vb.group(1)}")
               emoji = sorted({c for c in t if 0x1F000 <= ord(c) <= 0x1FAFF
                               or 0x2600 <= ord(c) <= 0x27BF})
               check(not emoji, f"README: no decorative emoji {emoji or ''}")

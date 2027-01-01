@@ -1,23 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="440" viewBox="0 0 520 440" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Biblionexa, mesin bibliometrik dan analisis jaringan sosial</title>
-<desc id="dsc">Komposisi tegak. Selembar folio bergaris memuat konstelasi titik sitasi yang saling terhubung, dengan pita penanda buku menggantung di kanan atas. Di bawahnya berdiri wordmark BIBLIONEXA, satu garis micro-line puitis, dan keterangan platform.</desc>
+<desc id="dsc">Komposisi tegak meniru peta jaringan bibliometrik. Selembar folio bergaris berlubang tembus di tepi kiri memuat konstelasi titik sitasi yang grouping warnanya menandai cluster, lingkaran cahaya lembut di belakang tiap simpul, tautan melengkung antar kelompok, satu butir mengorbit lingkup pengaruh di titik pusat, dua komet menuruni hubungan terjauh, dan satu kilau bintang sesekali, dengan pita penanda buku di kanan atas serta lima keterangan cluster di bawah peta. Di bawahnya wordmark BIBLIONEXA terbuka dari tengah, dua garis penanda, satu kalimat micro-line, dan keterangan platform.</desc>
 <style>
 .bg{fill:#20242C}
 .rule{stroke:#7A8492;stroke-width:1}
 .edge{stroke:#7A8492;stroke-width:1;fill:none}
+.link{fill:none;stroke-linecap:round}
 .txt{fill:#E9ECF3}
 .dim{fill:#E9ECF3;opacity:.78}
 .acc{fill:#A9CBEB}
 .accs{stroke:#A9CBEB;fill:none}
+/* cluster hues, one per depth group, VOSviewer style, soft on purpose */
+.c1{fill:#A9CBEB}
+.c2{fill:#7FC6B2}
+.c3{fill:#A99BD0}
+.c4{fill:#F0B87C}
+.h1{stroke:#A9CBEB;fill:none}
+.h2{stroke:#7FC6B2;fill:none}
+.h3{stroke:#A99BD0;fill:none}
+.h4{stroke:#F0B87C;fill:none}
+.c5{fill:#B3DE69}
+.h5{stroke:#B3DE69;fill:none}
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
-/* ink reveal: the static frame is already complete, the loop only replays it */
-.ink{stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
+/* the static frame is already complete; every intro animates FROM an absent state */
+.ink{stroke-linecap:round}
 .draw{animation:draw 2.4s cubic-bezier(.45,0,.3,1) both}
-@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.bloom{transform-box:fill-box;transform-origin:center;animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
+.quick{animation:draw 1.5s cubic-bezier(.45,0,.3,1) both}
+@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}
+                to{stroke-dasharray:1;stroke-dashoffset:0}}
+/* one entry grammar for the whole suite, 50ms apart, never from zero scale */
+.rise{transform-box:fill-box;transform-origin:center;
+      animation:rise 640ms cubic-bezier(.25,1,.5,1) both}
+@keyframes rise{from{transform:translateY(10px) scale(.975);opacity:0}
+                to{transform:translateY(0) scale(1);opacity:1}}
+.drop{transform-box:fill-box;transform-origin:50% 0;
+      animation:drop 760ms cubic-bezier(.34,1.56,.64,1) both}
+@keyframes drop{from{transform:translateY(-16px) rotate(-3deg);opacity:0}
+                to{transform:translateY(0) rotate(0deg);opacity:1}}
+.bloom{transform-box:fill-box;transform-origin:center;
+       animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
 @keyframes bloom{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+/* each cluster keeps its own breathing glow, so the map looks alive, not lit */
+.glow,.glow2,.glow3{transform-box:fill-box;transform-origin:center}
+.glow{animation:glow 7.6s cubic-bezier(.45,0,.55,1) 1.4s infinite alternate}
+.glow2{animation:glow 9.4s cubic-bezier(.45,0,.55,1) -2.8s infinite alternate}
+.glow3{animation:glow 12.2s cubic-bezier(.45,0,.55,1) -6.4s infinite alternate}
+@keyframes glow{from{opacity:.07;transform:scale(1)}to{opacity:.19;transform:scale(1.07)}}
 /* three depth layers on unequal periods so they never breathe in step */
 .l1,.l2,.l3{transform-box:fill-box;transform-origin:center}
 .l1{animation:driftA 9.5s cubic-bezier(.37,0,.63,1) infinite alternate}
@@ -26,44 +56,164 @@
 @keyframes driftA{from{transform:translate(0,0)}to{transform:translate(5px,-4px)}}
 @keyframes driftB{from{transform:translate(0,0)}to{transform:translate(-4px,3px)}}
 @keyframes driftC{from{transform:translate(0,0)}to{transform:translate(3px,2px)}}
+/* ruled paper holds a lamp that is left on, one dip every twelve seconds */
+.paper{animation:dip 12s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes dip{from{opacity:.13}to{opacity:.22}}
+/* distant nodes brighten and let go again, three unequal clocks */
+.tw,.tw2,.tw3{transform-box:fill-box;transform-origin:center}
+.tw{animation:tw 5.5s cubic-bezier(.45,0,.55,1) 2.4s infinite}
+.tw2{animation:tw 7.2s cubic-bezier(.45,0,.55,1) -2.4s infinite}
+.tw3{animation:tw 8.6s cubic-bezier(.45,0,.55,1) -5s infinite}
+@keyframes tw{0%,62%,100%{opacity:.4}22%{opacity:.95}}
+/* dawn crosses the page once, then the page rests dark again */
+.sheen{opacity:0;animation:sweep 11s cubic-bezier(.45,0,.55,1) 3.4s infinite}
+@keyframes sweep{0%{transform:translateX(0);opacity:0}7%{opacity:.6}
+                 38%{transform:translateX(720px);opacity:0}
+                 100%{transform:translateX(720px);opacity:0}}
+/* a citation travelling the two longest links, one pass per clock */
+.comet,.comet2{stroke:#A9CBEB;stroke-width:1.6;stroke-linecap:round;
+               stroke-dasharray:12 88;stroke-dashoffset:0;fill:none;opacity:0}
+.comet{animation:run 16s cubic-bezier(.3,0,.2,1) 4.2s infinite}
+.comet2{animation:run 19s cubic-bezier(.3,0,.2,1) 9.6s infinite}
+@keyframes run{0%{stroke-dashoffset:0;opacity:0}3%{opacity:.9}
+               19%{stroke-dashoffset:-100;opacity:0}
+               100%{stroke-dashoffset:-100;opacity:0}}
+/* the hub is a kept promise, it holds a heartbeat under the stillness */
+.hub{transform-box:fill-box;transform-origin:center;
+     animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) .1s both,
+               beat 6.8s cubic-bezier(.45,0,.55,1) 2.4s infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+/* one bead circles the radius of influence, a slow pass then a long rest */
+.orbit{stroke:#A9CBEB;stroke-width:3;stroke-linecap:round;fill:none;opacity:0;
+       stroke-dasharray:1.5 98.5;stroke-dashoffset:0;
+       animation:orbit 22s cubic-bezier(.65,0,.35,1) 6.2s infinite}
+@keyframes orbit{0%{stroke-dashoffset:0;opacity:0}4%{opacity:.85}
+                 42%{stroke-dashoffset:-100;opacity:.85}
+                 50%{stroke-dashoffset:-100;opacity:0}
+                 100%{stroke-dashoffset:-100;opacity:0}}
+/* a star that only exists for a moment on the busiest node */
+.spark{opacity:0;transform-box:fill-box;transform-origin:center;
+       animation:star 13s cubic-bezier(.16,1,.3,1) 5.4s infinite}
+@keyframes star{0%,84%,100%{opacity:0;transform:scale(.3) rotate(-32deg)}
+                89%{opacity:.9;transform:scale(1) rotate(0deg)}
+                95%{opacity:0;transform:scale(1.3) rotate(22deg)}}
+/* the wordmark opens from its own middle, a curtain, not a fade */
+.wipe{transform-box:fill-box;transform-origin:center;
+      animation:wipe 1.15s cubic-bezier(.65,0,.35,1) 1.05s both}
+@keyframes wipe{from{transform:scaleX(.02)}to{transform:scaleX(1)}}
+.hole{fill:#20242C;stroke:#7A8492;stroke-width:1}
 /* the paper still open at dawn swings from its own pin */
-.ribbon{transform-box:fill-box;transform-origin:50% 0;animation:sway 11s cubic-bezier(.45,0,.55,1) infinite alternate}
+.ribbon{transform-box:fill-box;transform-origin:50% 0;
+        animation:sway 11s cubic-bezier(.45,0,.55,1) infinite alternate}
 @keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
-.ring{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 6.4s cubic-bezier(.16,1,.3,1) 2.2s infinite}
-.halo{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 6.4s cubic-bezier(.16,1,.3,1) 4.6s infinite}
-@keyframes ping{0%{transform:scale(.65);opacity:.55}55%{opacity:0}100%{transform:scale(1.85);opacity:0}}
+.ring{opacity:0;transform-box:fill-box;transform-origin:center;
+      animation:ping 6.4s cubic-bezier(.16,1,.3,1) 2.2s infinite}
+.halo{opacity:0;transform-box:fill-box;transform-origin:center;
+      animation:ping 6.4s cubic-bezier(.16,1,.3,1) 4.6s infinite}
+.ping2{opacity:0;transform-box:fill-box;transform-origin:center;
+       animation:ping 9.2s cubic-bezier(.16,1,.3,1) 7.4s infinite}
+@keyframes ping{0%{transform:scale(.65);opacity:.55}55%{opacity:0}
+                100%{transform:scale(1.85);opacity:0}}
 .drawgleam{animation:draw 2.4s cubic-bezier(.45,0,.3,1) 1.1s both,
            gleam 4.6s cubic-bezier(.45,0,.55,1) 3.5s infinite}
 @keyframes gleam{0%,100%{opacity:.4}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){
-.draw,.bloom,.l1,.l2,.l3,.ribbon,.ring,.halo,.drawgleam{animation:none}
+.draw,.quick,.rise,.drop,.bloom,.glow,.glow2,.glow3,.hub,.l1,.l2,.l3,.paper,.tw,
+.tw2,.tw3,.sheen,.comet,.comet2,.orbit,.spark,.wipe,.ribbon,.ring,.halo,.ping2,
+.drawgleam{animation:none}
 }
 </style>
+<defs>
+<clipPath id="wmclip"><rect class="wipe" x="58" y="288" width="404" height="58"/></clipPath>
+<linearGradient id="lume" x1="0" y1="0" x2="1" y2=".3">
+<stop offset="0" stop-color="#E9ECF3" stop-opacity="0"/>
+<stop offset=".5" stop-color="#A9CBEB" stop-opacity=".34"/>
+<stop offset="1" stop-color="#E9ECF3" stop-opacity="0"/>
+</linearGradient>
+</defs>
 <rect class="bg" width="520" height="440"/>
-<g class="rule" opacity=".13">
-<line x1="40" y1="60" x2="480" y2="60"/>
-<line x1="40" y1="100" x2="480" y2="100"/>
-<line x1="40" y1="140" x2="480" y2="140"/>
-<line x1="40" y1="180" x2="480" y2="180"/>
-<line x1="40" y1="220" x2="480" y2="220"/>
+<g class="rule paper" opacity=".13">
+<path class="ink quick" pathLength="1" style="animation-delay:.04s" d="M40,60 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.1s" d="M40,100 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.16s" d="M40,140 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.22s" d="M40,180 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.28s" d="M40,220 H480"/>
 </g>
-<line class="rule" x1="40" y1="44" x2="40" y2="236" opacity=".22"/>
-<g transform="translate(452,44)"><g><g class="ribbon"><path class="acc" d="M-9,0 h18 v38 l-9,-7 -9,7 z" opacity=".9"/></g></g></g>
+<path class="rule ink quick" pathLength="1" opacity=".22" style="animation-delay:.12s" d="M40,44 V236"/>
+<g>
+<circle class="hole bloom" cx="22" cy="100" r="3.4" stroke-opacity=".45" style="animation-delay:1.62s"/>
+<circle class="hole bloom" cx="22" cy="150" r="3.4" stroke-opacity=".45" style="animation-delay:1.74s"/>
+<circle class="hole bloom" cx="22" cy="200" r="3.4" stroke-opacity=".45" style="animation-delay:1.86s"/>
+</g>
+<g class="sheen"><rect x="-210" y="40" width="170" height="204" fill="url(#lume)"/></g>
+<g transform="translate(452,44)"><g class="drop"><g><g class="ribbon"><path class="acc" d="M-9,0 h18 v38 l-9,-7 -9,7 z" opacity=".9"/></g></g></g></g>
 <g transform="translate(260,140)">
+<g>
+<circle class="c1 glow" cx="20" cy="-20" r="76" opacity=".04"/>
+<circle class="c2 glow2" cx="-120" cy="-30" r="52" opacity=".04"/>
+<circle class="c3 glow3" cx="70" cy="60" r="40" opacity=".045"/>
+<circle class="c4 glow2" cx="-52" cy="-52" r="30" opacity=".035"/>
+<circle class="c5 glow3" cx="-104" cy="66" r="44" opacity=".04"/>
+</g>
 <g class="l3">
-<circle class="acc" cx="-104" cy="-84" r="2.4" opacity=".4"/>
-<circle class="acc" cx="104" cy="-88" r="2" opacity=".36"/>
-<circle class="acc" cx="30" cy="86" r="2.2" opacity=".34"/>
-<path class="edge" d="M-104,-84 L-58,-64" opacity=".26"/>
+<circle class="c3 glow3" cx="-104" cy="-84" r="12" opacity=".1"/>
+<circle class="c3 glow3" cx="104" cy="-88" r="10" opacity=".1"/>
+<circle class="c3 glow3" cx="30" cy="86" r="11" opacity=".1"/>
+<circle class="c3 tw" cx="-104" cy="-84" r="2.4" opacity=".4"/>
+<circle class="c3 tw2" cx="104" cy="-88" r="2" opacity=".4"/>
+<circle class="c3 tw3" cx="30" cy="86" r="2.2" opacity=".4"/>
+<path class="edge ink quick" pathLength="1" d="M-104,-84 L-58,-64" opacity=".26" style="animation-delay:2.6s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M104,-88 Q68,-60 58,-62" opacity=".3" style="animation-delay:2.4s"/>
+<circle class="c3 bloom" cx="118" cy="-68" r="3" opacity=".7" style="animation-delay:2.72s"/>
+<circle class="c3 bloom" cx="86" cy="-100" r="2.6" opacity=".62" style="animation-delay:2.84s"/>
+<circle class="c3 bloom" cx="20" cy="102" r="3.2" opacity=".66" style="animation-delay:2.96s"/>
+<circle class="c3 bloom" cx="46" cy="98" r="2.4" opacity=".58" style="animation-delay:3.08s"/>
+<circle class="c3 bloom" cx="-118" cy="-100" r="2.8" opacity=".62" style="animation-delay:3.2s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M104,-88 L118,-68" opacity=".34" style="animation-delay:2.78s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M104,-88 L86,-100" opacity=".3" style="animation-delay:2.9s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M30,86 L20,102" opacity=".34" style="animation-delay:3.02s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M30,86 L46,98" opacity=".3" style="animation-delay:3.14s"/>
+<path class="h3 ink draw" stroke-width="1" pathLength="1" d="M-104,-84 L-118,-100" opacity=".3" style="animation-delay:3.26s"/>
+<circle class="c5 bloom" cx="-96" cy="66" r="6.5" style="animation-delay:3.4s"/>
+<circle class="c5 bloom" cx="-120" cy="86" r="3.2" opacity=".72" style="animation-delay:3.52s"/>
+<circle class="c5 bloom" cx="-70" cy="82" r="2.8" opacity=".66" style="animation-delay:3.64s"/>
+<circle class="c5 bloom" cx="-108" cy="46" r="2.6" opacity=".62" style="animation-delay:3.76s"/>
+<circle class="c5 bloom" cx="-58" cy="58" r="2.4" opacity=".58" style="animation-delay:3.88s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-120,86" opacity=".4" style="animation-delay:3.46s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-70,82" opacity=".36" style="animation-delay:3.58s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-108,46" opacity=".34" style="animation-delay:3.7s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-58,58" opacity=".3" style="animation-delay:3.82s"/>
+<path class="h5 ink draw" stroke-width="1.2" pathLength="1" d="M-96,66 Q-52,44 -14,-84" opacity=".34" style="animation-delay:3.94s"/>
+<path class="comet h5" pathLength="100" d="M-96,66 Q-52,44 -14,-84" opacity=".5"/>
 </g>
 <g class="l2">
 <path class="edge ink draw" pathLength="1" d="M0,0 L-152,10" opacity=".48" style="animation-delay:.62s"/>
 <path class="edge ink draw" pathLength="1" d="M0,0 L-14,-84" opacity=".48" style="animation-delay:.76s"/>
 <path class="edge ink draw" pathLength="1" d="M0,0 L150,18" opacity=".48" style="animation-delay:.9s"/>
 <path class="edge ink draw" pathLength="1" d="M128,-24 L150,18" opacity=".34" style="animation-delay:1.5s"/>
-<circle class="acc bloom" cx="-152" cy="10" r="4.5" style="animation-delay:.88s"/>
-<circle class="acc bloom" cx="-14" cy="-84" r="4" style="animation-delay:1.02s"/>
-<circle class="acc bloom" cx="150" cy="18" r="4" opacity=".85" style="animation-delay:1.16s"/>
+<path class="h2 ink draw" stroke-width="1.2" pathLength="1" d="M-14,-84 Q-90,-60 -152,10" opacity=".34" style="animation-delay:1.66s"/>
+<path class="comet" pathLength="100" d="M0,0 L150,18" opacity=".48"/>
+<circle class="c2 glow2" cx="-152" cy="10" r="15" opacity=".1"/>
+<circle class="c2 glow2" cx="-14" cy="-84" r="13" opacity=".1"/>
+<circle class="c2 glow2" cx="150" cy="18" r="13" opacity=".1"/>
+<circle class="c2 bloom" cx="-152" cy="10" r="4.5" style="animation-delay:.88s"/>
+<circle class="c2 bloom" cx="-14" cy="-84" r="4" style="animation-delay:1.02s"/>
+<circle class="c2 bloom" cx="150" cy="18" r="4" opacity=".85" style="animation-delay:1.16s"/>
+<circle class="ping2 h2" cx="-152" cy="10" r="13" stroke-width="1.2"/>
+<circle class="c2 bloom" cx="-170" cy="-12" r="3.4" opacity=".74" style="animation-delay:1.44s"/>
+<circle class="c2 bloom" cx="-164" cy="30" r="3" opacity=".68" style="animation-delay:1.58s"/>
+<circle class="c2 bloom" cx="-130" cy="-6" r="2.6" opacity=".62" style="animation-delay:1.72s"/>
+<circle class="c2 bloom" cx="-30" cy="-102" r="3" opacity=".66" style="animation-delay:1.86s"/>
+<circle class="c2 bloom" cx="4" cy="-96" r="2.6" opacity=".6" style="animation-delay:2s"/>
+<circle class="c2 bloom" cx="166" cy="34" r="3.2" opacity=".68" style="animation-delay:2.14s"/>
+<circle class="c2 bloom" cx="136" cy="4" r="2.6" opacity=".6" style="animation-delay:2.28s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M-152,10 L-170,-12" opacity=".38" style="animation-delay:1.5s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M-152,10 L-164,30" opacity=".34" style="animation-delay:1.64s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M-152,10 L-130,-6" opacity=".3" style="animation-delay:1.78s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M-14,-84 L-30,-102" opacity=".34" style="animation-delay:1.92s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M-14,-84 L4,-96" opacity=".3" style="animation-delay:2.06s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M150,18 L166,34" opacity=".34" style="animation-delay:2.2s"/>
+<path class="h2 ink draw" stroke-width="1" pathLength="1" d="M150,18 L136,4" opacity=".3" style="animation-delay:2.34s"/>
 </g>
 <g class="l1">
 <path class="edge ink draw" pathLength="1" d="M0,0 L-118,-38" style="animation-delay:.14s"/>
@@ -74,20 +224,62 @@
 <path class="edge ink draw" pathLength="1" d="M0,0 L-64,58" style="animation-delay:.84s"/>
 <path class="edge ink draw" pathLength="1" d="M-118,-38 L-64,58" opacity=".38" style="animation-delay:1.3s"/>
 <path class="edge ink draw" pathLength="1" d="M58,-62 L74,52" opacity=".38" style="animation-delay:1.44s"/>
-<circle class="acc bloom" cx="-118" cy="-38" r="8" style="animation-delay:.3s"/>
-<circle class="acc bloom" cx="-46" cy="-58" r="6.5" style="animation-delay:.44s"/>
-<circle class="acc bloom" cx="58" cy="-62" r="10.5" style="animation-delay:.58s"/>
-<circle class="acc bloom" cx="128" cy="-24" r="6" style="animation-delay:.72s"/>
-<circle class="acc bloom" cx="74" cy="52" r="7.5" style="animation-delay:.86s"/>
-<circle class="acc bloom" cx="-64" cy="58" r="5" style="animation-delay:1s"/>
+<path class="h1 ink draw" stroke-width="1.2" pathLength="1" d="M-118,-38 Q-40,-96 58,-62" opacity=".3" style="animation-delay:1.58s"/>
+<path class="h1 ink draw" stroke-width="1.2" pathLength="1" d="M-64,58 Q6,76 74,52" opacity=".3" style="animation-delay:1.74s"/>
+<path class="comet2" pathLength="100" d="M-118,-38 L-64,58" opacity=".7"/>
+<circle class="c1 bloom" cx="42" cy="-80" r="3.6" opacity=".76" style="animation-delay:1.68s"/>
+<circle class="c1 bloom" cx="78" cy="-46" r="3" opacity=".7" style="animation-delay:1.8s"/>
+<circle class="c1 bloom" cx="112" cy="-42" r="3.2" opacity=".72" style="animation-delay:1.92s"/>
+<circle class="c1 bloom" cx="142" cy="-8" r="2.8" opacity=".66" style="animation-delay:2.04s"/>
+<circle class="c1 bloom" cx="60" cy="66" r="3.4" opacity=".74" style="animation-delay:2.16s"/>
+<circle class="c1 bloom" cx="-78" cy="40" r="3" opacity=".68" style="animation-delay:2.28s"/>
+<circle class="c1 bloom" cx="-100" cy="-16" r="2.8" opacity=".64" style="animation-delay:2.4s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M58,-62 L42,-80" opacity=".4" style="animation-delay:1.72s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M58,-62 L78,-46" opacity=".36" style="animation-delay:1.84s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M128,-24 L112,-42" opacity=".36" style="animation-delay:1.96s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M128,-24 L142,-8" opacity=".32" style="animation-delay:2.08s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M74,52 L60,66" opacity=".36" style="animation-delay:2.2s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M-64,58 L-78,40" opacity=".32" style="animation-delay:2.32s"/>
+<path class="h1 ink draw" stroke-width="1" pathLength="1" d="M-118,-38 L-100,-16" opacity=".32" style="animation-delay:2.44s"/>
+<circle class="edge" cx="0" cy="0" r="34" fill="none" opacity=".16"/>
+<path class="orbit h1" pathLength="100" d="M0,-34 A34,34 0 1 1 -0.06,-34"/>
+<circle class="c1 glow" cx="58" cy="-62" r="21" opacity=".12"/>
+<circle class="c1 glow" cx="-118" cy="-38" r="16" opacity=".12"/>
+<circle class="c1 glow2" cx="74" cy="52" r="15" opacity=".12"/>
+<circle class="c1 bloom" cx="-118" cy="-38" r="8" style="animation-delay:.3s"/>
+<circle class="c4 bloom" cx="-46" cy="-58" r="6.5" style="animation-delay:.44s"/>
+<circle class="c4 bloom" cx="-30" cy="-70" r="3" opacity=".72" style="animation-delay:2.5s"/>
+<circle class="c4 bloom" cx="-56" cy="-36" r="2.6" opacity=".66" style="animation-delay:2.62s"/>
+<circle class="c4 bloom" cx="-20" cy="-44" r="2.4" opacity=".6" style="animation-delay:2.74s"/>
+<path class="h4 ink draw" stroke-width="1" pathLength="1" d="M-46,-58 L-30,-70" opacity=".36" style="animation-delay:2.56s"/>
+<path class="h4 ink draw" stroke-width="1" pathLength="1" d="M-46,-58 L-56,-36" opacity=".32" style="animation-delay:2.68s"/>
+<path class="h4 ink draw" stroke-width="1" pathLength="1" d="M-46,-58 L-20,-44" opacity=".3" style="animation-delay:2.8s"/>
+<circle class="c1 bloom" cx="58" cy="-62" r="10.5" style="animation-delay:.58s"/>
+<circle class="c3 bloom" cx="128" cy="-24" r="6" style="animation-delay:.72s"/>
+<circle class="c1 bloom" cx="74" cy="52" r="7.5" style="animation-delay:.86s"/>
+<circle class="c2 bloom" cx="-64" cy="58" r="5" style="animation-delay:1s"/>
 <circle class="ring accs" cx="0" cy="0" r="18" stroke-width="1.5"/>
-<circle class="halo accs" cx="58" cy="-62" r="15" stroke-width="1.2"/>
-<circle class="acc bloom" cx="0" cy="0" r="14" style="animation-delay:.1s"/>
+<circle class="halo h1" cx="58" cy="-62" r="15" stroke-width="1.2"/>
+<circle class="acc hub" cx="0" cy="0" r="14"/>
+<g class="spark"><path class="h1" stroke-width="1.2" d="M58,-77 V-47"/><path class="h1" stroke-width="1.2" d="M43,-62 H73"/></g>
 </g>
 </g>
-<text class="mono dim" x="260" y="276" font-size="11.5" letter-spacing="2.8" text-anchor="middle">BIBLIOMETRIK · JARINGAN · SLR</text>
-<text class="sans txt" x="260" y="334" font-size="54" font-weight="700" letter-spacing=".5" text-anchor="middle">BIBLIONEXA</text>
+<g>
+<circle class="c1 rise" cx="56" cy="252" r="4" style="animation-delay:2.3s"/>
+<text class="sans dim rise" x="67" y="256" font-size="10" style="animation-delay:2.36s">Sitasi inti</text>
+<circle class="c2 rise" cx="146" cy="252" r="4" style="animation-delay:2.44s"/>
+<text class="sans dim rise" x="157" y="256" font-size="10" style="animation-delay:2.5s">Metode</text>
+<circle class="c3 rise" cx="222" cy="252" r="4" style="animation-delay:2.58s"/>
+<text class="sans dim rise" x="233" y="256" font-size="10" style="animation-delay:2.64s">Terapan</text>
+<circle class="c4 rise" cx="308" cy="252" r="4" style="animation-delay:2.72s"/>
+<text class="sans dim rise" x="319" y="256" font-size="10" style="animation-delay:2.78s">Rujukan jauh</text>
+<circle class="c5 rise" cx="420" cy="252" r="4" style="animation-delay:2.84s"/>
+<text class="sans dim rise" x="431" y="256" font-size="10" style="animation-delay:2.9s">Kolaborasi</text>
+</g>
+<text class="mono dim rise" x="260" y="276" font-size="11.5" letter-spacing="2.8" text-anchor="middle" style="animation-delay:.86s">BIBLIOMETRIK · JARINGAN · SLR</text>
+<text class="sans txt" x="260" y="334" font-size="54" font-weight="700" letter-spacing=".5" text-anchor="middle" clip-path="url(#wmclip)">BIBLIONEXA</text>
 <path class="accs ink drawgleam" stroke-width="2" pathLength="1" d="M132,352 H388"/>
-<text class="sans txt" x="260" y="388" font-size="18" text-anchor="middle">yang kamu simpan tetap utuh sampai pagi</text>
-<text class="mono dim" x="260" y="420" font-size="12.5" text-anchor="middle">Windows x64 · Android ARM64 · Apache-2.0</text>
+<path class="accs ink quick" stroke-width="1" pathLength="1" d="M182,362 H338" opacity=".45" style="animation-delay:2.05s"/>
+<text class="sans txt rise" x="260" y="388" font-size="18" text-anchor="middle" style="animation-delay:1.28s">yang kamu simpan tetap utuh sampai pagi</text>
+<text class="mono dim rise" x="260" y="420" font-size="12.5" text-anchor="middle" style="animation-delay:1.42s">Windows x64 · Android ARM64 · Apache-2.0</text>
 </svg>

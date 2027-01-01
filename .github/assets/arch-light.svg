@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="500" viewBox="0 0 440 500" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Arsitektur Biblionexa</title>
-<desc id="dsc">Diagram tumpuk empat lapis. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core, yang berbagi satu lapisan penyimpanan SQLite dan satu jalur ekspor.</desc>
+<desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor. Jembatan itu memegang cahaya sendiri, sepasang chevron menunjuk arah kerja, dan sehelai garis ukur turun perlahan menutup seluruh diagram sekali tiap dua puluh satu detik, dan tiap lapis diberi hue sendiri, mint di dua antarmuka, aprikot di engine dan facade, lilac di simpanan dan ekspor, jembatan tetap biru.</desc>
 <style>
 .bg{fill:#F5F7FB}
 .txt{fill:#363D4B}
@@ -11,8 +11,35 @@
 .acc{fill:#3F6B99}
 .accs{stroke:#3F6B99;fill:none}
 .focal{stroke:#3F6B99}
+/* tier hues, declared after .box so they win without touching its fill */
+.t1{stroke:#3F8C79}
+.t3{stroke:#A9762F}
+.t4{stroke:#7B6BA6}
+.f3{fill:#A9762F}
+.h3{stroke:#A9762F;fill:none}
+.h4{stroke:#7B6BA6;fill:none}
+.t2{stroke:#2E7F9E}
+.f5{fill:#A8557F}
+.h5{stroke:#A8557F;fill:none}
+.h6{stroke:#5E8C2E;fill:none}
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+/* same entry grammar as the hero, rows land top to bottom in reading order */
+.ink{stroke-linecap:round}
+.draw{animation:draw 2.4s cubic-bezier(.45,0,.3,1) both}
+.quick{animation:draw 1.5s cubic-bezier(.45,0,.3,1) both}
+@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}
+                to{stroke-dasharray:1;stroke-dashoffset:0}}
+.rise{transform-box:fill-box;transform-origin:center;
+      animation:rise 640ms cubic-bezier(.25,1,.5,1) both}
+@keyframes rise{from{transform:translateY(10px) scale(.975);opacity:0}
+                to{transform:translateY(0) scale(1);opacity:1}}
+.bloom{transform-box:fill-box;transform-origin:center;
+       animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
+@keyframes bloom{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+/* the bridge stays the important one, its border keeps a slow lamp */
+.lume{animation:lume 7.4s cubic-bezier(.45,0,.55,1) 2.6s infinite}
+@keyframes lume{0%,100%{stroke-opacity:.55}50%{stroke-opacity:1}}
 /* one story clock, 9.6s a loop, then a rest so the frame can breathe */
 .pkt{stroke-width:2.5;stroke-linecap:round;stroke-dasharray:20 80;opacity:0;
      animation:run 9.6s linear infinite}
@@ -25,23 +52,56 @@
                 3%{opacity:.8;transform:scale(1)}
                 16%{opacity:0;transform:scale(1.06)}
                 100%{opacity:0;transform:scale(1.06)}}
-/* the shared seam keeps a slow pulse, two halves held inside one room */
+/* the shared seam breathes and walks, two halves held inside one room */
 .seam{stroke-width:1.5;stroke-dasharray:5 5;
       animation:seam 6.4s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes seam{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes seam{0%{opacity:.45;stroke-dashoffset:0}
+                50%{opacity:1;stroke-dashoffset:-10}
+                100%{opacity:.45;stroke-dashoffset:-20}}
+/* the bridge holds its own room of light, never loud, never off */
+.aura{fill:#3F6B99;opacity:.05;transform-box:fill-box;transform-origin:center;
+      animation:aura 8.2s cubic-bezier(.45,0,.55,1) 1.8s infinite}
+@keyframes aura{0%,100%{opacity:.045;transform:scale(.985)}
+                50%{opacity:.13;transform:scale(1.02)}}
+/* two chevrons keep saying which way the work travels */
+.down{animation:down 3.4s cubic-bezier(.45,0,.55,1) infinite}
+.down2{animation:down 3.4s cubic-bezier(.45,0,.55,1) .45s infinite}
+@keyframes down{0%,100%{opacity:.16;transform:translateY(0)}
+                40%{opacity:.8;transform:translateY(2px)}}
+.down,.down2{transform-box:fill-box;transform-origin:center}
+/* one measuring line closes the stack, once every twenty-one seconds */
+.scan{stroke:#7A8492;stroke-width:1;fill:none;opacity:0;
+      animation:scan 21s cubic-bezier(.65,0,.35,1) 4.6s infinite}
+@keyframes scan{0%{transform:translateY(0);opacity:0}
+                3%{opacity:.4}
+                24%{transform:translateY(398px);opacity:.4}
+                28%{transform:translateY(398px);opacity:0}
+                100%{transform:translateY(398px);opacity:0}}
+/* each layer keeps its own rest, so the stack never hums in unison */
+.hush{animation:hush 8.8s cubic-bezier(.45,0,.55,1) 3.4s infinite}
+.hush2{animation:hush 11.2s cubic-bezier(.45,0,.55,1) 6.2s infinite}
+@keyframes hush{0%,100%{opacity:.55}26%{opacity:1}52%{opacity:.55}}
 @media (prefers-reduced-motion: reduce){
-.pkt,.ring,.seam{animation:none}
+.draw,.quick,.rise,.bloom,.lume,.pkt,.ring,.seam,.hush,.hush2,.aura,.down,.down2,.scan{animation:none}
 }
 </style>
 <rect class="bg" width="440" height="500"/>
-<text class="mono dim" x="16" y="28" font-size="11" letter-spacing="2.4">BIBLIONEXA · ARSITEKTUR</text>
-<line class="edge" x1="16" y1="40" x2="424" y2="40" opacity=".2"/>
-<path class="edge" d="M110,124 V146 H178 V168" opacity=".55"/>
-<path class="edge" d="M330,124 V146 H262 V168" opacity=".55"/>
-<path class="edge" d="M178,228 V250 H110 V272" opacity=".55"/>
-<path class="edge" d="M262,228 V250 H330 V272" opacity=".55"/>
-<path class="edge" d="M110,332 V376" opacity=".55"/>
-<path class="edge" d="M330,332 V376" opacity=".55"/>
+<text class="mono dim rise" x="16" y="28" font-size="11" letter-spacing="2.4" style="animation-delay:.05s">BIBLIONEXA · ARSITEKTUR</text>
+<defs>
+<linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#3F6B99"/>
+<stop offset=".34" stop-color="#3F8C79"/>
+<stop offset=".67" stop-color="#A9762F"/>
+<stop offset="1" stop-color="#7B6BA6"/>
+</linearGradient>
+</defs>
+<path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".4" style="animation-delay:.12s" d="M16,40 H424"/>
+<path class="edge ink draw hush" pathLength="1" d="M110,124 V146 H178 V168" opacity=".55" style="animation-delay:.5s"/>
+<path class="edge ink draw hush2" pathLength="1" d="M330,124 V146 H262 V168" opacity=".55" style="animation-delay:.58s"/>
+<path class="edge ink draw hush" pathLength="1" d="M178,228 V250 H110 V272" opacity=".55" style="animation-delay:.66s"/>
+<path class="edge ink draw hush2" pathLength="1" d="M262,228 V250 H330 V272" opacity=".55" style="animation-delay:.74s"/>
+<path class="edge ink draw hush" pathLength="1" d="M110,332 V376" opacity=".55" style="animation-delay:.82s"/>
+<path class="edge ink draw hush2" pathLength="1" d="M330,332 V376" opacity=".55" style="animation-delay:.9s"/>
 <path class="accs pkt" pathLength="100" d="M110,124 V146 H178 V168" style="animation-delay:0s"/>
 <path class="accs pkt" pathLength="100" d="M330,124 V146 H262 V168" style="animation-delay:1.1s"/>
 <path class="accs pkt" pathLength="100" d="M178,228 V250 H110 V272" style="animation-delay:3.5s"/>
@@ -49,33 +109,58 @@
 <path class="accs pkt" pathLength="100" d="M110,332 V376" stroke-dasharray="34 66" style="animation-delay:5.9s"/>
 <path class="accs pkt" pathLength="100" d="M330,332 V376" stroke-dasharray="34 66" style="animation-delay:6.6s"/>
 <rect class="ring accs" x="110" y="168" width="220" height="60" rx="14" style="animation-delay:1.6s"/>
-<rect class="ring accs" x="16" y="272" width="188" height="60" rx="14" style="animation-delay:5.1s"/>
-<rect class="ring accs" x="244" y="272" width="188" height="60" rx="14" style="animation-delay:5.8s"/>
-<rect class="ring accs" x="16" y="376" width="188" height="60" rx="14" style="animation-delay:7.5s"/>
-<rect class="ring accs" x="244" y="376" width="188" height="60" rx="14" style="animation-delay:8.2s"/>
-<rect class="box" x="16" y="64" width="188" height="60" rx="14"/>
+<rect class="ring h3" x="16" y="272" width="188" height="60" rx="14" style="animation-delay:5.1s"/>
+<rect class="ring h3" x="244" y="272" width="188" height="60" rx="14" style="animation-delay:5.8s"/>
+<rect class="ring h4" x="16" y="376" width="188" height="60" rx="14" style="animation-delay:7.5s"/>
+<rect class="ring h4" x="244" y="376" width="188" height="60" rx="14" style="animation-delay:8.2s"/>
+<g class="rise" style="animation-delay:.16s">
+<rect class="box t1" x="16" y="64" width="188" height="60" rx="14"/>
 <text class="sans txt" x="32" y="90" font-size="15" font-weight="600">Antarmuka</text>
 <text class="sans txt" x="32" y="109" font-size="15" font-weight="600">Windows</text>
-<rect class="box" x="236" y="64" width="188" height="60" rx="14"/>
+</g>
+<g class="rise" style="animation-delay:.24s">
+<rect class="box t1" x="236" y="64" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="90" font-size="15" font-weight="600">Aplikasi</text>
 <text class="sans txt" x="252" y="109" font-size="15" font-weight="600">Android</text>
-<rect class="box focal" x="110" y="168" width="220" height="60" rx="14" stroke-width="1.5"/>
-<text class="sans txt" x="126" y="194" font-size="16" font-weight="600">Bridge UniFFI</text>
-<text class="sans dim" x="126" y="213" font-size="11.5">binding ter-generate</text>
-<rect class="box" x="16" y="272" width="188" height="60" rx="14"/>
-<text class="sans txt" x="32" y="298" font-size="16" font-weight="600">Engine inti</text>
+</g>
+<rect class="aura" x="100" y="158" width="240" height="80" rx="22"/>
+<g class="rise" style="animation-delay:.32s">
+<rect class="box focal lume" x="110" y="168" width="220" height="60" rx="14" stroke-width="1.5"/>
+<rect class="t2" x="114" y="180" width="3" height="36" rx="1.5" opacity=".9"/>
+<text class="sans txt" x="132" y="194" font-size="16" font-weight="600">Bridge UniFFI</text>
+<text class="sans dim" x="132" y="213" font-size="11.5">binding ter-generate</text>
+</g>
+<path class="accs bloom" stroke-width="1.5" d="M110,180 V172 H122" opacity=".85" style="animation-delay:.6s"/>
+<path class="accs bloom" stroke-width="1.5" d="M330,180 V172 H318" opacity=".85" style="animation-delay:.66s"/>
+<path class="accs bloom" stroke-width="1.5" d="M110,216 V224 H122" opacity=".85" style="animation-delay:.72s"/>
+<path class="accs bloom" stroke-width="1.5" d="M330,216 V224 H318" opacity=".85" style="animation-delay:.78s"/>
+<g class="rise" style="animation-delay:.4s">
+<rect class="box t3" x="16" y="272" width="188" height="60" rx="14"/>
+<rect class="f3" x="24" y="284" width="3" height="36" rx="1.5" opacity=".9"/>
+<text class="sans txt" x="36" y="298" font-size="16" font-weight="600">Engine inti</text>
 <text class="sans dim" x="32" y="317" font-size="11.5">bibsna-core · 11 crate</text>
-<rect class="box" x="236" y="272" width="188" height="60" rx="14"/>
+</g>
+<g class="rise" style="animation-delay:.48s">
+<rect class="box t3" x="236" y="272" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="298" font-size="16" font-weight="600">Facade riset</text>
 <text class="sans dim" x="252" y="317" font-size="11.5">res-core · 17 crate</text>
-<path class="accs seam" d="M204,302 H236"/>
-<circle class="acc" cx="220" cy="302" r="3"/>
-<rect class="box" x="16" y="376" width="188" height="60" rx="14"/>
+</g>
+<path class="accs down" d="M214,238 L220,244 L226,238"/>
+<path class="accs down2" d="M214,248 L220,254 L226,248"/>
+<path class="h6 seam" d="M204,302 H236"/>
+<circle class="acc bloom" cx="220" cy="302" r="3" style="animation-delay:.86s"/>
+<circle class="ring h5" cx="220" cy="302" r="9" stroke-width="1.2" style="animation-delay:4.8s"/>
+<g class="rise" style="animation-delay:.56s">
+<rect class="box t4" x="16" y="376" width="188" height="60" rx="14"/>
 <text class="sans txt" x="32" y="402" font-size="15" font-weight="600">Simpanan</text>
 <text class="sans txt" x="32" y="421" font-size="15" font-weight="600">SQLite</text>
-<rect class="box" x="236" y="376" width="188" height="60" rx="14"/>
+</g>
+<g class="rise" style="animation-delay:.64s">
+<rect class="box t4" x="236" y="376" width="188" height="60" rx="14"/>
 <text class="sans txt" x="252" y="402" font-size="15" font-weight="600">Ekspor</text>
 <text class="sans dim" x="252" y="421" font-size="11">XLSX · SVG · PDF · GEXF</text>
-<text class="sans dim" x="220" y="466" font-size="12" text-anchor="middle">dua wajah, satu ingatan,</text>
-<text class="sans dim" x="220" y="484" font-size="12" text-anchor="middle">jaringan hanya dibuka saat kamu minta</text>
+</g>
+<path class="scan" d="M16,84 H424"/>
+<text class="sans dim rise" x="220" y="466" font-size="12" text-anchor="middle" style="animation-delay:.84s">dua wajah, satu ingatan,</text>
+<text class="sans dim rise" x="220" y="484" font-size="12" text-anchor="middle" style="animation-delay:.92s">jaringan hanya dibuka saat kamu minta</text>
 </svg>

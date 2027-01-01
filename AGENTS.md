@@ -18,6 +18,11 @@ Aturan utama lintas agen:
 4. Prompt ulung AGENT-CORE tersimpan verbatim di
    [`docs/prompts/PROMPT-AGENT-CORE.md`](docs/prompts/PROMPT-AGENT-CORE.md)
    (salinan identik di `PROMPT-AGENT-CORE.md`).
+5. Objek GitHub yang dibagi antar agen, komentar issue, body PR, dan label,
+   jangan ditimpa tanpa dua hal, id yang sudah terbukti milik sendiri, jangan
+   diambil dari daftar yang urutan hasilnya tidak Anda pastikan, dan salinan
+   isi lama yang tersimpan sebelum `PATCH`. Riwayat revisi REST tidak mengembalikan
+   teks yang hilang.
 
 ## README & aset visual
 
