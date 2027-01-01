@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.svg">
-    <img alt="Biblionexa: monogram jaringan node terhubung di samping teks Bibliometrik dan analisis jaringan, lokal di perangkat Anda" src=".github/assets/hero-light.svg">
+    <img alt="Biblionexa: garis-garis buku tulis dengan konstelasi node sitasi terhubung di kiri, teks menemani risetmu sampai sitasi terakhir tercatat" src=".github/assets/hero-light.svg">
   </picture>
 </p>
 
@@ -13,20 +13,25 @@
   <img alt="Platform: Windows x64 dan Android ARM64" src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Android%20ARM64-lightgrey?style=flat-square">
 </p>
 
+<p align="center"><small><strong><a href="#fitur">Fitur</a> · <a href="#arsitektur">Arsitektur</a> · <a href="#pipeline-riset">Pipeline riset</a> · <a href="#mulai-cepat">Mulai cepat</a> · <a href="#dokumentasi">Dokumentasi</a> · <a href="#lisensi">Lisensi</a></strong></small></p>
+
 # Biblionexa — Bibliometrics & Social Network Analysis Engine
 
-Biblionexa adalah mesin bibliometrik dan analisis jaringan sosial yang berjalan
-di Windows x64 dan Android ARM64. Basisnya 11 crate Rust inti (`rust/`),
-aplikasi desktop egui (`windows/`), aplikasi Android Kotlin (`app-android/`),
-dan 17 crate research (`research/`) untuk systematic literature review (SLR)
-dengan kontrak API 1.1.0 yang dibekukan. Engine intinya murni Rust,
-berjalan in-process, dan deterministik.
+Hai. Aku Biblionexa, dan aku tahu rasa kantuk itu: jam dua pagi, daftar pustaka masih berantakan, satu sitasi lagi nyaris hilang di antara tumpukan berkas.
+
+Aku tidak akan berpura-pura bisa menyelesaikan risetmu sendiri. Aku hanya menjaga satu hal dengan setia: tidak ada yang terbuang diam-diam. Setiap keputusan screening tercatat namanya. Sumber yang datang dua kali kusapa sekali. Dan sitasi-sitasi yang selama ini tak pernah bertemu di rak akhirnya terlihat saling mengenal di satu peta.
+
+Datamu tetap di komputermu. Selalu.
 
 > [!NOTE]
 > Kontrak API research 1.1.0 dibekukan: tidak ada ekspor UniFFI baru.
 > Rincian kontrak: [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md).
 
+---
+
 ## Fitur
+
+Semua yang bisa kulakukan untukmu, tanpa basa-basi:
 
 - **Impor bibliografis (inti).** Parsing RIS, BibTeX, MEDLINE, PubMed XML,
   EndNote (Tagged/XML), dan CSV multi-database dengan diagnostics
@@ -42,32 +47,39 @@ berjalan in-process, dan deterministik.
 - **Render dan ekspor jaringan (inti).** Heatmap KDE, label quadtree,
   peta SVG/PDF/PNG hingga 600 DPI, serta ekspor GEXF, GraphML, GML,
   Pajek, CSV, dan VOSviewer JSON.
-- **Meta dan impor.** Discovery metadata lewat OpenAlex dan Crossref. Impor
-  CSV/TSV, spreadsheet XLSX/ODS beserta variannya (xlsm, xlsb, xltx, xls), dan
-  Stata `.dta` format 118 yang dibaca native. File SPSS `.sav` dan `.por`
-  ditolak dengan pesan error terstruktur, bukan tebakan parser. Impor tabel
-  dibatasi 50 MiB, 200.000 baris, dan 500 kolom.
+- **Meta dan impor research.** Discovery metadata lewat OpenAlex dan
+  Crossref. Impor CSV/TSV, spreadsheet XLSX/ODS beserta variannya
+  (xlsm, xlsb, xltx, xls), dan Stata `.dta` format 118 yang dibaca native.
+  File SPSS `.sav` dan `.por` belum bisa kubaca — kutolak dengan pesan
+  error terstruktur, bukan tebakan parser. Impor tabel dibatasi 50 MiB,
+  200.000 baris, dan 500 kolom.
 - **SLR.** Screening dengan keputusan tercatat sebagai audit, ekstraksi
   kualitas studi memakai CASP dan JBI, disimpan dalam skema V002 berisi
   29 tabel.
-- **Analisis.** Bibliometrik, analisis jaringan sosial (jaringan dan
-  klaster), meta-analisis, dan statistik untuk corpus research.
+- **Analisis research.** Bibliometrik, analisis jaringan sosial (jaringan
+  dan klaster), meta-analisis, dan statistik untuk corpus research.
 - **Ekspor research.** Tabel XLSX dan bagan SVG dari workspace research.
-- **Mutu.** 913 tes `#[test]` (299 workspace inti, 553 research, 61 Windows).
-  CI menjalankan `cargo fmt --check`, clippy dengan `-D warnings`, pengujian,
-  `cargo audit`, dan `cargo deny`. Fuzz untuk crate research berjalan
-  terjadwal mingguan dan tidak memblokir PR.
+- **Mutu.** 913 tes `#[test]` (299 workspace inti, 553 research,
+  61 Windows). CI menjalankan `cargo fmt --check`, clippy dengan
+  `-D warnings`, pengujian, `cargo audit`, dan `cargo deny`. Fuzz untuk
+  crate research berjalan terjadwal mingguan dan tidak memblokir PR.
 
 ### Batasan yang dinyatakan
+
+Ada hal yang belum bisa kulakukan, dan lebih baik kukatakan sekarang:
 
 - Kompanion API Crossref, Europe PMC, dan Semantic Scholar di lapisan inti
   belum dimulai; UniFFI async ditunda. Discovery di workspace research
   tetap memakai OpenAlex dan Crossref seperti disebut di atas.
-- Runtime aplikasi Windows dan Android belum diverifikasi di perangkat
+- Runtime aplikasi Windows dan Android belum terverifikasi di perangkat
   fisik. Verifikasi yang dilakukan CI: build Windows x64 dan Android
   arm64-v8a, termasuk alignment ELF 16 KB.
 
+---
+
 ## Arsitektur
+
+Dua wajah, satu ingatan:
 
 <p align="center">
   <picture>
@@ -80,11 +92,15 @@ berjalan in-process, dan deterministik.
 Antarmuka Windows dan Android berbicara dengan engine melalui bridge UniFFI
 yang binding-nya di-generate dari definisi Rust. Engine inti (`bibsna-core`)
 dan facade research (`res-core`) memakai lapisan penyimpanan yang sama:
-SQLite melalui `bibsna-db` dan `res-db`. Metadata eksternal hanya dipanggil
-saat pengguna memintanya. Kontrak antarmuka inti (UniFFI) saat ini
-berada di versi 1.12.0 yang aditif.
+SQLite melalui `bibsna-db` dan `res-db`. Metadata eksternal hanya kupanggil
+saat kamu memintanya. Kontrak antarmuka inti (UniFFI) saat ini berada di
+versi 1.12.0 yang aditif.
+
+---
 
 ## Pipeline riset
+
+Dari tumpukan sumber sampai laporan yang bisa kamu pertanggungjawabkan:
 
 <p align="center">
   <picture>
@@ -98,7 +114,11 @@ Enam tahap SLR berjalan berurutan: penemuan sumber, impor dan dedup,
 screening, ekstraksi, sintesis (meta-analisis dan jaringan), lalu laporan.
 Keputusan screening tercatat sebagai audit.
 
+---
+
 ## Mulai cepat
+
+Kalau kamu mau menjalankannya sendiri malam ini juga:
 
 ```bash
 git clone https://github.com/akunaiku2-ux/VOS-VIW-RS.git
@@ -124,31 +144,41 @@ Build aplikasi Windows dan Android mengikuti workflow CI di
 Persyaratan build portabel Windows tertulis di
 [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
 
+---
+
 ## Privasi dan jaringan
 
-Build portabel Windows tidak memakai telemetri, iklan, atau akun. Akses
-jaringan hanya untuk kueri OpenAlex yang dimulai pengguna sendiri. Unduhan
-hanya dari rilis GitHub resmi, dan hash SHA-256 diverifikasi terlebih dahulu
-sebelum biner dijalankan.
+Bagian ini penting bagiku, jadi kubuat sesingkat dan sejelas mungkin:
+
+- Build portabel Windows tidak memakai telemetri, iklan, atau akun.
+- Akses jaringan hanya untuk kueri OpenAlex yang kamu mulai sendiri.
+- Unduhan hanya dari rilis GitHub resmi, dan hash SHA-256 diverifikasi
+  terlebih dahulu sebelum biner dijalankan.
+
+---
 
 ## Dokumentasi
+
+Sisanya tinggal membaca:
 
 - [CHANGELOG.md](CHANGELOG.md): catatan perubahan per rilis.
 - [docs/design-system.md](docs/design-system.md): token desain, palet warna,
   dan aturan visual yang dipakai aplikasi dan aset README ini.
 - [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md):
   spesifikasi kontrak API research 1.1.0.
-- [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt): catatan build
-  portabel Windows.
-- [AGENTS.md](AGENTS.md): indeks instruksi kerja agen (CORE/RESEARCH/UI).
 - [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md):
   kontrak API inti 1.12.0.
 - [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md),
   [docs/security.md](docs/security.md): algoritma, format, keamanan.
 - [docs/core-audit.md](docs/core-audit.md): audit dan bukti engine inti.
+- [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt): catatan build
+  portabel Windows.
+- [AGENTS.md](AGENTS.md): indeks instruksi kerja agen (CORE/RESEARCH/UI).
 
 <details>
 <summary>Format impor dan batasnya</summary>
+
+Yang bisa kubaca — dan yang kubilang terus terang belum bisa:
 
 | Format | Cara baca | Catatan |
 | --- | --- | --- |
@@ -165,7 +195,7 @@ melewati batas baris dilaporkan terpotong, bukan gagal diam-diam.
 <details>
 <summary>Pemeriksaan sebelum kontribusi</summary>
 
-Perintah berikut sama dengan yang dijalankan CI:
+Sama persis dengan yang dijalankan CI repo ini:
 
 ```bash
 cargo fmt --all -- --check
@@ -176,6 +206,8 @@ cargo deny check
 ```
 
 </details>
+
+---
 
 ## Rilis
 
@@ -192,3 +224,7 @@ Teks lengkap: [LICENSE](LICENSE). Atribusi:
 [NOTICE-CORE.md](NOTICE-CORE.md), [NOTICE-UI.md](NOTICE-UI.md),
 [NOTICE-RESEARCH.md](NOTICE-RESEARCH.md). Pengembangan inti dinyatakan
 clean-room: tidak memakai kode AGPL/copyleft.
+
+---
+
+Sitasi-sitasi itu akhirnya bisa saling menyapa. Selamat begadang — aku di sini.
