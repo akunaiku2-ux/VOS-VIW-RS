@@ -109,6 +109,15 @@ panjang, bukan refleks cepat.
 | Packet wire | 9,6 s loop, transit 16% | `linear` di kawat, `cubic-bezier(.3,0,.2,1)` di flow | kerja yang berjalan sabar |
 | Seam pulse / gleam | 6,4 s dan 4,6 s | `cubic-bezier(.45,0,.55,1)` | dua bagian ditahan satu ruang |
 | Bead divider | 14 s | `cubic-bezier(.45,0,.55,1)` alternate | lampu lorong selepas tengah malam |
+| Rise entry (baris, judul, node teks) | 640 ms | `cubic-bezier(.25,1,.5,1)` | semuanya mendarat, tidak ada yang mengetik |
+| Drop entry (pita, penanda halaman) | 760 ms | `cubic-bezier(.34,1.56,.64,1)` | benda jatuh lalu settle, spring pelan |
+| Quick draw (garis rambut, margin) | 1,5 s | `cubic-bezier(.45,0,.3,1)` | tarikan tangan, bukan tinta kubah |
+| Lume border (kotak focal) | 7,4 s loop | `cubic-bezier(.45,0,.55,1)` | bingkai yang menjaga diri, stroke-opacity .55 ke 1 |
+| Hush wire (konektor) | 8,8 s dan 11,2 s | `cubic-bezier(.45,0,.55,1)` | kabel ikut hidup saat paket lewat |
+| Sheen sweep (hero, divider) | 11 s dan 12 s, sapuan 31-38% | `cubic-bezier(.45,0,.55,1)` | cahaya pagi melewati kertas, sekali lalu rest |
+| Comet (jalur terjauh hero) | 16 s dan 19 s | `cubic-bezier(.3,0,.2,1)` | satu sitasi menempuh relasi paling panjang |
+| Twinkle node jauh | 5,5 / 7,2 / 8,6 s | `cubic-bezier(.45,0,.55,1)` | tiga jam berbeda, tidak pernah serempak |
+| Gem tilt (divider) | 9,6 s | `cubic-bezier(.45,0,.55,1)` | permata yang diputar tangan, ±4 derajat |
 
 Aturan gerak yang tidak boleh dilanggar
 
@@ -126,6 +135,20 @@ Aturan gerak yang tidak boleh dilanggar
   `prefers-reduced-motion` tinggal mematikan animasi dan frame-nya terbaca
   utuh tanpa sisa.
 - Jangan pernah `scale(0)`. Mulai dari 0,5 dengan opacity.
+- `stroke-dasharray` wajib hidup di dalam `@keyframes`, bukan di aturan dasar.
+  Renderer yang mengabaikan `pathLength` (resvg, Safari lama) mengubah garis
+  rambut bertotol-totol bila `stroke-dasharray:1` diletakkan di kelas `.ink`.
+- `pathLength` hanya dipercaya pada `<path>`. Elemen yang mau di-draw-on tidak
+  boleh dipakai sebagai `<line>`; tulis `<path d="M40,60 H480"/>`.
+- Base state setiap kelas loop wajib sama dengan nilai ujung keyframe-nya.
+  `.lamp` diberi `opacity:.28` dan `.sheen` `opacity:0` supaya frame
+  reduced-motion tidak kebetulan tampil menyala atau hilang.
+- Satu elemen tidak menanggung dua kelas yang saling menimpa. `.accs` membawa
+  `fill:none`, jadi menempelkannya pada kotak bersurface menghapus fill-nya;
+  untuk kotak focal pakai `.focal` yang hanya mengatur `stroke`.
+- Dua animasi pada satu selektor boleh dan justru rapi, misalnya `.drawgleam`
+  (draw lalu gleam) atau penanda halaman yang `drop` lalu `mark`, selama
+  keduanya terdaftar di blok reduced-motion.
 
 ### 1.5 Voice persona
 
@@ -259,7 +282,8 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 5 hex, maks 81.920 byte (target 2,5 sampai 7 KB), `4px` grid, padding
+- Maks 5 hex, maks 81.920 byte (suite hidup sekarang 3,9 sampai 10 KB per
+  berkas, 61,5 KB total delapan berkas), `4px` grid, padding
   teks minimal 16px, diagram maksimal 9 node `.box` dan 12 konektor orthogonal,
   tanpa garis menembus node, tanpa teks terpotong viewBox.
 - Font stack sistem — `system-ui` dan `ui-monospace`. Lebar teks diverifikasi
