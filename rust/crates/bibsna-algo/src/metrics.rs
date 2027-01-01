@@ -1357,10 +1357,7 @@ mod tests {
         // Out-degree [1,1,1,0], in-degree [0,1,1,1].
         assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![1, 1, 1, 0]);
         assert_eq!(degree(&g, DegreeKind::In).expect("in"), vec![0, 1, 1, 1]);
-        assert_eq!(
-            degree(&g, DegreeKind::Total).expect("total"),
-            vec![1, 2, 2, 1]
-        );
+        assert_eq!(degree(&g, DegreeKind::Total).expect("total"), vec![1, 2, 2, 1]);
         // No mutual arcs.
         let bet = betweenness(
             &g,
@@ -1436,10 +1433,7 @@ mod tests {
     #[test]
     fn directed_cycle_analytic_metrics() {
         // Directed 3-cycle a -> b -> c -> a (strongly connected).
-        let g = directed(
-            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)],
-            &["a", "b", "c"],
-        );
+        let g = directed(&[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)], &["a", "b", "c"]);
         let bet = betweenness(
             &g,
             &BetweennessParams::default(),
