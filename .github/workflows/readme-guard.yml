@@ -4,8 +4,11 @@ name: readme-guard
 # .agents/skills/repo-readme/SKILL.md):
 # - README.md + animated SVG suite in .github/assets/ (hard validation)
 # - skill pointer in AGENTS.md and the repo-readme skill itself
-# Hard steps fail the check; advisory steps only warn and never block.
-# No LLM keys, no auto-commits: deterministic, zero-secret, read-only.
+# Hard steps fail only on genuinely broken assets or deterministic
+# voice-law violations in SVG copy. README prose voice checks are
+# advisory (::warning::) so edge cases never block a refactor.
+# No LLM keys, no auto-commits, no network: deterministic, zero-secret,
+# read-only, well under 30s.
 
 on:
   push:
@@ -36,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Hard validation — SVG suite, README structure, links
+      - name: Hard validation — SVG suite, README structure, links, voice law
         run: |
           python3 - <<'PY'
           import re, sys, xml.etree.ElementTree as ET
@@ -49,32 +52,94 @@ jobs:
               if not cond:
                   failures.append(msg)
 
+          PALETTE = {
+              "dark": {"#121417", "#1B1E23", "#F2F4F6", "#56B4E9", "#6B747E"},
+              "light": {"#FFFFFF", "#F7F8FA", "#1A1D21", "#0072B2", "#6B747E"},
+          }
+          AKU = re.compile(r"\b(aku|akulah|akupun|diriku|saya|kami)\b", re.I)
+
           assets = Path(".github/assets")
-          expected = [f"{n}-{t}.svg" for n in ("hero", "arch", "flow") for t in ("dark", "light")]
+          expected = [f"{n}-{t}.svg" for n in ("hero", "arch", "flow", "divider")
+                      for t in ("dark", "light")]
           all_svgs = sorted(assets.glob("*.svg")) if assets.is_dir() else []
           for name in expected:
               check((assets / name).is_file(), f"asset exists: .github/assets/{name}")
+
           for f in all_svgs:
               t = f.read_text(encoding="utf-8")
+              mode = "dark" if "-dark" in f.name else "light"
               try:
-                  ET.fromstring(t)
+                  root = ET.fromstring(t)
                   ok = True
               except ET.ParseError:
-                  ok = False
+                  root, ok = None, False
               check(ok, f"{f.name}: well-formed XML")
-              check(f.stat().st_size <= 81920, f"{f.name}: <= 81920 B ({f.stat().st_size} B)")
+              check(f.stat().st_size <= 81920,
+                    f"{f.name}: <= 81920 B ({f.stat().st_size} B)")
               for banned in ("<script", "<animate", "foreignObject"):
                   check(banned not in t, f"{f.name}: no {banned}")
-              check(not re.search(r"\son[a-z]+\s*=", t, re.I), f"{f.name}: no on*= attributes")
-              ext = [u for u in re.findall(r"url\(([^)]+)\)", t) if not u.startswith("#")]
+              check(not re.search(r"<image\b", t), f"{f.name}: no <image> embed")
+              check(not re.search(r"\son[a-z]+\s*=", t, re.I),
+                    f"{f.name}: no on*= attributes")
+              ext = [u for u in re.findall(r"url\(([^)]+)\)", t)
+                     if not u.strip().startswith("#")]
               check(not ext, f"{f.name}: no external url() refs {ext or ''}")
-              check(not re.search(r'(href|xlink:href)\s*=\s*"https?://', t), f"{f.name}: no external href")
+              check(not re.search(r'(href|xlink:href)\s*=\s*"https?://', t),
+                    f"{f.name}: no external href")
               check("@import" not in t, f"{f.name}: no @import")
-              if "@keyframes" in t:
-                  check("prefers-reduced-motion" in t, f"{f.name}: @keyframes requires prefers-reduced-motion")
+              styles = re.findall(r"<style[^>]*>(.*?)</style>", t, re.S)
+              check(len(styles) == 1,
+                    f"{f.name}: exactly one <style> block (found {len(styles)})")
+              css = styles[0] if styles else ""
+              if "@keyframes" in css:
+                  check("prefers-reduced-motion" in css,
+                        f"{f.name}: @keyframes requires prefers-reduced-motion")
+                  rm = re.search(r"prefers-reduced-motion[^{]*\{(.{0,400})", css, re.S)
+                  if rm:
+                      check("animation:none" in rm.group(1).replace(" ", ""),
+                            f"{f.name}: reduced-motion block disables animation")
+              # transform-box law: an element rule that animates a scale/rotate
+              # must pin its origin. Keyframe steps (from/to/50%) are skipped --
+              # they inherit the origin declared on the animated element rule.
+              offenders = []
+              for sel, body in re.findall(r"([^\n{}]+)\{([^{}]*)\}", css):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@"):
+                      continue
+                  if re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  if "animation" not in body:
+                      continue
+                  if re.search(r"scale\(|rotate\(|skew\(", body) and "transform-box" not in body:
+                      offenders.append(sel)
+              check(not offenders,
+                    f"{f.name}: scale/rotate selectors need transform-box: fill-box {offenders or ''}")
+              check("transform-box" in css or "@keyframes" not in css,
+                    f"{f.name}: uses transform-box: fill-box for transformed motion")
               hexes = set(h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", t))
               check(len(hexes) <= 5, f"{f.name}: <= 5 unique hex colors (found {len(hexes)})")
-              check("viewBox" in t and "width=" in t and "height=" in t, f"{f.name}: viewBox+width+height")
+              stray = hexes - set(h.upper() for h in PALETTE[mode])
+              check(not stray, f"{f.name}: all hexes on {mode} palette {sorted(stray) or ''}")
+              for attr in ("viewBox", "width=", "height=", 'role="img"'):
+                  check(attr in t, f"{f.name}: has {attr}")
+              check("<title" in t and "<desc" in t, f"{f.name}: has <title> and <desc>")
+              # voice law inside visible SVG copy (deterministic, hard fail)
+              copy = []
+              if root is not None:
+                  for el in root.iter():
+                      tag = el.tag.split("}")[-1]
+                      if tag in ("text", "tspan", "title", "desc"):
+                          copy.append("".join(el.itertext()))
+              joined = " | ".join(copy)
+              check(not AKU.search(joined),
+                    f"{f.name}: no aku-family pronoun in SVG copy")
+              check(":" not in joined,
+                    f"{f.name}: no colon in SVG copy")
+              if f.name.startswith(("arch", "flow")):
+                  nodes = len(re.findall(r'<rect[^>]*class="[^"]*\bbox\b', t))
+                  wires = len(re.findall(r"<path[^>]*class=\"[^\"]*\bedge\b", t))
+                  check(nodes <= 9, f"{f.name}: <= 9 diagram nodes (found {nodes})")
+                  check(wires <= 12, f"{f.name}: <= 12 connectors (found {wires})")
 
           readme = Path("README.md")
           check(readme.is_file(), "README.md exists")
@@ -87,15 +152,30 @@ jobs:
               for i, b in enumerate(blocks):
                   has_dark = 'media="(prefers-color-scheme: dark)"' in b
                   has_light = 'media="(prefers-color-scheme: light)"' in b
-                  has_img = "<img" in b
-                  check(has_dark and has_light and has_img,
+                  check(has_dark and has_light and "<img" in b,
                         f"README picture[{i}]: dark+light sources and <img> fallback")
               for frag in ("#gh-dark-mode-only", "#gh-light-mode-only"):
                   check(frag not in t, f"README: no {frag} fragment")
               media = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", t)
-              bad_media = [m for m in media if re.search(r"\.(gif|png|jpe?g|mp4|webm|mov)(\?|$)", m, re.I)]
-              check(not bad_media, f"README: no screenshot/GIF/video embeds {bad_media or ''}")
-              emoji = sorted({c for c in t if 0x1F300 <= ord(c) <= 0x1FAFF})
+              media += re.findall(r'<img[^>]+src="([^"]+)"', t)
+              bad_media = [m for m in media
+                           if re.search(r"\.(gif|mp4|webm|mov)(\?|$)", m, re.I)]
+              check(not bad_media, f"README: no GIF/video embeds {bad_media or ''}")
+              bad_raster = [m for m in media
+                            if re.search(r"\.(png|jpe?g|webp)(\?|$)", m, re.I)]
+              check(not bad_raster,
+                    f"README: no screenshot raster embeds {bad_raster or ''}")
+              svg_refs = sorted({m for m in media if m.endswith(".svg")} |
+                                set(re.findall(r'(?:srcset|src)="([^"]+\.svg)"', t)))
+              for r in svg_refs:
+                  if not r.startswith(("http://", "https://")):
+                      check((Path(".") / r).is_file(), f"README: asset resolves {r}")
+              dark_refs = {r for r in svg_refs if "-dark.svg" in r}
+              for r in dark_refs:
+                  twin = r.replace("-dark.svg", "-light.svg")
+                  check(twin in set(svg_refs), f"README: dark asset has light twin {r}")
+              emoji = sorted({c for c in t if 0x1F000 <= ord(c) <= 0x1FAFF
+                              or 0x2600 <= ord(c) <= 0x27BF})
               check(not emoji, f"README: no decorative emoji {emoji or ''}")
               buzz = ["blazingly", "seamless", "revolutionary", "cutting-edge", "sleek",
                       "premium", "next-gen", "powerful", "effortless", "robust",
@@ -105,23 +185,97 @@ jobs:
                       "perjalanan panjang", "penuh cinta dan dedikasi", "setiap langkahmu",
                       "kami dengan bangga", "yang mana hal ini", "hal ini memungkinkan",
                       "secara keseluruhan", "tidak hanya itu", "dengan demikian",
-                      "merupakan sebuah solusi"]
-              found = [b for b in buzz if b in t.lower()]
+                      "merupakan sebuah solusi", "transformasi digital"]
+              stripped = re.sub(r"```.*?```", " ", t, flags=re.S)
+              stripped = re.sub(r"`[^`\n]*`", " ", stripped)
+              stripped = re.sub(r"https?://\S+", " ", stripped)
+              stripped = re.sub(r"<[^>]+>", " ", stripped)
+              found = [b for b in buzz if b in stripped.lower()]
               check(not found, f"README: no banned buzzwords/cliches {found or ''}")
               refs = set(re.findall(r'(?:srcset|src)="([^"]+)"', t))
               refs |= set(re.findall(r"\]\(([^)]+)\)", t))
               refs |= set(re.findall(r'href="([^"]+)"', t))
+              headings = re.findall(r"^#{1,6}\s+(.*)$", t, re.M)
+              slugs = set()
+              for h in headings:
+                  s = h.strip().lower()
+                  s = re.sub(r"[^\w\s-]", "", s)
+                  slugs.add(re.sub(r"\s+", "-", s))
               broken = []
               for r in sorted(refs):
-                  if r.startswith(("http://", "https://", "#", "mailto:")):
+                  if r.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if r.startswith("#"):
+                      if r[1:] not in slugs:
+                          broken.append(r)
                       continue
                   p = r.split("#")[0].strip()
                   if p and not Path(p).exists():
                       broken.append(r)
-              check(not broken, f"README: all relative links resolve {broken or ''}")
+              check(not broken, f"README: all relative links and anchors resolve {broken or ''}")
+              alerts = len(re.findall(r">\s*\[!(?:NOTE|IMPORTANT|WARNING|TIP|CAUTION)\]", t))
+              check(alerts <= 2, f"README: <= 2 earned GitHub alerts (found {alerts})")
 
           print(f"\n{len(failures)} hard failure(s)")
           sys.exit(1 if failures else 0)
+          PY
+
+      - name: Advisory — prose voice law (never blocks)
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          def warn(msg):
+              print(f"::warning title=Voice law::{msg}")
+              s = os.environ.get("GITHUB_STEP_SUMMARY")
+              if s:
+                  with open(s, "a", encoding="utf-8") as fh:
+                      fh.write(f"\n> [!WARNING]\n> {msg}\n")
+
+          try:
+              t = Path("README.md").read_text(encoding="utf-8")
+              prose = re.sub(r"```.*?```", " ", t, flags=re.S)
+              prose = re.sub(r"`[^`\n]*`", " ", prose)
+              prose = re.sub(r"https?://\S+", " ", prose)
+              prose = re.sub(r"<!--.*?-->", " ", prose, flags=re.S)
+              prose = re.sub(r"\(prefers-color-scheme:\s*(?:dark|light)\)", "()", prose)
+              prose = re.sub(r"<[^>]+>", " ", prose)
+
+              hits = list(re.finditer(r"\b(aku|akulah|akupun|diriku|saya|kami)\b",
+                                      prose, re.I))
+              if hits:
+                  ctx = [prose[max(0, m.start()-40):m.end()+25].strip().replace("\n", " ")
+                         for m in hits[:4]]
+                  warn(f"First-person pronoun(s) found in README prose "
+                       f"({len(hits)} hit(s)); SKILL.md §1.5 bans them outside code. "
+                       f"Context: {ctx}")
+              else:
+                  print("VOICE aku/akulah/akupun/diriku/saya/kami in prose: 0 -> OK")
+
+              lazy = []
+              for line in prose.split("\n"):
+                  for m in re.finditer(r":", line):
+                    before = line[:m.start()]
+                    if re.search(r"(https?|ftp|mailto)$", before.strip(), re.I):
+                        continue
+                    lazy.append(line.strip()[:110])
+                    break
+              if lazy:
+                  warn(f"Prose colon(s) found in README ({len(lazy)} line(s)); "
+                       f"SKILL.md §1.5 bans them outside code, URLs and CSS. "
+                       f"Examples: {lazy[:4]}")
+              else:
+                  print("VOICE prose colons outside code/inline/URL/CSS: 0 -> OK")
+
+              em = prose.count("\u2014")
+              if em > 4:
+                  warn(f"Em-dash count in README prose is {em}; keep this at 0.")
+              else:
+                  print(f"VOICE em-dash count in prose: {em} -> OK")
+          except FileNotFoundError:
+              print("VOICE skipped: README.md not found")
+          print("ADVISORY voice law done (always exit 0)")
           PY
 
       - name: Advisory — sync reminders (never blocks)
@@ -173,13 +327,34 @@ jobs:
                           files = [f["filename"] for f in json.loads(out.stdout).get("files", [])]
               return files
 
-          HIGH_PREFIXES = ("rust/", "research/", "windows/", "app-android/", "docs/contracts/")
-          HIGH_EXACT = {"LICENSE", "rust/Cargo.toml", "research/Cargo.toml", "windows/Cargo.toml",
-                        "app-android/build.gradle.kts", ".github/workflows/release.yml"}
+          # High-signal paths customised for this repo: public surface,
+          # contracts, build/test entrypoints, licensing, release signing.
+          HIGH_PREFIXES = ("rust/crates/", "research/crates/", "windows/src/",
+                           "app-android/app/src/", "docs/contracts/", "docs/adr/",
+                           "research/assets/", ".github/assets/")
+          HIGH_EXACT = {"LICENSE", "NOTICE-CORE.md", "NOTICE-UI.md",
+                        "NOTICE-RESEARCH.md", "CHANGELOG.md",
+                        "rust/Cargo.toml", "rust/Cargo.lock",
+                        "research/Cargo.toml", "research/Cargo.lock",
+                        "windows/Cargo.toml", "windows/rust-toolchain.toml",
+                        "rust/rust-toolchain.toml", "research/rust-toolchain.toml",
+                        "app-android/build.gradle.kts", "app-android/settings.gradle.kts",
+                        "app-android/app/build.gradle.kts",
+                        "rust/deny.toml", "research/deny.toml",
+                        ".github/workflows/release.yml",
+                        ".github/workflows/ci-rust.yml",
+                        ".github/workflows/ci-research.yml",
+                        ".github/workflows/ci-windows.yml",
+                        ".github/workflows/ci-android-arm64.yml",
+                        ".github/workflows/ci-ffi-check.yml"}
+          HIGH_PATTERNS = (r"^docs/(algorithms|formats|security|design-system)\.md$",
+                           r"^docs/adr/0(001|102|103|204)-",
+                           r"^\.github/workflows/ci-.*\.yml$")
+
           def high_signal(path):
               if path in HIGH_EXACT or path.startswith(HIGH_PREFIXES):
                   return True
-              return path.startswith(".github/workflows/ci-") or path.startswith("NOTICE")
+              return any(re.match(p, path) for p in HIGH_PATTERNS)
 
           try:
               files = gh_files()
@@ -230,5 +405,4 @@ jobs:
           except Exception as exc:
               print(f"ADVISORY counts skipped: {exc}")
           print("ADVISORY done (always exit 0)")
-          sys.exit(0)
           PY
