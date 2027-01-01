@@ -134,7 +134,15 @@ jobs:
           fi
 
       - name: cargo fmt --check
-        run: cargo fmt --all -- --check
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo fmt --all -- --check 2>&1 | tee /tmp/fmt.out | while IFS= read -r line; do
+            case "$line" in
+              Diff\ in\ *) echo "::error::$line" ;;
+            esac
+          done
+          exit 1
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
