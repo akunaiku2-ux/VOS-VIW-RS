@@ -1,40 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="t d">
 <title id="t">Biblionexa — mesin bibliometrik &amp; analisis jaringan sosial</title>
-<desc id="d">Banner Biblionexa: monogram jaringan node terhubung di samping wordmark.</desc>
+<desc id="d">Banner Biblionexa tanpa bingkai: garis buku tulis dengan konstelasi node sitasi terhubung di sisi kiri, wordmark di kanan.</desc>
 <style>
   .bg{fill:#121417}
   .surface{fill:#1B1E23}
   .txt{fill:#F2F4F6}
   .acc{fill:#56B4E9}
   .accs{stroke:#56B4E9}
-  .edge{stroke:#6B747E}
   .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
   .flow{stroke-dasharray:7 5;animation:dash 1.3s linear infinite}
   @keyframes dash{to{stroke-dashoffset:-24}}
   .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}
   @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{opacity:0}100%{transform:scale(1.6);opacity:0}}
-  .bead{animation:bead 6s ease-in-out infinite alternate}
-  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(148px)}}
+  .bead{animation:bead 7s ease-in-out infinite alternate}
+  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(520px)}}
   .breathe{animation:breathe 5s ease-in-out infinite}
   @keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
   @media (prefers-reduced-motion: reduce){.flow,.pulse,.bead,.breathe{animation:none}}
 </style>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B747E"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#56B4E9"/></marker></defs>
 <rect class="bg" width="960" height="220"/>
-<rect x="12" y="12" width="936" height="196" rx="10" fill="none" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/>
-<g transform="translate(152,110)">
+<line x1="36" y1="34" x2="924" y2="34" stroke="#6B747E" stroke-width="1" opacity="0.3"/><line x1="36" y1="158" x2="924" y2="158" stroke="#6B747E" stroke-width="1" opacity="0.3"/><line x1="36" y1="202" x2="924" y2="202" stroke="#6B747E" stroke-width="1" opacity="0.3"/>
+<rect class="bead" x="36" y="31" width="36" height="5" rx="2.5" fill="#56B4E9"/>
+<g transform="translate(150,110)">
 <line x1="0" y1="0" x2="-56" y2="-36" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="48" y2="-48" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="64" y2="20" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="-24" y2="56" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="-64" y2="28" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="16" y2="-68" stroke="#6B747E" stroke-width="1" opacity="0.55"/>
 <circle class="accs pulse" cx="0" cy="0" r="15" fill="none" stroke-width="1.5"/>
 <circle cx="-56" cy="-36" r="9" fill="#56B4E9"/><circle cx="48" cy="-48" r="6" fill="#56B4E9"/><circle cx="64" cy="20" r="12" fill="#56B4E9" class="breathe" style="animation-delay:1.4s"/><circle cx="-24" cy="56" r="7" fill="#56B4E9"/><circle cx="-64" cy="28" r="5" fill="#56B4E9"/><circle cx="16" cy="-68" r="4" fill="#56B4E9"/>
 <circle cx="0" cy="0" r="13" fill="#56B4E9"/>
 </g>
-<text x="280" y="60" class="mono txt" font-size="11" letter-spacing="3">BIBLIOMETRIK · JARINGAN SOSIAL · SLR</text>
-<text x="278" y="108" class="sans txt" font-size="46" font-weight="700" letter-spacing="1">BIBLIONEXA</text>
-<rect x="280" y="124" width="184" height="2" fill="#6B747E" opacity="0.35"/>
-<rect class="bead" x="280" y="122" width="36" height="6" rx="3" fill="#56B4E9"/>
-<text x="280" y="152" class="sans txt" font-size="17">Bibliometrik &amp; analisis jaringan, lokal di perangkat Anda.</text>
-<text x="280" y="180" class="mono txt" font-size="12">Windows x64 · Android ARM64 · Apache-2.0</text>
+<text x="280" y="62" class="mono txt" font-size="11" letter-spacing="3">BIBLIOMETRIK · JARINGAN SOSIAL · SLR</text>
+<text x="278" y="110" class="sans txt" font-size="46" font-weight="700" letter-spacing="1">BIBLIONEXA</text>
+<text x="280" y="142" class="sans txt" font-size="17">menemani risetmu sampai sitasi terakhir tercatat.</text>
+<text x="280" y="174" class="mono txt" font-size="12">Windows x64 · Android ARM64 · Apache-2.0</text>
 </svg>
 
