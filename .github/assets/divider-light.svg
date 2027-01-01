@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="28" viewBox="0 0 440 28" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Pemisah folio</title>
-<desc id="dsc">Dua garis rambut digambar keluar dari tengah sampai ke dua ujung bertanda, diterangi sapuan cahaya yang lewat sekali-sekali, dengan satu titik cahaya yang bergerak bolak-balik pelan seperti lampu lorong yang masih menyala selepas tengah malam.</desc>
+<desc id="dsc">Dua garis rambut digambar keluar dari tengah sampai ke dua ujung bertanda, diterangi sapuan cahaya yang lewat sekali-sekali, dilintasi dua titik cahaya berlawanan arah yang bergerak pelan seperti dua lampu lorong yang masih menyala selepas tengah malam, dan sebuah permata kecil yang sesekali memancarkan satu cincin cahaya.</desc>
 <style>
 .rule{stroke:#7A8492;stroke-width:1}
 .cap{fill:#3F6B99}
@@ -25,20 +25,32 @@
 @keyframes dip{from{opacity:.16}to{opacity:.36}}
 /* the gem keeps its own weather, a slow turn that never completes */
 .gem{transform-box:fill-box;transform-origin:center;
-     animation:tilt 9.6s cubic-bezier(.45,0,.55,1) 1.6s infinite}
+     animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) .34s both,
+               tilt 9.6s cubic-bezier(.45,0,.55,1) 1.6s infinite}
 @keyframes tilt{0%,100%{transform:rotate(-4deg) scale(1)}50%{transform:rotate(4deg) scale(1.08)}}
 /* light crosses the fold once every twelve seconds, then the line rests */
 .sheen{opacity:0;animation:sweep 12s cubic-bezier(.45,0,.55,1) 2.8s infinite}
 @keyframes sweep{0%{transform:translateX(0);opacity:0}8%{opacity:.55}
                  34%{transform:translateX(620px);opacity:0}
                  100%{transform:translateX(620px);opacity:0}}
-/* two grains of dust on the rule, unequal clocks */
+/* two grains of dust, drifting and brightening on unequal clocks */
 .d1,.d2{transform-box:fill-box;transform-origin:center}
 .d1{animation:grain 6.4s cubic-bezier(.45,0,.55,1) 3.2s infinite}
 .d2{animation:grain 8.2s cubic-bezier(.45,0,.55,1) -2.6s infinite}
-@keyframes grain{0%,100%{opacity:.22}30%{opacity:.8}}
+@keyframes grain{0%,100%{opacity:.22;transform:translateX(0)}
+                 30%{opacity:.8;transform:translateX(4px)}
+                 64%{opacity:.3;transform:translateX(-4px)}}
+/* a second lamp crosses the other way, slower and smaller */
+.bead2{transform-box:fill-box;transform-origin:center;
+       animation:counter 18s cubic-bezier(.45,0,.55,1) 4.2s infinite alternate}
+@keyframes counter{from{transform:translateX(150px)}to{transform:translateX(-150px)}}
+/* the gem sends one ring out every fifteen seconds, then the line is quiet */
+.gemring{opacity:0;transform-box:fill-box;transform-origin:center;
+         animation:ping 15s cubic-bezier(.16,1,.3,1) 3.4s infinite}
+@keyframes ping{0%{transform:scale(.4);opacity:.55}60%{opacity:0}
+                100%{transform:scale(1.9);opacity:0}}
 @media (prefers-reduced-motion: reduce){
-.ink,.bloom,.bead,.lamp,.dip,.gem,.sheen,.d1,.d2{animation:none}
+.ink,.bloom,.bead,.bead2,.lamp,.dip,.gem,.gemring,.sheen,.d1,.d2{animation:none}
 }
 </style>
 <defs>
@@ -57,7 +69,8 @@
 <g class="sheen"><rect x="-160" y="7" width="130" height="14" fill="url(#fold)"/></g>
 <g transform="translate(220,14)">
 <circle class="lamp" cx="0" cy="0" r="8"/>
-<g class="bead"><circle class="cap" cx="0" cy="0" r="2.5"/></g>
-<g class="gem"><rect class="cap bloom" x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)"/></g>
+<g class="bead"><circle class="cap" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="cap" cx="0" cy="0" r="1.7" opacity=".55"/></g>
+<circle class="tin gemring" cx="0" cy="0" r="7" stroke-width="1"/>
+<g class="gem"><rect class="cap" x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)"/></g>
 </g>
 </svg>

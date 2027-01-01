@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="440" viewBox="0 0 520 440" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Biblionexa, mesin bibliometrik dan analisis jaringan sosial</title>
-<desc id="dsc">Komposisi tegak. Selembar folio bergaris digambar lalu diterangi sapuan cahaya perlahan, memuat konstelasi titik sitasi yang saling terhubung dan dua komet kecil yang menuruni hubungan terjauh, dengan pita penanda buku menggantung di kanan atas. Di bawahnya berdiri wordmark BIBLIONEXA, satu garis micro-line puitis, dan keterangan platform.</desc>
+<desc id="dsc">Komposisi tegak. Selembar folio bergaris berlubang tembus di tepi kiri digambar lalu diterangi sapuan cahaya perlahan, memuat konstelasi titik sitasi yang saling terhubung, satu butir mengorbit lingkaran pengaruh di titik pusat, dua komet kecil menuruni hubungan terjauh, dan satu kilau bintang yang sesekali muncul, dengan pita penanda buku menggantung di kanan atas. Di bawahnya wordmark BIBLIONEXA terbuka dari tengah, dua garis penanda, satu kalimat micro-line, dan keterangan platform.</desc>
 <style>
 .bg{fill:#F5F7FB}
 .rule{stroke:#7A8492;stroke-width:1}
@@ -60,6 +60,30 @@
 @keyframes run{0%{stroke-dashoffset:0;opacity:0}3%{opacity:.9}
                19%{stroke-dashoffset:-100;opacity:0}
                100%{stroke-dashoffset:-100;opacity:0}}
+/* the hub is a kept promise, it holds a heartbeat under the stillness */
+.hub{transform-box:fill-box;transform-origin:center;
+     animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) .1s both,
+               beat 6.8s cubic-bezier(.45,0,.55,1) 2.4s infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+/* one bead circles the radius of influence, a slow pass then a long rest */
+.orbit{stroke:#3F6B99;stroke-width:3;stroke-linecap:round;fill:none;opacity:0;
+       stroke-dasharray:1.5 98.5;stroke-dashoffset:0;
+       animation:orbit 22s cubic-bezier(.65,0,.35,1) 6.2s infinite}
+@keyframes orbit{0%{stroke-dashoffset:0;opacity:0}4%{opacity:.85}
+                 42%{stroke-dashoffset:-100;opacity:.85}
+                 50%{stroke-dashoffset:-100;opacity:0}
+                 100%{stroke-dashoffset:-100;opacity:0}}
+/* a star that only exists for a moment on the busiest node */
+.spark{opacity:0;transform-box:fill-box;transform-origin:center;
+       animation:star 13s cubic-bezier(.16,1,.3,1) 5.4s infinite}
+@keyframes star{0%,84%,100%{opacity:0;transform:scale(.3) rotate(-32deg)}
+                89%{opacity:.9;transform:scale(1) rotate(0deg)}
+                95%{opacity:0;transform:scale(1.3) rotate(22deg)}}
+/* the wordmark opens from its own middle, a curtain, not a fade */
+.wipe{transform-box:fill-box;transform-origin:center;
+      animation:wipe 1.15s cubic-bezier(.65,0,.35,1) 1.05s both}
+@keyframes wipe{from{transform:scaleX(.02)}to{transform:scaleX(1)}}
+.hole{fill:#F5F7FB;stroke:#7A8492;stroke-width:1}
 /* the paper still open at dawn swings from its own pin */
 .ribbon{transform-box:fill-box;transform-origin:50% 0;
         animation:sway 11s cubic-bezier(.45,0,.55,1) infinite alternate}
@@ -76,11 +100,12 @@
            gleam 4.6s cubic-bezier(.45,0,.55,1) 3.5s infinite}
 @keyframes gleam{0%,100%{opacity:.4}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){
-.draw,.quick,.rise,.drop,.bloom,.l1,.l2,.l3,.paper,.tw,.tw2,.tw3,.sheen,.comet,
-.comet2,.ribbon,.ring,.halo,.ping2,.drawgleam{animation:none}
+.draw,.quick,.rise,.drop,.bloom,.hub,.l1,.l2,.l3,.paper,.tw,.tw2,.tw3,.sheen,
+.comet,.comet2,.orbit,.spark,.wipe,.ribbon,.ring,.halo,.ping2,.drawgleam{animation:none}
 }
 </style>
 <defs>
+<clipPath id="wmclip"><rect class="wipe" x="58" y="288" width="404" height="58"/></clipPath>
 <linearGradient id="lume" x1="0" y1="0" x2="1" y2=".3">
 <stop offset="0" stop-color="#363D4B" stop-opacity="0"/>
 <stop offset=".5" stop-color="#3F6B99" stop-opacity=".34"/>
@@ -96,6 +121,11 @@
 <path class="ink quick" pathLength="1" style="animation-delay:.28s" d="M40,220 H480"/>
 </g>
 <path class="rule ink quick" pathLength="1" opacity=".22" style="animation-delay:.12s" d="M40,44 V236"/>
+<g>
+<circle class="hole bloom" cx="22" cy="100" r="3.4" stroke-opacity=".45" style="animation-delay:1.62s"/>
+<circle class="hole bloom" cx="22" cy="150" r="3.4" stroke-opacity=".45" style="animation-delay:1.74s"/>
+<circle class="hole bloom" cx="22" cy="200" r="3.4" stroke-opacity=".45" style="animation-delay:1.86s"/>
+</g>
 <g class="sheen"><rect x="-210" y="40" width="170" height="204" fill="url(#lume)"/></g>
 <g transform="translate(452,44)"><g class="drop"><g><g class="ribbon"><path class="acc" d="M-9,0 h18 v38 l-9,-7 -9,7 z" opacity=".9"/></g></g></g></g>
 <g transform="translate(260,140)">
@@ -117,6 +147,8 @@
 <circle class="ping2 accs" cx="-152" cy="10" r="13" stroke-width="1.2"/>
 </g>
 <g class="l1">
+<path class="edge" d="M0,-34 A34,34 0 1 1 -0.06,-34" opacity=".16"/>
+<path class="orbit" pathLength="100" d="M0,-34 A34,34 0 1 1 -0.06,-34"/>
 <path class="edge ink draw" pathLength="1" d="M0,0 L-118,-38" style="animation-delay:.14s"/>
 <path class="edge ink draw" pathLength="1" d="M0,0 L-46,-58" style="animation-delay:.28s"/>
 <path class="accs ink draw" stroke-width="1.5" pathLength="1" d="M0,0 L58,-62" style="animation-delay:.42s"/>
@@ -134,12 +166,13 @@
 <circle class="acc bloom" cx="-64" cy="58" r="5" style="animation-delay:1s"/>
 <circle class="ring accs" cx="0" cy="0" r="18" stroke-width="1.5"/>
 <circle class="halo accs" cx="58" cy="-62" r="15" stroke-width="1.2"/>
-<circle class="acc bloom" cx="0" cy="0" r="14" style="animation-delay:.1s"/>
+<g class="spark"><path class="accs" stroke-width="1.2" d="M58,-77 V-47"/><path class="accs" stroke-width="1.2" d="M43,-62 H73"/></g>
+<circle class="acc hub" cx="0" cy="0" r="14"/>
 </g>
 </g>
 <text class="mono dim rise" x="260" y="276" font-size="11.5" letter-spacing="2.8" text-anchor="middle" style="animation-delay:.86s">BIBLIOMETRIK · JARINGAN · SLR</text>
-<text class="sans txt rise" x="260" y="334" font-size="54" font-weight="700" letter-spacing=".5" text-anchor="middle" style="animation-delay:1s">BIBLIONEXA</text>
-<path class="accs ink drawgleam" stroke-width="2" pathLength="1" d="M132,352 H388"/>
+<text class="sans txt" x="260" y="334" font-size="54" font-weight="700" letter-spacing=".5" text-anchor="middle" clip-path="url(#wmclip)">BIBLIONEXA</text>
+<path class="accs ink drawgleam" stroke-width="2" pathLength="1" d="M132,352 H388"/><path class="accs ink quick" stroke-width="1" pathLength="1" d="M182,362 H338" opacity=".45" style="animation-delay:2.05s"/>
 <text class="sans txt rise" x="260" y="388" font-size="18" text-anchor="middle" style="animation-delay:1.28s">yang kamu simpan tetap utuh sampai pagi</text>
 <text class="mono dim rise" x="260" y="420" font-size="12.5" text-anchor="middle" style="animation-delay:1.42s">Windows x64 · Android ARM64 · Apache-2.0</text>
 </svg>

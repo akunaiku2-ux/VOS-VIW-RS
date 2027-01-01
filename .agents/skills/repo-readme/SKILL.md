@@ -118,6 +118,18 @@ panjang, bukan refleks cepat.
 | Comet (jalur terjauh hero) | 16 s dan 19 s | `cubic-bezier(.3,0,.2,1)` | satu sitasi menempuh relasi paling panjang |
 | Twinkle node jauh | 5,5 / 7,2 / 8,6 s | `cubic-bezier(.45,0,.55,1)` | tiga jam berbeda, tidak pernah serempak |
 | Gem tilt (divider) | 9,6 s | `cubic-bezier(.45,0,.55,1)` | permata yang diputar tangan, ±4 derajat |
+| Hub beat (titik pusat hero) | 6,8 s | `cubic-bezier(.45,0,.55,1)` | janji yang dijaga, napas di bawah ketenangan |
+| Orbit bead (lingkup pengaruh) | 22 s, transit 42% | `cubic-bezier(.65,0,.35,1)` | satu rujukan mengitari simpul pusat, lalu rest panjang |
+| Star sparkle (node tersibuk) | 13 s, tampil ~1,5 s | `cubic-bezier(.16,1,.3,1)` | kilau sesaat, bukan lampu neon |
+| Wordmark wipe | 1,15 s | `cubic-bezier(.65,0,.35,1)` | tirai terbuka dari tengah, bukan fade |
+| Paper holes | bloom berjenjang 1,62 / 1,74 / 1,86 s | `cubic-bezier(.34,1.16,.64,1)` | folio sungguhan punya tiga lubang |
+| Aura focal (arch) | 8,2 s | `cubic-bezier(.45,0,.55,1)` | ruang cahaya, opacity .045 ke .13 |
+| Chevron arah (arch) | 3,4 s, delay 0 dan 0,45 s | `cubic-bezier(.45,0,.55,1)` | kerja selalu turun |
+| Scan line (arch) | 21 s, transit 24% | `cubic-bezier(.65,0,.35,1)` | garis ukur menutup seluruh stack sekali |
+| Stage flash (flow) | 12 s per tahap, delay ikut jam | `cubic-bezier(.45,0,.55,1)` | tahap yang baru disinggahi menyala sejenak |
+| Step ticks (flow) | 12 s, delay .2 / 1,3 / 3,9 / 6 / 8,5 / 10,5 s | `cubic-bezier(.45,0,.55,1)` | enam hitungan langkah di kepala diagram |
+| Counter bead (divider) | 18 s | `cubic-bezier(.45,0,.55,1)` alternate | lampu kedua, arah berlawanan |
+| Gem ring (divider) | 15 s | `cubic-bezier(.16,1,.3,1)` | satu cincin keluar, lalu garis tenang lagi |
 
 Aturan gerak yang tidak boleh dilanggar
 
@@ -146,6 +158,16 @@ Aturan gerak yang tidak boleh dilanggar
 - Satu elemen tidak menanggung dua kelas yang saling menimpa. `.accs` membawa
   `fill:none`, jadi menempelkannya pada kotak bersurface menghapus fill-nya;
   untuk kotak focal pakai `.focal` yang hanya mengatur `stroke`.
+- `transform` attribute tidak boleh menempel pada elemen yang animasinya
+  menyentuh `transform`. CSS menggantikan atribut, bukan menambahnya, jadi
+  permata `rotate(45)` yang diberi kelas `bloom` berubah jadi kotak di browser
+  sementara perender diam tetap melihat berlian. Gerakkan grup pembungkusnya,
+  bukan elemennya.
+- Setiap `url(#id)` wajib menunjuk id yang ada di berkas yang sama, gradient
+  atau clipPath yang hilang membuat fill atau clip diam-diam tidak terpasang.
+- Elemen yang di-clip `clipPath` harus punya base state lengkap, wipe
+  `scaleX(.02)` hanya hidup di dalam keyframes, supaya frame reduced-motion
+  menampilkan kata utuh.
 - Dua animasi pada satu selektor boleh dan justru rapi, misalnya `.drawgleam`
   (draw lalu gleam) atau penanda halaman yang `drop` lalu `mark`, selama
   keduanya terdaftar di blok reduced-motion.
@@ -282,8 +304,8 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 5 hex, maks 81.920 byte (suite hidup sekarang 3,9 sampai 10 KB per
-  berkas, 61,5 KB total delapan berkas), `4px` grid, padding
+- Maks 5 hex, maks 81.920 byte (suite hidup sekarang 4,9 sampai 12,5 KB per
+  berkas, 75,2 KB untuk delapan berkas, 10 sampai 18 `@keyframes` per lembar), `4px` grid, padding
   teks minimal 16px, diagram maksimal 9 node `.box` dan 12 konektor orthogonal,
   tanpa garis menembus node, tanpa teks terpotong viewBox.
 - Font stack sistem — `system-ui` dan `ui-monospace`. Lebar teks diverifikasi

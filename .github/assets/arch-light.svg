@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="500" viewBox="0 0 440 500" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Arsitektur Biblionexa</title>
-<desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor.</desc>
+<desc id="dsc">Diagram tumpuk empat lapis yang tersusun dari atas ke bawah, sambungannya digambar mengikuti urutan baca. Antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang ditandai sudut-sudut penanda. Bridge membagi kerja ke engine inti bibsna-core dan facade riset res-core yang berbagi satu jahitan, dan keduanya menyentuh satu lapisan penyimpanan SQLite serta satu jalur ekspor. Jembatan itu memegang cahaya sendiri, sepasang chevron menunjuk arah kerja, dan sehelai garis ukur turun perlahan menutup seluruh diagram sekali tiap dua puluh satu detik.</desc>
 <style>
 .bg{fill:#F5F7FB}
 .txt{fill:#363D4B}
@@ -47,12 +47,31 @@
 @keyframes seam{0%{opacity:.45;stroke-dashoffset:0}
                 50%{opacity:1;stroke-dashoffset:-10}
                 100%{opacity:.45;stroke-dashoffset:-20}}
+/* the bridge holds its own room of light, never loud, never off */
+.aura{fill:#3F6B99;opacity:.05;transform-box:fill-box;transform-origin:center;
+      animation:aura 8.2s cubic-bezier(.45,0,.55,1) 1.8s infinite}
+@keyframes aura{0%,100%{opacity:.045;transform:scale(.985)}
+                50%{opacity:.13;transform:scale(1.02)}}
+/* two chevrons keep saying which way the work travels */
+.down{animation:down 3.4s cubic-bezier(.45,0,.55,1) infinite}
+.down2{animation:down 3.4s cubic-bezier(.45,0,.55,1) .45s infinite}
+@keyframes down{0%,100%{opacity:.16;transform:translateY(0)}
+                40%{opacity:.8;transform:translateY(2px)}}
+.down,.down2{transform-box:fill-box;transform-origin:center}
+/* one measuring line closes the stack, once every twenty-one seconds */
+.scan{stroke:#7A8492;stroke-width:1;fill:none;opacity:0;
+      animation:scan 21s cubic-bezier(.65,0,.35,1) 4.6s infinite}
+@keyframes scan{0%{transform:translateY(0);opacity:0}
+                3%{opacity:.4}
+                24%{transform:translateY(398px);opacity:.4}
+                28%{transform:translateY(398px);opacity:0}
+                100%{transform:translateY(398px);opacity:0}}
 /* each layer keeps its own rest, so the stack never hums in unison */
 .hush{animation:hush 8.8s cubic-bezier(.45,0,.55,1) 3.4s infinite}
 .hush2{animation:hush 11.2s cubic-bezier(.45,0,.55,1) 6.2s infinite}
 @keyframes hush{0%,100%{opacity:.55}26%{opacity:1}52%{opacity:.55}}
 @media (prefers-reduced-motion: reduce){
-.draw,.quick,.rise,.bloom,.lume,.pkt,.ring,.seam,.hush,.hush2{animation:none}
+.draw,.quick,.rise,.bloom,.lume,.pkt,.ring,.seam,.hush,.hush2,.aura,.down,.down2,.scan{animation:none}
 }
 </style>
 <rect class="bg" width="440" height="500"/>
@@ -85,6 +104,7 @@
 <text class="sans txt" x="252" y="90" font-size="15" font-weight="600">Aplikasi</text>
 <text class="sans txt" x="252" y="109" font-size="15" font-weight="600">Android</text>
 </g>
+<rect class="aura" x="100" y="158" width="240" height="80" rx="22"/>
 <g class="rise" style="animation-delay:.32s">
 <rect class="box focal lume" x="110" y="168" width="220" height="60" rx="14" stroke-width="1.5"/>
 <text class="sans txt" x="126" y="194" font-size="16" font-weight="600">Bridge UniFFI</text>
@@ -104,6 +124,8 @@
 <text class="sans txt" x="252" y="298" font-size="16" font-weight="600">Facade riset</text>
 <text class="sans dim" x="252" y="317" font-size="11.5">res-core · 17 crate</text>
 </g>
+<path class="accs down" d="M214,238 L220,244 L226,238"/>
+<path class="accs down2" d="M214,248 L220,254 L226,248"/>
 <path class="accs seam" d="M204,302 H236"/>
 <circle class="acc bloom" cx="220" cy="302" r="3" style="animation-delay:.86s"/>
 <circle class="ring accs" cx="220" cy="302" r="9" stroke-width="1.2" style="animation-delay:4.8s"/>
@@ -117,6 +139,7 @@
 <text class="sans txt" x="252" y="402" font-size="15" font-weight="600">Ekspor</text>
 <text class="sans dim" x="252" y="421" font-size="11">XLSX · SVG · PDF · GEXF</text>
 </g>
+<path class="scan" d="M16,84 H424"/>
 <text class="sans dim rise" x="220" y="466" font-size="12" text-anchor="middle" style="animation-delay:.84s">dua wajah, satu ingatan,</text>
 <text class="sans dim rise" x="220" y="484" font-size="12" text-anchor="middle" style="animation-delay:.92s">jaringan hanya dibuka saat kamu minta</text>
 </svg>

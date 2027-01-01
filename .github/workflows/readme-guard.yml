@@ -118,6 +118,48 @@ jobs:
                     f"{f.name}: scale/rotate selectors need transform-box: fill-box {offenders or ''}")
               check("transform-box" in css or "@keyframes" not in css,
                     f"{f.name}: uses transform-box: fill-box for transformed motion")
+              # A url(#id) that points at nothing silently drops a fill or a
+              # clip, and a CSS transform on an element carrying a transform
+              # attribute replaces that attribute. Both look fine until they do not.
+              ids = set(re.findall(r'\bid="([^"]+)"', t))
+              refs = set(re.findall(r"url\(#([\w-]+)\)", t))
+              check(refs <= ids, f"{f.name}: every url(#id) resolves {sorted(refs - ids) or ''}")
+
+              def kf_blocks(text):
+                  out = {}
+                  for m in re.finditer(r"@keyframes\s+([\w-]+)\s*\{", text):
+                      i, depth = m.end(), 1
+                      while i < len(text) and depth:
+                          if text[i] == "{":
+                              depth += 1
+                          elif text[i] == "}":
+                              depth -= 1
+                          i += 1
+                      out[m.group(1)] = text[m.end():i - 1]
+                  return out
+
+              moving = {k for k, v in kf_blocks(css).items() if "transform:" in v}
+              cls_move = set()
+              for sel, body in re.findall(r"([^\n{}]+)\{([^{}]*)\}", css):
+                  sel = sel.strip()
+                  if not sel or sel.startswith("@") or re.fullmatch(r"(from|to|\d{1,3}%)", sel):
+                      continue
+                  m = re.search(r"animation\s*:\s*([^;}]+)", body)
+                  if not m:
+                      continue
+                  if moving & set(re.sub(r"\([^)]*\)", " ", m.group(1)).split()):
+                      for s in sel.split(","):
+                          cls_move.add(s.strip().lstrip("."))
+              clash = []
+              for tag in re.findall(r"<[a-zA-Z]+\b[^>]*>", t):
+                  if "transform=" not in tag:
+                      continue
+                  cm = re.search(r'class="([^"]*)"', tag)
+                  if cm and cls_move & set(cm.group(1).split()):
+                      clash.append(cm.group(1))
+              check(not clash,
+                    f"{f.name}: transform attribute not overwritten by a transform "
+                    f"animation {clash[:3] or ''}")
               # Two ways a draw-on silently becomes a beaded rule: a dash
               # declared on a base class, or pathLength on a <line>. Both are
               # invisible in Chrome and obvious in resvg, so they fail hard.
