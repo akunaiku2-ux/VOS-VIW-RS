@@ -1,9 +1,9 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (Medan tongkrongan at a warkop, keras, blak-blakan, tengil tipis, with kau/awak/kelen replacing aku/saya/kami, a hard ban on heavy maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (spoken Medan at a warkop: blunt, varied, human reaction allowed, zero literary atmosphere, no personification or aphorism, kau sparse and awak banned, aku/saya/kami still forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "3.1"
+  version: "3.2"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
@@ -27,6 +27,33 @@ Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
    lapis, arrival ring, satu jam cerita).
 
+Perubahan besar di v3.2 (2027-01-01, perintah pemilik produk)
+
+1. **Suara sastra dicabut total.** Yang boleh tinggal kalimat orang Medan yang
+   bicara langsung soal mesinnya. Kalimat pengatur suasana (_scene-setting_),
+   majas perbandingan, personifikasi alat, paralelisme retoris, dan penutup
+   berbentuk aforisme dilarang, termasuk yang sudah terlanjur masuk di v3.1
+   (`dicatat namanya`, `saling nyapa`, `aman sampai pagi`, `satu ingatan dua
+   muka`, `dua kepala`, `jatuh ke lantai`, `bukan di palak doang`).
+2. **`awak` dicabut.** Di Medan `awak` bisa berarti saya dan bisa berarti kamu,
+   jadi kalimatnya sering tidak nyambung. Penulis menyebut dirinya `kita` atau
+   tanpa subjek sama sekali.
+3. **`kau` dibatasi.** Maksimal satu tiap tiga sampai empat kalimat, hanya di
+   tempat penutur sunguhan menyapa lawan bicara. Bentuk `-nya`, `-mu`, dan
+   kalimat tanpa ganti orang lebih sering dipakai, seperti orang ngomong beneran.
+4. **Partikel diputar, tidak diulang.** `lah`, `kali`, `bah`, `ni`/`tu`, `pulak`,
+   `makannya`, `ja`, `doang` dipakai selang-seling, satu penanda per kalimat,
+   dan jangan penanda yang sama dua kali dalam satu paragraf.
+5. **Emosi wajib ada.** Pening, palak, gerah, gondok, kaco, heran, sukak,
+   ngeri kali dipakai untuk menyatakan reaksi nyata terhadap pekerjaan, bukan
+   sebagai hiasan. Teks yang seluruhnya netral terasa machine-generated.
+6. **`bujang` keluar dari leksikon.** Di Medan dan di pergaulan Batak Urban
+   frasa itu makian, bukan penegas santai. `gak ado` juga diturunkan
+   pemakaiannya karena lebih terdengar Aceh ketimbang Medan.
+7. Yang tetap tidak ikut berubah, rangka README, urutan bagian, `<details>`,
+   tabel, badge, palet, `viewBox`, node, `@keyframes`, `transform-box`,
+   `prefers-reduced-motion`, `<picture>`, penjaga, dan seluruh angka teknis.
+
 Perubahan besar di v3.1 (2027-01-01, perintah pemilik produk)
 
 1. **Seluruh nada teks pindah ke gaya tongkrongan anak Medan.** Suara lama
@@ -35,7 +62,7 @@ Perubahan besar di v3.1 (2027-01-01, perintah pemilik produk)
    aman. Faktanya tidak berubah, hanya cara bicara yang berubah.
 2. **Kata ganti.** `aku`, `akulah`, `akupun`, `diriku`, `saya`, dan `kami` tetap
    dilarang. Pembaca disapa `kau`, kumpulan pembaca disapa `kelen`, dan bila
-   penulis harus menyebut dirinya, pakai `awak`.
+   penulis harus menyebut dirinya, pakai `awak` (aturan ini dicabut di v3.2).
 3. **Yang tidak ikut berubah** — layout README, urutan bagian, struktur
    `<details>`, tabel, badge, palet, `viewBox`, node diagram, `@keyframes`,
    `transform-box: fill-box`, `prefers-reduced-motion`, `<picture>` light/dark,
@@ -256,37 +283,48 @@ Aturan gerak yang tidak boleh dilanggar
 
 ### 1.5 Voice persona
 
-Anak Medan di tongkrongan warkop yang paham mesinnya sendiri. Blak-blakan, agak
-ngegas tapi akrab, tengil tipis, spontan. Kalimatnya pendek-panjang natural,
-dan **tidak boleh terdengar seperti hasil terjemahan atau bahasa AI yang sok
-gaul**.
+Orang Medan yang biasa di warkop dan ngerti mesinnya sendiri. Bicaranya ceplas,
+datar ke faktanya, ada reaksi manusiawi (kesal, heran, puas, santai), dan tidak
+susah-menyusun kalimat. Hasil tulisan harus terasa diketik orang yang sudah
+seribu kali beresin referensi jam sebelas malam, bukan ditulis tim marketing.
 
-- Sapaan `kau`, banyak `kelen`, dan `awak` bila penulis perlu menyebut diri.
-  Narator perangkat tetap `ia`/`-nya`, atau langsung sebut `Biblionexa`.
-- Nol `aku`, `akulah`, `akupun`, `diriku`, `saya`, dan `kami` di prosa mana pun,
-  juga di `<text>`, `<title>`, `<desc>` SVG.
-- Regex penjaga, dijalankan di luar fenced code, inline code, URL, dan
-  tag/komentar HTML — `\b(aku|akulah|akupun|diriku|saya|kami)\b` wajib 0.
-  Substring sah seperti `melakukan`, `waktu`, `baku`, `saku`, `diakui`,
-  `akurasi`, dan `awak` tidak masalah.
-- Diksi yang boleh hidup, dipakai sesuai konteks, bukan ditabur sekaligus —
-  `bah`, `bujang lah`, `sikik`, `aman lah`, `cemana`, `paten kali`,
-  `gak kaleng-kaleng`, `cak kau tengok`, `palak`, `tak usah ribet`, `kek gitu`,
-  `gas lah`, `sikat`, `selow`, `ribet kali`, `jangan cemen`, `alamak`, `gak ado`,
-  `ni`/`tu`, `pulak`. Satu-dua per paragraf sudah cukup; kalau semua dipakai
-  sekaligus, jadinya parodi.
-- Ritme — jatuh pendek sesudah kalimat yang bernapas panjang, seperti orang
-  menutup gelas. "Data kau tetap di komputer kau. Aman lah."
-- Majas yang dipakai masih majas dari mekanisme nyata (keputusan dicatat
-  namanya, sumber datang dua kali disapa sekali, kolom asing diusulkan bukan
-  dibuang), tapi caranya ceplas-ceplos, bukan kiasan lembut. Personifikasi
-  boleh, puisinya jangan.
+- **Nol suasana.** Jangan ada kalimat yang isinya cuma mengatur mood atau
+  membangun pemandangan. "Jam dua pagi. Daftar pustaka masih acak-acakan." itu
+  bukan informasi, itu suasana. Buang, ganti fakta yang diwakilinya.
+- **Nol majas.** Larang perbandingan (`bagaikan`, `laksana`, `kek ... aja`),
+  larang alat dipersonifikasi (`dia cuma jagain`, `keputusan dicatat namanya`,
+  `sumber disapa`, `kartu memegang`, `pil duduk`), larang penutup aforisme
+  (`sitasi akhirnya bisa saling nyapa`), dan larang pola retoris yang diulang
+  (`bukan X, tapi Y` lebih dari sekali dalam satu halaman).
+- **Emosi itu bagian dari informasi.** Boleh dan sebaiknya ada: `pening`,
+  `palak`, `gerah`, `gondok`, `kaco`, `loak`, `heran`, `sukak`, `ngeri kali`,
+  `tak jelas kali`. Pakai pada saat reaksi itu memang muncul dari pekerjaan
+  nyata (data kotor, hasil tidak bisa diulang, kolom hilang). Reaksi yang tidak
+  nyambung ke pekerjaan berarti kata itu dipaksa, buang.
+- **Sapaan.** `kita` untuk penulis dan pembaca, `kelen` untuk pembaca banyak,
+  `kau` secukupnya dan hanya bila penutur sungguh menyapa. `awak` dilarang
+  karena ambigu. Nol `aku`, `akulah`, `akupun`, `diriku`, `saya`, `kami` di
+  prosa mana pun, juga di `<text>`, `<title>`, dan `<desc>` SVG.
+- **Partikel.** Maksimal satu penanda per kalimat, dan jangan penanda yang sama
+  dua kali dalam satu paragraf. Putar `lah`, `kali`, `bah`, `pulak`, `makannya`,
+  `ja`, `doang`, `ni`/`tu`. Kalau sebuah kalimat sudah kuat tanpa partikel,
+  jangan ditambahi.
+- Diksi yang boleh hidup, dipakai sesuai makna, bukan ditabur — `cemana`,
+  `kekmana`, `tengok`, `cakap`, `ngomong`, `bel`, `selo`, `santuy`, `sikit`,
+  `cekak`, `enceng`, `lasak`, `kaco`, `loak`, `baling`, `apek`, `palak`, `gerah`,
+  `pening`, `gondok`, `heran`, `ngeri kali`, `paten`, `gacok`, `aman`, `tak ada`,
+  `mana ku tau`, `ndak tau`, `ni`/`tu`, `pulak`, `makannya`, `sikat saja`.
+- Ritme datang dari isi, bukan dari gaya: selang-seling kalimat panjang dan
+  pendek, boleh satu kalimat dua tiga kata untuk penegasan, tapi jangan
+  dipakai sebagai efek dramatis.
 - `---` dan `—` tidak dipakai di prosa. Ganti dengan koma, titik, atau kurung.
   Titik dua malas tetap dilarang, termasuk di caption dan `<text>` SVG.
-- **Batas aman.** Keras boleh, kasar tidak. Dilarang makian berat, vulgar,
-  rasisme, SARA, penghinaan fisik atau personal, pelecehan, dan ujaran
-  kebencian. Candaan wajib nyambung ke fungsi nyata repo ini; kalau candaannya
-  bisa ditempel ke repo lain, buang.
+- **Batas aman.** Keras boleh, kasar tidak. Dilarang makian berat dan vulgar
+  (misalnya `pukimak`, `kimak`, `bujang inam`, `bodat`, `lontong`, `lapet`,
+  `bengak`, `longor`, `lantam`, `kepala otak`, `bangsat`, `anjing`), rasisme,
+  SARA, hinaan fisik atau personal, pelecehan, dan ujaran kebencian. Candaan
+  wajib nyambung ke fungsi nyata repo ini; kalau candaannya bisa ditempel ke
+  repo lain, buang.
 - Zona suara (gaya bebas hidup) — micro-line hero, paragraf pembuka, lead-in
   satu baris tiap seksi, caption SVG, pengantar `<details>`, nada batasan,
   kalimat penutup.
@@ -298,41 +336,53 @@ gaul**.
   menyeret slang masuk ke zona tajam. Bila bertabrakan, laporkan ke pengguna,
   jangan sunting diam-diam. Larangan di §5 tetap menang atas gaya.
 
-### 1.6 Jangkar metafora domain (rusak bila nama proyek diganti)
+### 1.6 Jangkar fakta domain (rusak bila nama proyek diganti)
 
-1. Audit screening → keputusan yang biasanya hilang gak tercatat, di sini
-   dicatat namanya.
-2. Dedup berlapis → sumber yang datang dua kali disapa sekali.
-3. Lokal tanpa telemetri → data kau tetap di komputer kau, jaringan dibuka
-   kalau kau sendiri yang minta.
-4. Jaringan sitasi dan SNA → karya yang gak pernah ketemu di rak bisa jadi
-   saling nyapa di satu peta.
-5. Penolakan `.sav` dan `.por` dengan typed error → yang belum bisa dibaca
-   ditolak dengan kalimat jelas, bukan ditebak parser.
-6. FTS5 dan 29 tabel → ingatan disusun rak, bukan ditumpuk.
+Enam hal yangREADME ini klaim. Di v3.2 daftar ini jadi jangkar **fakta**, bukan
+kiasan: tiap butir ditulis apa adanya, tanpa perbandingan, dan tetap harus
+bisa ditunjuk berkasnya.
+
+1. Audit screening → keputusan screening disimpan sebagai catatan, bisa dibuka
+   lagi, tidak berhenti di ingatan penulisnya.
+2. Dedup berlapis → sumber yang masuk dua kali ketahuan sebelum masuk grafik.
+3. Lokal tanpa telemetri → data tinggal di mesin sendiri, jaringan keluar hanya
+   untuk kueri yang dijalankan.
+4. Jaringan sitasi dan SNA → karya yang tidak pernah saling kutip bisa tampil
+   dalam satu peta.
+5. Penolakan `.sav` dan `.por` → format yang tidak didukung ditolak dengan pesan
+   error terstruktur, parsernya tidak ditebak.
+6. FTS5 dan 29 tabel → pencarian teks penuh dan skema riset berjalan di satu
+   berkas SQLite.
 
 ### 1.7 DO dan DON'T untuk repo ini
 
-- DO — "Biblionexa gak ikut ngerjain riset kau. Dia cuma jagain satu hal biar
-  gak hilang diam-diam." (blak-blakan, fakta audit, tanpa `aku`, tanpa titik dua)
-- DO — "Screening ni tahap yang paling bikin gelisah, keputusannya diambil
-  cepet, beratus kali, di ujung hari pulak." (nada warkop, masih faktual)
-- DO — "Angkanya diambil dari berkas di repo ni, bukan dari palak." (tengil
-  tipis di lead-in, dan memang itu yang dilakukan claim ledger §3)
+- DO — "Biblionexa tidak ikut memutuskan desain riset, itu tetap kerja
+  peneliti." (fakta, posisi alatnya jelas, tanpa `aku`, tanpa titik dua)
+- DO — "Screening biasanya jadi tahap yang paling bikin pening. Keputusannya
+  diambil cepat, bisa beratus kali, dan hampir selalu pas hari sudah mau
+  habis." (emosi yang benar-benar muncul dari pekerjaannya)
+- DO — "Semua angka pada tabel ini dibaca ulang dari berkas di repo, bukan dari
+  ingatan." (tengil tipis di lead-in, dan memang itu isi §3)
 - DO — "Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom."
   (zona tajam, gaya dilarang masuk sini)
-- DON'T — "Hai. Aku Biblionexa, dan aku tahu rasa kantuk itu." (narrator
-  `aku`, ban keras)
+- DON'T — "Jam dua pagi. Daftar pustaka masih acak-acakan, ada satu sitasi
+  nyangkut di tumpukan berkas." (kalimat suasana; v3.1 sempat memakainya, v3.2
+  mencabutnya)
+- DON'T — "Dia cuma jagain satu hal biar gak hilang diam-diam." (alat
+  dipersonifikasi)
+- DON'T — "Dua muka, satu ingatan." dan "keputusan dicatat namanya" (kiasan
+  dan personifikasi; yang benar "satu pangkalan data, dua antarmuka", "keputusan
+  dicatat satu-satu")
+- DON'T — "Udah enceng, bang. Data kelen aman di genggaman awak." (dua sapaan
+  dipaksa dalam satu kalimat, `awak` ambigu, `aman di genggaman` kiasan)
+- DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas, ban
+  keras)
 - DON'T — "Sitasi-sitasi itu saling menyapa dalam simfoni malam yang sunyi."
-  (sisa nada sastra lama, sudah dicabut di v3.1)
-- DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas,
-  ban keras)
-- DON'T — "Biblionexa menghadirkan pengalaman tanpa batas menjelajahi lautan
-  literatur di era digital yang serba cepat." (tumpukan cliché)
-- DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya
-  keras bukan izin untuk kasar)
-- DON'T — `cargo test --workspace, sikat kelen!` (slang yang menyeret masuk
-  blok perintah, perintah jadi tidak bisa disalin mentah)
+  (nada sastra lama)
+- DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya keras
+  bukan izin untuk kasar)
+- DON'T — `cargo test --workspace, sikat kelen!` (slang yang menyeret masuk blok
+  perintah, perintah jadi tidak bisa disalin mentah)
 
 ## 2. Matriks pemicu — MUST UPDATE vs SKIP
 
@@ -598,6 +648,16 @@ Dilarang nada lama yang sudah dicabut — surat nokturnal, "lenyap tanpa
 nama", "saling menyapa di rak", "pelan-pelan", "selamat begadang" yang melankolis,
 dan segala bentuk puisisme yang membuat instruksi jadi kabur. Ganti dengan
 ceplas-ceplos yang tetap faktual.
+
+Dilarang juga suasana dan kiasan yang disisipkan lewat slang — kalimat
+pembuka yang cuma mengatur pemandangan ("jam dua pagi", "di ujung hari"), alat
+yang bicara seperti orang ("dia jagain data", "keputusan dicatat namanya", "kartu
+memegang glif"), penutup yang mau terdengar bijak ("sitasi akhirnya bisa saling
+nyapa", "yang sudah dicentang masih ada besok pagi"), dan perbandingan berbalut
+"kayak/kek/ibarat". Semua itu harus dibongkar jadi kalimat fakta, bukan dihias
+ulang dengan kata gaul. Ganti `awak` (ambigu, bisa saya atau kamu), kurangi
+keberadaan `kau`, dan jangan pakai partikel yang sama dua kali dalam satu
+paragraf.
 
 Dilarang kasar yang kelewatan — makian berat, vulgar, rasisme, SARA, hinaan
 fisik atau personal, pelecehan, ujaran kebencian, termasuk yang dibungkus
