@@ -331,7 +331,7 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 9 hex, maks 81.920 byte (suite hidup sekarang 5,2 sampai 20,4 KB per
+- Maks 9 hex, maks 81.920 byte (suite hidup sekarang 5,1 sampai 20,4 KB per
   berkas, 92,2 KB untuk delapan berkas, 10 sampai 19 `@keyframes` per lembar),
   `4px` grid, padding teks minimal 16px, diagram maksimal 9 node `.box` dan
   12 konektor orthogonal, tanpa garis menembus node, tanpa teks terpotong viewBox.
