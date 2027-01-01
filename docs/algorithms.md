@@ -366,3 +366,51 @@ cancellation untuk netgen network-build (cooccurrence 20k dan bibliographic coup
 bukti cancellation lintas-runner (ubuntu + windows-latest, seluruh sebelas matrix;
 dispatch `52245018838`) ada di
 [`benchmarks/windows-cancellation-matrix.md`](benchmarks/windows-cancellation-matrix.md).
+
+## 32. Validasi analitik fixtures (master §22)
+
+Fixture klasik dengan nilai analitis yang diverifikasi di
+`rust/crates/bibsna-algo/src/metrics.rs` (modul `tests`):
+
+- **K5** (lengkap): degree 4, transitivity 1, density 1, diameter 1,
+  betweenness 0 — `classic_fixtures_analytic`.
+- **C5** (cycle): degree 2, diameter 2, APL 1.5, betweenness 1 (tak
+  ternormalisasi), k-core 2 — `classic_fixtures_analytic`.
+- **Star**: degree/strength, center betweenness = C(4,2) = 6 —
+  `degree_and_strength_star`, `betweenness_path_and_star`.
+- **Path**: a-b-c-d betweenness 2.0 (unnormalized) dan 1/3 (ternormalisasi
+  directred, (n-1)(n-2)) — `betweenness_path_and_star`,
+  `directed_path_analytic_metrics`.
+- **Directed path** `a→b→c→d`: out/in/total degree, betweenness 2.0 →
+  1/3 (normalized), harmonic `1+1/2+1/3`, SCC = 4, WCC = 1, reciprocity
+  0.0, `largest_wcc_ratio` = 1.0 — `directed_path_analytic_metrics`.
+- **Branching DAG** `a→{b,c}→d`: betweenness b = c = 1/2 (dua jalur
+  terpendek a→d), harmonic source = 2.5 — `branching_dag_analytic_metrics`.
+- **Directed 3-cycle**: betweenness 1.0 dan harmonic 1.5 per node, SCC = 1 —
+  `directed_cycle_analytic_metrics`.
+- **Reciprocity**: penuh mutual = 1.0; campuran (2 dari 3 arc mutual) =
+  2/3; graf tanpa arc → `MetricStatus::Undefined` (bukan angka
+  fabrikasi) — `reciprocity_mutual_and_mixed`.
+- **Dua komponen diskrit** `{a-b}`+`{c-d}`: harmonic 1.0, closeness WF
+  1/3, WCC = 2, `largest_wcc_ratio` = 0.5 —
+  `disconnected_two_components_analytic`.
+- **Approximate vs exact betweenness** (master §22.4): graph path
+  N=60; exact adalah bentuk tertutup `i*(N-1-i)`; sampling 10/20/40
+  sumber (seed 42) — bitwise deterministik lintas-panggilan;
+  Spearman rank correlation pada fixture ini ≥ 0.5 (batas smoke sanity,
+  **bukan ambang universal** — master melarang satu nilai korelasi
+  sebagai keberhasilan universal) — `approximate_betweenness_tracks_exact`.
+
+**Belum divalidasi / tidak didukung (dinyatakan, bukan disembunyikan):**
+
+- **Florentine Families**: fixture ini belum ditanamkan — tidak ada
+  nilai referensi tepercaya yang tersedia secara offline untuk
+  validasi analitik/oracle, dan kami tidak akan mengarang angka
+  (CORE-HC-11). Validasi sejauh ini memakai fixture analitik di atas.
+- **Graf signed**: belum didukung (tidak ada metrik signed di
+  `bibsna-algo`); master §22.2 menyatakan fixture signed *jika
+  didukung*.
+- **OpenAlex JSON / abstract inverted index**: fixture parser ada di
+  `bibsna-ingest`; validasi reference external (bukan oracle eksternal)
+  tetap berupa unit test deterministis, bukan perbandingan ke sistem
+  VOSviewer/Gephi.
