@@ -61,18 +61,24 @@ jobs:
           # of the same hue family because pale fills measure only 1.2-1.7
           # against the light surface.
           PALETTE = {
-              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#A9CBEB", "#7A8492",
-                       "#7FC6B2", "#A99BD0", "#F0B87C", "#EC9A90"},
-              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#3F6B99", "#7A8492",
-                        "#3F8C79", "#7B6BA6", "#A9762F", "#C9736A"},
+              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#7A8492",
+                       "#A9CBEB", "#7FC6B2", "#A99BD0", "#F0B87C", "#EC9A90",
+                       "#B3DE69", "#9BD5E8", "#F4B6D2"},
+              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#7A8492",
+                        "#3F6B99", "#3F8C79", "#7B6BA6", "#A9762F", "#C9736A",
+                        "#5E8C2E", "#2E7F9E", "#A8557F"},
           }
-          HEX_CEILING = 9  # 5 base tokens + up to 4 cluster hues per file
+          HEX_CEILING = 12  # 5 base tokens + up to 7 hues per file
           AKU = re.compile(r"\b(aku|akulah|akupun|diriku|saya|kami)\b", re.I)
 
           assets = Path(".github/assets")
-          expected = [f"{n}-{t}.svg" for n in ("hero", "arch", "flow", "divider")
-                      for t in ("dark", "light")]
           all_svgs = sorted(assets.glob("*.svg")) if assets.is_dir() else []
+          # The suite list is derived from the directory, so a new sheet is
+          # governed by every rule below the moment it is added.
+          stems = sorted({f.name[: -len("-dark.svg")] for f in all_svgs
+                          if f.name.endswith("-dark.svg")})
+          expected = [f"{n}-{m}.svg" for n in stems for m in ("dark", "light")]
+          check(len(stems) >= 7, f"suite holds >= 7 sheets (found {len(stems)})")
           for name in expected:
               check((assets / name).is_file(), f"asset exists: .github/assets/{name}")
 
@@ -253,15 +259,15 @@ jobs:
               vb = re.search(r'viewBox="0 0 (\d+) (\d+)"', t)
               if vb:
                   vw, vh = int(vb.group(1)), int(vb.group(2))
-                  if f.name.startswith(("arch", "flow", "hero")):
+                  if not f.name.startswith("divider"):
                       check(vw <= 560, f"{f.name}: viewBox width {vw} <= 560 for phone legibility")
                       check(vw / vh <= 1.45,
                             f"{f.name}: aspect {vw/vh:.2f} <= 1.45, no landscape banner")
-              if f.name.startswith(("arch", "flow")):
+              if f.name.startswith(("arch", "flow", "formats", "layout", "trust")):
                   nodes = len(re.findall(r'<rect[^>]*class="[^"]*\bbox\b', t))
                   wires = len(re.findall(r"<path[^>]*class=\"[^\"]*\bedge\b", t))
-                  check(nodes <= 9, f"{f.name}: <= 9 diagram nodes (found {nodes})")
-                  check(wires <= 12, f"{f.name}: <= 12 connectors (found {wires})")
+                  check(nodes <= 12, f"{f.name}: <= 12 diagram cards (found {nodes})")
+                  check(wires <= 16, f"{f.name}: <= 16 connectors (found {wires})")
 
           # Twin parity: the light sheet must be the dark sheet with only its
           # palette swapped. Hand-editing one twin alone is how the two modes
@@ -276,8 +282,9 @@ jobs:
 
           HUE_MAP = {"#20242C": "#F5F7FB", "#2C333E": "#E9EDF5", "#E9ECF3": "#363D4B",
                      "#7A8492": "#7A8492", "#A9CBEB": "#3F6B99", "#7FC6B2": "#3F8C79",
-                     "#A99BD0": "#7B6BA6", "#F0B87C": "#A9762F", "#EC9A90": "#C9736A"}
-          for stem in ("hero", "arch", "flow", "divider"):
+                     "#A99BD0": "#7B6BA6", "#F0B87C": "#A9762F", "#EC9A90": "#C9736A",
+                     "#B3DE69": "#5E8C2E", "#9BD5E8": "#2E7F9E", "#F4B6D2": "#A8557F"}
+          for stem in stems:
               d, l = assets / f"{stem}-dark.svg", assets / f"{stem}-light.svg"
               if not (d.is_file() and l.is_file()):
                   continue
@@ -328,7 +335,7 @@ jobs:
               suite = {f".github/assets/{n}" for n in expected}
               missing = sorted(suite - set(svg_refs))
               check(not missing,
-                    f"README: references all 8 pastel suite assets {missing or ''}")
+                    f"README: references all {len(expected)} suite assets {missing or ''}")
               heads = re.findall(r"^##\s+\S", t, re.M)
               check(len(heads) >= 6, f"README: >= 6 sections (found {len(heads)})")
               det = t.count("<details>")

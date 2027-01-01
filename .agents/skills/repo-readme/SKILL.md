@@ -47,26 +47,41 @@ Jangan diganti tanpa keputusan pemilik.
 Seksi dipisah hairline `---` atau `divider-*.svg`. Maksimal dua placement
 divider. Judul seksi pendek dan anchor-safe (huruf kecil, tanpa tanda baca).
 
-### 1.2 Motif SVG — "Folio constellation"
+### 1.2 Motif SVG — keluarga "Folio" dan kartu berpita
 
-Folio bergaris + konstelasi node sitasi berhairline + pita penanda buku.
-Domain-native, lulus swap-test, jangan ditukar motif generik repo lain.
+Folio bergaris + konstelasi node sitasi berhairline + pita penanda buku,
+dan lembar-lembar baru yang berbagi benang yang sama, hairline spektrum di
+kepala, label mono berjarak huruf, kartu bersudut membulat, dan satu garis
+ukur putus-putus. Domain-native, lulus swap-test, jangan ditukar motif generik
+repo lain. Tujuh lembar kini hidup di `.github/assets/`, `formats`, `layout`,
+dan `trust` adalah tambahan 2027-01-01 atas permintaan pemilik supaya suite
+tidak mengulang bentuk yang sama.
 
 Semua kanvas **hampir bujur sangkar atau tegak**, bukan banner melebar. Ini
 keharusan, lihat §4 soal ponsel.
 
-- Hero — `520×440` (rasio 1,18). Folio ruling dan **peta jaringan beraut metrodata**
-  dalam tiga lapisan kedalaman menempati blok atas, 31 simpul beradius bobot,
-  13 halo dan medan cluster, 38 jalur tergambar, empat hue menandai keanggotaan
-  cluster, pita menggantung dari pin-nya di kanan atas, lalu wordmark terpusat,
-  garis aksen, micro-line, dan satu baris mono platform di blok bawah. Radius
-  lingkaran membawa bobot, jumlah simpul per hue tidak membawa peringkat.
+- Hero — `520×440` (rasio 1,18). Folio ruling dan **peta jaringan dari metadata
+  sitasi** dalam tiga lapisan kedalaman menempati blok atas, 36 simpul berradius
+  bobot, 14 halo dan medan cluster, 43 jalur tergambar, dan lima hue menandai
+  keanggotaan cluster, sitasi inti, metode, terapan, rujukan jauh, kolaborasi.
+  Pita menggantung dari pin-nya di kanan atas, lalu wordmark terpusat, garis
+  aksen, micro-line, dan satu baris mono platform di blok bawah, dengan satu
+  baris legenda lima hue di antara peta dan micro-line. Radius lingkaran
+  membawa bobot, jumlah simpul per hue tidak membawa peringkat.
 - Arch — `440×500` (rasio 0,88, portrait). Tumpuk empat lapis, dua kolom 188
   dengan gap 32, bridge UniFFI lebar penuh sebagai focal, satu jahitan
   putus-putus antar engine dan facade. 7 node `.box`, 6 kawat.
 - Flow — `440×440` (rasio 1,00). Enam tahap zigzag tiga baris, bukan conveyor
   lurus, pita mark di tahap Screening. 6 node, 5 sambungan.
-- Divider — `440×28` transparan, hairline dengan satu titik cahaya.
+- Divider — `440×28` transparan, hairline dengan dua titik cahaya dan permata.
+- Formats — `440×470` (rasio 0,94). Tiga pita putus-putus, empat kartu per pita,
+  tiap kartu memegang satu glif berkas, 12 kartu, 3 sambungan, satu butir per
+  sambungan. Isi kartunya diambil dari `docs/formats.md`, bukan dari ingatan.
+- Layout — `440×470`. Enam jendela kartu dua kolom tiga baris, tiap jendela
+  berisi glif tata letak yang berbeda bentuknya, heksagon bersarang untuk
+  k-core, cincin berjari untuk circular ego, dua gumpalan untuk Louvain.
+- Trust — `440×470`. Satu kartu inti, empat kartu batas di sudut, tiga pil
+  mitigasi, satu panah keluar. Semuanya berasal dari `docs/security.md`.
 
 ### 1.3 Token palet — pastel lembut (keputusan pemilik 2027-01-01)
 
@@ -86,11 +101,18 @@ memakai nilai di bawah ini.
 | cluster metode | `#7FC6B2` | `#3F8C79` |
 | cluster terapan | `#A99BD0` | `#7B6BA6` |
 | cluster rujukan jauh | `#F0B87C` | `#A9762F` |
+| kolaborasi, sintesis, ekspor | `#B3DE69` | `#5E8C2E` |
+| jaringan, bridge, keluaran | `#9BD5E8` | `#2E7F9E` |
+| komunitas, penanda | `#F4B6D2` | `#A8557F` |
 | aksen permata divider | `#EC9A90` | `#C9736A` |
 
 Ketentuan.
 
 - Dark tidak memakai hitam pekat maupun putih murni, supaya kontrasnya lembut.
+- Delapan hue pastel kini tinggal di palet, semuanya berchroma rendah dan
+  diambil dari keluarga Set3 dan Pastel ColorBrewer. Plafon per berkas 12 hex,
+  lima token dasar plus maksimal tujuh hue, dan `PALETTE` di guard adalah satu-
+  satunya daftar yang sah, warna lain menggagalkan CI.
 - Hue bukan hiasan dan tidak berpindah makna antar berkas. Di hero warna membaca
   keanggotaan cluster dan itu satu-satunya berkas yang punya legenda; di arch hue
   menandai lapis, di flow menandai tahap, di divider ia hanya bahan rambut garis.
@@ -105,9 +127,10 @@ Ketentuan.
   `#E9EDF5`, `#E9ECF3` ke `#363D4B`, `#A9CBEB` ke `#3F6B99`, `#7FC6B2` ke
   `#3F8C79`, `#A99BD0` ke `#7B6BA6`, `#F0B87C` ke `#A9762F`, `#EC9A90` ke
   `#C9736A`, `#7A8492` tidak berubah. Peta itu invertibel, dan CI membuktikannya.
-- Maks 9 hex per berkas — lima token dasar plus maksimal empat hue cluster.
-  Sebelumnya harga mati di 5, dilebarkan 2027-01-02 ketika pemilik meminta palet
-  cluster; naik sendiri tanpa permintaan adalah penolakan.
+- Maks 12 hex per berkas — lima token dasar plus maksimal tujuh hue cluster.
+  Sebelumnya harga mati di 5, lalu 9 untuk empat cluster, kini 12 untuk delapan
+  hue. Setiap pelebaran adalah permintaan pemilik, bukan keputusan agen, dan naik
+  sendiri tanpa permintaan tetap penolakan.
 - Kontras terverifikasi di kedua moda — teks ke canvas 13,2:1 (dark) dan
   10,2:1 (light), teks ke surface 10,8:1 dan 9,3:1, aksen ke surface 7,5:1
   dan 4,7:1. Hue cluster terhadap canvas gelap 6,1 sampai 7,9 (lilac terendah,
@@ -157,6 +180,18 @@ panjang, bukan refleks cepat.
 | Spectrum rule (arch, flow) | quick draw 1,5 s | `cubic-bezier(.45,0,.3,1)` | satu garis rambut membawa keempat hue sekaligus |
 | Second comet (hero) | 19 s di tautan terpanjang kedua | `cubic-bezier(.3,0,.2,1)` | dua sitasi sedang menempuh jalan, bukan satu |
 | Legend row (hero) | tanpa gerak, opacity tetap | — | peta tanpa keterangan warna hanyalah hiasan |
+| Band march (formats) | 26 / 34 / 42 s | `linear` | bingkai pita yang digambar tangan, bukan dicetak |
+| Stamp ring (formats, trust) | 12,4 / 15,8 / 19,2 s dan 15,6 s | `cubic-bezier(.16,1,.3,1)` | cap yang jatuh setelah berkas selesai dibaca |
+| Sift bead (formats) | 13,6 s dan 17,4 s | `cubic-bezier(.65,0,.35,1)` | satu baris disaring di bawah label |
+| Glyph tidy (formats) | 6,8 / 8,4 / 10,6 s | `cubic-bezier(.45,0,.55,1)` | ikon yang tidak berdenyut serempak |
+| Breath glyph (layout) | 8,2 / 10,4 / 12,6 s | `cubic-bezier(.45,0,.55,1)` | gumpalan yang bernapas, tiga jam |
+| Slow turn (layout) | 42 s dan 58 s, satu reverse | `linear` | tatanan yang memutar seleambat jarum jam |
+| Shell cascade (layout) | 9,8 s, delay 0 / 1,6 / 3,2 s | `cubic-bezier(.45,0,.55,1)` | kulit k-core dibuka dari dalam |
+| Bridge ring (layout) | 14,2 s | `cubic-bezier(.16,1,.3,1)` | satu jembatan komunitas dilaporkan sekali |
+| Ring rider (layout) | 21 s | `cubic-bezier(.65,0,.35,1)` | butir menyusuri cincin ego, lawan arah putarannya |
+| Gate pulse (trust) | 9,6 s | `cubic-bezier(.16,1,.3,1)` | inti menguak sekali, lalu tenang |
+| Beacon (trust) | 8,8 s | `cubic-bezier(.45,0,.55,1)` | satu panah keluar yang diizinkan |
+| Sheen in clip (trust) | 13,8 s, sapuan 34% | `cubic-bezier(.45,0,.55,1)` | cahaya tidak boleh keluar dari dinding kartu |
 
 Aturan gerak yang tidak boleh dilanggar
 
@@ -268,6 +303,9 @@ pesan commit dan ringkasan PR sebagai `README: Updated (<seksi>)` atau
 | --- | --- | --- |
 | Fitur atau mekanisme pengguna berubah (modul, format impor/ekspor, platform, pipeline) | MUST UPDATE | README §Fitur; SVG arch/flow bila bentuknya ikut berubah |
 | Crate atau workspace ditambah, dipindah, dihapus | MUST UPDATE | README §Spesifikasi, `<details>` peta crate, jumlah node arsitektur |
+| Format impor atau ekspor ditambah/diubah di `docs/formats.md` | MUST UPDATE | `formats-*.svg`, kartu dan glifnya, bukan hanya teks |
+| Layout atau algoritme komunitas baru di `docs/algorithms.md` | MUST UPDATE | `layout-*.svg`, jendela baru dengan glif sendiri |
+| Batas kepercayaan atau mitigasi baru di `docs/security.md` | MUST UPDATE | `trust-*.svg` dan README §Privasi |
 | Arsitektur, protokol, penyimpanan, atau arah dataflow berubah | MUST UPDATE | `arch-*.svg` dan/atau `flow-*.svg` wajib digambar ulang, bukan cuma teks |
 | Perintah publik berubah (test, build, workflow CI yang dikutip) | MUST UPDATE | README §Mulai cepat, §Pemeriksaan |
 | Versi toolchain, SDK, API target, atau batas resource berubah | MUST UPDATE | README §Spesifikasi |
@@ -276,7 +314,7 @@ pesan commit dan ringkasan PR sebagai `README: Updated (<seksi>)` atau
 | Tag atau rilis resmi terbaru berubah | MUST UPDATE | README §Rilis (badge release dinamis, tidak perlu disentuh) |
 | Jumlah `#[test]` berubah | MUST UPDATE | README §Fitur baris Mutu |
 | Versi kontrak inti atau research berubah | MUST UPDATE | README §Arsitektur dan alert kontrak |
-| Token palet berubah di `palette.rs` (cek juga turunan pastel §1.3) | MUST UPDATE | Regenerasi kedelapan SVG, lalu cek kontras ulang |
+| Token palet berubah di `palette.rs` (cek juga turunan pastel §1.3) | MUST UPDATE | Regenerasi keempat belas SVG lewat peta hue §1.3, lalu cek kontras ulang |
 | Path dokumen yang ditautkan README berubah | MUST UPDATE | Semua tautan README |
 | Refactor internal, rename privat, komentar, formatting tanpa perubahan perilaku | SKIP | `README: N/A (internal)` |
 | Bug fix yang memulihkan perilaku terdokumentasi | SKIP | `README: N/A (bug fix)` — kecuali menutup batasan yang tertulis di README, maka MUST UPDATE |
@@ -300,6 +338,9 @@ dekat klaim). Klaim yang tidak ketiganya harus dihapus, bukan diperhalus.
 | Format impor bibliografis | `docs/formats.md`, dispatch di `rust/crates/bibsna-ingest/src/` |
 | Format impor tabular dan batasnya | `research/crates/res-tabular/src/lib.rs` (`MAX_SOURCE_BYTES`, `MAX_ROWS`, `MAX_COLS`) |
 | Algoritme jaringan, komunitas, statistik | `docs/algorithms.md`, `bibsna-algo`, `bibsna-netgen`, `bibsna-stats` |
+| Nama layout yang digambar di `layout-*.svg` | `docs/algorithms.md` §4–§8 dan §17 |
+| Kartu dan pil di `trust-*.svg` | `docs/security.md` bagian Batas kepercayaan dan tabel Aktor & abuse case |
+| Glif dan label di `formats-*.svg` | `docs/formats.md`, nama parser ditulis apa adanya |
 | Perintah CI | berkas `.github/workflows/ci-*.yaml`, baca `run:` apa adanya |
 | Versi kontrak | `docs/contracts/core-api-spec.md` (inti), `docs/contracts/research-v1.1-api-spec.md` (research) |
 | Jumlah tabel skema riset | `grep -hoiE 'CREATE TABLE( IF NOT EXISTS)? [a-z_0-9]+' research/crates/res-db/migrations/*.sql` |
@@ -318,9 +359,12 @@ ada di issue atau ADR, atau perangkat yang belum diverifikasi CI.
 
 ## 4. Aturan aset SVG (`.github/assets/`)
 
-Suite wajib berpasangan — `hero`, `arch`, `flow`, `divider` kali `-dark` dan
-`-light`. Di README selalu lewat `<picture>` + `prefers-color-scheme`, dan
-fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
+Suite wajib berpasangan — `hero`, `arch`, `flow`, `divider`, `formats`,
+`layout`, `trust` kali `-dark` dan `-light`, empat belas berkas. Guard mengambil
+daftar lembar dari isi `.github/assets/`, bukan dari daftar tangan, jadi lembar
+baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
+`<picture>` + `prefers-color-scheme`, dan fragmen `#gh-dark-mode-only` /
+`#gh-light-mode-only` dilarang.
 
 - XML mandiri yang valid, `xmlns`, `viewBox`, `width`, `height`, `role="img"`,
   `<title>`, `<desc>`, id `aria-labelledby` yang sama di kedua varian.
@@ -331,14 +375,22 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 9 hex, maks 81.920 byte (suite hidup sekarang 5,1 sampai 20,4 KB per
-  berkas, 92,2 KB untuk delapan berkas, 10 sampai 19 `@keyframes` per lembar),
+- Maks 12 hex, maks 81.920 byte (suite hidup sekarang 5,4 sampai 21,8 KB per
+  berkas, 172,6 KB untuk empat belas berkas, 10 sampai 19 `@keyframes` per lembar),
   `4px` grid, padding teks minimal 16px, diagram maksimal 9 node `.box` dan
   12 konektor orthogonal, tanpa garis menembus node, tanpa teks terpotong viewBox.
 - Berkas terang adalah **turunan** berkas gelap lewat peta hue §1.3, bukan salinan
   yang disunting tangan. CI membandingkan sidik jari struktur (nama `@keyframes`,
   selektor kelas, `id`, referensi `url(#...)`, daftar `animation-delay`, multiset
   tag) dan hasil penerapan peta, lalu menuntut panjang byte yang sama.
+- Ikon digambar sebagai path, bukan emoji, bukan `<image>`, bukan font ikon.
+  Satu glif berukuran kotak 20–26 unit, stroke 1,1–1,4, dan hue glif sama dengan
+  hue kartunya supaya terbacalah satu benda, bukan dua.
+- Tidak ada teks yang keluar viewBox atau menyapu kartu tetangga. Diperiksa dua
+  kali, estimator lebar (0,63 em sans dan 0,60 em mono terhadap DejaVu Sans) dan
+  render `@resvg/resvg-js` pada 390 px, keduanya nol tabrakan sebelum commit.
+- Sapuan cahaya atau gelembung yang bisa keluar dari induknya wajib dijepit
+  `clipPath`, dan `clipPath` wajib punya state dasar yang terbaca penuh.
 - Font stack sistem — `system-ui` dan `ui-monospace`. Lebar teks diverifikasi
   dengan renderer memakai **DejaVu Sans**, yang lebih lebar dari `system-ui`,
   supaya muat di DejaVu berarti muat di browser.
@@ -390,9 +442,11 @@ robust, powerful, delve, tapestry.
 
 Dilarang visual slop — screenshot, GIF, video, mockup perangkat, placeholder
 "coming soon", badge wall, hit counter atau star counter, `readme-typing-svg`,
-banner gelombang `capsule-render`, gradien ungu-pink atau neon-cyan, matrix
+banner gelombang `capsule-render`, gradien ungu-pink atau neon-cyan untuk promosi, matrix
 rain, emoji dekoratif (target 0), glow terminal, emoji memantul, bayangan
-berat, dan diagram generik tanpa motif folio.
+berat, dan diagram generik tanpa motif folio. Yang dilarang di sini adalah
+gradien promosi dan neon, bukan hue cluster pastel yang membawa makna
+keanggotaan, lihat §1.3. Bedanya, yang pertama menghias, yang kedua menjelaskan.
 
 Maksimal 5 badge `flat-square`. Maksimal 1 sampai 2 GitHub Alerts yang earned,
 dan keduanya harus berisi disclaimer nyata, bukan hiasan. Em-dash nol di
@@ -405,28 +459,35 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    ini. Angka dari ingatan dihitung sebagai kegagalan.
 3. Gambar SVG lebih dulu bila bentuk berubah, baru README. Jangan menyunting
    berkas yang sama secara paralel.
-4. Validasi SVG — XML well-formed, maksimal 81.920 byte, maksimal 5 hex dan
+4. Validasi SVG — XML well-formed, maksimal 81.920 byte, maksimal 12 hex dan
    semuanya dari palet §1.3, tepat satu `<style>`, `@keyframes` wajib diikuti
    `prefers-reduced-motion`, `transform-box: fill-box` pada setiap selektor
    yang men-scale atau men-rotate, nol `<script>`, `<animate`,
-   `foreignObject`, atribut `on*=`, dan referensi eksternal, node `.box`
-   maksimal 9, konektor maksimal 12, `viewBox` plus `width` plus `height` plus
-   `role="img"` plus `<title>` plus `<desc>` lengkap, salinan SVG bebas `aku`
-   dan bebas titik dua. Untuk `hero`, `arch`, `flow` berlaku juga batas
-   geometri §4, lebar `viewBox` maksimal 560 dan rasio maksimal 1,45.
-5. Render-check — render 960 dan 360 di backdrop gelap, terang, transparan,
-   lalu inspeksi visual dan repair sampai bersih. Kalau renderer tidak
-   tersedia, nyatakan apa adanya, jangan klaim sudah dilihat.
-6. Validasi README — ukuran dokumen minimal 6.000 byte, seluruh delapan aset
+   `foreignObject`, atribut `on*=`, dan referensi eksternal, setiap kelas
+   markup punya aturan CSS, setiap `url(#id)` resolve di berkas yang sama,
+   node `.box` maksimal 12, konektor maksimal 16, `viewBox` plus `width` plus
+   `height` plus `role="img"` plus `<title>` plus `<desc>` lengkap, salinan
+   SVG bebas `aku` dan bebas titik dua. Untuk semua lembar selain `divider`
+   berlaku juga batas geometri §4, lebar `viewBox` maksimal 560 dan rasio
+   maksimal 1,45.
+5. Turunkan berkas terang dari berkas gelap lewat peta hue §1.3, jangan disunting
+   tangan, lalu buktikan paritas struktur dan `light == peta(dark)` byte per byte.
+6. Tabrak-cek teks — estimator lebar (0,63 em sans, 0,60 em mono, DejaVu Sans)
+   terhadap viewBox dan terhadap kartu tetangga, nol tabrakan sebelum render.
+7. Render-check — render `@resvg/resvg-js` keempat belas berkas pada 960
+   dan 390 px, backdrop gelap, terang, transparan, lalu inspeksi visual
+   dan repair sampai bersih. Kalau renderer tidak tersedia, nyatakan apa adanya,
+   jangan klaim sudah dilihat.
+8. Validasi README — ukuran dokumen minimal 6.000 byte, seluruh empat belas aset
    suite dirujuk, judul `##` minimal 6, `<details>` minimal 2, `<p
    align="center">` berada di paling atas, dan setiap atribut `width` pada
    `<img>` sama dengan lebar `viewBox` berkas yang dirujuk.
-7. Validasi README — tiap `<picture>` punya sumber dark, sumber light, dan
+9. Validasi README — tiap `<picture>` punya sumber dark, sumber light, dan
    `<img>` fallback, badge maksimal 5, fragmen `#gh-*-mode-only` absen,
    embed `.mp4/.mov/.webm/.gif` absen, raster `.png/.jpg/.jpeg/.webp` absen,
    emoji dekoratif absen, daftar larangan §5 absen, semua tautan relatif dan
    anchor hidup.
-8. Rubrik 6 dimensi, skor dilaporkan apa adanya.
+10. Rubrik 6 dimensi, skor dilaporkan apa adanya.
 
    | Dimensi | Inti pertanyaan |
    | --- | --- |
@@ -438,10 +499,10 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    | Keunikan dan variasi identitas | tidak terasa kloningan repo lain |
 
    Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
-9. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
+11. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
    malam. Bila ada kalimat yang terasa dipaksakan, kaku, hasil terjemahan,
    atau tulis ditulis oleh mesin, tulis ulang dengan lunak.
-10. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
+12. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
    skill ini, pointer `AGENTS.md`, `.github/workflows/readme-guard.yml`.
 
 ## 7. Anti-pattern yang harus ditolak

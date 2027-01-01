@@ -12,6 +12,8 @@
 .mint{fill:#7FC6B2}
 .apricot{fill:#F0B87C}
 .mintS{stroke:#A99BD0;stroke-width:1;fill:none}
+.skyD{fill:#9BD5E8}
+.limeD{fill:#B3DE69}
 /* the rule is drawn outward from the middle, once, like a hand-drawn folio fold */
 .ink{stroke-linecap:round;
      animation:draw 1.9s cubic-bezier(.45,0,.3,1) both}
@@ -73,10 +75,12 @@
 <path class="tin ink" pathLength="1" d="M410,10 V18" opacity=".5" style="animation-delay:.42s"/>
 <circle class="apricot d1" cx="126" cy="14" r="1.6" opacity=".22"/>
 <circle class="mint d2" cx="314" cy="14" r="1.6" opacity=".22"/>
+<circle class="skyD d2" cx="170" cy="14" r="1.5" opacity=".2"/>
+<circle class="limeD d1" cx="356" cy="14" r="1.5" opacity=".2"/>
 <g class="sheen"><rect x="-160" y="7" width="130" height="14" fill="url(#fold)"/></g>
 <g transform="translate(220,14)">
 <circle class="lilac lamp" cx="0" cy="0" r="8"/>
-<g class="bead"><circle class="cap" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="mint" cx="0" cy="0" r="1.7" opacity=".6"/></g>
+<g class="bead"><circle class="skyD" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="mint" cx="0" cy="0" r="1.7" opacity=".6"/></g>
 <circle class="mintS gemring" cx="0" cy="0" r="7" stroke-width="1"/>
 <g class="gem"><rect class="rose" x="-3.2" y="-3.2" width="6.4" height="6.4" transform="rotate(45)"/></g>
 </g>

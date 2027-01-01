@@ -81,6 +81,30 @@ Enam tahap yang berjalan berurutan, dan tidak satu pun keputusan boleh jatuh ke 
 
 Screening adalah tahap yang paling sering bikin peneliti gelisah, sebab keputusannya diambil cepat, beratus kali, dan hampir selalu di ujung hari. Di sini tiap keputusan masuk sebagai audit dan bisa ditarik kembali ketika penguji bertanya.
 
+## Format
+
+Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pajek `.net`. Kolom yang tidak dikenal diusulkan lewat `ColumnMappingSuggestion`, bukan dibuang diam-diam, dan delimiter yang ambigu dilaporkan pada `ImportReport`.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/formats-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/formats-light.svg">
+    <img alt="Diagram tiga pita format berkas Biblionexa, impor bibliografis dengan CSV dan TSV, RIS, BibTeX, MEDLINE, lalu impor jaringan dengan edge list, GML, Pajek, GEXF, dan bagian ekspor ke XLSX, CSV audit, SVG, PDF, PNG, serta berkas graf" src=".github/assets/formats-light.svg" width="440">
+  </picture>
+</p>
+
+## Tata letak
+
+Enam cara menaruh titik di kertas, dan satu `seed` yang membuat hasilnya bisa diulang pada mesin yang sama.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/layout-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/layout-light.svg">
+    <img alt="Enam jendela tata letak jaringan Biblionexa, VOS Mapping, ForceAtlas2, Fruchterman-Reingold, circular ego, Louvain, dan k-core, masing-masing membawa gambar kecilnya sendiri" src=".github/assets/layout-light.svg" width="440">
+  </picture>
+</p>
+
 ## Spesifikasi
 
 Angkanya diambil dari berkas di repo ini, bukan dari ingatan.
@@ -131,6 +155,16 @@ Bagian ini pendek karena memang tidak banyak yang terjadi.
 - Build portabel Windows menaruh proyek dan pengaturan di folder `data` di samping biner selama `portable.mode` ada, tanpa menyentuh registry atau `%APPDATA%`.
 - Akses jaringan hanya untuk kueri OpenAlex yang kamu mulai sendiri.
 - Unduhan hanya dari halaman rilis GitHub resmi, dan hash SHA-256 sebaiknya diperiksa sebelum biner dijalankan.
+
+Empat batas dipegang serentak, berkas yang masuk, jaringan yang keluar, penyimpanan lokal, dan jembatan FFI. Jalur keluar tetap satu, `https://api.openalex.org`, dan tidak ada fetch dari isi berkas impor.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/trust-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/trust-light.svg">
+    <img alt="Diagram empat batas kepercayaan Biblionexa mengelilingi satu kartu proses inti, berkas masuk yang tidak tepercaya, jaringan ke satu host allowlist, penyimpanan SQLite lokal, dan jembatan FFI Android, dengan tiga pil mitigasi di bawahnya" src=".github/assets/trust-light.svg" width="440">
+  </picture>
+</p>
 
 ## Batasan
 

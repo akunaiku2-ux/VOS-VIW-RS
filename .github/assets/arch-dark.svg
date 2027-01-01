@@ -18,6 +18,10 @@
 .f3{fill:#F0B87C}
 .h3{stroke:#F0B87C;fill:none}
 .h4{stroke:#A99BD0;fill:none}
+.t2{stroke:#9BD5E8}
+.f5{fill:#F4B6D2}
+.h5{stroke:#F4B6D2;fill:none}
+.h6{stroke:#B3DE69;fill:none}
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
 /* same entry grammar as the hero, rows land top to bottom in reading order */
@@ -122,8 +126,9 @@
 <rect class="aura" x="100" y="158" width="240" height="80" rx="22"/>
 <g class="rise" style="animation-delay:.32s">
 <rect class="box focal lume" x="110" y="168" width="220" height="60" rx="14" stroke-width="1.5"/>
-<text class="sans txt" x="126" y="194" font-size="16" font-weight="600">Bridge UniFFI</text>
-<text class="sans dim" x="126" y="213" font-size="11.5">binding ter-generate</text>
+<rect class="t2" x="114" y="180" width="3" height="36" rx="1.5" opacity=".9"/>
+<text class="sans txt" x="132" y="194" font-size="16" font-weight="600">Bridge UniFFI</text>
+<text class="sans dim" x="132" y="213" font-size="11.5">binding ter-generate</text>
 </g>
 <path class="accs bloom" stroke-width="1.5" d="M110,180 V172 H122" opacity=".85" style="animation-delay:.6s"/>
 <path class="accs bloom" stroke-width="1.5" d="M330,180 V172 H318" opacity=".85" style="animation-delay:.66s"/>
@@ -142,9 +147,9 @@
 </g>
 <path class="accs down" d="M214,238 L220,244 L226,238"/>
 <path class="accs down2" d="M214,248 L220,254 L226,248"/>
-<path class="accs seam" d="M204,302 H236"/>
+<path class="h6 seam" d="M204,302 H236"/>
 <circle class="acc bloom" cx="220" cy="302" r="3" style="animation-delay:.86s"/>
-<circle class="ring accs" cx="220" cy="302" r="9" stroke-width="1.2" style="animation-delay:4.8s"/>
+<circle class="ring h5" cx="220" cy="302" r="9" stroke-width="1.2" style="animation-delay:4.8s"/>
 <g class="rise" style="animation-delay:.56s">
 <rect class="box t4" x="16" y="376" width="188" height="60" rx="14"/>
 <text class="sans txt" x="32" y="402" font-size="15" font-weight="600">Simpanan</text>

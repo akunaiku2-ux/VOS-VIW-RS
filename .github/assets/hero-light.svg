@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="440" viewBox="0 0 520 440" role="img" aria-labelledby="ttl dsc">
 <title id="ttl">Biblionexa, mesin bibliometrik dan analisis jaringan sosial</title>
-<desc id="dsc">Komposisi tegak meniru peta jaringan bibliometrik. Selembar folio bergaris berlubang tembus di tepi kiri memuat konstelasi titik sitasi yang grouping warnanya menandai cluster, lingkaran cahaya lembut di belakang tiap simpul, tautan melengkung antar kelompok, satu butir mengorbit lingkup pengaruh di titik pusat, dua komet menuruni hubungan terjauh, dan satu kilau bintang sesekali, dengan pita penanda buku di kanan atas serta empat keterangan cluster di bawah peta. Di bawahnya wordmark BIBLIONEXA terbuka dari tengah, dua garis penanda, satu kalimat micro-line, dan keterangan platform.</desc>
+<desc id="dsc">Komposisi tegak meniru peta jaringan bibliometrik. Selembar folio bergaris berlubang tembus di tepi kiri memuat konstelasi titik sitasi yang grouping warnanya menandai cluster, lingkaran cahaya lembut di belakang tiap simpul, tautan melengkung antar kelompok, satu butir mengorbit lingkup pengaruh di titik pusat, dua komet menuruni hubungan terjauh, dan satu kilau bintang sesekali, dengan pita penanda buku di kanan atas serta lima keterangan cluster di bawah peta. Di bawahnya wordmark BIBLIONEXA terbuka dari tengah, dua garis penanda, satu kalimat micro-line, dan keterangan platform.</desc>
 <style>
 .bg{fill:#F5F7FB}
 .rule{stroke:#7A8492;stroke-width:1}
@@ -20,6 +20,8 @@
 .h2{stroke:#3F8C79;fill:none}
 .h3{stroke:#7B6BA6;fill:none}
 .h4{stroke:#A9762F;fill:none}
+.c5{fill:#5E8C2E}
+.h5{stroke:#5E8C2E;fill:none}
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
 /* the static frame is already complete; every intro animates FROM an absent state */
@@ -151,6 +153,7 @@
 <circle class="c2 glow2" cx="-120" cy="-30" r="52" opacity=".04"/>
 <circle class="c3 glow3" cx="70" cy="60" r="40" opacity=".045"/>
 <circle class="c4 glow2" cx="-52" cy="-52" r="30" opacity=".035"/>
+<circle class="c5 glow3" cx="-104" cy="66" r="44" opacity=".04"/>
 </g>
 <g class="l3">
 <circle class="c3 glow3" cx="-104" cy="-84" r="12" opacity=".1"/>
@@ -171,6 +174,17 @@
 <path class="h3 ink draw" stroke-width="1" pathLength="1" d="M30,86 L20,102" opacity=".34" style="animation-delay:3.02s"/>
 <path class="h3 ink draw" stroke-width="1" pathLength="1" d="M30,86 L46,98" opacity=".3" style="animation-delay:3.14s"/>
 <path class="h3 ink draw" stroke-width="1" pathLength="1" d="M-104,-84 L-118,-100" opacity=".3" style="animation-delay:3.26s"/>
+<circle class="c5 bloom" cx="-96" cy="66" r="6.5" style="animation-delay:3.4s"/>
+<circle class="c5 bloom" cx="-120" cy="86" r="3.2" opacity=".72" style="animation-delay:3.52s"/>
+<circle class="c5 bloom" cx="-70" cy="82" r="2.8" opacity=".66" style="animation-delay:3.64s"/>
+<circle class="c5 bloom" cx="-108" cy="46" r="2.6" opacity=".62" style="animation-delay:3.76s"/>
+<circle class="c5 bloom" cx="-58" cy="58" r="2.4" opacity=".58" style="animation-delay:3.88s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-120,86" opacity=".4" style="animation-delay:3.46s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-70,82" opacity=".36" style="animation-delay:3.58s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-108,46" opacity=".34" style="animation-delay:3.7s"/>
+<path class="h5 ink draw" stroke-width="1" pathLength="1" d="M-96,66 L-58,58" opacity=".3" style="animation-delay:3.82s"/>
+<path class="h5 ink draw" stroke-width="1.2" pathLength="1" d="M-96,66 Q-52,44 -14,-84" opacity=".34" style="animation-delay:3.94s"/>
+<path class="comet h5" pathLength="100" d="M-96,66 Q-52,44 -14,-84" opacity=".5"/>
 </g>
 <g class="l2">
 <path class="edge ink draw" pathLength="1" d="M0,0 L-152,10" opacity=".48" style="animation-delay:.62s"/>
@@ -251,14 +265,16 @@
 </g>
 </g>
 <g>
-<circle class="c1 rise" cx="100" cy="252" r="4" style="animation-delay:2.3s"/>
-<text class="sans dim rise" x="112" y="256" font-size="11.5" style="animation-delay:2.36s">Sitasi inti</text>
-<circle class="c2 rise" cx="196" cy="252" r="4" style="animation-delay:2.44s"/>
-<text class="sans dim rise" x="208" y="256" font-size="11.5" style="animation-delay:2.5s">Metode</text>
-<circle class="c3 rise" cx="262" cy="252" r="4" style="animation-delay:2.58s"/>
-<text class="sans dim rise" x="274" y="256" font-size="11.5" style="animation-delay:2.64s">Terapan</text>
-<circle class="c4 rise" cx="334" cy="252" r="4" style="animation-delay:2.72s"/>
-<text class="sans dim rise" x="346" y="256" font-size="11.5" style="animation-delay:2.78s">Rujukan jauh</text>
+<circle class="c1 rise" cx="56" cy="252" r="4" style="animation-delay:2.3s"/>
+<text class="sans dim rise" x="67" y="256" font-size="10" style="animation-delay:2.36s">Sitasi inti</text>
+<circle class="c2 rise" cx="146" cy="252" r="4" style="animation-delay:2.44s"/>
+<text class="sans dim rise" x="157" y="256" font-size="10" style="animation-delay:2.5s">Metode</text>
+<circle class="c3 rise" cx="222" cy="252" r="4" style="animation-delay:2.58s"/>
+<text class="sans dim rise" x="233" y="256" font-size="10" style="animation-delay:2.64s">Terapan</text>
+<circle class="c4 rise" cx="308" cy="252" r="4" style="animation-delay:2.72s"/>
+<text class="sans dim rise" x="319" y="256" font-size="10" style="animation-delay:2.78s">Rujukan jauh</text>
+<circle class="c5 rise" cx="420" cy="252" r="4" style="animation-delay:2.84s"/>
+<text class="sans dim rise" x="431" y="256" font-size="10" style="animation-delay:2.9s">Kolaborasi</text>
 </g>
 <text class="mono dim rise" x="260" y="276" font-size="11.5" letter-spacing="2.8" text-anchor="middle" style="animation-delay:.86s">BIBLIOMETRIK · JARINGAN · SLR</text>
 <text class="sans txt" x="260" y="334" font-size="54" font-weight="700" letter-spacing=".5" text-anchor="middle" clip-path="url(#wmclip)">BIBLIONEXA</text>
