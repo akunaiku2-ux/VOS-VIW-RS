@@ -183,6 +183,32 @@ jobs:
               for r in dark_refs:
                   twin = r.replace("-dark.svg", "-light.svg")
                   check(twin in set(svg_refs), f"README: dark asset has light twin {r}")
+              # Multi-agent rails. The suite is owned through this guard, so a
+              # README that silently shrinks back to a stub, drops an asset, or
+              # rescales an <img> away from its viewBox must fail hard.
+              check(len(t) >= 6000, f"README: substantive document, not a stub ({len(t)} B)")
+              suite = {f".github/assets/{n}" for n in expected}
+              missing = sorted(suite - set(svg_refs))
+              check(not missing,
+                    f"README: references all 8 pastel suite assets {missing or ''}")
+              heads = re.findall(r"^##\s+\S", t, re.M)
+              check(len(heads) >= 6, f"README: >= 6 sections (found {len(heads)})")
+              det = t.count("<details>")
+              check(det >= 2, f"README: >= 2 collapsed sections (found {det})")
+              check(t.lstrip().startswith('<p align="center">'),
+                    "README: hero picture sits at the top")
+              for tag in re.findall(r"<img\b[^>]*>", t):
+                  src = re.search(r'src="\.github/assets/([^"]+\.svg)"', tag)
+                  wid = re.search(r'\bwidth="(\d+)"', tag)
+                  if src and wid:
+                      vf = assets / src.group(1)
+                      if vf.is_file():
+                          vb = re.search(r'viewBox="0 0 (\d+) (\d+)"',
+                                         vf.read_text(encoding="utf-8"))
+                          if vb:
+                              check(int(wid.group(1)) == int(vb.group(1)),
+                                    f"README: {src.group(1)} width {wid.group(1)} "
+                                    f"== viewBox width {vb.group(1)}")
               emoji = sorted({c for c in t if 0x1F000 <= ord(c) <= 0x1FAFF
                               or 0x2600 <= ord(c) <= 0x27BF})
               check(not emoji, f"README: no decorative emoji {emoji or ''}")

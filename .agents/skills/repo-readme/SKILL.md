@@ -335,16 +335,21 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    `foreignObject`, atribut `on*=`, dan referensi eksternal, node `.box`
    maksimal 9, konektor maksimal 12, `viewBox` plus `width` plus `height` plus
    `role="img"` plus `<title>` plus `<desc>` lengkap, salinan SVG bebas `aku`
-   dan bebas titik dua.
+   dan bebas titik dua. Untuk `hero`, `arch`, `flow` berlaku juga batas
+   geometri §4, lebar `viewBox` maksimal 560 dan rasio maksimal 1,45.
 5. Render-check — render 960 dan 360 di backdrop gelap, terang, transparan,
    lalu inspeksi visual dan repair sampai bersih. Kalau renderer tidak
    tersedia, nyatakan apa adanya, jangan klaim sudah dilihat.
-6. Validasi README — tiap `<picture>` punya sumber dark, sumber light, dan
+6. Validasi README — ukuran dokumen minimal 6.000 byte, seluruh delapan aset
+   suite dirujuk, judul `##` minimal 6, `<details>` minimal 2, `<p
+   align="center">` berada di paling atas, dan setiap atribut `width` pada
+   `<img>` sama dengan lebar `viewBox` berkas yang dirujuk.
+7. Validasi README — tiap `<picture>` punya sumber dark, sumber light, dan
    `<img>` fallback, badge maksimal 5, fragmen `#gh-*-mode-only` absen,
    embed `.mp4/.mov/.webm/.gif` absen, raster `.png/.jpg/.jpeg/.webp` absen,
    emoji dekoratif absen, daftar larangan §5 absen, semua tautan relatif dan
    anchor hidup.
-7. Rubrik 6 dimensi, skor dilaporkan apa adanya.
+8. Rubrik 6 dimensi, skor dilaporkan apa adanya.
 
    | Dimensi | Inti pertanyaan |
    | --- | --- |
@@ -356,14 +361,18 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    | Keunikan dan variasi identitas | tidak terasa kloningan repo lain |
 
    Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
-8. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
+9. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
    malam. Bila ada kalimat yang terasa dipaksakan, kaku, hasil terjemahan,
    atau tulis ditulis oleh mesin, tulis ulang dengan lunak.
-9. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
+10. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
    skill ini, pointer `AGENTS.md`, `.github/workflows/readme-guard.yml`.
 
 ## 7. Anti-pattern yang harus ditolak
 
+- README menyusut jadi stub atau ditimpa versi lama tanpa menyentuh suite, dan
+  `width` `<img>` dilebarkan melebihi `viewBox` aset. Guard menolaknya sebagai
+  kegagalan keras, karena repo ini dikembangkan beberapa agen sekaligus dan
+  suite adalah milik guard, bukan milik satu sesi.
 - Screenshot, GIF demo, video, mockup perangkat, placeholder coming soon.
 - Badge wall 10 ke atas, hit counter, typing effect, banner gelombang, gradien
   ungu-pink atau neon, matrix rain, emoji memantul, glow terminal.
