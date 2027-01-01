@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="440" height="470" viewBox="0 0 440 470" role="img" aria-labelledby="ttl dsc">
-<title id="ttl">Empat batas kepercayaan Biblionexa, berkas masuk, jaringan, FFI, dan penyimpanan lokal</title>
-<desc id="dsc">Sebuah kartu inti diletakkan di tengah dengan empat kartu batas di empat sudut, masing-masing membawa glif sendiri, lembar berkas untuk impor yang tidak tepercaya, bola dunia berpanah satu untuk allowlist jaringan, colokan untuk batas FFI Android, dan silinder basis data untuk penyimpanan SQLite lokal. Empat sambungan siku mengalir ke dan dari inti dengan butir yang berjalan bergiliran, satu panah keluar menuju satu host, dan tiga pil mitigasi berjajar di bawah, sementara satu garis ukur putus-putus melintas pelan.</desc>
-<style>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="464" viewBox="0 0 440 464" role="img" aria-labelledby="ttl dsc">
+  <title id="ttl">Empat batas kepercayaan Biblionexa, berkas masuk, jaringan, FFI, dan penyimpanan lokal</title>
+  <desc id="dsc">Sebuah kartu inti diletakkan di tengah dengan empat kartu batas di empat sudut, masing-masing membawa glif sendiri, lembar berkas untuk impor yang tidak tepercaya, bola dunia berpanah satu untuk allowlist jaringan, colokan untuk batas FFI Android, dan silinder basis data untuk penyimpanan SQLite lokal. Empat sambungan siku mengalir ke dan dari inti dengan butir yang berjalan bergiliran, satu panah keluar menuju satu host, dan tiga pil mitigasi berjajar di bawah, sementara satu garis ukur putus-putus melintas pelan.</desc>
+  <style>
 .bg{fill:#F5F7FB}
 .box{fill:#E9EDF5;stroke:#7A8492;stroke-width:1}
 .core{fill:#E9EDF5;stroke:#3F6B99;stroke-width:1.4}
@@ -147,93 +147,140 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
   34%{opacity:0;transform:translate(56px,30px)}
   100%{opacity:0;transform:translate(56px,30px)}}
 </style>
-<rect class="bg" width="440" height="470"/>
-<text class="mono dim rise" x="16" y="26" font-size="11" letter-spacing="2.6" style="animation-delay:.05s">BIBLIONEXA · BATAS</text>
-<text class="mono dim rise" x="424" y="26" font-size="8.5" letter-spacing="1.8" text-anchor="end" opacity=".75" style="animation-delay:.12s">EMPAT GERBANG</text>
-<defs>
-<clipPath id="coreclip"><rect x="126" y="178" width="188" height="104" rx="20"/></clipPath>
-<linearGradient id="wash" x1="0" y1="0" x2="1" y2="0">
-<stop offset="0" stop-color="#3F6B99" stop-opacity="0"/>
-<stop offset=".5" stop-color="#2E7F9E" stop-opacity=".26"/>
-<stop offset="1" stop-color="#3F6B99" stop-opacity="0"/>
-</linearGradient>
-<linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
-<stop offset="0" stop-color="#C9736A"/><stop offset=".34" stop-color="#2E7F9E"/>
-<stop offset=".68" stop-color="#3F8C79"/><stop offset="1" stop-color="#7B6BA6"/>
-</linearGradient>
-</defs>
-<path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".5" style="animation-delay:.12s" d="M16,36 H424"/>
-<path class="edge" d="M16,230 H424" opacity=".5"/>
-<circle class="ride1" cx="16" cy="230" r="2.7"/>
-<path class="edge rose ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.6s" d="M107,150 V166 H163 V178"/>
-<path class="rose" d="M107,150 V166 H163 V178" opacity=".5"/>
-<circle class="ride2" cx="107" cy="150" r="2.7"/>
-<text class="mono dim" x="98" y="170" font-size="8.5" text-anchor="end" letter-spacing="1.1">masuk</text>
-<path class="edge sky ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.74s" d="M277,178 V166 H333 V150"/>
-<path class="sky" d="M277,178 V166 H333 V150" opacity=".5"/>
-<circle class="ride3" cx="277" cy="178" r="2.7"/>
-<text class="mono dim" x="342" y="170" font-size="8.5" text-anchor="start" letter-spacing="1.1">keluar</text>
-<path class="edge lilac ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.88s" d="M163,282 V296 H107 V312"/>
-<path class="lilac" d="M163,282 V296 H107 V312" opacity=".5"/>
-<circle class="ride4" cx="163" cy="282" r="2.7"/>
-<text class="mono dim" x="98" y="296" font-size="8.5" text-anchor="end" letter-spacing="1.1">panggil</text>
-<path class="edge mint ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:2.02s" d="M277,282 V296 H333 V312"/>
-<path class="mint" d="M277,282 V296 H333 V312" opacity=".5"/>
-<circle class="ride5" cx="277" cy="282" r="2.7"/>
-<text class="mono dim" x="342" y="296" font-size="8.5" text-anchor="start" letter-spacing="1.1">tulis</text>
-<g class="rise" style="animation-delay:.2s">
-<rect class="box rose" x="14" y="44" width="186" height="106" rx="16"/>
-<g transform="translate(52,84)"><g class="bloom" style="animation-delay:.86s"><path class="rose" d="M-10,-12 h13 l7,7 v17 h-20 z" stroke-width="1.3"/><path class="rose" d="M3,-12 v7 h7" stroke-width="1.1"/><path class="rose" d="M-5,0 h10 M-5,5 h7" stroke-width="1"/></g></g>
-<text class="sans txt" x="84" y="82" font-size="12" font-weight="600">Berkas masuk</text>
-<text class="mono dim" x="84" y="102" font-size="8">CSV · RIS · XML · JSON</text>
-<text class="mono dim hush" x="84" y="120" font-size="7.5">diaudit, tidak dipercaya</text>
-<rect class="tag" x="84" y="126" width="80" height="17" rx="8.5"/>
-<text class="mono dim" x="124" y="138" font-size="7.5" text-anchor="middle">bibsna-ingest</text>
-<circle class="frose" cx="184" cy="62" r="2.4" opacity=".9"/>
-</g>
-<g class="rise" style="animation-delay:.32s">
-<rect class="box sky" x="240" y="44" width="186" height="106" rx="16"/>
-<g transform="translate(278,84)"><g class="bloom" style="animation-delay:1s"><circle class="sky" cx="0" cy="0" r="12" stroke-width="1.3"/><path class="sky" d="M-12,0 H12 M0,-12 c6,5 6,19 0,24 M0,-12 c-6,5 -6,19 0,24" stroke-width="1"/></g></g>
-<text class="sans txt" x="310" y="82" font-size="12" font-weight="600">Jaringan</text>
-<text class="mono dim" x="310" y="102" font-size="8">api.openalex.org</text>
-<text class="mono dim hush" x="310" y="120" font-size="7.5">satu host, skema https</text>
-<rect class="tag" x="310" y="126" width="80" height="17" rx="8.5"/>
-<text class="mono dim" x="350" y="138" font-size="7.5" text-anchor="middle">netguard</text>
-<circle class="fsky" cx="410" cy="62" r="2.4" opacity=".9"/>
-</g>
-<g class="rise" style="animation-delay:.44s">
-<rect class="box lilac" x="14" y="312" width="186" height="106" rx="16"/>
-<g transform="translate(52,352)"><g class="bloom" style="animation-delay:1.14s"><path class="lilac" d="M-4,-13 V-6 M4,-13 V-6 M-9,-6 H9 V3 a9,7 0 0 1 -18,0 Z" stroke-width="1.3"/><path class="lilac" d="M-6,6 v6 M6,6 v6 M0,10 v6" stroke-width="1.1"/></g></g>
-<text class="sans txt" x="84" y="350" font-size="12" font-weight="600">FFI Android</text>
-<text class="mono dim" x="84" y="370" font-size="8">bibsna-ffi · res-ffi</text>
-<text class="mono dim hush" x="84" y="388" font-size="7.5">panic dijaga di batas</text>
-<rect class="tag" x="84" y="394" width="80" height="17" rx="8.5"/>
-<text class="mono dim" x="124" y="406" font-size="7.5" text-anchor="middle">catch_unwind</text>
-<circle class="flilac" cx="184" cy="330" r="2.4" opacity=".9"/>
-</g>
-<g class="rise" style="animation-delay:.56s">
-<rect class="box mint" x="240" y="312" width="186" height="106" rx="16"/>
-<g transform="translate(278,352)"><g class="bloom" style="animation-delay:1.28s"><ellipse class="mint" cx="0" cy="-9" rx="11" ry="4.4" stroke-width="1.3"/><path class="mint" d="M-11,-9 V8 a11,4.4 0 0 0 22,0 V-9" stroke-width="1.3"/><path class="mint" d="M-11,-1 a11,4.4 0 0 0 22,0 M-11,5 a11,4.4 0 0 0 22,0" stroke-width="1" opacity=".8"/></g></g>
-<text class="sans txt" x="310" y="350" font-size="12" font-weight="600">Penyimpanan</text>
-<text class="mono dim" x="310" y="370" font-size="8">SQLite · 29 tabel</text>
-<text class="mono dim hush" x="310" y="388" font-size="7.5">path hanya dari UI</text>
-<rect class="tag" x="310" y="394" width="80" height="17" rx="8.5"/>
-<text class="mono dim" x="350" y="406" font-size="7.5" text-anchor="middle">WAL mode</text>
-<circle class="fmint" cx="410" cy="330" r="2.4" opacity=".9"/>
-</g>
-<g class="rise" style="animation-delay:.68s">
-<rect class="lamp sky" x="126" y="178" width="188" height="104" rx="20" stroke-width="1.5"/>
-<rect class="core" x="126" y="178" width="188" height="104" rx="20"/>
-<g clip-path="url(#coreclip)"><g class="sheen"><rect x="104" y="180" width="46" height="100" fill="url(#wash)"/></g></g>
-<rect class="gate sky" x="120" y="172" width="200" height="116" rx="24" stroke-width="1"/>
-<text class="sans txt" x="220" y="212" font-size="12.5" font-weight="700" text-anchor="middle">proses inti</text>
-<text class="mono dim" x="220" y="230" font-size="8" text-anchor="middle">bibsna-core · res-core</text>
-<text class="mono dim hush" x="220" y="246" font-size="7.5" text-anchor="middle">satu ingatan, dua wajah</text>
-<rect class="tag" x="146" y="256" width="68" height="18" rx="9"/><text class="mono dim" x="180" y="268" font-size="7.5" text-anchor="middle">11 crate</text>
-<rect class="tag" x="226" y="256" width="68" height="18" rx="9"/><text class="mono dim" x="260" y="268" font-size="7.5" text-anchor="middle">17 crate</text>
-</g>
-<g class="rise" style="animation-delay:1.9s"><rect class="pill rose" x="8" y="424" width="140" height="26" rx="13"/><circle class="frose" cx="22" cy="437" r="2.6"/><circle class="check rose" cx="22" cy="437" r="6" stroke-width="1.1"/><text class="mono txt" x="34" y="441" font-size="7.5">tanpa entitas eksternal</text></g>
-<g class="rise" style="animation-delay:2s"><rect class="pill mint" x="153" y="424" width="140" height="26" rx="13"/><circle class="fmint" cx="167" cy="437" r="2.6"/><circle class="check2 mint" cx="167" cy="437" r="6" stroke-width="1.1"/><text class="mono txt" x="179" y="441" font-size="7.5">sel beracuan di-prefix</text></g>
-<g class="rise" style="animation-delay:2.1s"><rect class="pill lilac" x="298" y="424" width="140" height="26" rx="13"/><circle class="flilac" cx="312" cy="437" r="2.6"/><circle class="check3 lilac" cx="312" cy="437" r="6" stroke-width="1.1"/><text class="mono txt" x="324" y="441" font-size="7.5">label diganti Anonymizer</text></g>
-<text class="sans dim" x="220" y="466" font-size="9.5" text-anchor="middle">empat batas, satu jalur keluar, tanpa pengambilan dari isi berkas</text>
+  <rect class="bg" width="440" height="464" x="0" y="4" />
+  <text class="mono dim rise" x="28" y="28" font-size="11" letter-spacing="2.4" style="animation-delay:.05s">BIBLIONEXA · BATAS</text>
+  <text class="mono dim rise" x="408" y="28" font-size="8" letter-spacing="1.2" text-anchor="end" opacity=".75" style="animation-delay:.12s">EMPAT GERBANG</text>
+  <defs>
+    <clipPath id="coreclip">
+      <rect x="128" y="172" width="176" height="96" rx="16" />
+    </clipPath>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3F6B99" stop-opacity="0" />
+      <stop offset=".5" stop-color="#2E7F9E" stop-opacity=".26" />
+      <stop offset="1" stop-color="#3F6B99" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C9736A" />
+      <stop offset=".34" stop-color="#2E7F9E" />
+      <stop offset=".68" stop-color="#3F8C79" />
+      <stop offset="1" stop-color="#7B6BA6" />
+    </linearGradient>
+  </defs>
+  <path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".5" style="animation-delay:.12s" d="M 28 40 H 408" />
+  <path class="edge" d="M 28 220 H 408" opacity=".5" />
+  <circle class="ride1" cx="28" cy="220" r="2.5" />
+  <path class="edge rose ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.6s" d="M 112 144 V 160 H 164 V 172" />
+  <path class="rose" d="M 112 144 V 160 H 164 V 172" opacity=".5" />
+  <circle class="ride2" cx="120" cy="144" r="2.5" />
+  <text class="mono dim" x="104" y="164" font-size="8" text-anchor="end" letter-spacing="1.2">masuk</text>
+  <path class="edge sky ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.74s" d="M 272 172 V 160 H 324 V 144" />
+  <path class="sky" d="M 272 172 V 160 H 324 V 144" opacity=".5" />
+  <circle class="ride3" cx="216" cy="172" r="2.5" />
+  <text class="mono dim" x="332" y="164" font-size="8" text-anchor="start" letter-spacing="1.2">keluar</text>
+  <path class="edge lilac ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.88s" d="M 164 268 V 280 H 112 V 296" />
+  <path class="lilac" d="M 164 268 V 280 H 112 V 296" opacity=".5" />
+  <circle class="ride4" cx="164" cy="268" r="2.5" />
+  <text class="mono dim" x="104" y="280" font-size="8" text-anchor="end" letter-spacing="1.2">panggil</text>
+  <path class="edge mint ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:2.02s" d="M 272 268 V 280 H 324 V 296" />
+  <path class="mint" d="M 272 268 V 280 H 324 V 296" opacity=".5" />
+  <circle class="ride5" cx="272" cy="268" r="2.5" />
+  <text class="mono dim" x="332" y="280" font-size="8" text-anchor="start" letter-spacing="1.2">tulis</text>
+  <g class="rise" style="animation-delay:.2s">
+    <rect class="box rose" x="32" y="48" width="184" height="100" rx="16" />
+    <g>
+      <g class="bloom" style="animation-delay:.86s">
+        <path class="rose" d="M 60 72 h 12 l 8 8 v 16 h -20 z" stroke-width="1.3" />
+        <path class="rose" d="M 72 72 v 8 h 8" stroke-width="1.1" />
+        <path class="rose" d="M 64 84 h 8 M 64 88 h 8" stroke-width="1" />
+      </g>
+    </g>
+    <text class="sans txt" x="100" y="80" font-size="11" font-weight="600">Berkas masuk</text>
+    <text class="mono dim" x="88" y="100" font-size="8">CSV · RIS · XML · JSON</text>
+    <text class="mono dim hush" x="76" y="116" font-size="8">diaudit, tidak dipercaya</text>
+    <rect class="tag" x="100" y="120" width="76" height="24" rx="8" />
+    <text class="mono dim" x="138" y="134" font-size="8" text-anchor="middle">bibsna-ingest</text>
+    <circle class="frose" cx="192" cy="64" r="2" opacity=".9" />
+  </g>
+  <g class="rise" style="animation-delay:.32s">
+    <rect class="box sky" x="224" y="48" width="184" height="100" rx="16" />
+    <g>
+      <g class="bloom" style="animation-delay:1s">
+        <circle class="sky" cx="260" cy="84" r="12" stroke-width="1.3" />
+        <path class="sky" d="M 248 84 H 272 M 260 72 c 4 4 8 20 0 20 M 260 72 c -8 4 -4 20 0 20" stroke-width="1" />
+      </g>
+    </g>
+    <text class="sans txt" x="288" y="80" font-size="11" font-weight="600">Jaringan</text>
+    <text class="mono dim" x="288" y="100" font-size="8">api.openalex.org</text>
+    <text class="mono dim hush" x="280" y="116" font-size="8">satu host, skema https</text>
+    <rect class="tag" x="288" y="120" width="76" height="24" rx="8" />
+    <text class="mono dim" x="310" y="134" font-size="8" text-anchor="middle">netguard</text>
+    <circle class="fsky" cx="380" cy="64" r="2" opacity=".9" />
+  </g>
+  <g class="rise" style="animation-delay:.44s">
+    <rect class="box lilac" x="32" y="296" width="184" height="100" rx="16" />
+    <g>
+      <g class="bloom" style="animation-delay:1.14s">
+        <path class="lilac" d="M 64 320 V 328 M 72 320 V 328 M 60 328 H 76 V 336 a 8.372 6.512 0 0 1 -16 0 Z" stroke-width="1.3" />
+        <path class="lilac" d="M 64 340 v 4 M 76 340 v 4 M 68 340 v 8" stroke-width="1.1" />
+      </g>
+    </g>
+    <text class="sans txt" x="100" y="332" font-size="11" font-weight="600">FFI Android</text>
+    <text class="mono dim" x="96" y="348" font-size="8">bibsna-ffi · res-ffi</text>
+    <text class="mono dim hush" x="92" y="362" font-size="8">panic dijaga di batas</text>
+    <rect class="tag" x="100" y="368" width="76" height="24" rx="8" />
+    <text class="mono dim" x="138" y="382" font-size="8" text-anchor="middle">catch_unwind</text>
+    <circle class="flilac" cx="192" cy="312" r="2" opacity=".9" />
+  </g>
+  <g class="rise" style="animation-delay:.56s">
+    <rect class="box mint" x="224" y="296" width="184" height="100" rx="16" />
+    <g>
+      <g class="bloom" style="animation-delay:1.28s">
+        <ellipse class="mint" cx="260" cy="324" rx="12" ry="4" stroke-width="1.3" />
+        <path class="mint" d="M 248 324 V 340 a 10.233 4.093 0 0 0 20 0 V 324" stroke-width="1.3" />
+        <path class="mint" d="M 248 332 a 10.233 4.093 0 0 0 20 0 M 248 336 a 10.233 4.093 0 0 0 20 0" stroke-width="1" opacity=".8" />
+      </g>
+    </g>
+    <text class="sans txt" x="288" y="332" font-size="11" font-weight="600">Penyimpanan</text>
+    <text class="mono dim" x="288" y="348" font-size="8">SQLite · 29 tabel</text>
+    <text class="mono dim hush" x="288" y="362" font-size="8">path hanya dari UI</text>
+    <rect class="tag" x="288" y="368" width="76" height="24" rx="8" />
+    <text class="mono dim" x="310" y="382" font-size="8" text-anchor="middle">WAL mode</text>
+    <circle class="fmint" cx="380" cy="312" r="2" opacity=".9" />
+  </g>
+  <g class="rise" style="animation-delay:.68s">
+    <rect class="lamp sky" x="128" y="172" width="176" height="96" rx="16" stroke-width="1.5" />
+    <rect class="core" x="128" y="172" width="176" height="96" rx="16" />
+    <g clip-path="url(#coreclip)">
+      <g class="sheen">
+        <rect x="108" y="172" width="44" height="92" fill="url(#wash)" />
+      </g>
+    </g>
+    <rect class="gate sky" x="124" y="164" width="188" height="108" rx="16" stroke-width="1" />
+    <text class="sans txt" x="218" y="204" font-size="11" font-weight="700" text-anchor="middle">proses inti</text>
+    <text class="mono dim" x="218" y="220" font-size="8" text-anchor="middle">bibsna-core · res-core</text>
+    <text class="mono dim hush" x="218" y="236" font-size="8" text-anchor="middle">satu ingatan, dua wajah</text>
+    <rect class="tag" x="148" y="240" width="64" height="24" rx="8" />
+    <text class="mono dim" x="180" y="254" font-size="8" text-anchor="middle">11 crate</text>
+    <rect class="tag" x="224" y="240" width="64" height="24" rx="8" />
+    <text class="mono dim" x="256" y="254" font-size="8" text-anchor="middle">17 crate</text>
+  </g>
+  <g class="rise" style="animation-delay:1.9s">
+    <rect class="pill rose" x="20" y="400" width="128" height="24" rx="12" />
+    <circle class="frose" cx="32.0" cy="412.0" r="2.5" />
+    <circle class="check rose" cx="32.0" cy="412.0" r="5.5" stroke-width="1.1" />
+    <text class="mono txt" x="48" y="414" font-size="8">tanpa entitas luar</text>
+  </g>
+  <g class="rise" style="animation-delay:2s">
+    <rect class="pill mint" x="156" y="400" width="128" height="24" rx="12" />
+    <circle class="fmint" cx="168.0" cy="412.0" r="2.5" />
+    <circle class="check2 mint" cx="168.0" cy="412.0" r="5.5" stroke-width="1.1" />
+    <text class="mono txt" x="180" y="414" font-size="8">sel di-prefix</text>
+  </g>
+  <g class="rise" style="animation-delay:2.1s">
+    <rect class="pill lilac" x="292" y="400" width="128" height="24" rx="12" />
+    <circle class="flilac" cx="308.0" cy="412.0" r="2.5" />
+    <circle class="check3 lilac" cx="308.0" cy="412.0" r="5.5" stroke-width="1.1" />
+    <text class="mono txt" x="316" y="414" font-size="8">label → Anonymizer</text>
+  </g>
+  <text class="sans dim" x="216" y="440" font-size="9" text-anchor="middle">empat batas, satu jalur keluar, tanpa pengambilan dari isi berkas</text>
 </svg>

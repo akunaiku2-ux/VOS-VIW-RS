@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import xml.etree.ElementTree as ET
-from geo import walk, inter, contains, cls
+from geo import walk, walk_clipped, inter, contains, cls
 
 A = Path(__file__).resolve().parents[4] / ".github" / "assets"
 MIN_PAD = 6.0
@@ -35,7 +35,7 @@ def audit(name):
     vb = [float(x) for x in root.get("viewBox").split()]
     W, H = vb[2], vb[3]
     items = []
-    walk(root, (0, 0, 0, 1, 1), items)
+    walk_clipped(root, None, items)
     texts = [i for i in items if i[0] == "text" and i[2].strip()]
     cards = [i for i in items if i[0] == "rect" and set(i[1]) & CARD]
     deco = [i for i in items if i[0] in ("path", "circle", "ellipse") and

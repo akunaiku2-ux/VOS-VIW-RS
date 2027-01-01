@@ -60,7 +60,9 @@ tidak mengulang bentuk yang sama.
 Semua kanvas **hampir bujur sangkar atau tegak**, bukan banner melebar. Ini
 keharusan, lihat §4 soal ponsel.
 
-- Hero — `520×440` (rasio 1,18). Folio ruling dan **peta jaringan dari metadata
+- Hero — `440×422,6` (rasio 1,04), ditampilkan pada `width="520"` supaya jadi
+  masthead yang sedikit lebih lebar dari diagram di bawahnya; semua lembar lain
+  tampil pada ukuran intrinsiknya. Folio ruling dan **peta jaringan dari metadata
   sitasi** dalam tiga lapisan kedalaman menempati blok atas, 36 simpul berradius
   bobot, 14 halo dan medan cluster, 43 jalur tergambar, dan lima hue menandai
   keanggotaan cluster, sitasi inti, metode, terapan, rujukan jauh, kolaborasi.
@@ -68,19 +70,19 @@ keharusan, lihat §4 soal ponsel.
   aksen, micro-line, dan satu baris mono platform di blok bawah, dengan satu
   baris legenda lima hue di antara peta dan micro-line. Radius lingkaran
   membawa bobot, jumlah simpul per hue tidak membawa peringkat.
-- Arch — `440×500` (rasio 0,88, portrait). Tumpuk empat lapis, dua kolom 188
+- Arch — `440×488` (rasio 0,90, portrait). Tumpuk empat lapis, dua kolom 188
   dengan gap 32, bridge UniFFI lebar penuh sebagai focal, satu jahitan
   putus-putus antar engine dan facade. 7 node `.box`, 6 kawat.
 - Flow — `440×440` (rasio 1,00). Enam tahap zigzag tiga baris, bukan conveyor
   lurus, pita mark di tahap Screening. 6 node, 5 sambungan.
-- Divider — `440×28` transparan, hairline dengan dua titik cahaya dan permata.
-- Formats — `440×470` (rasio 0,94). Tiga pita putus-putus, empat kartu per pita,
+- Divider — `440×48` transparan, hairline dengan dua titik cahaya dan permata.
+- Formats — `440×432` (rasio 1,02). Tiga pita putus-putus, empat kartu per pita,
   tiap kartu memegang satu glif berkas, 12 kartu, 3 sambungan, satu butir per
   sambungan. Isi kartunya diambil dari `docs/formats.md`, bukan dari ingatan.
-- Layout — `440×470`. Enam jendela kartu dua kolom tiga baris, tiap jendela
+- Layout — `440×510,7`. Enam jendela kartu dua kolom tiga baris, tiap jendela
   berisi glif tata letak yang berbeda bentuknya, heksagon bersarang untuk
   k-core, cincin berjari untuk circular ego, dua gumpalan untuk Louvain.
-- Trust — `440×470`. Satu kartu inti, empat kartu batas di sudut, tiga pil
+- Trust — `440×464`. Satu kartu inti, empat kartu batas di sudut, tiga pil
   mitigasi, satu panah keluar. Semuanya berasal dari `docs/security.md`.
 
 ### 1.3 Token palet — pastel lembut (keputusan pemilik 2027-01-01)
@@ -375,8 +377,8 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 12 hex, maks 81.920 byte (suite hidup sekarang 5,6 sampai 24,4 KB per
-  berkas, 212,5 KB untuk empat belas berkas, 10 sampai 21 `@keyframes` per lembar),
+- Maks 12 hex, maks 81.920 byte (suite hidup sekarang 5,7 sampai 26,0 KB per
+  berkas, 223,0 KB untuk empat belas berkas, 10 sampai 22 `@keyframes` per lembar),
   `4px` grid, padding teks minimal 16px, diagram maksimal 9 node `.box` dan
   12 konektor orthogonal, tanpa garis menembus node, tanpa teks terpotong viewBox.
 - Berkas terang adalah **turunan** berkas gelap lewat peta hue §1.3, bukan salinan
@@ -472,6 +474,31 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
   `M0,-34 A34,34 0 1 1 -0.06,-34` hanya memberi bbox x −34..0 dengan
   `path_points()`, benar −34..34 dengan `polyline()`. Untuk pengukuran gerak dan
   penggambar ulang lintasan selalu pakai `polyline()`.
+- **Satu nama keyframes menanggung bbox semua pemakainya.** `cost.py`
+  mengalikan *jumlah elemen × bbox terbesar × bagian perioda yang berubah*, jadi
+  satu halo `r=68` yang ber-glows membuat 13 lingkaran kecil lain ikut dihitung
+  selebar halo. Solusinya bukan menghapus loop: salin blok keyframes-nya dengan
+  nama lain (`glow` → `glowL`, `glowL2`, `glowL3`), pindahkan elemen besar ke
+  nama baru itu, ritmenya tetap identik. Di hero ini menurunkan sapuan dari
+  23,6% ke 11,0% kanvas tanpa menghapus satu animasi pun.
+- **Kanvas pendek membuat bidang geser jadi mahal.** Pita kilau selebar kolom
+  (400×16) hanya 9% dari kanvas setinggi 470, tapi 30% dari divider setinggi 48
+  — begitu tinggi lembar dipangkas, pita gesernya harus ikut dipersempit
+  (120×16) supaya glint tetap melintasi garis dan `sapuan/frame` turun ke 5,0%.
+- **`transform` pada elemen beranimasi ditimpa keyframenya.** Menempelkan
+  `transform="translate(...)"` pada `<g class="breath2">` tidak menggeser apa pun
+  di peramban: keyframe yang sama-sama menulis `transform` menang. Untuk
+  memindahkan glif, bungkus elemennya dengan `<g transform>` baru (tanpa kelas —
+  guard menuntut setiap kelas markup punya aturan CSS) lalu biarkan animasi
+  anaknya hidup di dalam pembungkus itu.
+- **Audit hijau bukan lembar yang rapi.** Suite ini pernah mencapai `rapi 0` +
+  `audit2 0` sambil menghasilkan angka langkah yang nyetak di atas judul kartu
+  seberangnya dan enam kapsul teknologi yang kosong. Setiap lembar harus
+  **dibuka PNG-nya**; `ink.py` dan bbox dump hanya bukti tambahan. Aturan yang
+  ditemukan dari membaca render: teks yang dicocokkan ke wadah harus
+  nearest-neighbour dan sekali pakai (satu wadah satu label, himpunan `dipakai`),
+  dan label yang dipindah ke kapsul harus dipulangkan ke kapsul di kartunya
+  sendiri, bukan ke kapsul terdekat secara global.
 - **Daftar `prefers-reduced-motion` harus menyebut semua kelas ber-animasi,
   dengan titik.** Guard memeriksa ini, dan `animation:ride1 …` pada elemen
   baru yang lupa didaftarkan berarti pengguna reduced-motion tetap mendapat
@@ -481,7 +508,13 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
   `stab2.py` (sapuan keluar viewBox atau keluar clip, termasuk `animation`
   inline pada atribut `style`), `derive.py` (turunan terang plus paritas),
   `ink.py` (kerapatan tinta dan baris/kolom mati dari PNG), `cost.py` (beban
-  gerak per lembar). Yang tetap di `tools/preview/` (PNG hasil render, tidak
+  gerak per lembar), `rapi.py` (kerapian:Margin/tepi/baris/kosong/tumpah),
+  `tata.py` (normalisasi token: satu skala tipografi, satu grid, rx legal,
+  tinggi kanvas), dan `oles.py` (pengelasan akhir per lembar — teks yang pulang
+  ke wadannya, kapsul yang diisi, glif yang dipindah ke kartunya sendiri).
+  Urutan bake yang reproduktif: `tata.py --terapkan` → `oles.py` → `oles.py flow`
+  dua kali (sapuan pertama mendaratkan titik pada baseline 2, sapuan kedua
+  baru memenuhi x ≡ y mod 2) → keenam alat audit. Yang tetap di `tools/preview/` (PNG hasil render, tidak
   ikut commit).
 
 
