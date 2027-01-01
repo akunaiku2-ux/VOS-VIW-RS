@@ -1616,13 +1616,8 @@ mod tests {
         );
         assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![4; 5]);
         assert_eq!(
-            betweenness(
-                &g,
-                &BetweennessParams::default(),
-                &CancellationToken::new(),
-                &None
-            )
-            .expect("bet"),
+            betweenness(&g, &BetweennessParams::default(), &CancellationToken::new(), &None)
+                .expect("bet"),
             vec![0.0; 5]
         );
         assert_eq!(harmonic_centrality(&g).expect("harm"), vec![4.0; 5]);
@@ -1681,13 +1676,8 @@ mod tests {
         );
         assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![2; 5]);
         assert_eq!(
-            betweenness(
-                &g,
-                &BetweennessParams::default(),
-                &CancellationToken::new(),
-                &None
-            )
-            .expect("bet"),
+            betweenness(&g, &BetweennessParams::default(), &CancellationToken::new(), &None)
+                .expect("bet"),
             vec![1.0; 5]
         );
         // Harmonic: 1 + 1 + 1/2 + 1/2 = 3.
