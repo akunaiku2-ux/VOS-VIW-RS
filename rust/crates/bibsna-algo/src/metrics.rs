@@ -1403,12 +1403,7 @@ mod tests {
     fn branching_dag_analytic_metrics() {
         // Branching DAG: a -> b, a -> c, b -> d, c -> d.
         let g = directed(
-            &[
-                ("a", "b", 1.0),
-                ("a", "c", 1.0),
-                ("b", "d", 1.0),
-                ("c", "d", 1.0),
-            ],
+            &[("a", "b", 1.0), ("a", "c", 1.0), ("b", "d", 1.0), ("c", "d", 1.0)],
             &["a", "b", "c", "d"],
         );
         assert_eq!(degree(&g, DegreeKind::Out).expect("out"), vec![2, 1, 1, 0]);
@@ -1459,12 +1454,7 @@ mod tests {
     fn reciprocity_mutual_and_mixed() {
         // Full mutual: a <-> b, c <-> d -> 1.0
         let full = directed(
-            &[
-                ("a", "b", 1.0),
-                ("b", "a", 1.0),
-                ("c", "d", 1.0),
-                ("d", "c", 1.0),
-            ],
+            &[("a", "b", 1.0), ("b", "a", 1.0), ("c", "d", 1.0), ("d", "c", 1.0)],
             &["a", "b", "c", "d"],
         );
         let gm = graph_metrics(
@@ -1503,10 +1493,7 @@ mod tests {
     #[test]
     fn disconnected_two_components_analytic() {
         // Two disjoint edges {a-b} and {c-d}: closed-form Reachability.
-        let g = undirected(
-            &[("a", "b", 1.0), ("c", "d", 1.0)],
-            &["a", "b", "c", "d"],
-        );
+        let g = undirected(&[("a", "b", 1.0), ("c", "d", 1.0)], &["a", "b", "c", "d"]);
         let harm = harmonic_centrality(&g).expect("harm");
         assert!(harm.iter().all(|v| (*v - 1.0).abs() < 1e-12), "{harm:?}");
         let close = closeness(&g).expect("close");
