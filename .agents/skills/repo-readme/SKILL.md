@@ -52,31 +52,47 @@ divider. Judul seksi pendek dan anchor-safe (huruf kecil, tanpa tanda baca).
 Folio bergaris + konstelasi node sitasi berhairline + pita penanda buku.
 Domain-native, lulus swap-test, jangan ditukar motif generik repo lain.
 
-- Hero — folio ruling di panel kiri, konstelasi sembilan titik dalam tiga
-  lapisan kedalaman, pita menggantung dari pin-nya, wordmark di kanan, satu
-  garis micro-line puitis, satu garis mono platform.
-- Arch — canvas `620×440`, dua kolom tiga baris (7 node `.box`), bridge UniFFI
-  sebagai focal beraksen, satu jahitan putus-putus antar engine dan facade.
-- Flow — canvas `620×348`, enam tahap bertangga 3×2 (bukan conveyor lurus),
-  pita mark di tahap Screening.
-- Divider — `720×28` transparan, hairline dengan satu titik cahaya.
+Semua kanvas **hampir bujur sangkar atau tegak**, bukan banner melebar. Ini
+keharusan, lihat §4 soal ponsel.
 
-### 1.3 Token palet
+- Hero — `520×440` (rasio 1,18). Folio ruling dan konstelasi tiga belas titik
+  dalam tiga lapisan kedalaman menempati blok atas, pita menggantung dari
+  pin-nya di kanan atas, lalu wordmark terpusat, garis aksen, micro-line, dan
+  satu baris mono platform di blok bawah.
+- Arch — `440×500` (rasio 0,88, portrait). Tumpuk empat lapis, dua kolom 188
+  dengan gap 32, bridge UniFFI lebar penuh sebagai focal, satu jahitan
+  putus-putus antar engine dan facade. 7 node `.box`, 6 kawat.
+- Flow — `440×440` (rasio 1,00). Enam tahap zigzag tiga baris, bukan conveyor
+  lurus, pita mark di tahap Screening. 6 node, 5 sambungan.
+- Divider — `440×28` transparan, hairline dengan satu titik cahaya.
 
-Diambil dari `windows/src/theme/palette.rs` dan `docs/design-system.md`.
-Maksimal 5 hex per berkas, dan itu harga mati.
+### 1.3 Token palet — pastel lembut (keputusan pemilik 2027-01-01)
+
+Suite README memakai **turunan pastel** dari palet aplikasi (`windows/src/theme/palette.rs`
+dan `docs/design-system.md`), bukan nilai aslinya. Permintaan pemilik, sengaja —
+supaya nyaman dibaca lama dan tidak melelahkan mata. Palet aplikasi untuk UI
+egui dan Android **tidak ikut berubah**, hanya aset `.github/assets/` yang
+memakai nilai di bawah ini.
 
 | Token | Dark | Light |
 | --- | --- | --- |
-| canvas / base | `#121417` | `#FFFFFF` |
-| surface | `#1B1E23` | `#F7F8FA` |
-| text | `#F2F4F6` | `#1A1D21` |
-| accent tunggal | `#56B4E9` | `#0072B2` |
-| edge (garis, non-teks) | `#6B747E` | `#6B747E` |
+| canvas / base | `#20242C` | `#F5F7FB` |
+| surface | `#2C333E` | `#E9EDF5` |
+| text | `#E9ECF3` | `#363D4B` |
+| accent tunggal | `#A9CBEB` | `#3F6B99` |
+| edge (garis, non-teks) | `#7A8492` | `#7A8492` (bersama) |
 
-Kontras terverifikasi. Teks 15,2 sampai 16,9:1, aksen 4,9 sampai 8,0:1.
-`#6B747E` hanya untuk garis dan border, tidak pernah untuk teks (3,5 sampai
-4,8:1). `opacity:.7` pada `.dim` sudah dihitung aman.
+Ketentuan.
+
+- Dark tidak memakai hitam pekat maupun putih murni, supaya kontrasnya lembut.
+- Maksimal 5 hex per berkas, dan itu harga mati.
+- Kontras terverifikasi di kedua moda — teks ke canvas 13,2:1 (dark) dan
+  10,2:1 (light), teks ke surface 10,8:1 dan 9,3:1, aksen ke surface 7,5:1
+  dan 4,7:1.
+- `.dim` memakai `opacity:.78`, hasil kontras 7,5:1 (dark) dan 5,4:1 (light).
+  Nilai `.7` atau `.72` **tidak lagi aman** di light, ia jatuh ke 4,36:1.
+- `#7A8492` adalah edge bersama, hanya untuk garis dan border, tidak pernah
+  untuk teks (3,2 sampai 4,1:1).
 
 ### 1.4 Spesifikasi emosi-ke-gerak
 
@@ -188,7 +204,7 @@ pesan commit dan ringkasan PR sebagai `README: Updated (<seksi>)` atau
 | Tag atau rilis resmi terbaru berubah | MUST UPDATE | README §Rilis (badge release dinamis, tidak perlu disentuh) |
 | Jumlah `#[test]` berubah | MUST UPDATE | README §Fitur baris Mutu |
 | Versi kontrak inti atau research berubah | MUST UPDATE | README §Arsitektur dan alert kontrak |
-| Token palet berubah di `palette.rs` | MUST UPDATE | Regenerasi kedelapan SVG, lalu cek kontras ulang |
+| Token palet berubah di `palette.rs` (cek juga turunan pastel §1.3) | MUST UPDATE | Regenerasi kedelapan SVG, lalu cek kontras ulang |
 | Path dokumen yang ditautkan README berubah | MUST UPDATE | Semua tautan README |
 | Refactor internal, rename privat, komentar, formatting tanpa perubahan perilaku | SKIP | `README: N/A (internal)` |
 | Bug fix yang memulihkan perilaku terdokumentasi | SKIP | `README: N/A (bug fix)` — kecuali menutup batasan yang tertulis di README, maka MUST UPDATE |
@@ -251,9 +267,17 @@ fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
   supaya muat di DejaVu berarti muat di browser.
 - Teks di dalam SVG — nol `aku`, nol titik dua, nol paragraf yang mengulang
   prosa README. Prinsipnya, visual memperlihatkan dan README bercerita.
-- Legibilitas ponsel — canvas diagram dijaga di sekitar `620` unit lebar agar
-  label tetap terbaca saat dirender di `360px`. Canvas `760` sudah terbukti
-  membuat sublabel turun ke bawah 6px.
+- **Kaidah ponsel, yang paling penting.** Skala render = lebar_kontainer /
+  viewBox_lebar. Pada `390px`, kanvas `720` memberi skala 0,54 dan kanvas `620`
+  memberi 0,63, sehingga label 11,5 px runtuh menjadi 6 sampai 7 px dan gambar
+  terbaca seperti poster landscape yang menyusut. Karena itu lebar viewBox
+  suite ini dikunci di **440 sampai 520**, dan komposisinya disusun ulang
+  menjadi tumpukan tegak, bukan lajur melebar. Judul node minimal 15 sampai 16
+  unit, sublabel minimal 11 unit. Jangan pernah lagi membuat banner Hero lebih
+  lebar dari 560 unit.
+- Aset `<img>` di README wajib membawa atribut `width` yang sama dengan lebar
+  viewBox, supaya di laptop tampil pada ukuran intrinsiknya dan di ponsel
+  menyusut rapi ke lebar konten, bukan dipaksa memenuhi kolom penuh.
 - Light dan dark wajib parity geometri. Derivasi `-light` dari `-dark` lewat
   substitusi warna saja, lalu bandingkan skeleton-nya.
 - Generator ad-hoc tinggal di `/tmp`. Yang masuk repo hanya SVG hasil.

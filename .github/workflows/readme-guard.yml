@@ -52,9 +52,11 @@ jobs:
               if not cond:
                   failures.append(msg)
 
+          # Soft-pastel README suite, a deliberate derivative of the app
+          # palette (owner decision 2027-01-01). See SKILL.md section 1.3.
           PALETTE = {
-              "dark": {"#121417", "#1B1E23", "#F2F4F6", "#56B4E9", "#6B747E"},
-              "light": {"#FFFFFF", "#F7F8FA", "#1A1D21", "#0072B2", "#6B747E"},
+              "dark": {"#20242C", "#2C333E", "#E9ECF3", "#A9CBEB", "#7A8492"},
+              "light": {"#F5F7FB", "#E9EDF5", "#363D4B", "#3F6B99", "#7A8492"},
           }
           AKU = re.compile(r"\b(aku|akulah|akupun|diriku|saya|kami)\b", re.I)
 
@@ -135,6 +137,13 @@ jobs:
                     f"{f.name}: no aku-family pronoun in SVG copy")
               check(":" not in joined,
                     f"{f.name}: no colon in SVG copy")
+              vb = re.search(r'viewBox="0 0 (\d+) (\d+)"', t)
+              if vb:
+                  vw, vh = int(vb.group(1)), int(vb.group(2))
+                  if f.name.startswith(("arch", "flow", "hero")):
+                      check(vw <= 560, f"{f.name}: viewBox width {vw} <= 560 for phone legibility")
+                      check(vw / vh <= 1.45,
+                            f"{f.name}: aspect {vw/vh:.2f} <= 1.45, no landscape banner")
               if f.name.startswith(("arch", "flow")):
                   nodes = len(re.findall(r'<rect[^>]*class="[^"]*\bbox\b', t))
                   wires = len(re.findall(r"<path[^>]*class=\"[^\"]*\bedge\b", t))
