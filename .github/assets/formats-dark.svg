@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="432" viewBox="0 0 440 432" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Format berkas Biblionexa, impor bibliografis, impor jaringan, dan ekspor</title>
-  <desc id="dsc">Tiga pita bertanda putus-putus disusun tegak. Pita pertama menampung format impor bibliografis dengan kartu CSV dan TSV, RIS, BibTeX, dan MEDLINE, tiap kartu membawa glif kecil berupa kisi, tag, kurung kurawal, dan lembar. Pita kedua menampung impor jaringan lewat edge list, segitiga GML, kotak Pajek, dan kubus GEXF. Pita ketiga menampung ekspor ke XLSX, CSV audit, SVG dan PDF dan PNG, serta berkas graf. Satu butir berjalan turun di antara pita, garis kepala bergerak spektrum, dan dua baris caption penutup menyebut berkas yang tidak tepercaya serta usulan kolom yang tidak dibuang.</desc>
+  <title id="ttl">Format berkas Biblionexa, impor bibliografis, impor jaringan, ekspor</title>
+  <desc id="dsc">Tiga pita bertanda putus-putus disusun tegak. Pita pertama menampung format impor bibliografis, kedua format impor jaringan, ketiga ekspor. Tiap kartu memegang satu glif berkas dan dua baris keterangan yang diambil dari docs/formats.md.</desc>
   <style>
 .bg{fill:#20242C}
 .box{fill:#2C333E;stroke:#7A8492;stroke-width:1}
@@ -267,7 +267,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
       </g>
     </g>
     <text class="sans txt" x="366" y="226" font-size="9" font-weight="600" text-anchor="middle">GEXF</text>
-    <text class="mono dim" x="366" y="242" font-size="8" text-anchor="middle">GraphML too</text>
+    <text class="mono dim" x="366" y="242" font-size="8" text-anchor="middle">GraphML pun</text>
   </g>
   <text class="mono dim hush" x="408" y="176" font-size="8" text-anchor="end">VOSviewer JSON · .map · node list</text>
   <path class="edge ink draw" pathLength="1" opacity=".5" style="animation-delay:1.9s" d="M 220 260 V 276" />
@@ -330,6 +330,6 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <text class="sans txt" x="366" y="338" font-size="9" font-weight="600" text-anchor="middle">Graf keluar</text>
     <text class="mono dim" x="366" y="354" font-size="8" text-anchor="middle">GEXF · GML</text>
   </g>
-  <text class="sans dim" x="220" y="400" font-size="9" text-anchor="middle">berkas masuk diperlakukan tidak tepercaya, kolom asing diusulkan</text>
+  <text class="sans dim" x="220" y="400" font-size="9" text-anchor="middle">berkas masuk belum tentu benar, kolom asing diusulkan</text>
   <text class="mono dim hush" x="220" y="416" font-size="8" text-anchor="middle" opacity=".7">UTF-8 · BOM dibuang · delimiter dilaporkan ke ImportReport</text>
 </svg>

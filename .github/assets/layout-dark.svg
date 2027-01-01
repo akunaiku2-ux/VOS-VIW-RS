@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="440" height="510.7" viewBox="0 0 440 510.7" role="img" aria-labelledby="ttl dsc">
-  <title id="ttl">Enam tata letak jaringan Biblionexa, VOS Mapping, ForceAtlas2, Fruchterman-Reingold, circular ego, Louvain, dan k-core</title>
-  <desc id="dsc">Enam jendela kartu disusun dua kolom tiga baris. Jendela pertama menampilkan gumpalan rapat VOS Mapping, kedua bintang berdaya tolak ForceAtlas2, ketiga grid melintang Fruchterman dan Reingold, keempat cincin dengan jari-jari dari satu simpul pusat, kelima dua komunitas sewarna dengan satu jembatan, keenam heksagon bersarang k-core. Tiap jendela punya hue sendiri dan jam gerak sendiri, sebagian bernapas, sebagian berputar pelan, sebagian meretas garis. Di bawahnya satu caption menyebut seed yang eksplisit dan hasil yang identik pada mesin yang sama.</desc>
+  <title id="ttl">Enam tata letak jaringan Biblionexa</title>
+  <desc id="dsc">Enam jendela kartu disusun dua kolom tiga baris, tiap jendela memegang glif dan pil perangkatnya sendiri. VOS Mapping digambar sebagai gumpalan rapat, ForceAtlas2 bintang berdaya tolak, Fruchterman-Reingold kisi melar, circular ego roda berjari, Louvain dua komunitas dengan satu jembatan, k-core heksagon bersarang.</desc>
   <style>
 .bg{fill:#20242C}
 .box{fill:#2C333E;stroke:#7A8492;stroke-width:1}
@@ -166,7 +166,7 @@ ride1,ride2,.quick,.draw,.rise,.breath,.breath2,.breath3,.turn,.turn2,.shell,.sh
       <path class="k2 ink draw" pathLength="1" stroke-width="1.2" style="animation-delay:1.4s" d="M 212 96 L 180 72 M 212 96 L 248 76 M 212 96 L 168 104 M 212 96 L 260 108 M 212 96 L 196 124 M 212 96 L 236 120" />
     </g>
     </g><text class="sans txt" x="320" y="152" font-size="11" font-weight="600" text-anchor="middle">ForceAtlas2</text>
-    <text class="mono dim" x="320" y="164" font-size="8" text-anchor="middle">tolak-menolak, lalu settle</text>
+    <text class="mono dim" x="320" y="164" font-size="8" text-anchor="middle">saling tolak, lalu settle</text>
   </g>
   <g class="rise" style="animation-delay:.48s">
     <rect class="box" x="20" y="184" width="200" height="128" rx="16" />
@@ -204,7 +204,7 @@ ride1,ride2,.quick,.draw,.rise,.breath,.breath2,.breath3,.turn,.turn2,.shell,.sh
       <path class="k4 ink draw" pathLength="1" stroke-width="1" style="animation-delay:2s" d="M 212 232 L 212 204 M 212 232 L 240 216 M 212 232 L 244 236 M 212 232 L 228 256 M 212 232 L 196 256 M 212 232 L 180 236 M 212 232 L 188 216" />
     </g>
     </g><text class="sans txt" x="320" y="288" font-size="11" font-weight="600" text-anchor="middle">Circular ego</text>
-    <text class="mono dim" x="320" y="300" font-size="8" text-anchor="middle">sudut seragam, satu pusat</text>
+    <text class="mono dim" x="320" y="300" font-size="8" text-anchor="middle">sudut rata, satu pusat</text>
   </g>
   <g class="rise" style="animation-delay:.72s">
     <rect class="box" x="20" y="320" width="200" height="128" rx="16" />
@@ -243,7 +243,7 @@ ride1,ride2,.quick,.draw,.rise,.breath,.breath2,.breath3,.turn,.turn2,.shell,.sh
     <circle class="g6" cx="196" cy="376" r="2.5" />
     <circle class="g6" cx="228" cy="376" r="2.5" />
     </g><text class="sans txt" x="320" y="424" font-size="11" font-weight="600" text-anchor="middle">K-core</text>
-    <text class="mono dim" x="320" y="436" font-size="8" text-anchor="middle">kuliti simpul berderajat kecil</text>
+    <text class="mono dim" x="320" y="436" font-size="8" text-anchor="middle">kuliti simpul derajat kecil</text>
   </g>
-  <text class="sans dim hush" x="220" y="489" font-size="9" text-anchor="middle">seed u64 eksplisit · hasil identik di mesin yang sama</text>
+  <text class="sans dim hush" x="220" y="489" font-size="9" text-anchor="middle">seed u64 eksplisit · hasil sama di mesin yang sama</text>
 </svg>
