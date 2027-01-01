@@ -94,9 +94,12 @@ def analyse(name, png):
 
     dead_r = runs(rows, 0.02)
     dead_c = runs(cols, 0.02)
-    print("%-20s %4dx%-4d tinta %5.1f%%  baris kosong %s  kolom kosong %s"
-          % (name, w, h, dens,
-             dead_r[:4] or "-", dead_c[:4] or "-"))
+    mati_baris = sum(b - a + 1 for a, b in dead_r) / float(h) * 100
+    mati_kolom = sum(b - a + 1 for a, b in dead_c) / float(w) * 100
+    lebar = max([(b - a + 1) for a, b in dead_r], default=0)
+    print("%-20s %4dx%-4d tinta %5.1f%%  baris mati %4.1f%% (pita terlebar %dpx)  "
+          "kolom mati %4.1f%%  pita %s"
+          % (name, w, h, dens, mati_baris, lebar, mati_kolom, dead_r[:4] or "-"))
     return dens
 
 

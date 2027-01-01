@@ -40,7 +40,11 @@
          animation:breath 10.4s cubic-bezier(.45,0,.55,1) -3.4s infinite}
 .breath3{transform-box:fill-box;transform-origin:center;
          animation:breath 12.6s cubic-bezier(.45,0,.55,1) -7.2s infinite}
-@keyframes breath{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes breath{
+  0%{transform:scale(1)}
+  56%{transform:scale(1)}
+  67%{transform:scale(1.07)}
+  100%{transform:scale(1)}}
 /* slow turn for the ring layouts */
 .turn{transform-box:fill-box;transform-origin:center;
       animation:turn 42s linear infinite}
@@ -51,28 +55,71 @@
 .shell{opacity:.35;animation:shellA 9.8s cubic-bezier(.45,0,.55,1) infinite}
 .shell2{opacity:.55;animation:shellB 9.8s cubic-bezier(.45,0,.55,1) 1.6s infinite}
 .shell3{opacity:.75;animation:shellC 9.8s cubic-bezier(.45,0,.55,1) 3.2s infinite}
-@keyframes shellA{0%,100%{opacity:.35}42%{opacity:.78}}
-@keyframes shellB{0%,100%{opacity:.55}42%{opacity:.92}}
-@keyframes shellC{0%,100%{opacity:.75}42%{opacity:1}}
-/* one hairline measuring the six windows, once every twenty-two seconds */
-.seam{stroke-width:1.5;stroke-dasharray:6 6;opacity:.4;
-      animation:seam 14s cubic-bezier(.45,0,.55,1) 3s infinite}
-@keyframes seam{0%,100%{stroke-dashoffset:0;opacity:.4}55%{stroke-dashoffset:-24;opacity:.75}}
+@keyframes shellA{
+  0%{opacity:.35}
+  56%{opacity:.35}
+  65.24%{opacity:.78}
+  100%{opacity:.35}}
+@keyframes shellB{
+  0%{opacity:.55}
+  56%{opacity:.55}
+  65.24%{opacity:.92}
+  100%{opacity:.55}}
+@keyframes shellC{
+  0%{opacity:.75}
+  56%{opacity:.75}
+  65.24%{opacity:1}
+  100%{opacity:.75}}
+
+
 .hush{opacity:.6;animation:hush 9.6s cubic-bezier(.45,0,.55,1) 4s infinite}
-@keyframes hush{0%,100%{opacity:.6}50%{opacity:.85}}
+@keyframes hush{
+  0%{opacity:.6}
+  56%{opacity:.6}
+  67%{opacity:.85}
+  100%{opacity:.6}}
 /* the louvain bridge reports a arrival, once, quietly */
 .bridge{opacity:0;transform-box:fill-box;transform-origin:center;
         animation:bridge 14.2s cubic-bezier(.16,1,.3,1) 4.2s infinite}
-@keyframes bridge{0%,100%{opacity:0;transform:scale(.7)}22%{opacity:.55;transform:scale(1)}
-                  44%{opacity:0;transform:scale(1.25)}}
-/* a bead rides the circular ring, in the opposite direction of the ring itself */
-.rider{stroke-dasharray:8 92;stroke-dashoffset:8;opacity:0;
-       animation:rider 21s cubic-bezier(.65,0,.35,1) 5s infinite}
-@keyframes rider{0%{stroke-dashoffset:8;opacity:0}8%{opacity:.9}
-                 46%{stroke-dashoffset:-100;opacity:0}100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes bridge{
+  0%{opacity:0;transform:scale(.7)}
+  56%{opacity:0;transform:scale(.7)}
+  60.84%{opacity:.55;transform:scale(1)}
+  65.68%{opacity:0;transform:scale(1.25)}
+  100%{opacity:0;transform:scale(.7)}}
+
+
 @media (prefers-reduced-motion: reduce){
-.quick,.draw,.rise,.breath,.breath2,.breath3,.turn,.turn2,.shell,.shell2,.shell3,.seam,.hush,.bridge,.rider{animation:none}
+ride1,ride2,.quick,.draw,.rise,.breath,.breath2,.breath3,.turn,.turn2,.shell,.shell2,.shell3,.hush,.bridge{animation:none}
 }
+
+/* seam: titik berjalan, bukan paint */
+.ride1{fill:#7A8492;animation:ride1 14.0s linear 0s infinite}
+@keyframes ride1{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(0px,380px)}
+  34%{opacity:0;transform:translate(0px,380px)}
+  100%{opacity:0;transform:translate(0px,380px)}}
+/* rider: titik berjalan, bukan paint */
+.ride2{fill:#F0B87C;animation:ride2 21.0s linear 0s infinite}
+@keyframes ride2{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  10.2%{transform:translate(17.62px,5.753px)}
+  12.4%{transform:translate(28.49px,20.76px)}
+  14.6%{transform:translate(28.48px,39.29px)}
+  16.8%{transform:translate(17.58px,54.28px)}
+  19%{transform:translate(-0.05px,60px)}
+  21.2%{transform:translate(-17.68px,54.28px)}
+  23.4%{transform:translate(-28.58px,39.29px)}
+  25.6%{transform:translate(-28.59px,20.76px)}
+  27.8%{transform:translate(-17.72px,5.753px)}
+  30%{transform:translate(-0.1px,0px)}
+  34%{opacity:0;transform:translate(-0.1px,0px)}
+  100%{opacity:0;transform:translate(-0.1px,0px)}}
 </style>
 <defs>
 <linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
@@ -86,7 +133,8 @@
 <rect class="bg" width="440" height="470"/>
 <text class="mono txt" x="16" y="26" font-size="11" letter-spacing="2.6" opacity=".9">BIBLIONEXA · TATA LETAK</text>
 <path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".5" style="animation-delay:.12s" d="M16,36 H424"/>
-<path class="seam edge" d="M220,46 V426"/>
+<path class="edge" d="M220,46 V426" opacity=".5"/>
+<circle class="ride1" cx="220" cy="46" r="2.7"/>
 <g class="rise" style="animation-delay:.24s">
 <rect class="box" x="14" y="46" width="204" height="124" rx="16"/>
 <rect class="well" x="24" y="58" width="184" height="76" rx="10"/>
@@ -135,7 +183,8 @@
 <rect class="well" x="232" y="186" width="184" height="76" rx="10"/>
 <rect x="232" y="186" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <circle class="g4" cx="324" cy="224" r="4.6"/>
-<path class="rider k4" pathLength="100" stroke-width="2.6" d="M324,194 a30,30 0 1 1 -.1,0"/>
+<path class="k4" d="M324,194 a30,30 0 1 1 -.1,0" opacity=".5"/>
+<circle class="ride2" cx="324" cy="194" r="2.7"/>
 <g class="turn2">
 <circle class="g4" cx="324" cy="194" r="2.6"/><circle class="g4" cx="350" cy="204" r="2.6"/>
 <circle class="g4" cx="356" cy="228" r="2.6"/><circle class="g4" cx="340" cy="248" r="2.6"/>

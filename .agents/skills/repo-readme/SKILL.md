@@ -429,11 +429,61 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
 - Kerapatan tinta diukur dari piksel, bukan dari gabungan bbox. Render ke PNG
   lalu hitung bagian kanvas yang berbeda dari warna kanvas; lembar kartu wajib
   berada di atas ambang 40%, dan `divider` dikecualikan karena ia memang garis.
+- **Biaya gerak diukur, bukan dirasakan.** Suite dibaca lewat `<img>`, dan
+  untuk SVG di dalam `<img>` Blink tidak mengomposit tiap elemen: frame gambar
+  diperbarui dari thread utama, dan properti yang memicu raster ulang adalah
+  `stroke-dashoffset`, `stroke-dasharray`, `stroke-width`, `stroke-opacity`,
+  `r`, `cx`, `cy`, `x`, `y`, `width`, `height`, `fill`, `stroke`, `stop-color`,
+  `offset-distance` — semuanya. `opacity` dan `transform` tidak. Karena itu:
+  nol loop tanpa henti yang menyentuh properti paint; gerak merayap di kabel
+  digambar sebagai titik yang berpindah dengan `translate` menyusuri
+  `geo.polyline(path)`, bukan sebagai dashoffset yang digeser; `scale` dilepas
+  dari loop yang bbox-nya di atas 8% kanvas.
+- **Yang bikin scroll patah bukan jumlah animasi, tapi berapa banyak elemen yang
+  nilainya benar-benar berubah pada satu frame, dan seberapa luas.** Karena itu
+  setiap keyframe wajib punya **plateau** — jendela gerak singkat lalu nilai
+  ditahan, idealnya ≥60% perioda diam. Loop `from..to` dengan `alternate`
+  diubah menjadi satu siklus penuh berplateau sehingga `alternate` bisa dilepas.
+  `cost.py` menghitung `aktif/frame`, `sapuan/frame` (jumlah elemen × bbox ×
+  bagian perioda yang berubah), loop paint, deklarasi yang tertutup kelas lain,
+  dan kelas loop yang tidak dipakai markup; keempat yang terakhir wajib nol.
+- **Satu elemen cuma bisa punya satu `animation` aktif.** Dua kelas pada elemen
+  yang sama yang sama-sama mendeklarasikannya berarti yang declare lebih awal
+  mati tanpa suara — di suite ini `rect.band.glow.march1` sebenarnya hanya
+  menjalankan `march` dan `glow` tidak pernah jalan. `cost.py` melaporkan
+  kejadian ini sebagai `MATI`, dan pemangkas CSS harus memakainya sebagai
+  temuan, bukan membiarkannya.
+- **Animasi pada `<g>` menyeret bbox seluruh subtree.** `geo.walk()` hanya
+  mengembalikan daun (text, rect, circle, ellipse, path, line), jadi alat ukur
+  yang memakai `walk` saja akan selalu melaporkan grup beranimasi lebih murah
+  daripada kenyataannya; `<g class="rule paper">` yang opacity-nya dianimasikan
+  itu sapuannya 30,8% kanvas. `cost.py` menelusuri pohon sendiri dan memakai
+  bbox gabungan subtree.
+- **Pemangkas CSS wajib satu borongan dan diperiksa tiga arah.** Menghapus
+  sambil menghitung ulang offset pernah berujung `<style>` kosong. Susun
+  kembali CSS dari potongan yang disimpan, lalu tegaskan: hasil tidak kosong,
+  setiap kelas yang masih dipakai markup punya aturannya, setiap nama keyframe
+  yang masih dirujuk `animation` (di CSS maupun `style=""` markup) masih ada.
+- `geo.py` punya dua pembacaan path: `path_points()` hemat untuk bbox (titik
+  kontrol, kurva dan busur dianggap) dan `polyline()` yang men-sampling kurva
+  Kubik/Quadrik dan mengonversi busur `A` ke parameter pusat. `path_points()`
+  **tidak** menambahkan titik dari `H`/`V` dan membaca busur sebagai pasangan
+  koordinat, jadi lintasan orthogonal maupun lingkaran terukur sempit:
+  `M0,-34 A34,34 0 1 1 -0.06,-34` hanya memberi bbox x −34..0 dengan
+  `path_points()`, benar −34..34 dengan `polyline()`. Untuk pengukuran gerak dan
+  penggambar ulang lintasan selalu pakai `polyline()`.
+- **Daftar `prefers-reduced-motion` harus menyebut semua kelas ber-animasi,
+  dengan titik.** Guard memeriksa ini, dan `animation:ride1 …` pada elemen
+  baru yang lupa didaftarkan berarti pengguna reduced-motion tetap mendapat
+  gerakan.
 - Alat audit tinggal di repo, `../tools/` — `geo.py` (scanner path dan metrik
   teks yang benar), `audit2.py` (tabrakan teks-kartu-graf dan cakupan),
-  `stab2.py` (sapuan keluar viewBox atau keluar clip), `derive.py` (turunan
-  terang plus paritas), `ink.py` (kerapatan tinta dari PNG). Yang tetap di
-  `tools/preview/` (PNG hasil render, tidak ikut commit).
+  `stab2.py` (sapuan keluar viewBox atau keluar clip, termasuk `animation`
+  inline pada atribut `style`), `derive.py` (turunan terang plus paritas),
+  `ink.py` (kerapatan tinta dan baris/kolom mati dari PNG), `cost.py` (beban
+  gerak per lembar). Yang tetap di `tools/preview/` (PNG hasil render, tidak
+  ikut commit).
+
 
 Alur kerja render-check — plan, draw, animate, render, repair. Render semua
 varian ke `/tmp/readme-design-refs/_svg-preview/` di backdrop transparan,

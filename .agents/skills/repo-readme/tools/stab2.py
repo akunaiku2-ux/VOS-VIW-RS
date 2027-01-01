@@ -53,17 +53,34 @@ def keyframes(css):
     return kf
 
 
+INLINE = "__inline__"
+
+
 def animated(css):
+    """kelas -> (nama keyframe, transform-origin), termasuk aturan di dalam @media."""
     out = {}
-    for m in re.finditer(r"\.([A-Za-z][\w-]*(?:\s*,\s*\.?[\w-]+)*)\s*\{([^}]*)\}", css):
-        sel, body = m.group(1), m.group(2)
+    blocks = [(m.group(1), m.group(2)) for m in
+              re.finditer(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))]
+    for sel, body in blocks:
         am = re.search(r"animation\s*:\s*([\w-]+)", body)
         if not am or am.group(1) == "none":
             continue  # blok prefers-reduced-motion bukan definisi gerak
         to = re.search(r"transform-origin\s*:\s*([^;}]+)", body)
         for s in sel.split(","):
-            out[s.strip().lstrip(".")] = (am.group(1), (to.group(1).strip() if to else ""))
+            key = s.strip().lstrip(".")
+            if key:
+                out[key] = (am.group(1), (to.group(1).strip() if to else ""))
     return out
+
+
+def inline_anim(el):
+    """animation shorthand pada atribut style, kalau ada."""
+    st = el.get("style") or ""
+    m = re.search(r"animation\s*:\s*([\w-]+)", st)
+    if not m or m.group(1) == "none":
+        return None
+    to = re.search(r"transform-origin\s*:\s*([^;}]+)", st)
+    return (m.group(1), to.group(1).strip() if to else "")
 
 
 def envelope(bb, offs, scales, rots, origin):
@@ -115,8 +132,11 @@ for f in sorted(A.glob("*-dark.svg")):
         if m and m.group(1) in clips:
             clip = clips[m.group(1)]
         a = geo.compose(acc, geo.parse_transform(el.get("transform")))
-        for c in set(geo.cls(el)) & set(an):
-            name, origin = an[c]
+        cand = [(c, an[c]) for c in sorted(set(geo.cls(el)) & set(an))]
+        ia = inline_anim(el)
+        if ia:
+            cand.append(("style", ia))
+        for tag, (name, origin) in cand:
             if name not in kf or not any(kf[name]):
                 continue
             bb = geo.el_bbox(el, a)
@@ -127,7 +147,7 @@ for f in sorted(A.glob("*-dark.svg")):
             lim = clip or (0, 0, vb[2], vb[3])
             if lo[0] < lim[0] - 1 or lo[1] < lim[1] - 1 or lo[2] > lim[2] + 1 or lo[3] > lim[3] + 1:
                 hits.append(".%s %s%.0f,%.0f..%.0f,%.0f vs %s" % (
-                    c, "elem " if not clip else "", lo[0], lo[1], lo[2], lo[3],
+                    tag, "elem " if not clip else "", lo[0], lo[1], lo[2], lo[3],
                     "clip" if clip else "viewBox"))
         for k in list(el):
             rec(k, a, clip)
