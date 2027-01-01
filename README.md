@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.svg">
-    <img alt="Biblionexa, selembar folio bergaris dengan konstelasi titik sitasi yang saling terhubung di sisi kiri, wordmark BIBLIONEXA di sisi kanan" src=".github/assets/hero-light.svg" width="720">
+    <img alt="Biblionexa, selembar folio bergaris dengan konstelasi titik sitasi yang saling terhubung, di bawahnya wordmark BIBLIONEXA dan satu baris kalimat" src=".github/assets/hero-light.svg" width="520">
   </picture>
 </p>
 
@@ -32,7 +32,7 @@ Datamu tetap di komputermu. Selalu.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
-    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="720">
+    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="440">
   </picture>
 </p>
 
@@ -61,7 +61,7 @@ Dua wajah, satu ingatan.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/arch-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/arch-light.svg">
-    <img alt="Diagram arsitektur Biblionexa, antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang membagi kerja ke engine inti dan facade riset, keduanya berbagi lapisan penyimpanan SQLite dan jalur ekspor" src=".github/assets/arch-light.svg" width="620">
+    <img alt="Diagram arsitektur Biblionexa, antarmuka Windows dan aplikasi Android turun ke satu bridge UniFFI yang membagi kerja ke engine inti dan facade riset, keduanya berbagi lapisan penyimpanan SQLite dan jalur ekspor" src=".github/assets/arch-light.svg" width="440">
   </picture>
 </p>
 
@@ -75,7 +75,7 @@ Enam tahap yang berjalan berurutan, dan tidak satu pun keputusan boleh jatuh ke 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/flow-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/flow-light.svg">
-    <img alt="Diagram pipeline riset SLR Biblionexa, temukan, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan" src=".github/assets/flow-light.svg" width="620">
+    <img alt="Diagram pipeline riset SLR Biblionexa, temukan, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan" src=".github/assets/flow-light.svg" width="440">
   </picture>
 </p>
 
@@ -144,7 +144,7 @@ Ada yang belum bisa, dan itu lebih baik dibaca sekarang daripada ditemukan sendi
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
-    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="720">
+    <img alt="Garis rambut tipis dengan satu titik cahaya yang bergerak pelan" src=".github/assets/divider-light.svg" width="440">
   </picture>
 </p>
 
