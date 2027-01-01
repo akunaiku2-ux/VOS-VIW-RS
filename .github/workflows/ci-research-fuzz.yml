@@ -35,7 +35,9 @@ jobs:
         with:
           tool: cargo-fuzz
       - name: Run import_bytes target for 240 seconds
-        working-directory: research/fuzz
+        # cargo-fuzz expects to run from the fuzz package's parent and
+        # looks for <parent>/fuzz/Cargo.toml (here: research/fuzz/).
+        working-directory: research
         run: cargo +nightly fuzz run import_bytes -- -max_total_time=240
       - name: Upload fuzz corpus and crashes
         if: failure()
