@@ -267,7 +267,7 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
       </g>
     </g>
     <text class="sans txt" x="366" y="226" font-size="9" font-weight="600" text-anchor="middle">GEXF</text>
-    <text class="mono dim" x="366" y="242" font-size="8" text-anchor="middle">GraphML pun</text>
+    <text class="mono dim" x="366" y="242" font-size="8" text-anchor="middle">GraphML juga</text>
   </g>
   <text class="mono dim hush" x="408" y="176" font-size="8" text-anchor="end">VOSviewer JSON · .map · node list</text>
   <path class="edge ink draw" pathLength="1" opacity=".5" style="animation-delay:1.9s" d="M 220 260 V 276" />

@@ -34,17 +34,20 @@ setiap kali membaca atau mengedit repo ini. Aturan utamanya:
 1. Evaluasi matriks pemicu skill (MUST UPDATE vs SKIP). Bila terpicu, commit
    pembaruan README dan SVG terdampak pada PR yang sama; bila tidak, catat
    `README: N/A (<alasan>)` di ringkasan PR.
-2. Jaga fingerprint yang terkunci di skill — gaya tongkrongan anak Medan
-   (keras, blak-blakan, tengil tipis, tetap aman), motif folio-constellation,
-   grid gerak bersetara, dan palet Okabe-Ito.
-3. **Tiga larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
-   `akulah`, `akupun`, `diriku`, `saya`, `kami`) di prosa README maupun di
-   teks SVG, ganti dengan `kau`, `kelen`, `awak`, atau `ia`/`-nya`. Nol titik
-   dua `:` di kalimat manusia. Nol makian kasar, vulgar, rasisme, SARA, dan
-   penghinaan personal, sekeras apa pun nadanya. Nada lama surat nokturnal yang
-   puitis dan narrator `aku/kamu` sudah dicabut oleh pemilik produk (skill v3.0
-   dan v3.1) dan jangan dipulihkan. Slang tidak masuk ke blok perintah, tabel,
-   angka, atau teks legal.
+2. Jaga fingerprint yang terkunci di skill — gaya bicara orang Medan di
+   warkop (ceplas, datar ke fakta, reaksi manusiawi boleh, suasana sastra
+   dilarang), motif folio-constellation, grid gerak bersetara, dan palet
+   Okabe-Ito.
+3. **Empat larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
+   `akulah`, `akupun`, `diriku`, `saya`, `kami`) di prosa README maupun di teks
+   SVG, dan nol `awak` karena di Medan kata itu bisa berarti saya atau kamu;
+   pakai `kita`, `kelen`, atau kalimat tanpa subjek, `kau` hanya sesekali. Nol
+   titik dua `:` di kalimat manusia. Nol makian kasar, vulgar, rasisme, SARA, dan
+   penghinaan personal, sekeras apa pun nadanya. Nol pula kalimat pengatur
+   suasana, personifikasi alat, dan penutup aforisme. Nada lama surat nokturnal,
+   narrator `aku/kamu`, dan gaya v3.1 yang masih menyisakan kiasan sudah dicabut
+   pemilik produk (skill v3.0, v3.1, dan v3.2) dan jangan dipulihkan. Slang tidak
+   masuk ke blok perintah, tabel, angka, atau teks legal.
 4. Verifikasi setiap angka dan klaim dari kode, CI, atau dokumen pada commit
    yang sama. Nol screenshot, nol video, nol GIF, nol emoji dekoratif.
 5. Nol perubahan pada kode aplikasi, skrip build, logika keamanan, workflow

@@ -17,13 +17,13 @@
 
 # Biblionexa
 
-Mesin bibliometrik sama analisis jaringan sosial buat peneliti yang biasa begadang di mesin sendiri.
+Alat bibliometrik sama analisis jaringan sosial yang jalannya di komputer sendiri, bukan di server sewa.
 
-Jam dua pagi. Daftar pustaka masih acak-acakan, ada satu sitasi nyangkut di tumpukan berkas, hampir luput sikik.
+Persoalannya teknis. Ekspor Scopus, WoS, dan OpenAlex tidak pernah sama kolomnya, duplikat masuk dua sampai tiga kali, dan keputusan screening tidak tersimpan di mana pun.
 
-Biblionexa gak ikut ngerjain riset kau. Dia cuma jagain satu hal biar gak hilang diam-diam, yaitu keputusan-keputusan kecil yang biasanya hilang gak tercatat. Tiap tahap screening ada tercatat namanya. Sumber yang datang dua kali disapa sekali. Karya yang gak pernah ketemu di rak bisa jadi saling nyapa di satu peta, paten kali.
+Biblionexa tidak ikut memutuskan desain riset, itu tetap kerja peneliti. Yang diurus bagian yang paling sering bikin hasil tidak bisa dipercaya lagi. Keputusan screening dicatat satu-satu, sumber yang datang dua kali ketahuan sebelum masuk grafik, dan karya yang tidak pernah bersentuhan bisa tampil dalam satu peta. Semua jalur itu dilalui tes di CI, jadi hasilnya bisa dibuka ulang, bukan cuma kelihatan benar hari itu doang.
 
-Data kau tetap di komputer kau. Aman lah.
+Tidak ada yang diunggah ke mana-mana. Datanya ada di mesin itu juga, tidak nyangkut di server siapa pun.
 
 > [!IMPORTANT]
 > Biblionexa ni proyek independen, gak ada sangkut paut dengan VOSviewer, Gephi, CiteSpace, Bibliometrix, maupun UCINET, jadi nama-nama itu cuma disebut deskriptif demi kompatibilitas format. Kontrak API research 1.1.0 sudah dibekukan pada tag `research-contract-v1.1.0` tanpa ekspor UniFFI baru, uraiannya ada di [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md).
@@ -38,7 +38,7 @@ Data kau tetap di komputer kau. Aman lah.
 
 ## Fitur
 
-Tiap hal yang dijaga Biblionexa ada rumah kodenya. Daftar di bawah ni bukan katalog impian, cuma yang sudah benar-benar jalan di repo, gak kaleng-kaleng.
+Isi tabel di bawah hanya yang benar-benar ada kodenya di repo, bukan daftar rencana, jadi jangan dicari fitur yang belum kelihatan di sini, memang belum dibuat. Kolom terakhir menunjuk crate tempat kerja itu dijalankan.
 
 | Lapisan | Yang dikerjakan | Rumah kode |
 | --- | --- | --- |
@@ -51,11 +51,11 @@ Tiap hal yang dijaga Biblionexa ada rumah kodenya. Daftar di bawah ni bukan kata
 | Ekspor netral | GEXF, GraphML, GML, Pajek, CSV, JSON VOSviewer, penulis peta `.map` | `bibsna-render` |
 | SLR | Screening dengan keputusan tercatat, active learning, kappa, PRISMA 2020, ekstraksi kualitas CASP dan JBI, skema V002 berisi 29 tabel | `res-slr`, `res-quality`, `res-db` |
 | Analisis & ekspor riset | Bibliometrik, SNA, meta-analisis, statistik corpus, tabel XLSX sembilan sheet, bagan SVG dari Chart Studio | `res-core`, `res-meta`, `res-export-xlsx`, `res-studio` |
-| Mutu | 913 tes `#[test]` (299 workspace inti, 553 research, 61 Windows), `cargo fmt --check`, clippy `-D warnings`, `cargo audit`, `cargo deny`, fuzz terjadwal mingguan | ketiga workspace |
+| Mutu | 920 tes `#[test]` (306 workspace inti, 553 research, 61 Windows), `cargo fmt --check`, clippy `-D warnings`, `cargo audit`, `cargo deny`, fuzz terjadwal mingguan | ketiga workspace |
 
 ## Arsitektur
 
-Dua muka, satu ingatan.
+Satu pangkalan data, dipakai dua antarmuka.
 
 <p align="center">
   <picture>
@@ -65,11 +65,11 @@ Dua muka, satu ingatan.
   </picture>
 </p>
 
-Antarmuka Windows (`egui`) sama aplikasi Android (Kotlin) ketemu di satu bridge UniFFI, dan binding-nya dibangkitkan dari definisi Rust, gak ditulis tangan. Di bawah bridge itu ada dua kepala, `bibsna-core` sama `res-core`, yang tunduk ke lapisan penyimpanan yang sama, SQLite lewat `bibsna-db` dan `res-db`. Kontrak antarmuka inti ada di versi 1.12.0 dan sifatnya aditif terhadap baseline `core-ready-v1.0.0`.
+Antarmuka Windows (`egui`) sama aplikasi Android (Kotlin) ketemu di satu bridge UniFFI. Binding-nya dibangkitkan dari definisi Rust, tidak ditulis tangan, soalnya kerja sinkron manual dua bahasa begini yang paling gampang bikin kaco. Di bawah bridge ada dua engine, `bibsna-core` sama `res-core`, dan keduanya menulis ke lapisan penyimpanan yang sama, SQLite lewat `bibsna-db` dan `res-db`. Kontrak antarmuka inti ada di versi 1.12.0 dan sifatnya aditif terhadap baseline `core-ready-v1.0.0`.
 
 ## Pipeline riset
 
-Enam tahap, jalan berurutan, gak ado satu pun keputusan yang jatuh ke lantai.
+Enam tahap, jalannya berurutan, dan hasil tiap tahap ikut disimpan, tidak cuma numpang di memori.
 
 <p align="center">
   <picture>
@@ -79,11 +79,11 @@ Enam tahap, jalan berurutan, gak ado satu pun keputusan yang jatuh ke lantai.
   </picture>
 </p>
 
-Screening ni tahap yang paling bikin peneliti gelisah, keputusannya diambil cepet, beratus kali, di ujung hari pulak. Di mari tiap keputusan masuk sebagai audit, bisa ditarik balik waktu penguji bertanya.
+Screening biasanya jadi tahap yang paling bikin pening. Keputusannya diambil cepat, bisa beratus kali, dan hampir selalu pas hari sudah mau habis. Di mari setiap keputusan masuk ke audit, jadi masih bisa ditarik balik waktu penguji bertanya, tanpa perlu ngarang alasan di depan sidang.
 
 ## Format
 
-Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pajek `.net`. Kolom yang gak dikenal diusulkan lewat `ColumnMappingSuggestion`, bukan dibuang diam-diam, delimiter yang ambigu pun dilaporkan ke `ImportReport`.
+Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pajek `.net`. Kolom yang tidak dikenal diusulkan lewat `ColumnMappingSuggestion`, tidak langsung dibuang tanpa jejak. Delimiter yang ambigu juga dilaporkan ke `ImportReport`, karena kolom yang hilang tanpa laporan itu yang paling bikin gerah waktu sidang.
 
 <p align="center">
   <picture>
@@ -95,7 +95,7 @@ Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pa
 
 ## Tata letak
 
-Enam cara naruh titik di kertas, plus satu `seed` yang bikin hasilnya bisa diulang di mesin yang sama, tak usah ribet.
+Enam cara naruh titik, plus satu `seed` supaya hasilnya sama di mesin yang sama. Kedengarannya sepele, makannya bagian ini paling sering kelewat, sampai angka tidak pernah cocok lagi di mesin orang lain.
 
 <p align="center">
   <picture>
@@ -107,7 +107,7 @@ Enam cara naruh titik di kertas, plus satu `seed` yang bikin hasilnya bisa diula
 
 ## Spesifikasi
 
-Angkanya diambil dari berkas di repo ni, bukan dari palak.
+Semua angka pada tabel ini dibaca ulang dari berkas di repo, bukan dari ingatan.
 
 | Aspek | Nilai terverifikasi |
 | --- | --- |
@@ -125,7 +125,7 @@ Angkanya diambil dari berkas di repo ni, bukan dari palak.
 
 ## Mulai cepat
 
-Mau jalanin sendiri malam ni juga? Sikat dari salinan berikut.
+Mau dicoba malam ini juga? Sikat saja, tinggal salin perintahnya, tidak ada langkah konfigurasi aneh-aneh sebelum jalan.
 
 ```bash
 git clone https://github.com/akunaiku2-ux/VOS-VIW-RS.git
@@ -146,17 +146,17 @@ cd ../research
 cargo test --workspace
 ```
 
-Build aplikasi Windows sama Android ikut workflow CI di [`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml) dan [`.github/workflows/ci-android-arm64.yml`](.github/workflows/ci-android-arm64.yml). Persyaratan build portabel Windows tertulis di [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
+Build aplikasi Windows dan Android ikut workflow CI di [`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml) dan [`.github/workflows/ci-android-arm64.yml`](.github/workflows/ci-android-arm64.yml). Persyaratan build portabel Windows tertulis di [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
 
 ## Privasi
 
-Bagian ni pendek karena emang gak banyak yang terjadi.
+Bagian ini sengaja pendek karena memang tidak banyak yang perlu dilaporkan.
 
-- Build portabel Windows naruh proyek dan pengaturan di folder `data` di samping biner selama `portable.mode` ada, gak nyentuh registry atau `%APPDATA%`.
-- Akses jaringan cuma buat kueri OpenAlex yang kau mulai sendiri.
+- Build portabel Windows menaruh proyek dan pengaturan di folder `data` di samping biner selama `portable.mode` ada, registry dan `%APPDATA%` tidak disentuh.
+- Akses jaringan cuma untuk kueri OpenAlex yang dijalankan sendiri, tidak ada tarik-menarik data di latar belakang.
 - Unduhan cuma dari halaman rilis GitHub resmi, dan hash SHA-256 sebaiknya diperiksa sebelum biner jalan.
 
-Empat batas dipegang serentak, berkas masuk, jaringan keluar, penyimpanan lokal, sama jembatan FFI. Jalur keluar tetap satu, `https://api.openalex.org`, dan gak ado fetch dari isi berkas impor.
+Empat batas dijaga barengan, yaitu berkas masuk, jaringan keluar, penyimpanan lokal, dan jembatan FFI. Jalur keluar tetap satu, `https://api.openalex.org`, dan tidak ada fetch dari isi berkas impor.
 
 <p align="center">
   <picture>
@@ -168,11 +168,11 @@ Empat batas dipegang serentak, berkas masuk, jaringan keluar, penyimpanan lokal,
 
 ## Batasan
 
-Gak semua hal sudah bisa, dan itu mending dibaca sekarang daripada ketemu sendiri tengah malam, ribet kali.
+Belum semua hal sudah bisa. Daftar ini dibaca sekarang saja, daripada baru ketahuan di tengah proyek dan palak sendiri.
 
 - Kompanion API Crossref, Europe PMC, dan Semantic Scholar di lapisan inti belum dimulai, UniFFI async masih ditunda. Discovery di workspace research tetap jalan pakai OpenAlex sama Crossref.
-- Runtime aplikasi Windows dan Android belum diverifikasi di perangkat fisik. Yang CI verifikasi build Windows x64 sama Android arm64-v8a, termasuk alignment ELF 16 KB.
-- Berkas SPSS `.sav` dan `.por` ditolak dengan pesan error terstruktur, gak ditebak parser.
+- Runtime aplikasi Windows dan Android belum diverifikasi di perangkat fisik, jadi jangan dianggap sudah beres lah. Yang CI verifikasi cuma build Windows x64 dan Android arm64-v8a, termasuk alignment ELF 16 KB.
+- Berkas SPSS `.sav` dan `.por` ditolak dengan pesan error terstruktur, parsernya tidak ditebak-tebak.
 
 <p align="center">
   <picture>
@@ -184,11 +184,11 @@ Gak semua hal sudah bisa, dan itu mending dibaca sekarang daripada ketemu sendir
 
 ## Dokumentasi
 
-Sisanya tinggal dibaca selow.
+Sisanya sengaja tidak ditaruh di halaman ini supaya tidak memanjang.
 
 - [CHANGELOG.md](CHANGELOG.md) isinya catatan perubahan per rilis.
 - [docs/design-system.md](docs/design-system.md) isinya token desain dan palet yang dipakai aplikasi sekaligus aset README ni.
-- [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md) dan [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md) isinya kontrak inti sama kontrak riset.
+- [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md) dan [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md) isinya kontrak inti dan kontrak riset.
 - [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md), dan [docs/security.md](docs/security.md) isinya algoritma, format, serta model ancaman.
 - [docs/core-audit.md](docs/core-audit.md) isinya audit dan bukti engine inti.
 - [AGENTS.md](AGENTS.md) isinya indeks instruksi kerja agen, [docs/adr/](docs/adr/) menyimpan seluruh keputusan arsitektur.
@@ -214,7 +214,7 @@ Sisanya tinggal dibaca selow.
 | Stata `.dta` format 118 | Native | termasuk missing values dan value labels |
 | SPSS `.sav`, `.por` | Ditolak | pesan error terstruktur, tanpa parser tebakan |
 
-Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom. Baris yang lewat batas dilaporkan terpotong, bukan gagal diam-diam.
+Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom. Baris yang lewat batas dilaporkan terpotong, tidak hilang tanpa kabar.
 
 </details>
 
@@ -257,4 +257,4 @@ Biblionexa dilisensikan di bawah Apache License 2.0. Teks lengkapnya ada di [LIC
 
 ---
 
-Sitasi-sitasi tu akhirnya bisa saling nyapa. Gas lah begadang, bah, semoga yang sudah kau centang masih ada besok pagi.
+Kalau hasil di mesin kelen tidak cocok dengan angka pada tabel ini, buka issue di repo dan sertakan berkas berikut versinya. Hasil yang tidak bisa diulang justru paling butuh laporan, jangan dipendam sendiri, nanti yang rugi waktu kita juga.

@@ -326,7 +326,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <circle class="g6" cx="368" cy="340" r="2" />
     <text class="mono txt" x="390" y="350" font-size="8" text-anchor="middle" opacity=".9">laporan</text>
   </g>
-  <text class="sans dim rise" x="220" y="392" font-size="11" text-anchor="middle" style="animation-delay:1.32s">keputusan screening dicatat namanya,</text>
-  <text class="sans dim rise" x="220" y="408" font-size="11" text-anchor="middle" style="animation-delay:1.4s">bukan di palak doang</text>
+  <text class="sans dim rise" x="220" y="392" font-size="11" text-anchor="middle" style="animation-delay:1.32s">keputusan screening dicatat satu-satu,</text>
+  <text class="sans dim rise" x="220" y="408" font-size="11" text-anchor="middle" style="animation-delay:1.4s">bukan cuma diingat</text>
   <text class="mono dim rise" x="220" y="420" font-size="8" letter-spacing="1.2" text-anchor="middle" style="animation-delay:1.48s">res-corpus · res-slr · res-core</text>
 </svg>
