@@ -1,0 +1,47 @@
+name: CI — Research fuzz (scheduled)
+
+# Coverage-guided fuzzing of the research workspace parsers
+# (deviation #11: previously only deterministic mutation-smoke
+# tests ran per PR). Scheduled weekly; also runnable manually via
+# workflow_dispatch to verify the job itself. Deliberately NOT a
+# pull_request gate: fuzz runs are time-boxed evidence gathering,
+# and a find becomes a regression test + fix on a normal PR.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-research-fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz-import-bytes:
+    name: Fuzz res-tabular import_bytes (bounded)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install nightly Rust (cargo-fuzz requires nightly)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Run import_bytes target for 240 seconds
+        working-directory: research/fuzz
+        run: cargo +nightly fuzz run import_bytes -- -max_total_time=240
+      - name: Upload fuzz corpus and crashes
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: res-fuzz-corpus
+          path: research/fuzz/corpus/import_bytes
+          retention-days: 14
+          if-no-files-found: ignore

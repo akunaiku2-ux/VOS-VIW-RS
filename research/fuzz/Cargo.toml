@@ -1,0 +1,26 @@
+# Coverage-guided fuzz targets for the research workspace parsers.
+#
+# Separate (excluded) package: cargo-fuzz owns this manifest and its
+# lockfile is generated in CI, so it never joins research/Cargo.lock
+# and never affects `cargo test --workspace --locked`. Run weekly by
+# .github/workflows/ci-research-fuzz.yml (and manually via
+# workflow_dispatch). Not a pull-request gate: fuzzing is bounded
+# evidence gathering; a find becomes a regression test on a normal PR.
+[package]
+name = "res-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+res-tabular = { path = "../crates/res-tabular" }
+
+[[bin]]
+name = "import_bytes"
+path = "fuzz_targets/import_bytes.rs"
+test = false
+doc = false
+bench = false
