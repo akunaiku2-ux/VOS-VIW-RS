@@ -7,6 +7,19 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Validasi analitik master §22 (lanjutan): fixture bentuk tertutup
+  star K_{1,5} (betweenness 10 → 1.0 ternormalisasi, harmonic 5/3,
+  closeness WF 1.0/5/9, diameter 2, Burt constraint 1/5 vs 1.0), K_5
+  (degree 4, betweenness 0, transitivity 1.0, diameter 1, k-core 4,
+  PageRank/eigenvector seragam), cycle C_5 (betweenness 1.0, harmonic
+  3.0, closeness WF 2/3, k-core 2), dan graf tertimbang (segitiga
+  tertimbang betweenness b = 1.0 vs 0.0 tak tertimbang; PageRank path
+  tertimbang titik tetap eksak; bobot negatif ditolak dengan
+  `AlgoError::InvalidWeight`). Nilai betweenness diverifikasi terhadap
+  oracle Brandes independen. Determinism master §22.5 ditutup untuk
+  Leiden dan VOS layout (seed sama → assignment/koordinat identik).
+  Hanya test+docs; tidak ada public API, envelope,
+  `CONTRACT_VERSION`, UI, atau research change.
 - Validasi analitik master §22 ditutup untuk fixture SNA yang belum
   tercakup unit test: directed path (degree/betweenness normalized
   1/3/harmonic 11/6/SCC=4/reciprocity 0.0/WCC ratio 1.0), branching DAG

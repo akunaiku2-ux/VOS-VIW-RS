@@ -820,6 +820,38 @@ unit test analitik pada master §22.2/§22.3/§22.4 di `bibsna-algo`
 - Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
   research change; validasi berjalan di CI (`ci-rust`).
 
+
+## Validasi analitik §22 (lanjutan) — increment 2027-01-01
+
+Lanjutan increment §22 di `bibsna-algo` (tests only; tanpa
+public API, envelope, atau `CONTRACT_VERSION`):
+
+- Fixture bentuk tertutup tambahan: star K_{1,5} (degree 5/1;
+  betweenness 10 → 1.0 ternormalisasi; harmonic 5/3; closeness WF
+  1.0/5/9; diameter 2; transitivity 0.0; density 1/3; 2-core kosong;
+  PageRank titik tetap eksak pusat ≈ 0.4730 / daun ≈ 0.1054; Burt
+  constraint 1/5 vs 1.0; effective size 5 vs 1), K_5 (degree 4;
+  betweenness 0; harmonic 4.0; closeness 1.0; density 1.0;
+  transitivity 1.0; diameter 1; k-core 4; PageRank/eigenvector
+  seragam; constraint 49/64), C_5 (degree 2; betweenness 1.0;
+  harmonic 3.0; closeness WF 2/3; k-core 2; PageRank/eigenvector
+  seragam), dan graf tertimbang (segitiga a-b 1.0, b-c 1.0, a-c 3.0:
+  betweenness tertimbang b = 1.0 vs 0.0 jalur tak tertimbang; PageRank
+  path tertimbang titik tetap eksak a ≈ 0.3257, b ≈ 0.4865, c ≈ 0.1878;
+  bobot negatif → `AlgoError::InvalidWeight`).
+- Determinism master §22.5 ditutup untuk Leiden
+  (`leiden_determinism_same_seed`, assignment identik lintas run) dan
+  VOS layout (`vos_mapping_is_deterministic_same_seed`, koordinat
+  identik lintas run).
+- Nilai betweenness diverifikasi terhadap oracle Brandes independen
+  (Python, sesi ini) sebelum fixture ditulis; PageRank dihitung dari
+  fixed point iterasi yang identik dengan implementasi (diverifikasi
+  numerik), eigenvector hanya untuk graf non-bipartite yang konvergen.
+- Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research change; validasi berjalan di CI (`ci-rust`).
+- Gap tersisa tetap berlaku dari increment sebelumnya (Florentine
+  Families — tidak ada nilai referensi offline; graf signed tidak
+  didukung; §26 gate menyeluruh tetap `not-started`).
 ## Catatan identitas bot
 
 Bootstrap `Cargo.lock` dan auto-format dalam workflow memakai
