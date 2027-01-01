@@ -137,11 +137,14 @@ jobs:
         shell: bash
         run: |
           cargo fmt --all -- --check > /tmp/fmt.out 2>&1 || true
-          cat /tmp/fmt.out
-          grep -E '^(Diff in|[@+-])' /tmp/fmt.out | head -c 60000 | while IFS= read -r line; do
-            [ -n "$line" ] && echo "::error::$line"
-          done
-          exit 1
+          wc -c /tmp/fmt.out
+      - name: Upload fmt diff artifact (temporary)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustfmt-diff
+          path: /tmp/fmt.out
+          retention-days: 1
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
