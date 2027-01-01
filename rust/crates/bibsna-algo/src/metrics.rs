@@ -1527,7 +1527,10 @@ mod tests {
             &["c", "l1", "l2", "l3", "l4", "l5"],
         );
         // Degree (undirected): center 5, leaves 1.
-        assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![5, 1, 1, 1, 1, 1]);
+        assert_eq!(
+            degree(&g, DegreeKind::Total).expect("deg"),
+            vec![5, 1, 1, 1, 1, 1]
+        );
         // Betweenness, unweighted unnormalized: center = C(5,2) = 10.
         let bet = betweenness(
             &g,
@@ -1561,12 +1564,8 @@ mod tests {
         }
         // Graph-level closed forms: diameter 2, no triangles -> 0.0,
         // density 5/15 = 1/3, average degree 10/6 = 5/3.
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.diameter.value, Some(2.0));
         assert_eq!(gm.transitivity.value, Some(0.0));
         assert!((gm.density.value.expect("density") - 1.0 / 3.0).abs() < 1e-12);
@@ -1576,17 +1575,21 @@ mod tests {
         assert_eq!(core_numbers(&g).expect("cores"), vec![1; 6]);
         // PageRank (d = 0.85, no dangling nodes), exact fixed point:
         // center = 0.47297297…, leaves = 0.10540540… each.
-        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
-            .expect("pr");
-        assert!((pr[0] - 0.47297297297297297).abs() < 1e-9, "{pr:?}");
+        // Default solver tolerance is 1e-6; assert within that bound.
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new()).expect("pr");
+        assert!((pr[0] - 0.47297297297297297).abs() < 1e-6, "{pr:?}");
         for &p in &pr[1..] {
-            assert!((p - 0.10540540540540536).abs() < 1e-9);
+            assert!((p - 0.10540540540540536).abs() < 1e-6);
         }
         assert!((pr.iter().sum::<f64>() - 1.0).abs() < 1e-12);
         // Burt structural holes: center constraint 1/5, effective size 5,
         // efficiency 1.0; leaves constraint 1.0, effective size 1.0.
         let sh = structural_holes(&g).expect("sh");
-        assert!((sh[0].constraint - 0.2).abs() < 1e-12, "{}", sh[0].constraint);
+        assert!(
+            (sh[0].constraint - 0.2).abs() < 1e-12,
+            "{}",
+            sh[0].constraint
+        );
         assert!((sh[0].effective_size - 5.0).abs() < 1e-12);
         assert!((sh[0].efficiency - 1.0).abs() < 1e-12);
         for s in &sh[1..] {
@@ -1616,18 +1619,19 @@ mod tests {
         );
         assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![4; 5]);
         assert_eq!(
-            betweenness(&g, &BetweennessParams::default(), &CancellationToken::new(), &None)
-                .expect("bet"),
+            betweenness(
+                &g,
+                &BetweennessParams::default(),
+                &CancellationToken::new(),
+                &None
+            )
+            .expect("bet"),
             vec![0.0; 5]
         );
         assert_eq!(harmonic_centrality(&g).expect("harm"), vec![4.0; 5]);
         assert_eq!(closeness(&g).expect("close"), vec![1.0; 5]);
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.density.value, Some(1.0));
         assert_eq!(gm.transitivity.value, Some(1.0));
         assert_eq!(gm.diameter.value, Some(1.0));
@@ -1676,8 +1680,13 @@ mod tests {
         );
         assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![2; 5]);
         assert_eq!(
-            betweenness(&g, &BetweennessParams::default(), &CancellationToken::new(), &None)
-                .expect("bet"),
+            betweenness(
+                &g,
+                &BetweennessParams::default(),
+                &CancellationToken::new(),
+                &None
+            )
+            .expect("bet"),
             vec![1.0; 5]
         );
         // Harmonic: 1 + 1 + 1/2 + 1/2 = 3.
@@ -1686,12 +1695,8 @@ mod tests {
         for &v in &closeness(&g).expect("close") {
             assert!((v - 2.0 / 3.0).abs() < 1e-12);
         }
-        let gm = graph_metrics(
-            &g,
-            &GraphMetricParams::default(),
-            &CancellationToken::new(),
-        )
-        .expect("gm");
+        let gm = graph_metrics(&g, &GraphMetricParams::default(), &CancellationToken::new())
+            .expect("gm");
         assert_eq!(gm.density.value, Some(0.5));
         assert_eq!(gm.transitivity.value, Some(0.0));
         assert_eq!(gm.diameter.value, Some(2.0));
@@ -1760,11 +1765,12 @@ mod tests {
         // PageRank follows edge weights on a-b 2.0, b-c 1.0:
         // exact fixed point a = 0.32567567…, b = 0.48648648…, c = 0.18783783…
         let path = undirected(&[("a", "b", 2.0), ("b", "c", 1.0)], &["a", "b", "c"]);
+        // Default solver tolerance is 1e-6; assert within that bound.
         let pr = pagerank(&path, &PageRankParams::default(), &CancellationToken::new())
             .expect("pr");
-        assert!((pr[0] - 0.3256756756756758).abs() < 1e-9, "{pr:?}");
-        assert!((pr[1] - 0.48648648648648624).abs() < 1e-9);
-        assert!((pr[2] - 0.18783783783783792).abs() < 1e-9);
+        assert!((pr[0] - 0.3256756756756758).abs() < 1e-6, "{pr:?}");
+        assert!((pr[1] - 0.48648648648648624).abs() < 1e-6);
+        assert!((pr[2] - 0.18783783783783792).abs() < 1e-6);
         // Negative weights are rejected, never silently ignored.
         let bad = undirected(
             &[("a", "b", -1.0), ("b", "c", 1.0), ("a", "c", 1.0)],

@@ -134,23 +134,7 @@ jobs:
           fi
 
       - name: cargo fmt --check
-        shell: bash
-        run: |
-          cargo fmt --all -- --check > /tmp/fmt.out 2>&1 || true
-          grep -E '^(Diff in|[@+-])' /tmp/fmt.out > /tmp/fmt.filtered || true
-          wc -l /tmp/fmt.filtered
-      - name: fmt diff slice 1 (temporary)
-        shell: bash
-        run: awk '{printf "::error::D%03d| %s\n", NR, $0}' /tmp/fmt.filtered | sed -n '1,10p'
-      - name: fmt diff slice 2 (temporary)
-        shell: bash
-        run: awk '{printf "::error::D%03d| %s\n", NR, $0}' /tmp/fmt.filtered | sed -n '11,20p'
-      - name: fmt diff slice 3 (temporary)
-        shell: bash
-        run: awk '{printf "::error::D%03d| %s\n", NR, $0}' /tmp/fmt.filtered | sed -n '21,30p'
-      - name: fmt diff slice 4 (temporary)
-        shell: bash
-        run: awk '{printf "::error::D%03d| %s\n", NR, $0}' /tmp/fmt.filtered | sed -n '31,40p'
+        run: cargo fmt --all -- --check
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
