@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="352" viewBox="0 0 960 352" role="img" aria-labelledby="t d">
+<title id="t">Arsitektur Biblionexa</title>
+<desc id="d">Diagram arsitektur: antarmuka Windows dan Android terhubung lewat bridge UniFFI ke facade engine, basis data SQLite, mesin analisis, penyedia metadata, dan ekspor.</desc>
+<style>
+  .bg{fill:#121417}
+  .surface{fill:#1B1E23}
+  .txt{fill:#F2F4F6}
+  .acc{fill:#56B4E9}
+  .accs{stroke:#56B4E9}
+  .edge{stroke:#6B747E}
+  .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+  .flow{stroke-dasharray:7 5;animation:dash 1.3s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-24}}
+  .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}
+  @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{opacity:0}100%{transform:scale(1.6);opacity:0}}
+  .bead{animation:bead 6s ease-in-out infinite alternate}
+  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(148px)}}
+  .breathe{animation:breathe 5s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
+  @media (prefers-reduced-motion: reduce){.flow,.pulse,.bead,.breathe{animation:none}}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B747E"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#56B4E9"/></marker></defs>
+<rect class="bg" width="960" height="352"/>
+<text x="32" y="44" class="mono txt" font-size="11" letter-spacing="2">BIBLIONEXA · ARSITEKTUR SISTEM</text>
+<path d="M240,112 H272 V170 H300" fill="none" stroke="#6B747E" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M240,228 H272 V170" fill="none" stroke="#6B747E" stroke-width="1.5"/>
+<path d="M700,142 V112 H760" fill="none" stroke="#6B747E" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M700,198 V228 H760" fill="none" stroke="#6B747E" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M676,198 V272" fill="none" stroke="#6B747E" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M556,304 H524" fill="none" stroke="#6B747E" stroke-width="1.5" marker-end="url(#arr)"/>
+<path class="flow" d="M488,170 H536" fill="none" stroke="#56B4E9" stroke-width="2" marker-end="url(#arrA)"/>
+<path class="flow" d="M580,198 V240 H412 V272" fill="none" stroke="#56B4E9" stroke-width="1.5" opacity="0.75" marker-end="url(#arrA)"/>
+<rect x="32" y="84" width="208" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="48" y="109" class="sans txt" font-size="14" font-weight="600">Antarmuka Windows</text><text x="48" y="127" class="sans txt" font-size="11">egui · x64 portabel</text>
+<rect x="32" y="200" width="208" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="48" y="225" class="sans txt" font-size="14" font-weight="600">Aplikasi Android</text><text x="48" y="243" class="sans txt" font-size="11">Kotlin · ARM64</text>
+<rect x="304" y="142" width="184" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="320" y="167" class="sans txt" font-size="14" font-weight="600">Bridge UniFFI</text><text x="320" y="185" class="sans txt" font-size="11">binding ter-generate</text>
+<rect x="540" y="142" width="208" height="56" rx="10" class="surface" stroke="#56B4E9" stroke-width="1.5"/><text x="556" y="167" class="sans txt" font-size="14" font-weight="600">Engine &amp; facade</text><text x="556" y="185" class="sans txt" font-size="11">bibsna-core · res-core</text>
+<rect x="764" y="84" width="164" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="780" y="109" class="sans txt" font-size="14" font-weight="600">Basis data</text><text x="780" y="127" class="sans txt" font-size="11">bibsna-db · res-db</text>
+<rect x="764" y="200" width="164" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="780" y="225" class="sans txt" font-size="14" font-weight="600">Ekspor</text><text x="780" y="243" class="sans txt" font-size="11">XLSX · SVG · PDF</text>
+<rect x="304" y="276" width="216" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="320" y="301" class="sans txt" font-size="14" font-weight="600">Mesin analisis</text><text x="320" y="319" class="sans txt" font-size="11">bibliometrik · SNA · SLR</text>
+<rect x="556" y="276" width="212" height="56" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="572" y="301" class="sans txt" font-size="14" font-weight="600">Metadata eksternal</text><text x="572" y="319" class="sans txt" font-size="11">OpenAlex · Crossref</text>
+<rect class="accs pulse" x="540" y="142" width="208" height="56" rx="10" fill="none" stroke-width="1.5"/>
+</svg>

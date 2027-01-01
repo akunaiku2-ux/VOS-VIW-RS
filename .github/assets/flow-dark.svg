@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="248" viewBox="0 0 960 248" role="img" aria-labelledby="t d">
+<title id="t">Pipeline riset Biblionexa (SLR)</title>
+<desc id="d">Diagram alur riset: temukan sumber, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan dan ekspor.</desc>
+<style>
+  .bg{fill:#121417}
+  .surface{fill:#1B1E23}
+  .txt{fill:#F2F4F6}
+  .acc{fill:#56B4E9}
+  .accs{stroke:#56B4E9}
+  .edge{stroke:#6B747E}
+  .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+  .flow{stroke-dasharray:7 5;animation:dash 1.3s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-24}}
+  .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}
+  @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{opacity:0}100%{transform:scale(1.6);opacity:0}}
+  .bead{animation:bead 6s ease-in-out infinite alternate}
+  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(148px)}}
+  .breathe{animation:breathe 5s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
+  @media (prefers-reduced-motion: reduce){.flow,.pulse,.bead,.breathe{animation:none}}
+</style>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B747E"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#56B4E9"/></marker></defs>
+<rect class="bg" width="960" height="248"/>
+<text x="32" y="44" class="mono txt" font-size="11" letter-spacing="2">BIBLIONEXA · PIPELINE RISET (SLR)</text>
+<path class="flow" d="M152,128 H174" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
+<path class="flow" d="M310,128 H332" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
+<path class="flow" d="M468,128 H490" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
+<path class="flow" d="M626,128 H648" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
+<path class="flow" d="M784,128 H806" fill="none" stroke="#56B4E9" stroke-width="1.5" marker-end="url(#arrA)"/>
+<rect x="16" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="84" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Temukan</text><text x="84" y="143" text-anchor="middle" class="sans txt" font-size="10">OpenAlex · Crossref</text>
+<rect x="174" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="242" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Impor &amp; dedup</text><text x="242" y="143" text-anchor="middle" class="sans txt" font-size="10">CSV/XLSX/ODS/DTA</text>
+<rect x="332" y="96" width="136" height="64" rx="10" class="surface" stroke="#56B4E9" stroke-width="1.5"/><text x="400" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Screening</text><text x="400" y="143" text-anchor="middle" class="sans txt" font-size="10">Keputusan + audit</text>
+<rect x="490" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="558" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Ekstraksi</text><text x="558" y="143" text-anchor="middle" class="sans txt" font-size="10">CASP · JBI</text>
+<rect x="648" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="716" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Sintesis</text><text x="716" y="143" text-anchor="middle" class="sans txt" font-size="10">meta · jaringan</text>
+<rect x="806" y="96" width="136" height="64" rx="10" class="surface" stroke="#6B747E" stroke-opacity="0.45" stroke-width="1"/><text x="874" y="124" text-anchor="middle" class="sans txt" font-size="13" font-weight="600">Laporan</text><text x="874" y="143" text-anchor="middle" class="sans txt" font-size="10">ekspor XLSX/SVG</text>
+<rect class="accs pulse" x="332" y="96" width="136" height="64" rx="10" fill="none" stroke-width="1.5"/>
+<text x="480" y="212" text-anchor="middle" class="sans txt" font-size="12">Setiap tahap dapat diulang; keputusan screening tercatat sebagai audit.</text>
+</svg>

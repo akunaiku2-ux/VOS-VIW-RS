@@ -1,0 +1,148 @@
+name: readme-guard
+
+# Layer 3 of the README maintenance system (see
+# .agents/skills/repo-readme/SKILL.md):
+# - README.md + animated SVG suite in .github/assets/ (hard validation)
+# - skill pointer in AGENTS.md and the repo-readme skill itself
+# Hard steps fail the check; advisory steps only warn and never block.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - AGENTS.md
+      - ".github/assets/**"
+      - ".agents/skills/repo-readme/**"
+      - ".github/workflows/readme-guard.yml"
+  pull_request:
+    paths:
+      - README.md
+      - AGENTS.md
+      - ".github/assets/**"
+      - ".agents/skills/repo-readme/**"
+      - ".github/workflows/readme-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  readme-guard:
+    name: readme-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hard validation — SVG suite, README structure, links
+        run: |
+          python3 - <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          failures = []
+
+          def check(cond, msg):
+              print(("PASS " if cond else "FAIL ") + msg)
+              if not cond:
+                  failures.append(msg)
+
+          assets = Path(".github/assets")
+          expected = [f"{n}-{t}.svg" for n in ("hero", "arch", "flow") for t in ("dark", "light")]
+          all_svgs = sorted(assets.glob("*.svg")) if assets.is_dir() else []
+          for name in expected:
+              check((assets / name).is_file(), f"asset exists: .github/assets/{name}")
+          for f in all_svgs:
+              t = f.read_text(encoding="utf-8")
+              try:
+                  ET.fromstring(t)
+                  ok = True
+              except ET.ParseError:
+                  ok = False
+              check(ok, f"{f.name}: well-formed XML")
+              check(f.stat().st_size <= 80 * 1024, f"{f.name}: <= 80 KB ({f.stat().st_size} B)")
+              check("prefers-reduced-motion" in t, f"{f.name}: prefers-reduced-motion present")
+              for banned in ("<script", "<animate", "foreignObject"):
+                  check(banned not in t, f"{f.name}: no {banned}")
+              ext = [u for u in re.findall(r"url\(([^)]+)\)", t) if not u.startswith("#")]
+              check(not ext, f"{f.name}: no external url() refs {ext or ''}")
+              hexes = set(h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", t))
+              check(len(hexes) <= 5, f"{f.name}: <= 5 unique hex colors (found {len(hexes)})")
+              check("viewBox" in t and "width=" in t and "height=" in t, f"{f.name}: viewBox+width+height")
+
+          readme = Path("README.md")
+          check(readme.is_file(), "README.md exists")
+          if readme.is_file():
+              t = readme.read_text(encoding="utf-8")
+              badges = t.count("img.shields.io")
+              check(badges <= 5, f"README: <= 5 badges (found {badges})")
+              check("<picture>" in t, "README: uses <picture>")
+              check('media="(prefers-color-scheme: dark)"' in t, "README: dark source via prefers-color-scheme")
+              check('media="(prefers-color-scheme: light)"' in t, "README: light source via prefers-color-scheme")
+              for frag in ("#gh-dark-mode-only", "#gh-light-mode-only"):
+                  check(frag not in t, f"README: no {frag} fragment")
+              media = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", t)
+              bad_media = [m for m in media if re.search(r"\.(gif|png|jpe?g|mp4|webm|mov)(\?|$)", m, re.I)]
+              check(not bad_media, f"README: no screenshot/GIF/video embeds {bad_media or ''}")
+              emoji = sorted({c for c in t if 0x1F300 <= ord(c) <= 0x1FAFF})
+              check(not emoji, f"README: no decorative emoji {emoji or ''}")
+              buzz = ["blazingly", "seamless", "revolutionary", "cutting-edge", "sleek",
+                      "premium", "next-gen", "powerful", "effortless", "robust",
+                      "game-changing", "ai-powered", "it's not just"]
+              found = [b for b in buzz if b in t.lower()]
+              check(not found, f"README: no banned buzzwords {found or ''}")
+              refs = set(re.findall(r'(?:srcset|src)="([^"]+)"', t))
+              refs |= set(re.findall(r"\]\(([^)]+)\)", t))
+              refs |= set(re.findall(r'href="([^"]+)"', t))
+              broken = []
+              for r in sorted(refs):
+                  if r.startswith(("http://", "https://", "#", "mailto:")):
+                      continue
+                  p = r.split("#")[0].strip()
+                  if p and not Path(p).exists():
+                      broken.append(r)
+              check(not broken, f"README: all relative links resolve {broken or ''}")
+
+          print(f"\n{len(failures)} hard failure(s)")
+          sys.exit(1 if failures else 0)
+          PY
+
+      - name: Advisory — test-count freshness and orphan assets (never blocks)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          def count_tests(d):
+              n = 0
+              for f in Path(d).rglob("*.rs"):
+                  n += f.read_text(encoding="utf-8", errors="ignore").count("#[test]")
+              return n
+
+          readme = Path("README.md").read_text(encoding="utf-8")
+          live = {"rust": count_tests("rust"), "research": count_tests("research"),
+                  "windows": count_tests("windows")}
+          m = re.search(r"\((\d[\d.]*)\s+workspace inti,\s*(\d[\d.]*)\s+research,\s*(\d[\d.]*)\s+Windows\)", readme)
+          if m:
+              claimed = [int(g.replace(".", "")) for g in m.groups()]
+              actual = [live["rust"], live["research"], live["windows"]]
+              for label, c, a in zip(("inti", "research", "Windows"), claimed, actual):
+                  status = "OK" if c == a else "STALE"
+                  print(f"ADVISORY test-count[{label}]: README={c} live={a} -> {status}")
+          else:
+              print("ADVISORY test-count: pattern not found in README (check format)")
+          total = sum(live.values())
+          m2 = re.search(r"(\d[\d.]*)\s+tes", readme)
+          if m2:
+              claimed_total = int(m2.group(1).replace(".", ""))
+              print(f"ADVISORY test-total: README={claimed_total} live={total} -> "
+                    + ("OK" if claimed_total == total else "STALE"))
+          for f in sorted(Path(".github/assets").glob("*.svg")):
+              if f.name not in readme:
+                  print(f"ADVISORY orphan asset not referenced by README: {f.name}")
+          skill = Path(".agents/skills/repo-readme/SKILL.md")
+          print(f"ADVISORY skill present: {skill.is_file()}")
+          agents = Path("AGENTS.md").read_text(encoding="utf-8") if Path("AGENTS.md").is_file() else ""
+          print(f"ADVISORY AGENTS.md points at repo-readme skill: {'repo-readme' in agents}")
+          print("ADVISORY done (always exit 0)")
+          PY
