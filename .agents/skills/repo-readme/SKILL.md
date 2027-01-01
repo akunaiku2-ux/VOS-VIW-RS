@@ -375,8 +375,8 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
   frame statis wajib terbaca lengkap.
 - `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
   selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
-- Maks 12 hex, maks 81.920 byte (suite hidup sekarang 5,4 sampai 21,8 KB per
-  berkas, 172,6 KB untuk empat belas berkas, 10 sampai 19 `@keyframes` per lembar),
+- Maks 12 hex, maks 81.920 byte (suite hidup sekarang 5,6 sampai 24,4 KB per
+  berkas, 212,5 KB untuk empat belas berkas, 10 sampai 21 `@keyframes` per lembar),
   `4px` grid, padding teks minimal 16px, diagram maksimal 9 node `.box` dan
   12 konektor orthogonal, tanpa garis menembus node, tanpa teks terpotong viewBox.
 - Berkas terang adalah **turunan** berkas gelap lewat peta hue §1.3, bukan salinan
