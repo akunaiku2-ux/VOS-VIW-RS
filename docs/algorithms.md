@@ -414,3 +414,44 @@ Fixture klasik dengan nilai analitis yang diverifikasi di
   `bibsna-ingest`; validasi reference external (bukan oracle eksternal)
   tetap berupa unit test deterministis, bukan perbandingan ke sistem
   VOSviewer/Gephi.
+
+### Validasi lanjutan (§22.2/§22.3/§22.5) — increment 2027-01-01
+
+Fixture tambahan bernilai bentuk tertutup; nilai betweenness
+diverifikasi terlebih dahulu terhadap oracle Brandes independen
+(implementasi Python terpisah) sebelum test ditulis:
+
+- **Star K_{1,5}** (`star_k1_5_analytic_metrics`): degree pusat 5 /
+  daun 1; betweenness pusat C(5,2) = 10 (ternormalisasi 1.0), daun 0;
+  harmonic pusat 5.0 / daun 3.0 (1 + 4·1/2); closeness WF pusat 1.0 /
+  daun 5/9; diameter 2; transitivity 0.0 (tanpa segitiga); density
+  1/3; average degree 5/3; 2-core kosong (core number 1); PageRank
+  pusat 0.47297297… / daun 0.10540540… (titik tetap eksak, d = 0.85);
+  Burt constraint pusat 1/5, daun 1.0; effective size pusat 5,
+  efficiency 1.0.
+- **K_5 lengkap** (`complete_graph_k5_analytic_metrics`): degree 4;
+  betweenness 0; harmonic 4.0; closeness 1.0; density 1.0;
+  transitivity 1.0; diameter 1; k-core 4 di semua node; PageRank
+  seragam 0.2; eigenvector 1/√5 (all-ones adalah eigenvector dengan
+  eigenvalue 4); Burt constraint 49/64, effective size 1,
+  efficiency 1/4.
+- **Cycle C_5** (`cycle_c5_analytic_metrics`): degree 2; betweenness
+  1.0 per node; harmonic 3.0; closeness WF 2/3; density 0.5;
+  transitivity 0.0; diameter 2; k-core 2; PageRank seragam 0.2;
+  eigenvector seragam 1/√5 (eigenvalue 2).
+- **Graf tertimbang** (`weighted_graph_analytic_metrics`): segitiga
+  a-b 1.0, b-c 1.0, a-c 3.0 — betweenness tertimbang b = 1.0 (jalur
+  a→c terpendek 2.0 via b), jalur tak tertimbang (direct) → 0.0;
+  PageRank pada path tertimbang a-b 2.0, b-c 1.0 → a ≈ 0.3257,
+  b ≈ 0.4865, c ≈ 0.1878 (titik tetap eksak); bobot negatif →
+  `AlgoError::InvalidWeight` (bukan diabaikan diam-diam).
+- **Determinism §22.5**: `leiden_determinism_same_seed` (community.rs,
+  assignment identik lintas run dengan seed sama) dan
+  `vos_mapping_is_deterministic_same_seed` (layouts.rs, koordinat
+  identik). Louvain/F2A2/Fruchterman–Reingold/approximate-betweenness
+  sudah memiliki test determinism sebelumnya.
+
+Catatan metodologis: eigenvector centrality hanya di-assert untuk graf
+non-bipartite yang konvergen (K_5, C_5). Pada graf bipartite seperti
+star, matriks adjacency memiliki eigenvalue ±λ sehingga iterasi pangkat
+memantul tanpa konvergen; nilai tidak dipaksakan di sana.
