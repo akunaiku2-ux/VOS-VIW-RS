@@ -426,6 +426,17 @@ mod tests {
     }
 
     #[test]
+    fn leiden_determinism_same_seed() {
+        // Master §22.5: two runs with the same seed must agree exactly on
+        // cluster assignment; modularity equal within tight tolerance.
+        let g = two_triangles();
+        let a = leiden(&g, 1.0, 7, &CancellationToken::new()).expect("a");
+        let b = leiden(&g, 1.0, 7, &CancellationToken::new()).expect("b");
+        assert_eq!(a.assignment, b.assignment);
+        assert!((a.modularity - b.modularity).abs() < 1e-12);
+    }
+
+    #[test]
     fn resolution_controls_granularity() {
         // Path of 6 nodes: gamma small → 1 community; gamma large → many.
         let mut b = GraphBuilder::new(false);

@@ -1074,6 +1074,22 @@ mod tests {
     }
 
     #[test]
+    fn vos_mapping_is_deterministic_same_seed() {
+        // Master §22.5: two VOS mappings with the default seed must agree
+        // exactly on node coordinates.
+        let g = sample_graph();
+        let a = vos_mapping(&g, &VosParams::default(), &CancellationToken::new(), &None)
+            .expect("vos a");
+        let b = vos_mapping(&g, &VosParams::default(), &CancellationToken::new(), &None)
+            .expect("vos b");
+        assert_eq!(a.positions, b.positions);
+        assert!(a
+            .positions
+            .iter()
+            .all(|p| p.0.is_finite() && p.1.is_finite()));
+    }
+
+    #[test]
     fn force_atlas2_runs_and_finite() {
         let g = sample_graph();
         let lay = force_atlas2(

@@ -1512,6 +1512,286 @@ mod tests {
         assert_eq!(gm.largest_wcc_ratio.value, Some(0.5));
     }
 
+    #[test]
+    fn star_k1_5_analytic_metrics() {
+        // Star K_{1,5}: center "c" + leaves l1..l5. All expectations are
+        // closed forms (verified against an independent Brandes oracle).
+        let g = undirected(
+            &[
+                ("c", "l1", 1.0),
+                ("c", "l2", 1.0),
+                ("c", "l3", 1.0),
+                ("c", "l4", 1.0),
+                ("c", "l5", 1.0),
+            ],
+            &["c", "l1", "l2", "l3", "l4", "l5"],
+        );
+        // Degree (undirected): center 5, leaves 1.
+        assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![5, 1, 1, 1, 1, 1]);
+        // Betweenness, unweighted unnormalized: center = C(5,2) = 10.
+        let bet = betweenness(
+            &g,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("bet");
+        assert_eq!(bet, vec![10.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        // Normalized (undirected denominator (n-1)(n-2)/2 = 10).
+        let bet_n = betweenness(
+            &g,
+            &BetweennessParams {
+                normalized: true,
+                ..BetweennessParams::default()
+            },
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("betn");
+        assert_eq!(bet_n, vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        // Harmonic: center = 5 (all leaves at distance 1);
+        // leaf = 1 + 4*(1/2) = 3 (center at 1, four other leaves at 2).
+        let harm = harmonic_centrality(&g).expect("harm");
+        assert_eq!(harm, vec![5.0, 3.0, 3.0, 3.0, 3.0, 3.0]);
+        // Closeness (Wasserman-Faust): center = 1.0; leaf = 5/9.
+        let close = closeness(&g).expect("close");
+        assert!((close[0] - 1.0).abs() < 1e-12);
+        for &v in &close[1..] {
+            assert!((v - 5.0 / 9.0).abs() < 1e-12);
+        }
+        // Graph-level closed forms: diameter 2, no triangles -> 0.0,
+        // density 5/15 = 1/3, average degree 10/6 = 5/3.
+        let gm = graph_metrics(
+            &g,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert_eq!(gm.diameter.value, Some(2.0));
+        assert_eq!(gm.transitivity.value, Some(0.0));
+        assert!((gm.density.value.expect("density") - 1.0 / 3.0).abs() < 1e-12);
+        assert!((gm.average_degree.value.expect("avg_deg") - 5.0 / 3.0).abs() < 1e-12);
+        // 2-core is empty (every leaf has degree 1).
+        assert!(k_core_nodes(&g, 2).expect("k2").is_empty());
+        assert_eq!(core_numbers(&g).expect("cores"), vec![1; 6]);
+        // PageRank (d = 0.85, no dangling nodes), exact fixed point:
+        // center = 0.47297297…, leaves = 0.10540540… each.
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
+            .expect("pr");
+        assert!((pr[0] - 0.47297297297297297).abs() < 1e-9, "{pr:?}");
+        for &p in &pr[1..] {
+            assert!((p - 0.10540540540540536).abs() < 1e-9);
+        }
+        assert!((pr.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        // Burt structural holes: center constraint 1/5, effective size 5,
+        // efficiency 1.0; leaves constraint 1.0, effective size 1.0.
+        let sh = structural_holes(&g).expect("sh");
+        assert!((sh[0].constraint - 0.2).abs() < 1e-12, "{}", sh[0].constraint);
+        assert!((sh[0].effective_size - 5.0).abs() < 1e-12);
+        assert!((sh[0].efficiency - 1.0).abs() < 1e-12);
+        for s in &sh[1..] {
+            assert!((s.constraint - 1.0).abs() < 1e-12);
+            assert!((s.effective_size - 1.0).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn complete_graph_k5_analytic_metrics() {
+        // Complete graph K_5: every expectation is a closed form by
+        // symmetry (10 edges, 4-regular, 10 triangles).
+        let g = undirected(
+            &[
+                ("a", "b", 1.0),
+                ("a", "c", 1.0),
+                ("a", "d", 1.0),
+                ("a", "e", 1.0),
+                ("b", "c", 1.0),
+                ("b", "d", 1.0),
+                ("b", "e", 1.0),
+                ("c", "d", 1.0),
+                ("c", "e", 1.0),
+                ("d", "e", 1.0),
+            ],
+            &["a", "b", "c", "d", "e"],
+        );
+        assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![4; 5]);
+        assert_eq!(
+            betweenness(
+                &g,
+                &BetweennessParams::default(),
+                &CancellationToken::new(),
+                &None
+            )
+            .expect("bet"),
+            vec![0.0; 5]
+        );
+        assert_eq!(harmonic_centrality(&g).expect("harm"), vec![4.0; 5]);
+        assert_eq!(closeness(&g).expect("close"), vec![1.0; 5]);
+        let gm = graph_metrics(
+            &g,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert_eq!(gm.density.value, Some(1.0));
+        assert_eq!(gm.transitivity.value, Some(1.0));
+        assert_eq!(gm.diameter.value, Some(1.0));
+        assert_eq!(gm.average_degree.value, Some(4.0));
+        // Every node sits in the 4-core.
+        assert_eq!(k_core_nodes(&g, 4).expect("k4").len(), 5);
+        assert_eq!(core_numbers(&g).expect("cores"), vec![4; 5]);
+        // PageRank (uniform graph -> uniform rank).
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
+            .expect("pr");
+        for &p in &pr {
+            assert!((p - 0.2).abs() < 1e-12);
+        }
+        // Eigenvector centrality: adjacency of K_5 maps the all-ones vector
+        // to 4x it, so power iteration returns the same unit vector.
+        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new())
+            .expect("eig");
+        let inv_sqrt5 = 1.0 / 5.0f64.sqrt();
+        for &v in &ev {
+            assert!((v - inv_sqrt5).abs() < 1e-9);
+        }
+        assert!((ev.iter().map(|v| v * v).sum::<f64>() - 1.0).abs() < 1e-9);
+        // Burt structural holes for K_5: p = 1/4 everywhere; constraint
+        // = 4 * (1/4 + 3/16)^2 = 49/64; effective size = 1; efficiency = 1/4.
+        let sh = structural_holes(&g).expect("sh");
+        for s in &sh {
+            assert!((s.constraint - 49.0 / 64.0).abs() < 1e-12, "{}", s.constraint);
+            assert!((s.effective_size - 1.0).abs() < 1e-12);
+            assert!((s.efficiency - 0.25).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn cycle_c5_analytic_metrics() {
+        // Undirected cycle C_5 (2-regular). Betweenness = 1.0 per node
+        // (verified against an independent Brandes oracle).
+        let g = undirected(
+            &[
+                ("a", "b", 1.0),
+                ("b", "c", 1.0),
+                ("c", "d", 1.0),
+                ("d", "e", 1.0),
+                ("e", "a", 1.0),
+            ],
+            &["a", "b", "c", "d", "e"],
+        );
+        assert_eq!(degree(&g, DegreeKind::Total).expect("deg"), vec![2; 5]);
+        assert_eq!(
+            betweenness(
+                &g,
+                &BetweennessParams::default(),
+                &CancellationToken::new(),
+                &None
+            )
+            .expect("bet"),
+            vec![1.0; 5]
+        );
+        // Harmonic: 1 + 1 + 1/2 + 1/2 = 3.
+        assert_eq!(harmonic_centrality(&g).expect("harm"), vec![3.0; 5]);
+        // Closeness (Wasserman-Faust): 1 * (4/6) = 2/3.
+        for &v in &closeness(&g).expect("close") {
+            assert!((v - 2.0 / 3.0).abs() < 1e-12);
+        }
+        let gm = graph_metrics(
+            &g,
+            &GraphMetricParams::default(),
+            &CancellationToken::new(),
+        )
+        .expect("gm");
+        assert_eq!(gm.density.value, Some(0.5));
+        assert_eq!(gm.transitivity.value, Some(0.0));
+        assert_eq!(gm.diameter.value, Some(2.0));
+        assert_eq!(gm.average_degree.value, Some(2.0));
+        // 2-core spans all nodes.
+        assert_eq!(k_core_nodes(&g, 2).expect("k2").len(), 5);
+        assert_eq!(core_numbers(&g).expect("cores"), vec![2; 5]);
+        // PageRank: regular symmetric graph -> uniform 1/5.
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
+            .expect("pr");
+        for &p in &pr {
+            assert!((p - 0.2).abs() < 1e-12);
+        }
+        // Eigenvector centrality: the all-ones vector is the eigenvector of
+        // C_5's adjacency with eigenvalue 2, so it returns immediately.
+        let ev = eigenvector_centrality(&g, 1e-12, 1000, &CancellationToken::new())
+            .expect("eig");
+        let inv_sqrt5 = 1.0 / 5.0f64.sqrt();
+        for &v in &ev {
+            assert!((v - inv_sqrt5).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn pagerank_directed_cycle_uniform() {
+        // Directed 3-cycle, no dangling nodes: symmetry forces 1/3 each.
+        let g = directed(
+            &[("a", "b", 1.0), ("b", "c", 1.0), ("c", "a", 1.0)],
+            &["a", "b", "c"],
+        );
+        let pr = pagerank(&g, &PageRankParams::default(), &CancellationToken::new())
+            .expect("pr");
+        for &p in &pr {
+            assert!((p - 1.0 / 3.0).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn weighted_graph_analytic_metrics() {
+        // Weighted triangle a-b 1.0, b-c 1.0, a-c 3.0. The weighted
+        // shortest a-c path is 2.0 via b, so b carries the pair (a, c);
+        // ignoring weights the direct edge wins and no node mediates.
+        let tri = undirected(
+            &[("a", "b", 1.0), ("b", "c", 1.0), ("a", "c", 3.0)],
+            &["a", "b", "c"],
+        );
+        let bet_w = betweenness(
+            &tri,
+            &BetweennessParams {
+                weighted: true,
+                ..BetweennessParams::default()
+            },
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("betw");
+        assert_eq!(bet_w, vec![0.0, 1.0, 0.0]);
+        let bet_u = betweenness(
+            &tri,
+            &BetweennessParams::default(),
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect("betu");
+        assert_eq!(bet_u, vec![0.0, 0.0, 0.0]);
+        // PageRank follows edge weights on a-b 2.0, b-c 1.0:
+        // exact fixed point a = 0.32567567…, b = 0.48648648…, c = 0.18783783…
+        let path = undirected(&[("a", "b", 2.0), ("b", "c", 1.0)], &["a", "b", "c"]);
+        let pr = pagerank(&path, &PageRankParams::default(), &CancellationToken::new())
+            .expect("pr");
+        assert!((pr[0] - 0.3256756756756758).abs() < 1e-9, "{pr:?}");
+        assert!((pr[1] - 0.48648648648648624).abs() < 1e-9);
+        assert!((pr[2] - 0.18783783783783792).abs() < 1e-9);
+        // Negative weights are rejected, never silently ignored.
+        let bad = undirected(
+            &[("a", "b", -1.0), ("b", "c", 1.0), ("a", "c", 1.0)],
+            &["a", "b", "c"],
+        );
+        let err = betweenness(
+            &bad,
+            &BetweennessParams {
+                weighted: true,
+                ..BetweennessParams::default()
+            },
+            &CancellationToken::new(),
+            &None,
+        )
+        .expect_err("negative weight must fail");
+        assert!(matches!(err, AlgoError::InvalidWeight(_)));
+    }
     fn spearman_rank(a: &[f64], b: &[f64]) -> f64 {
         // Average ranks (ties share the mean rank), then Pearson on ranks.
         fn ranks(v: &[f64]) -> Vec<f64> {
