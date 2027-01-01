@@ -18,3 +18,13 @@ Aturan utama lintas agen:
 4. Prompt ulung AGENT-CORE tersimpan verbatim di
    [`docs/prompts/PROMPT-AGENT-CORE.md`](docs/prompts/PROMPT-AGENT-CORE.md)
    (salinan identik di `PROMPT-AGENT-CORE.md`).
+
+## README & aset visual
+
+README utama dan SVG animasi di `.github/assets/` dirawat oleh skill
+[`.agents/skills/repo-readme/SKILL.md`](.agents/skills/repo-readme/SKILL.md).
+Muat dan nilai skill tersebut setiap kali membaca atau mengedit repo ini
+atau menyelesaikan PR: commit pembaruan README/SVG pada PR yang sama bila
+terpicu (atau catat `README: N/A (<alasan>)` di ringkasan PR), dan jaga
+fingerprint suara epistolary-aku/kamu + motif folio di skill itu. Workflow
+`.github/workflows/readme-guard.yml` memvalidasi hasilnya di CI.

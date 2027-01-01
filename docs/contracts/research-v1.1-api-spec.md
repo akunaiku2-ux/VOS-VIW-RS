@@ -47,9 +47,12 @@ Entry point publik: `import_bytes(bytes, &ImportOptions) -> Result<Table, Tabula
   per kolom; header duplikat otomatis di-deduplikasi (`name`, `name_2`, …).
 - Ekspor CSV meng-escape formula: nilai berawalan `= + - @ \t \r` ditulis dengan
   awalan `'` (sel tidak dapat menjadi formula saat dibuka di spreadsheet).
-- **`.dta`/`.sav` (T4-02) di belakang feature `readstat` yang TIDAK diaktifkan pada
-  build v1.1.0 mana pun** (desktop, CLI, maupun FFI mobile): impor format statistik
-  ditolak dengan `TabularError` yang menyebut feature. Lihat deviasi di §10.
+- **`.dta` (T4-02) dibaca native sejak Bagian 29** (reader Stata format 118 tanpa
+  dependensi, mengikuti spesifikasi StataCorp §4–§5; missing `.`/`.a`–`.z` →
+  `Cell::Missing`, label variabel/nilai → `Table::variable_labels`). **`.sav`**
+  native belum diimplementasikan dan **`.por`** tidak didukung: keduanya ditolak
+  dengan `TabularError` presisi. Tidak ada ekspor UniFFI baru (kontrak FFI beku).
+  Lihat deviasi di §10.
 
 ## 3. Crate `res-studio` (`T4-03..T4-06`)
 
@@ -151,7 +154,7 @@ crate (facade penuh untuk seluruhnya tidak dibangun pada v1.1.0):
 | Nama §10 | Implementasi v1.1.0 | Bentuk |
 | --- | --- | --- |
 | `import_tabular_file` | `ResearchEngine::import_dataset` | Facade |
-| `list_sheets` | — (sheet dipilih per impor via `ImportOptions.sheet`) | Belum ada |
+| `list_sheets` | `res-tabular::list_sheets` (sejak Bagian 29) | Crate |
 | `render_chart_recipe` | `ResearchEngine::render_chart_svg` | Facade |
 | `list_chart_recipes` | `res_db::studio::list_chart_recipes` | Crate |
 | `save_chart_recipe` | `res_db::studio::save_chart_recipe` | Crate |
@@ -179,6 +182,7 @@ crate (facade penuh untuk seluruhnya tidak dibangun pada v1.1.0):
 | `render_joint_display` | `res_qualviz::joint_display_svg` / `joint_display_html` | Crate |
 
 Deviasi lain yang dibekukan bersama kontrak ini: (a) ADR-0208 — tidak ada
-`ggplot-rs`; (b) p-value Shapiro–Francia via Monte-Carlo bersubin, bukan tabel
-Royston; (c) `readstat` tidak aktif di build mana pun (§2); (d) verifikasi visual
-legenda peta tetap proses manusia di luar kontrak ini.
+`ggplot-rs`; (b) p-value Shapiro–Francia via Monte-Carlo seeded presisi tinggi
+(5rb–200rb sims sejak Bagian 29), bukan tabel Royston; (c) `.dta` format 118
+native sejak Bagian 29, `.sav` masih ditolak presisi, `.por` tidak didukung (§2);
+(d) verifikasi visual legenda peta tetap proses manusia di luar kontrak ini.

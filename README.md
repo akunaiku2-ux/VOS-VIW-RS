@@ -1,111 +1,230 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.svg">
+    <img alt="Biblionexa: garis-garis buku tulis dengan konstelasi node sitasi terhubung di kiri, teks menemani risetmu sampai sitasi terakhir tercatat" src=".github/assets/hero-light.svg">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="Lisensi: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square"></a>
+  <a href=".github/workflows/ci-rust.yml"><img alt="CI: workflow ci-rust" src="https://img.shields.io/github/actions/workflow/status/akunaiku2-ux/VOS-VIW-RS/ci-rust.yml?branch=main&style=flat-square"></a>
+  <a href="https://github.com/akunaiku2-ux/VOS-VIW-RS/releases"><img alt="Rilis terbaru di GitHub" src="https://img.shields.io/github/v/release/akunaiku2-ux/VOS-VIW-RS?style=flat-square"></a>
+  <img alt="Platform: Windows x64 dan Android ARM64" src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Android%20ARM64-lightgrey?style=flat-square">
+</p>
+
+<p align="center"><small><strong><a href="#fitur">Fitur</a> · <a href="#arsitektur">Arsitektur</a> · <a href="#pipeline-riset">Pipeline riset</a> · <a href="#mulai-cepat">Mulai cepat</a> · <a href="#dokumentasi">Dokumentasi</a> · <a href="#lisensi">Lisensi</a></strong></small></p>
+
 # Biblionexa — Bibliometrics & Social Network Analysis Engine
 
-Biblionexa adalah engine bibliometrik + analisis jaringan sosial (SNA)
-kelas VOSviewer / Gephi / bibliometrix / CiteSpace, dibangun sebagai
-**inti Rust murni in-process** (Rayon, deterministik) dengan binding
-**UniFFI** untuk Android `arm64-v8a`, ditargetkan sebagai portable
-desktop Windows x64. Lisensi **Apache-2.0**, clean-room (tidak ada kode
-AGPL/copyleft yang dipakai).
+Hai. Aku Biblionexa, dan aku tahu rasa kantuk itu: jam dua pagi, daftar pustaka masih berantakan, satu sitasi lagi nyaris hilang di antara tumpukan berkas.
 
-## Status pengembangan (jujur)
+Aku tidak akan berpura-pura bisa menyelesaikan risetmu sendiri. Aku hanya menjaga satu hal dengan setia: tidak ada yang terbuang diam-diam. Setiap keputusan screening tercatat namanya. Sumber yang datang dua kali kusapa sekali. Dan sitasi-sitasi yang selama ini tak pernah bertemu di rak akhirnya terlihat saling mengenal di satu peta.
 
-- **Core engine (AGENT-CORE):** `core-ready-v1.0.0` diterbitkan
-  2026-12-24 (tag → `93f990a`). Kontrak aditif saat ini **1.12.0**.
-  Lihat `docs/core-final-report.md` dan `docs/core-audit.md`.
-- **Windows/Android shell (AGENT-UI)** dan **ekstensi research
-  (AGENT-RESEARCH):** di luar laporan ini; status terkini ada di
-  Coordination Status Board
-  ([issue #2](https://github.com/akunaiku2-ux/VOS-VIW-RS/issues/2))
-  dan GitHub Release masing-masing.
-- Detail per milestone M0–M6: `docs/core-audit.md`,
-  `CHANGELOG.md`, Status Board `#2`.
+Datamu tetap di komputermu. Selalu.
 
-## Arsitektur tingkat tinggi
+> [!NOTE]
+> Kontrak API research 1.1.0 dibekukan: tidak ada ekspor UniFFI baru.
+> Rincian kontrak: [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md).
 
+---
+
+## Fitur
+
+Semua yang bisa kulakukan untukmu, tanpa basa-basi:
+
+- **Impor bibliografis (inti).** Parsing RIS, BibTeX, MEDLINE, PubMed XML,
+  EndNote (Tagged/XML), dan CSV multi-database dengan diagnostics
+  terstruktur. Impor OpenAlex REST/OQL dengan pagination dan cancellation.
+  Deduplikasi berlapis (DOI eksak, judul dan tahun eksak, judul fuzzy)
+  dengan audit log.
+- **NLP, jaringan, dan statistik (inti).** Tokenisasi EN/ID dan stopwords,
+  thesaurus, relevansi KL. Jaringan co-authorship, co-occurrence,
+  citation, coupling, dan co-citation dengan fractional counting. Metrik
+  SNA: betweenness, PageRank, k-core, transitivity, diameter. Komunitas
+  Louvain dan Leiden; layout VOS dan ForceAtlas2. Indeks h/g/m, hukum
+  Bradford dan Lotka, Callon thematic map, burst Kleinberg, trend topics.
+- **Render dan ekspor jaringan (inti).** Heatmap KDE, label quadtree,
+  peta SVG/PDF/PNG hingga 600 DPI, serta ekspor GEXF, GraphML, GML,
+  Pajek, CSV, dan VOSviewer JSON.
+- **Meta dan impor research.** Discovery metadata lewat OpenAlex dan
+  Crossref. Impor CSV/TSV, spreadsheet XLSX/ODS beserta variannya
+  (xlsm, xlsb, xltx, xls), dan Stata `.dta` format 118 yang dibaca native.
+  File SPSS `.sav` dan `.por` belum bisa kubaca — kutolak dengan pesan
+  error terstruktur, bukan tebakan parser. Impor tabel dibatasi 50 MiB,
+  200.000 baris, dan 500 kolom.
+- **SLR.** Screening dengan keputusan tercatat sebagai audit, ekstraksi
+  kualitas studi memakai CASP dan JBI, disimpan dalam skema V002 berisi
+  29 tabel.
+- **Analisis research.** Bibliometrik, analisis jaringan sosial (jaringan
+  dan klaster), meta-analisis, dan statistik untuk corpus research.
+- **Ekspor research.** Tabel XLSX dan bagan SVG dari workspace research.
+- **Mutu.** 913 tes `#[test]` (299 workspace inti, 553 research,
+  61 Windows). CI menjalankan `cargo fmt --check`, clippy dengan
+  `-D warnings`, pengujian, `cargo audit`, dan `cargo deny`. Fuzz untuk
+  crate research berjalan terjadwal mingguan dan tidak memblokir PR.
+
+### Batasan yang dinyatakan
+
+Ada hal yang belum bisa kulakukan, dan lebih baik kukatakan sekarang:
+
+- Kompanion API Crossref, Europe PMC, dan Semantic Scholar di lapisan inti
+  belum dimulai; UniFFI async ditunda. Discovery di workspace research
+  tetap memakai OpenAlex dan Crossref seperti disebut di atas.
+- Runtime aplikasi Windows dan Android belum terverifikasi di perangkat
+  fisik. Verifikasi yang dilakukan CI: build Windows x64 dan Android
+  arm64-v8a, termasuk alignment ELF 16 KB.
+
+---
+
+## Arsitektur
+
+Dua wajah, satu ingatan:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/arch-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/arch-light.svg">
+    <img alt="Diagram arsitektur Biblionexa: antarmuka Windows dan Android terhubung lewat bridge UniFFI ke engine dan facade, basis data SQLite, mesin analisis, metadata eksternal OpenAlex dan Crossref, serta ekspor" src=".github/assets/arch-light.svg">
+  </picture>
+</p>
+
+Antarmuka Windows dan Android berbicara dengan engine melalui bridge UniFFI
+yang binding-nya di-generate dari definisi Rust. Engine inti (`bibsna-core`)
+dan facade research (`res-core`) memakai lapisan penyimpanan yang sama:
+SQLite melalui `bibsna-db` dan `res-db`. Metadata eksternal hanya kupanggil
+saat kamu memintanya. Kontrak antarmuka inti (UniFFI) saat ini berada di
+versi 1.12.0 yang aditif.
+
+---
+
+## Pipeline riset
+
+Dari tumpukan sumber sampai laporan yang bisa kamu pertanggungjawabkan:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/flow-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/flow-light.svg">
+    <img alt="Diagram pipeline riset SLR Biblionexa: temukan sumber, impor dan dedup, screening, ekstraksi, sintesis, lalu laporan dan ekspor" src=".github/assets/flow-light.svg">
+  </picture>
+</p>
+
+Enam tahap SLR berjalan berurutan: penemuan sumber, impor dan dedup,
+screening, ekstraksi, sintesis (meta-analisis dan jaringan), lalu laporan.
+Keputusan screening tercatat sebagai audit.
+
+---
+
+## Mulai cepat
+
+Kalau kamu mau menjalankannya sendiri malam ini juga:
+
+```bash
+git clone https://github.com/akunaiku2-ux/VOS-VIW-RS.git
+cd VOS-VIW-RS
 ```
-shell Windows x64 / app Android arm64-v8a   (AGENT-UI)
-        │  UniFFI JSON envelope (kontrak 1.12.0)
-        ▼
-bibsna-ffi ── boundary panic-guard, FfiCancellationToken, ProgressCallback
-        ▼
-bibsna-core ── BibSnaEngine (facade), self_check(), estimate_memory
-        ▼
-bibsna-model · bibsna-ingest · bibsna-nlp · bibsna-netgen · bibsna-algo
-bibsna-stats · bibsna-render · bibsna-db (SQLite/FTS5, bundled)
+
+Jalankan pengujian workspace inti:
+
+```bash
+cd rust
+cargo test --workspace
 ```
 
-Engine murni Rust, tanpa UI/renderer di dalamnya; UI tidak pernah
-mengakses crate selain facade/FFI.
+Jalankan pengujian workspace research:
 
-## Target platform
+```bash
+cd ../research
+cargo test --workspace
+```
 
-- Windows x64 (portable) — core terverifikasi via CI target
-  `x86_64-pc-windows-msvc`.
-- Android `arm64-v8a` — `ci-ffi-check` memverifikasi build, 16 KB ELF
-  alignment, dan binding Kotlin UniFFI.
-- Tidak ada verifikasi perangkat fisik yang diklaim; pengujian
-  perangkat nyata di luar lingkup per arahan pemilik proyek
-  (2026-12-24).
+Build aplikasi Windows dan Android mengikuti workflow CI di
+`.github/workflows/ci-windows.yml` dan `.github/workflows/ci-android-arm64.yml`.
+Persyaratan build portabel Windows tertulis di
+[windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
 
-## Fitur yang tersedia (core, terverifikasi CI)
+---
 
-- Parsing RIS/BibTeX/MEDLINE/PubMed XML/EndNote (Tagged/XML)/multi-DB
-  CSV dengan diagnostics terstruktur; import OpenAlex REST/OQL
-  (Bearer opsional, pagination, cancellation).
-- Deduplication berlapis (exact DOI, exact title+year, fuzzy title) +
-  audit log.
-- NLP: tokenisasi EN/ID + stopwords, thesaurus, KL relevance.
-- Netgen: co-authorship/co-occurrence/citation/coupling/co-citation,
-  fractional counting, association strength, fuzzy reference matching,
-  proyeksi bipartit; hardening cancellation.
-- Algo: SNA metrics (betweenness exact/approx, PageRank, k-core,
-  constraint, transitivity, reciprocal, diameter), Louvain + Leiden
-  (clean-room), layout VOS/ForceAtlas2 (exact/Barnes–Hut)/
-  Fruchterman–Reingold; ego network & shortest path cancellable.
-- Stats: h/g/m-index, Bradford, Lotka, Callon Thematic Map, Kleinberg
-  bursts, trend topics, anonymizer.
-- Render: KDE heatmap, label quadtree, SVG/PDF/PNG (600 DPI),
-  ekspor GEXF/GraphML/GML/Pajek/CSV/VOS-JSON + ekspor JSON netral
-  (`papers.json`, `network_snapshot.json`).
-- FFI: byte-payload PNG (`render_map_png_dpi[_cancellable]`,
-  batas 64 MiB), cancellation token, progress callback.
+## Privasi dan jaringan
 
-## Fitur yang belum tersedia (dinyatakan)
+Bagian ini penting bagiku, jadi kubuat sesingkat dan sejelas mungkin:
 
-- Cakupan penuh master §26 (fixture bibliographic nyata, pengukuran
-  jaringan OpenAlex live, performa perangkat Android, baseline
-  lintas-runner): **not-started**.
-- Fuzzing kontinu: **not-started** (tersedia fuzz-lite + smoke
-  coverage-guided di CI).
-- Kompanion API (Crossref/Europe PMC/Semantic Scholar):
-  **not-started**. UniFFI async: **deferred**.
-- Verifikasi runtime/integrasi UI (Windows/Android): tanggung jawab
-  AGENT-UI; **belum diverifikasi**.
+- Build portabel Windows tidak memakai telemetri, iklan, atau akun.
+- Akses jaringan hanya untuk kueri OpenAlex yang kamu mulai sendiri.
+- Unduhan hanya dari rilis GitHub resmi, dan hash SHA-256 diverifikasi
+  terlebih dahulu sebelum biner dijalankan.
 
-## Build & test melalui CI
+---
 
-Seluruh kompilasi/verifikasi Rust berjalan di GitHub Actions
-(`ci-rust.yml`, `ci-ffi-check.yml`, `ci-windows.yml`), bukan lokal.
-Gerbang: `cargo fmt --check`, `clippy -D warnings`,
-`cargo test --workspace --locked`, gate SQLite ≥ 3.54.1,
-`cargo deny` (allowlist permissive), `cargo audit`, stub scan,
-secret scan, 16 KB ELF alignment (Android), dan x86_64-msvc core
-check. Clone repo, push, dan biarkan CI yang membuktikan; lihat
-`docs/contracts/**` untuk kontrak API.
+## Dokumentasi
+
+Sisanya tinggal membaca:
+
+- [CHANGELOG.md](CHANGELOG.md): catatan perubahan per rilis.
+- [docs/design-system.md](docs/design-system.md): token desain, palet warna,
+  dan aturan visual yang dipakai aplikasi dan aset README ini.
+- [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md):
+  spesifikasi kontrak API research 1.1.0.
+- [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md):
+  kontrak API inti 1.12.0.
+- [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md),
+  [docs/security.md](docs/security.md): algoritma, format, keamanan.
+- [docs/core-audit.md](docs/core-audit.md): audit dan bukti engine inti.
+- [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt): catatan build
+  portabel Windows.
+- [AGENTS.md](AGENTS.md): indeks instruksi kerja agen (CORE/RESEARCH/UI).
+
+<details>
+<summary>Format impor dan batasnya</summary>
+
+Yang bisa kubaca — dan yang kubilang terus terang belum bisa:
+
+| Format | Cara baca | Catatan |
+| --- | --- | --- |
+| CSV, TSV | Native, delimiter di-sniff otomatis | Baris pertama adalah header bila dinyatakan |
+| XLSX, XLSM, XLSB, XLSX template, ODS, XLS | Reader spreadsheet, deteksi dari magic bytes | Daftar sheet bisa dibaca tanpa mengimpor seluruh file |
+| Stata `.dta` (format 118) | Native | Termasuk missing values dan value labels |
+| SPSS `.sav`, `.por` | Ditolak | Pesan error terstruktur; tidak ada parser tebakan |
+
+Batas impor: berkas sumber maks. 50 MiB, 200.000 baris, 500 kolom. Baris yang
+melewati batas baris dilaporkan terpotong, bukan gagal diam-diam.
+
+</details>
+
+<details>
+<summary>Pemeriksaan sebelum kontribusi</summary>
+
+Sama persis dengan yang dijalankan CI repo ini:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo audit
+cargo deny check
+```
+
+</details>
+
+---
+
+## Rilis
+
+Rilis GitHub resmi saat ini adalah `core-ready-v1.0.0`. Tag lain menandai
+milestone per bagian: `research-ready-v1.0.0`, `research-ready-v1.1.0`,
+`research-contract-v1.1.0`, `ui-windows-ready-v1.0.0`, dan
+`ui-android-ready-v1.0.0`. Daftar lengkap tersedia di halaman
+[releases](https://github.com/akunaiku2-ux/VOS-VIW-RS/releases).
 
 ## Lisensi
 
-Apache-2.0 — lihat `LICENSE`. Atribusi: `NOTICE-CORE.md` (inti),
-`NOTICE-UI.md`, `NOTICE-RESEARCH.md`. Fixture dan referensi di-audit di
-`docs/core-audit/license-and-attribution.md`.
+Biblionexa dilisensikan di bawah Apache License 2.0.
+Teks lengkap: [LICENSE](LICENSE). Atribusi:
+[NOTICE-CORE.md](NOTICE-CORE.md), [NOTICE-UI.md](NOTICE-UI.md),
+[NOTICE-RESEARCH.md](NOTICE-RESEARCH.md). Pengembangan inti dinyatakan
+clean-room: tidak memakai kode AGPL/copyleft.
 
-## Referensi dokumentasi
+---
 
-- Kontrak API: `docs/contracts/core-api-spec.md`,
-  `docs/contracts/uniffi-contract.md`, `docs/contracts/events-and-errors.md`
-- Algoritma: `docs/algorithms.md` · Format: `docs/formats.md` ·
-  Keamanan: `docs/security.md`
-- Audit & bukti: `docs/core-audit.md`, `docs/core-final-report.md`,
-  `docs/benchmarks/**`
-- ADR: `docs/adr/**` · Master prompt: `PROMPT-AGENT-CORE.md`
-- Koordinasi: [Status Board issue #2](https://github.com/akunaiku2-ux/VOS-VIW-RS/issues/2)
+Sitasi-sitasi itu akhirnya bisa saling menyapa. Selamat begadang — aku di sini.

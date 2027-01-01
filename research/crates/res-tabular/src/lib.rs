@@ -1,12 +1,14 @@
 //! `res-tabular` — tabular import for Chart Studio and the Data Doctor
 //! (addendum v1.1: T4-01, T4-02).
 //!
-//! Loads user research datasets (CSV/TSV and Excel/OpenDocument
-//! spreadsheets) into an in-memory typed table with per-column type
-//! detection, a bounded preview, and strict resource caps. Statistical
-//! package files (.dta/.sav/.por) are read through the `readstat`
-//! feature, which is off by default and must only be enabled on Windows
-//! desktop builds (ADD-HC-02); the mobile FFI never enables it.
+//! Loads user research datasets (CSV/TSV, Excel/OpenDocument
+//! spreadsheets, and Stata `.dta` files) into an in-memory typed
+//! table with per-column type detection, a bounded preview, and
+//! strict resource caps. Stata `.dta` format 118 is read by a
+//! dependency-free native reader (missing codes `.`/`.a`-`.z` map
+//! to `Cell::Missing`); SPSS `.sav` native reading is not yet
+//! implemented and `.por` is unsupported — both fail with precise
+//! typed errors.
 //!
 //! Safety posture for untrusted user files (ADD-HC-03, ADD-HC-08):
 //!
@@ -21,6 +23,8 @@
 
 use std::collections::BTreeMap;
 use thiserror::Error;
+
+mod statistical;
 
 /// Feature identifiers owned by this crate.
 pub const MODULE_IDS: [&str; 2] = ["T4-01", "T4-02"];
@@ -243,6 +247,76 @@ pub fn sniff_spreadsheet(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Detect a statistical-package source from its leading magic bytes
+/// (`<stata_dta>` → `"dta"`, `$FL2` → `"sav"`); `None` otherwise.
+pub fn sniff_statistical(bytes: &[u8]) -> Option<&'static str> {
+    statistical::sniff(bytes)
+}
+
+/// List the sheet names of a spreadsheet source (xlsx/xlsm/xlsb/ods/
+/// xls) without importing rows. The format comes from `format` when
+/// it names a spreadsheet kind, otherwise it is sniffed from the
+/// magic bytes (OLE2 → xls; ZIP containers use the OpenXML reader,
+/// exactly as [`import_bytes`] dispatches). The same 50 MiB source
+/// cap as import applies.
+pub fn list_sheets(bytes: &[u8], format: Option<&str>) -> Result<Vec<String>, TabularError> {
+    use calamine::Reader as _;
+    if bytes.len() > MAX_SOURCE_BYTES {
+        return Err(TabularError::InvalidInput(format!(
+            "source is {} bytes, exceeds the {} byte cap",
+            bytes.len(),
+            MAX_SOURCE_BYTES
+        )));
+    }
+    if bytes.is_empty() {
+        return Err(TabularError::InvalidInput("source is empty".to_string()));
+    }
+    let is_ole2 = bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+    let hinted = format
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && is_spreadsheet_hint(value));
+    let key = match hinted {
+        Some(value) => normalize_spreadsheet_hint(value),
+        None => match sniff_spreadsheet(bytes) {
+            Some(kind) => normalize_spreadsheet_hint(kind),
+            None => {
+                return Err(TabularError::InvalidInput(
+                    "list_sheets requires a spreadsheet source (xlsx/xlsm/xlsb/ods/xls)"
+                        .to_string(),
+                ));
+            }
+        },
+    };
+    let cursor = std::io::Cursor::new(bytes);
+    let names: Vec<String> = if is_ole2 {
+        calamine::Xls::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xls: {error}")))?
+            .sheet_names()
+            .to_vec()
+    } else if key == "ods" {
+        calamine::Ods::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("ods: {error}")))?
+            .sheet_names()
+            .to_vec()
+    } else if key == "xlsb" {
+        calamine::Xlsb::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xlsb: {error}")))?
+            .sheet_names()
+            .to_vec()
+    } else {
+        calamine::Xlsx::new(cursor)
+            .map_err(|error| TabularError::Parse(format!("xlsx: {error}")))?
+            .sheet_names()
+            .to_vec()
+    };
+    if names.is_empty() {
+        return Err(TabularError::Parse(
+            "spreadsheet contains no sheets".to_string(),
+        ));
+    }
+    Ok(names)
+}
+
 /// Import options.
 #[derive(Debug, Clone, Default)]
 pub struct ImportOptions {
@@ -260,9 +334,10 @@ pub struct ImportOptions {
 /// Import a table from raw bytes.
 ///
 /// The format is auto-detected from magic bytes for spreadsheets and
-/// from the [`ImportOptions::format`] hint (or extension-like label)
-/// otherwise; CSV/TSV falls back with delimiter sniffing. `.dta`/`.sav`/
-/// `.por` require the `readstat` feature.
+/// statistical packages and from the [`ImportOptions::format`] hint
+/// (or extension-like label) otherwise; CSV/TSV falls back with
+/// delimiter sniffing. Stata `.dta` (format 118) is read natively;
+/// `.sav` and `.por` produce precise typed errors.
 pub fn import_bytes(bytes: &[u8], options: &ImportOptions) -> Result<Table, TabularError> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(TabularError::InvalidInput(format!(
@@ -285,17 +360,29 @@ pub fn import_bytes(bytes: &[u8], options: &ImportOptions) -> Result<Table, Tabu
         Some(f) if is_spreadsheet_hint(f) => {
             import_spreadsheet(bytes, options, Some(normalize_spreadsheet_hint(f)))
         }
-        Some("dta") | Some("sav") | Some("por") => import_statistical(bytes, hint),
+        Some("dta") => statistical::import_dta(bytes),
+        Some("sav") => Err(TabularError::InvalidInput(
+            statistical::SAV_MESSAGE.to_string(),
+        )),
+        Some("por") => Err(TabularError::InvalidInput(
+            statistical::POR_MESSAGE.to_string(),
+        )),
         Some(other) => Err(TabularError::InvalidInput(format!(
             "unsupported source format '{other}'"
         ))),
-        None => {
-            if let Some(kind) = sniff_spreadsheet(bytes) {
-                import_spreadsheet(bytes, options, Some(normalize_spreadsheet_hint(kind)))
-            } else {
-                import_delimited_auto(bytes, options)
+        None => match sniff_statistical(bytes) {
+            Some("dta") => statistical::import_dta(bytes),
+            Some("sav") => Err(TabularError::InvalidInput(
+                statistical::SAV_MESSAGE.to_string(),
+            )),
+            _ => {
+                if let Some(kind) = sniff_spreadsheet(bytes) {
+                    import_spreadsheet(bytes, options, Some(normalize_spreadsheet_hint(kind)))
+                } else {
+                    import_delimited_auto(bytes, options)
+                }
             }
-        }
+        },
     }
 }
 
@@ -471,35 +558,6 @@ fn calamine_cell_text(cell: &calamine::Data) -> String {
         Data::DateTimeIso(value) => value.clone(),
         Data::DurationIso(value) => value.clone(),
         Data::Error(_) => String::new(),
-    }
-}
-
-/// Statistical package import (T4-02): behind the `readstat` feature
-/// (Windows desktop only per ADD-HC-02); otherwise a typed error.
-fn import_statistical(bytes: &[u8], format: Option<&str>) -> Result<Table, TabularError> {
-    #[cfg(feature = "readstat")]
-    {
-        readstat_import::import(bytes, format)
-    }
-    #[cfg(not(feature = "readstat"))]
-    {
-        let _ = (bytes, format);
-        Err(TabularError::InvalidInput(
-            "statistical package formats (.dta/.sav/.por) require the readstat feature".to_string(),
-        ))
-    }
-}
-
-/// Shared placeholder for the feature-gated reader (Part 15 ships the
-/// gate; the Windows reader lands with the desktop wiring).
-#[cfg(feature = "readstat")]
-mod readstat_import {
-    use super::{Table, TabularError};
-
-    pub fn import(_bytes: &[u8], _format: Option<&str>) -> Result<Table, TabularError> {
-        Err(TabularError::Parse(
-            "readstat reader is not wired yet".to_string(),
-        ))
     }
 }
 
@@ -911,22 +969,32 @@ mod tests {
     }
 
     #[test]
-    fn statistical_requires_feature() {
-        let options = ImportOptions {
-            format: Some("dta".to_string()),
-            ..Default::default()
-        };
-        #[cfg(not(feature = "readstat"))]
-        {
-            let error = import_bytes(b"junk", &options).expect_err("gate");
-            assert!(
-                matches!(error, TabularError::InvalidInput(ref message) if message.contains("readstat"))
-            );
-        }
-        #[cfg(feature = "readstat")]
-        {
-            let _ = import_bytes(b"junk", &options);
-        }
+    fn list_sheets_names_all_sheets_without_importing() {
+        let mut wb = rust_xlsxwriter::Workbook::new();
+        let alpha = wb.add_worksheet();
+        alpha.set_name("Alpha").expect("name alpha");
+        alpha.write_string(0, 0, "city").expect("h1");
+        let beta = wb.add_worksheet();
+        beta.set_name("Beta").expect("name beta");
+        beta.write_string(0, 0, "code").expect("h2");
+        let bytes = wb.save_to_buffer().expect("xlsx bytes");
+
+        assert_eq!(
+            list_sheets(&bytes, None).expect("sniffed list"),
+            vec!["Alpha".to_string(), "Beta".to_string()]
+        );
+        assert_eq!(
+            list_sheets(&bytes, Some("xlsx")).expect("hinted list"),
+            vec!["Alpha".to_string(), "Beta".to_string()]
+        );
+
+        let error = list_sheets(b"plain text", None).expect_err("not a spreadsheet");
+        assert!(
+            matches!(error, TabularError::InvalidInput(ref m) if m.contains("spreadsheet")),
+            "{error:?}"
+        );
+        let error = list_sheets(&[], None).expect_err("empty");
+        assert!(matches!(error, TabularError::InvalidInput(_)));
     }
 
     #[test]

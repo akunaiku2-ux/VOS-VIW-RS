@@ -81,20 +81,23 @@ fn moments(xs: &[f64]) -> (f64, f64) {
     (m3 / m2.powf(1.5), m4 / (m2 * m2) - 3.0)
 }
 
-/// Shapiro–Francia W′ for an ascending-sorted sample.
-pub fn shapiro_francia(sorted_xs: &[f64]) -> f64 {
-    let n = sorted_xs.len();
-    if n < 3 {
-        return 1.0;
-    }
+/// Blom expected normal order statistics for a sample of size `n`.
+fn blom_scores(n: usize) -> Vec<f64> {
+    let n_f = n as f64;
+    (0..n)
+        .map(|i| norm_ppf((i as f64 + 1.0 - 0.375) / (n_f + 0.25)))
+        .collect()
+}
+
+/// Shapiro–Francia W′ for an ascending-sorted sample, scored against
+/// precomputed Blom values (identical arithmetic to recomputing them
+/// per call; the Monte-Carlo loop reuses one vector per `n`).
+fn shapiro_francia_scored(sorted_xs: &[f64], m: &[f64]) -> f64 {
     let mean_x = mean(sorted_xs);
     let mut num = 0.0;
     let mut den_m = 0.0;
     let mut den_x = 0.0;
-    for (i, &x) in sorted_xs.iter().enumerate() {
-        // Blom expected normal order statistics.
-        let p = (i as f64 + 1.0 - 0.375) / (n as f64 + 0.25);
-        let m = norm_ppf(p);
+    for (&x, &m) in sorted_xs.iter().zip(m.iter()) {
         num += m * x;
         den_m += m * m;
         den_x += (x - mean_x) * (x - mean_x);
@@ -103,6 +106,15 @@ pub fn shapiro_francia(sorted_xs: &[f64]) -> f64 {
         return 1.0;
     }
     (num * num / (den_m * den_x)).clamp(0.0, 1.0)
+}
+
+/// Shapiro–Francia W′ for an ascending-sorted sample.
+pub fn shapiro_francia(sorted_xs: &[f64]) -> f64 {
+    if sorted_xs.len() < 3 {
+        return 1.0;
+    }
+    let m = blom_scores(sorted_xs.len());
+    shapiro_francia_scored(sorted_xs, &m)
 }
 
 fn gaussian(rng: &mut SeededRng) -> f64 {
@@ -114,17 +126,22 @@ fn gaussian(rng: &mut SeededRng) -> f64 {
 
 /// Deterministic Monte-Carlo p-value for Shapiro–Francia W′:
 /// fraction of null samples (seeded stream fixed per `n`) with
-/// W′ at or below the observed statistic.
+/// W′ at or below the observed statistic. The simulation count is
+/// 10^7/n clamped to [5,000, 200,000], so the p-value resolution
+/// is at most 1/5001 — fine-grained, not coarsely binned. (The
+/// Royston table approximation remains unimplemented by design:
+/// seeded MC error is simulation-bound, not approximation-bound.)
 pub fn shapiro_francia_mc_p(w_obs: f64, n: usize) -> (f64, usize) {
-    let sims = (2_000_000usize / n.max(1)).clamp(500, 20_000);
+    let sims = (10_000_000usize / n.max(1)).clamp(5_000, 200_000);
     let mut rng = SeededRng::new(0x51AB_0000u64 ^ n as u64);
     let mut count = 0usize;
     let mut sample = vec![0.0; n];
+    let m = blom_scores(n);
     for _ in 0..sims {
         for v in sample.iter_mut() {
             *v = gaussian(&mut rng);
         }
-        let w = shapiro_francia(&sorted(&sample));
+        let w = shapiro_francia_scored(&sorted(&sample), &m);
         if w <= w_obs + 1e-12 {
             count += 1;
         }
@@ -462,6 +479,7 @@ mod tests {
         let w = shapiro_francia(&sorted(&normal_sample));
         assert!(w > 0.98, "w={w}");
         let (p, sims) = shapiro_francia_mc_p(w, n);
+        assert!(sims >= 5_000, "fine-grained MC floor, sims={sims}");
         assert!(p > 0.2, "p={p} (sims {sims})");
         // Exponential sample: strongly skewed -> tiny p.
         let expo: Vec<f64> = (0..n)

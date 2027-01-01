@@ -30,8 +30,13 @@
   (`ModelError::Timeout`, terpetakan ke `Internal` di boundary FFI terbeku) dan
   dokumentasi model single-writer screening; Bagian 28 audit kode total branch
   (9 perbaikan bug overflow/panic/validasi + 11 tes regresi, dua putaran audit).
-  Total `#[test]` workspace kini **549**, CI hijau penuh (9/9
+  Total `#[test]` workspace kini **553**, CI hijau penuh (9/9
   termasuk live-contract OpenAlex).
+- **Bagian 29 (utang deviasi §14):** reader Stata `.dta` format 118 native di
+  `res-tabular` (missing `.`/`.a`–`.z`, strL/GSO, value-labels; `.sav` masih
+  ditolak presisi, `.por` tidak didukung), facade `list_sheets`, Shapiro–Francia
+  MC presisi tinggi (5rb–200rb sims), dan workflow fuzzing terjadwal mingguan
+  (`ci-research-fuzz.yml`; target di luar workspace utama).
 - **Batas yang diketahui:** verifikasi visual legenda peta tetap proses manusia;
   nama metode §10 addendum dipetakan jujur ke permukaan aktual pada §10 kontrak API
   (sebagian crate-level/CLI, bukan facade `ResearchEngine`).

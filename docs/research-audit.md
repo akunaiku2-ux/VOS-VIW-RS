@@ -208,17 +208,19 @@ milestone R2: crate `res-tabular` (T4-01/02), `res-studio` (T4-03..06), `res-qua
 baru. Kontrak dibekukan pada tag `research-contract-v1.1.0` (`0487118`);
 `research-ready-v1.1.0` menandai `7c91c10`. Dokumen kontrak:
 `docs/contracts/research-v1.1-api-spec.md` dan `research-v1.1-uniffi-contract.md`
-(subset mobile tanpa ekspor baru, tanpa `readstat`).
+(subset mobile tanpa ekspor baru; reader `.dta` hanya di crate `res-tabular`, bukan FFI).
 
 Deviasi tercatat terhadap addendum: ADR-0208 (renderer studio sendiri, bukan
-`ggplot-rs`); p-value Shapiro–Francia Monte-Carlo bersubin (bukan tabel Royston);
-feature `readstat` tidak aktif di build mana pun; sheet `Clusters`/`SNA_Metrics`
-pada facade ekspor Excel header-only; nama metode §10 dipetakan jujur ke permukaan
-aktual pada §10 kontrak API.
+`ggplot-rs`); p-value Shapiro–Francia Monte-Carlo presisi tinggi sejak Bagian 29
+(5rb–200rb sims seeded; tabel Royston tetap tidak dipakai by design); `.dta`
+format 118 dibaca native sejak Bagian 29 sedangkan `.sav` masih ditolak presisi
+(feature `readstat` placeholder telah dihapus); sheet `Clusters`/`SNA_Metrics`
+pada facade ekspor Excel header-only (keputusan desain facade `res-core`); nama
+metode §10 dipetakan jujur ke permukaan aktual pada §10 kontrak API.
 
 Bukti tes: matriks traceability `docs/research-traceability-matrix.md` kini
 **77 ✅ · 0 🟡 · 0 ❌** (§36) dan **23 ✅ · 0 🟡 · 0 ❌** (pengujian wajib §14 v1.1),
-total 549 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
+total 553 `#[test]` workspace. Bagian 23–24 menutup seluruh micro-test parsial yang
 tersisa, termasuk dua perbaikan perilaku kecil (skewness varians-nol menjadi `None`;
 `pooled_from` menolak estimasi/CI non-finite). Bagian 25 menambahkan tes konten legenda
 `res-studio` dan gerbang CI sinkronisasi klaim jumlah tes; Bagian 26 menambahkan
