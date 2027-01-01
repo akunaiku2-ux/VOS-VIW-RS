@@ -5,6 +5,7 @@ name: readme-guard
 # - README.md + animated SVG suite in .github/assets/ (hard validation)
 # - skill pointer in AGENTS.md and the repo-readme skill itself
 # Hard steps fail the check; advisory steps only warn and never block.
+# No LLM keys, no auto-commits: deterministic, zero-secret, read-only.
 
 on:
   push:
@@ -25,11 +26,13 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   readme-guard:
     name: readme-guard
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -59,12 +62,16 @@ jobs:
               except ET.ParseError:
                   ok = False
               check(ok, f"{f.name}: well-formed XML")
-              check(f.stat().st_size <= 80 * 1024, f"{f.name}: <= 80 KB ({f.stat().st_size} B)")
-              check("prefers-reduced-motion" in t, f"{f.name}: prefers-reduced-motion present")
+              check(f.stat().st_size <= 81920, f"{f.name}: <= 81920 B ({f.stat().st_size} B)")
               for banned in ("<script", "<animate", "foreignObject"):
                   check(banned not in t, f"{f.name}: no {banned}")
+              check(not re.search(r"\son[a-z]+\s*=", t, re.I), f"{f.name}: no on*= attributes")
               ext = [u for u in re.findall(r"url\(([^)]+)\)", t) if not u.startswith("#")]
               check(not ext, f"{f.name}: no external url() refs {ext or ''}")
+              check(not re.search(r'(href|xlink:href)\s*=\s*"https?://', t), f"{f.name}: no external href")
+              check("@import" not in t, f"{f.name}: no @import")
+              if "@keyframes" in t:
+                  check("prefers-reduced-motion" in t, f"{f.name}: @keyframes requires prefers-reduced-motion")
               hexes = set(h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", t))
               check(len(hexes) <= 5, f"{f.name}: <= 5 unique hex colors (found {len(hexes)})")
               check("viewBox" in t and "width=" in t and "height=" in t, f"{f.name}: viewBox+width+height")
@@ -75,9 +82,14 @@ jobs:
               t = readme.read_text(encoding="utf-8")
               badges = t.count("img.shields.io")
               check(badges <= 5, f"README: <= 5 badges (found {badges})")
-              check("<picture>" in t, "README: uses <picture>")
-              check('media="(prefers-color-scheme: dark)"' in t, "README: dark source via prefers-color-scheme")
-              check('media="(prefers-color-scheme: light)"' in t, "README: light source via prefers-color-scheme")
+              blocks = re.findall(r"<picture>(.*?)</picture>", t, re.S)
+              check(len(blocks) >= 1, f"README: uses <picture> (found {len(blocks)})")
+              for i, b in enumerate(blocks):
+                  has_dark = 'media="(prefers-color-scheme: dark)"' in b
+                  has_light = 'media="(prefers-color-scheme: light)"' in b
+                  has_img = "<img" in b
+                  check(has_dark and has_light and has_img,
+                        f"README picture[{i}]: dark+light sources and <img> fallback")
               for frag in ("#gh-dark-mode-only", "#gh-light-mode-only"):
                   check(frag not in t, f"README: no {frag} fragment")
               media = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", t)
@@ -87,9 +99,15 @@ jobs:
               check(not emoji, f"README: no decorative emoji {emoji or ''}")
               buzz = ["blazingly", "seamless", "revolutionary", "cutting-edge", "sleek",
                       "premium", "next-gen", "powerful", "effortless", "robust",
-                      "game-changing", "ai-powered", "it's not just"]
+                      "game-changing", "ai-powered", "it's not just", "delve", "tapestry",
+                      "di era digital", "lautan kode", "samudra kode", "bintang penuntun",
+                      "simfoni", "pengalaman tanpa batas", "pelukan hangat", "bukan sekadar",
+                      "perjalanan panjang", "penuh cinta dan dedikasi", "setiap langkahmu",
+                      "kami dengan bangga", "yang mana hal ini", "hal ini memungkinkan",
+                      "secara keseluruhan", "tidak hanya itu", "dengan demikian",
+                      "merupakan sebuah solusi"]
               found = [b for b in buzz if b in t.lower()]
-              check(not found, f"README: no banned buzzwords {found or ''}")
+              check(not found, f"README: no banned buzzwords/cliches {found or ''}")
               refs = set(re.findall(r'(?:srcset|src)="([^"]+)"', t))
               refs |= set(re.findall(r"\]\(([^)]+)\)", t))
               refs |= set(re.findall(r'href="([^"]+)"', t))
@@ -106,12 +124,79 @@ jobs:
           sys.exit(1 if failures else 0)
           PY
 
-      - name: Advisory — test-count freshness and orphan assets (never blocks)
+      - name: Advisory — sync reminders (never blocks)
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import re
+          import json, os, re, subprocess, sys
           from pathlib import Path
+
+          def warn(msg):
+              print(f"::warning title=README sync::{msg}")
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as fh:
+                      fh.write(f"\n> [!WARNING]\n> {msg}\n")
+
+          def gh_files():
+              """Changed file list for this PR/push, best effort (advisory only)."""
+              repo = os.environ.get("GITHUB_REPOSITORY", "")
+              event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+              ep = os.environ.get("GITHUB_EVENT_PATH", "")
+              event = {}
+              if ep and Path(ep).is_file():
+                  event = json.loads(Path(ep).read_text(encoding="utf-8"))
+              files = []
+              if event_name == "pull_request" and repo:
+                  num = event.get("pull_request", {}).get("number")
+                  if num:
+                      for page in (1, 2, 3):
+                          out = subprocess.run(
+                              ["gh", "api", f"repos/{repo}/pulls/{num}/files?per_page=100&page={page}"],
+                              capture_output=True, text=True)
+                          if out.returncode != 0:
+                              break
+                          batch = json.loads(out.stdout)
+                          files += [f["filename"] for f in batch]
+                          if len(batch) < 100:
+                              break
+              elif event_name == "push" and repo:
+                  before = event.get("before", "")
+                  after = event.get("after", "")
+                  if before and after and set(before) != {"0"}:
+                      out = subprocess.run(
+                          ["gh", "api", f"repos/{repo}/compare/{before}...{after}"],
+                          capture_output=True, text=True)
+                      if out.returncode == 0:
+                          files = [f["filename"] for f in json.loads(out.stdout).get("files", [])]
+              return files
+
+          HIGH_PREFIXES = ("rust/", "research/", "windows/", "app-android/", "docs/contracts/")
+          HIGH_EXACT = {"LICENSE", "rust/Cargo.toml", "research/Cargo.toml", "windows/Cargo.toml",
+                        "app-android/build.gradle.kts", ".github/workflows/release.yml"}
+          def high_signal(path):
+              if path in HIGH_EXACT or path.startswith(HIGH_PREFIXES):
+                  return True
+              return path.startswith(".github/workflows/ci-") or path.startswith("NOTICE")
+
+          try:
+              files = gh_files()
+              if files:
+                  hs = [f for f in files if high_signal(f)]
+                  print(f"ADVISORY changed files={len(files)} high-signal={len(hs)}")
+                  if hs and "README.md" not in files:
+                      warn("High-signal paths changed without a README update in this PR. "
+                           "Per .agents/skills/repo-readme/SKILL.md: update README.md and any affected "
+                           ".github/assets/*.svg in this PR, or state `README: N/A (<reason>)` in the PR summary. "
+                           f"Changed high-signal paths: {', '.join(hs[:8])}")
+                  else:
+                      print("ADVISORY README sync: OK (README touched or no high-signal changes)")
+              else:
+                  print("ADVISORY changed-file detection unavailable (no PR/push context); skipped")
+          except Exception as exc:  # advisory must never block
+              print(f"ADVISORY detection skipped: {exc}")
 
           def count_tests(d):
               n = 0
@@ -119,30 +204,31 @@ jobs:
                   n += f.read_text(encoding="utf-8", errors="ignore").count("#[test]")
               return n
 
-          readme = Path("README.md").read_text(encoding="utf-8")
-          live = {"rust": count_tests("rust"), "research": count_tests("research"),
-                  "windows": count_tests("windows")}
-          m = re.search(r"\((\d[\d.]*)\s+workspace inti,\s*(\d[\d.]*)\s+research,\s*(\d[\d.]*)\s+Windows\)", readme)
-          if m:
-              claimed = [int(g.replace(".", "")) for g in m.groups()]
-              actual = [live["rust"], live["research"], live["windows"]]
-              for label, c, a in zip(("inti", "research", "Windows"), claimed, actual):
-                  status = "OK" if c == a else "STALE"
-                  print(f"ADVISORY test-count[{label}]: README={c} live={a} -> {status}")
-          else:
-              print("ADVISORY test-count: pattern not found in README (check format)")
-          total = sum(live.values())
-          m2 = re.search(r"(\d[\d.]*)\s+tes", readme)
-          if m2:
-              claimed_total = int(m2.group(1).replace(".", ""))
-              print(f"ADVISORY test-total: README={claimed_total} live={total} -> "
-                    + ("OK" if claimed_total == total else "STALE"))
-          for f in sorted(Path(".github/assets").glob("*.svg")):
-              if f.name not in readme:
-                  print(f"ADVISORY orphan asset not referenced by README: {f.name}")
-          skill = Path(".agents/skills/repo-readme/SKILL.md")
-          print(f"ADVISORY skill present: {skill.is_file()}")
-          agents = Path("AGENTS.md").read_text(encoding="utf-8") if Path("AGENTS.md").is_file() else ""
-          print(f"ADVISORY AGENTS.md points at repo-readme skill: {'repo-readme' in agents}")
+          try:
+              readme = Path("README.md").read_text(encoding="utf-8")
+              live = {"rust": count_tests("rust"), "research": count_tests("research"),
+                      "windows": count_tests("windows")}
+              m = re.search(r"\((\d[\d.]*)\s+workspace inti,\s*(\d[\d.]*)\s+research,\s*(\d[\d.]*)\s+Windows\)", readme)
+              if m:
+                  claimed = [int(g.replace(".", "")) for g in m.groups()]
+                  actual = [live["rust"], live["research"], live["windows"]]
+                  for label, c, a in zip(("inti", "research", "Windows"), claimed, actual):
+                      print(f"ADVISORY test-count[{label}]: README={c} live={a} -> "
+                            + ("OK" if c == a else "STALE"))
+              total = sum(live.values())
+              m2 = re.search(r"(\d[\d.]*)\s+tes", readme)
+              if m2:
+                  claimed_total = int(m2.group(1).replace(".", ""))
+                  print(f"ADVISORY test-total: README={claimed_total} live={total} -> "
+                        + ("OK" if claimed_total == total else "STALE"))
+              for f in sorted(Path(".github/assets").glob("*.svg")):
+                  if f.name not in readme:
+                      print(f"ADVISORY orphan asset not referenced by README: {f.name}")
+              print(f"ADVISORY skill present: {Path('.agents/skills/repo-readme/SKILL.md').is_file()}")
+              agents = Path("AGENTS.md").read_text(encoding="utf-8") if Path("AGENTS.md").is_file() else ""
+              print(f"ADVISORY AGENTS.md points at repo-readme skill: {'repo-readme' in agents}")
+          except Exception as exc:
+              print(f"ADVISORY counts skipped: {exc}")
           print("ADVISORY done (always exit 0)")
+          sys.exit(0)
           PY
