@@ -4,6 +4,8 @@
 <desc id="dsc">Komposisi tegak meniru peta jaringan bibliometrik. Selembar folio bergaris berlubang tembus di tepi kiri memuat konstelasi titik sitasi yang grouping warnanya menandai cluster, lingkaran cahaya lembut di belakang tiap simpul, tautan melengkung antar kelompok, satu butir mengorbit lingkup pengaruh di titik pusat, dua komet menuruni hubungan terjauh, dan satu kilau bintang sesekali, dengan pita penanda buku di kanan atas serta lima keterangan cluster di bawah peta. Di bawahnya wordmark BIBLIONEXA terbuka dari tengah, dua garis penanda, satu kalimat micro-line, dan keterangan platform.</desc>
 <style>
 .bg{fill:#F5F7FB}
+.panel{fill:#E9EDF5;stroke:#7A8492;stroke-width:1;opacity:.85}
+.pl2{fill:#F5F7FB;stroke:#7A8492;stroke-width:1;opacity:.7}
 .rule{stroke:#7A8492;stroke-width:1}
 .edge{stroke:#7A8492;stroke-width:1;fill:none}
 .link{fill:none;stroke-linecap:round}
@@ -124,7 +126,9 @@
 }
 </style>
 <defs>
-<clipPath id="wmclip"><rect class="wipe" x="58" y="288" width="404" height="58"/></clipPath>
+<clipPath id="fld"><rect x="40" y="34" width="440" height="244"/></clipPath>
+<clipPath id="wmclip"><rect class="wipe" x="58" y="288" width="404" height="58"/>
+<rect class="pl2" x="58" y="288" width="404" height="58" rx="14"/></clipPath>
 <linearGradient id="lume" x1="0" y1="0" x2="1" y2=".3">
 <stop offset="0" stop-color="#363D4B" stop-opacity="0"/>
 <stop offset=".5" stop-color="#3F6B99" stop-opacity=".34"/>
@@ -132,28 +136,37 @@
 </linearGradient>
 </defs>
 <rect class="bg" width="520" height="440"/>
+<rect class="panel" x="40" y="34" width="440" height="244" rx="18"/>
+<g class="rule" opacity=".5">
+<path class="ink quick" pathLength="1" style="animation-delay:.06s" d="M40,40 V34 H46"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.09s" d="M474,34 H480 V40"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.12s" d="M480,272 V278 H474"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.15s" d="M46,278 H40 V272"/>
+</g>
+<text class="mono dim rise" x="52" y="24" font-size="8" letter-spacing="1.9" style="animation-delay:.34s">01 · PETA</text>
+<text class="mono dim rise" x="468" y="24" font-size="8" letter-spacing="1.9" text-anchor="end" style="animation-delay:.4s">5 CLUSTER</text>
 <g class="rule paper" opacity=".13">
-<path class="ink quick" pathLength="1" style="animation-delay:.04s" d="M40,60 H480"/>
-<path class="ink quick" pathLength="1" style="animation-delay:.1s" d="M40,100 H480"/>
-<path class="ink quick" pathLength="1" style="animation-delay:.16s" d="M40,140 H480"/>
-<path class="ink quick" pathLength="1" style="animation-delay:.22s" d="M40,180 H480"/>
-<path class="ink quick" pathLength="1" style="animation-delay:.28s" d="M40,220 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.04s" d="M40,48 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.1s" d="M40,88 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.16s" d="M40,128 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.22s" d="M40,168 H480"/>
+<path class="ink quick" pathLength="1" style="animation-delay:.28s" d="M40,208 H480"/>
 </g>
-<path class="rule ink quick" pathLength="1" opacity=".22" style="animation-delay:.12s" d="M40,44 V236"/>
+<path class="rule ink quick" pathLength="1" opacity=".22" style="animation-delay:.12s" d="M40,32 V224"/>
 <g>
-<circle class="hole bloom" cx="22" cy="100" r="3.4" stroke-opacity=".45" style="animation-delay:1.62s"/>
-<circle class="hole bloom" cx="22" cy="150" r="3.4" stroke-opacity=".45" style="animation-delay:1.74s"/>
-<circle class="hole bloom" cx="22" cy="200" r="3.4" stroke-opacity=".45" style="animation-delay:1.86s"/>
+<circle class="hole bloom" cx="22" cy="88" r="3.4" stroke-opacity=".45" style="animation-delay:1.62s"/>
+<circle class="hole bloom" cx="22" cy="138" r="3.4" stroke-opacity=".45" style="animation-delay:1.74s"/>
+<circle class="hole bloom" cx="22" cy="188" r="3.4" stroke-opacity=".45" style="animation-delay:1.86s"/>
 </g>
-<g class="sheen"><rect x="-210" y="40" width="170" height="204" fill="url(#lume)"/></g>
+<g clip-path="url(#fld)"><g class="sheen"><rect x="-210" y="28" width="170" height="204" fill="url(#lume)"/></g></g>
 <g transform="translate(452,44)"><g class="drop"><g><g class="ribbon"><path class="acc" d="M-9,0 h18 v38 l-9,-7 -9,7 z" opacity=".9"/></g></g></g></g>
-<g transform="translate(260,140)">
+<g transform="translate(260,128)">
 <g>
 <circle class="c1 glow" cx="20" cy="-20" r="76" opacity=".04"/>
 <circle class="c2 glow2" cx="-120" cy="-30" r="52" opacity=".04"/>
 <circle class="c3 glow3" cx="70" cy="60" r="40" opacity=".045"/>
 <circle class="c4 glow2" cx="-52" cy="-52" r="30" opacity=".035"/>
-<circle class="c5 glow3" cx="-104" cy="66" r="44" opacity=".04"/>
+<circle class="c5 glow3" cx="-96" cy="52" r="34" opacity=".04"/>
 </g>
 <g class="l3">
 <circle class="c3 glow3" cx="-104" cy="-84" r="12" opacity=".1"/>

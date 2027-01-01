@@ -90,6 +90,7 @@
 <g class="rise" style="animation-delay:.24s">
 <rect class="box" x="14" y="46" width="204" height="124" rx="16"/>
 <rect class="well" x="24" y="58" width="184" height="76" rx="10"/>
+<rect x="24" y="58" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <g class="breath">
 <circle class="g1" cx="70" cy="88" r="4.4"/><circle class="g1" cx="86" cy="76" r="3.4"/>
 <circle class="g1" cx="92" cy="102" r="3.8"/><circle class="g1" cx="112" cy="86" r="2.8"/>
@@ -104,6 +105,7 @@
 <g class="rise" style="animation-delay:.36s">
 <rect class="box" x="222" y="46" width="204" height="124" rx="16"/>
 <rect class="well" x="232" y="58" width="184" height="76" rx="10"/>
+<rect x="232" y="58" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <g class="breath2">
 <circle class="g2" cx="324" cy="96" r="6"/>
 <circle class="g2" cx="288" cy="70" r="3.4"/><circle class="g2" cx="360" cy="72" r="3.2"/>
@@ -117,6 +119,7 @@
 <g class="rise" style="animation-delay:.48s">
 <rect class="box" x="14" y="174" width="204" height="124" rx="16"/>
 <rect class="well" x="24" y="186" width="184" height="76" rx="10"/>
+<rect x="24" y="186" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <g class="turn">
 <circle class="g3" cx="72" cy="200" r="3"/><circle class="g3" cx="112" cy="196" r="3"/>
 <circle class="g3" cx="152" cy="204" r="3"/><circle class="g3" cx="64" cy="228" r="3"/>
@@ -130,6 +133,7 @@
 <g class="rise" style="animation-delay:.6s">
 <rect class="box" x="222" y="174" width="204" height="124" rx="16"/>
 <rect class="well" x="232" y="186" width="184" height="76" rx="10"/>
+<rect x="232" y="186" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <circle class="g4" cx="324" cy="224" r="4.6"/>
 <path class="rider k4" pathLength="100" stroke-width="2.6" d="M324,194 a30,30 0 1 1 -.1,0"/>
 <g class="turn2">
@@ -146,6 +150,7 @@
 <g class="rise" style="animation-delay:.72s">
 <rect class="box" x="14" y="302" width="204" height="124" rx="16"/>
 <rect class="well" x="24" y="314" width="184" height="76" rx="10"/>
+<rect x="24" y="314" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <g class="breath3">
 <circle class="g5" cx="66" cy="336" r="4"/><circle class="g5" cx="84" cy="352" r="3.4"/>
 <circle class="g5" cx="56" cy="360" r="3"/><circle class="g5" cx="78" cy="326" r="2.6"/>
@@ -166,6 +171,7 @@
 <g class="rise" style="animation-delay:.84s">
 <rect class="box" x="222" y="302" width="204" height="124" rx="16"/>
 <rect class="well" x="232" y="314" width="184" height="76" rx="10"/>
+<rect x="232" y="314" width="184" height="76" rx="10" fill="url(#spec)" opacity=".1"/>
 <path class="k6 shell3 ink" stroke-width="1.4" d="M324,326 l17,10 v20 l-17,10 -17,-10 v-20 z"/>
 <path class="k6 shell2 ink" stroke-width="1.2" d="M324,336 l9,5 v10 l-9,5 -9,-5 v-10 z"/>
 <path class="k6 shell ink" stroke-width="1.1" d="M324,344 l3.4,2 v4 l-3.4,2 -3.4,-2 v-4 z"/>

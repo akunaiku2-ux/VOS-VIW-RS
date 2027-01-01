@@ -409,7 +409,31 @@ baru langsung ikut semua aturan begitu ditambahkan. Di README selalu lewat
   menyusut rapi ke lebar konten, bukan dipaksa memenuhi kolom penuh.
 - Light dan dark wajib parity geometri. Derivasi `-light` dari `-dark` lewat
   substitusi warna saja, lalu bandingkan skeleton-nya.
-- Generator ad-hoc tinggal di `/tmp`. Yang masuk repo hanya SVG hasil.
+- **Kelas hue jangan membawa `fill:none` kalau kelas itu juga dipakai di
+  kartu.** Suite menaruh hue pada `<rect class="box s1">`; bila `.s1` ditulis
+  `stroke:…;fill:none`, aturan itu menang atas `.box{fill:…}` yang declare
+  lebih awal dan seluruh kartu menjadi transparan — lembar terasa kosong walau
+  koordinatnya rapat. Perbaiki dengan selector elemen setelah blok hue,
+  `rect.box,rect.core,rect.pill{fill:#2C333E}`, supaya glif path tetap boleh
+  memakai kelas yang sama tanpa kehilangan permukaannya.
+- Setiap `animation-delay` wajib membawa satuan. `animation-delay:1.86` bukan
+  waktu, deklarasi dibuang, dan semua elemen mendarat serentak pada frame
+  pertama — gerakan terasa patah, bukan berjenjang.
+- **Alat ukur wajib diuji dengan tes negatif.** Audit geometri yang pernah
+  melaporkan nol tabrakan sementara lembarannya jelas bertumpuk sedang
+  membaca perintah path relatif (`l v c m`) sebagai koordinat absolut, dan alat
+  sapuan pernah melaporkan nol karena blok `prefers-reduced-motion`
+  (`animation:none`) ditafsirkan sebagai definisi gerak. Sebelum sebuah alat
+  dipercaya, rusakkan satu nilai, pastikan alat itu menemukan kerusakannya,
+  lalu pulihkan.
+- Kerapatan tinta diukur dari piksel, bukan dari gabungan bbox. Render ke PNG
+  lalu hitung bagian kanvas yang berbeda dari warna kanvas; lembar kartu wajib
+  berada di atas ambang 40%, dan `divider` dikecualikan karena ia memang garis.
+- Alat audit tinggal di repo, `../tools/` — `geo.py` (scanner path dan metrik
+  teks yang benar), `audit2.py` (tabrakan teks-kartu-graf dan cakupan),
+  `stab2.py` (sapuan keluar viewBox atau keluar clip), `derive.py` (turunan
+  terang plus paritas), `ink.py` (kerapatan tinta dari PNG). Yang tetap di
+  `tools/preview/` (PNG hasil render, tidak ikut commit).
 
 Alur kerja render-check — plan, draw, animate, render, repair. Render semua
 varian ke `/tmp/readme-design-refs/_svg-preview/` di backdrop transparan,
@@ -467,13 +491,18 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    markup punya aturan CSS, setiap `url(#id)` resolve di berkas yang sama,
    node `.box` maksimal 12, konektor maksimal 16, `viewBox` plus `width` plus
    `height` plus `role="img"` plus `<title>` plus `<desc>` lengkap, salinan
-   SVG bebas `aku` dan bebas titik dua. Untuk semua lembar selain `divider`
+   SVG bebas `aku` dan bebas titik dua, setiap `animation-delay` bersatuan,
+   dan setiap kartu ber-hue masih punya permukaan. Untuk semua lembar selain `divider`
    berlaku juga batas geometri §4, lebar `viewBox` maksimal 560 dan rasio
    maksimal 1,45.
 5. Turunkan berkas terang dari berkas gelap lewat peta hue §1.3, jangan disunting
    tangan, lalu buktikan paritas struktur dan `light == peta(dark)` byte per byte.
-6. Tabrak-cek teks — estimator lebar (0,63 em sans, 0,60 em mono, DejaVu Sans)
-   terhadap viewBox dan terhadap kartu tetangga, nol tabrakan sebelum render.
+6. Tabrak-cek geometri — jalankan `python3
+   .agents/skills/repo-readme/tools/audit2.py`, estimator lebar (0,63 em sans,
+   0,60 em mono, DejaVu Sans) terhadap viewBox, kartu tetangga, dan graf, lalu
+   `stab2.py` untuk sapuan gerak dan `ink.py` untuk kerapatan tinta setelah
+   render. Nol temuan dan tinta di atas 40% sebelum commit, dan setiap alat
+   yang melaporkan nol dibuktikan lebih dulu dengan tes negatif.
 7. Render-check — render `@resvg/resvg-js` keempat belas berkas pada 960
    dan 390 px, backdrop gelap, terang, transparan, lalu inspeksi visual
    dan repair sampai bersih. Kalau renderer tidak tersedia, nyatakan apa adanya,
@@ -503,7 +532,8 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    malam. Bila ada kalimat yang terasa dipaksakan, kaku, hasil terjemahan,
    atau tulis ditulis oleh mesin, tulis ulang dengan lunak.
 12. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
-   skill ini, pointer `AGENTS.md`, `.github/workflows/readme-guard.yml`.
+   skill ini beserta `tools/`-nya, pointer `AGENTS.md`,
+   `.github/workflows/readme-guard.yml`.
 
 ## 7. Anti-pattern yang harus ditolak
 

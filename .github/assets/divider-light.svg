@@ -62,6 +62,7 @@
 }
 </style>
 <defs>
+<clipPath id="rail"><rect x="22" y="0" width="396" height="28"/></clipPath>
 <linearGradient id="fold" x1="0" y1="0" x2="1" y2="0">
 <stop offset="0" stop-color="#3F8C79" stop-opacity="0"/>
 <stop offset=".3" stop-color="#3F6B99" stop-opacity=".5"/>
@@ -77,7 +78,7 @@
 <circle class="mint d2" cx="314" cy="14" r="1.6" opacity=".22"/>
 <circle class="skyD d2" cx="170" cy="14" r="1.5" opacity=".2"/>
 <circle class="limeD d1" cx="356" cy="14" r="1.5" opacity=".2"/>
-<g class="sheen"><rect x="-160" y="7" width="130" height="14" fill="url(#fold)"/></g>
+<g clip-path="url(#rail)"><g class="sheen"><rect x="-100" y="7" width="120" height="14" fill="url(#fold)"/></g></g>
 <g transform="translate(220,14)">
 <circle class="lilac lamp" cx="0" cy="0" r="8"/>
 <g class="bead"><circle class="skyD" cx="0" cy="0" r="2.5"/></g><g class="bead2"><circle class="mint" cx="0" cy="0" r="1.7" opacity=".6"/></g>
