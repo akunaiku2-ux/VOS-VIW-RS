@@ -138,30 +138,21 @@ jobs:
         run: |
           cargo fmt --all -- --check > /tmp/fmt.out 2>&1 || true
           wc -lc /tmp/fmt.out
-      - name: fmt diff dump 7 (temporary)
+      - name: fmt diff tail dump (temporary)
         shell: bash
-        run: awk 'NR>=49 && NR<=54 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 8 (temporary)
+        run: wc -lc /tmp/fmt.out > /tmp/fmt.meta; awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '97,108p'
+      - name: fmt diff tail dump 2 (temporary)
         shell: bash
-        run: awk 'NR>=55 && NR<=60 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 9 (temporary)
+        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '109,120p'
+      - name: fmt diff tail dump 3 (temporary)
         shell: bash
-        run: awk 'NR>=61 && NR<=66 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 10 (temporary)
+        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '121,132p'
+      - name: fmt diff tail dump 4 (temporary)
         shell: bash
-        run: awk 'NR>=67 && NR<=72 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 11 (temporary)
+        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '133,144p'
+      - name: fmt diff tail dump 5 (temporary)
         shell: bash
-        run: awk 'NR>=73 && NR<=78 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 12 (temporary)
-        shell: bash
-        run: awk 'NR>=79 && NR<=84 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 13 (temporary)
-        shell: bash
-        run: awk 'NR>=85 && NR<=90 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 14 (temporary)
-        shell: bash
-        run: awk 'NR>=91 && NR<=96 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+        run: awk '{printf "::error::T%03d| %s\n", NR, $0}' /tmp/fmt.out | sed -n '145,156p'
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
