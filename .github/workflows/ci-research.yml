@@ -15,6 +15,14 @@ concurrency:
   group: ci-research-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  # rustsec/audit-check creates a check run for its annotations. On
+  # pull_request events the default token suffices, but on push-to-main
+  # it fails with "Resource not accessible by integration" (post-merge
+  # run 53049942039 on main@d56dde4) unless checks: write is granted.
+  checks: write
+
 env:
   CARGO_TERM_COLOR: always
 
