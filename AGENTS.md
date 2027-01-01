@@ -23,6 +23,8 @@ Aturan utama lintas agen:
 
 README utama dan SVG animasi di `.github/assets/` dirawat oleh skill
 [`.agents/skills/repo-readme/SKILL.md`](.agents/skills/repo-readme/SKILL.md).
-Nilai setiap perubahan dengan aturan MUST UPDATE/SKIP di skill tersebut
-sebelum commit; workflow `.github/workflows/readme-guard.yml` memvalidasi
-hasilnya di CI.
+Muat dan nilai skill tersebut setiap kali membaca atau mengedit repo ini
+atau menyelesaikan PR: commit pembaruan README/SVG pada PR yang sama bila
+terpicu (atau catat `README: N/A (<alasan>)` di ringkasan PR), dan jaga
+fingerprint suara epistolary-aku/kamu + motif folio di skill itu. Workflow
+`.github/workflows/readme-guard.yml` memvalidasi hasilnya di CI.
