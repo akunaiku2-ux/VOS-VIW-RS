@@ -688,7 +688,7 @@ mod tests {
 
         fn build(&self) -> Vec<u8> {
             let mut out: Vec<u8> = Vec::new();
-            let mut tag = |out: &mut Vec<u8>, text: &str| out.extend_from_slice(text.as_bytes());
+            let tag = |out: &mut Vec<u8>, text: &str| out.extend_from_slice(text.as_bytes());
             tag(&mut out, "<stata_dta><header><release>");
             out.push(self.release);
             tag(&mut out, "</release><byteorder>");
@@ -892,8 +892,8 @@ mod tests {
         assert_eq!(table.rows[0][6], Cell::Text("third".to_string()));
         assert_eq!(table.rows[0][7], Cell::Integer(1));
 
-        for idx in 0..5 {
-            assert_eq!(table.rows[1][idx], Cell::Missing, "col {idx}");
+        for (idx, cell) in table.rows[1].iter().enumerate().take(5) {
+            assert_eq!(*cell, Cell::Missing, "col {idx}");
         }
         assert_eq!(table.rows[1][5], Cell::Text("007".to_string()));
         assert_eq!(table.rows[1][6], Cell::Missing);
