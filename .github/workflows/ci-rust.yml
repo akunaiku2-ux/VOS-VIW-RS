@@ -138,30 +138,30 @@ jobs:
         run: |
           cargo fmt --all -- --check > /tmp/fmt.out 2>&1 || true
           wc -lc /tmp/fmt.out
-      - name: fmt diff dump 1 (temporary)
-        shell: bash
-        run: awk 'NR>=1 && NR<=8 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 2 (temporary)
-        shell: bash
-        run: awk 'NR>=9 && NR<=16 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 3 (temporary)
-        shell: bash
-        run: awk 'NR>=17 && NR<=24 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 4 (temporary)
-        shell: bash
-        run: awk 'NR>=25 && NR<=32 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 5 (temporary)
-        shell: bash
-        run: awk 'NR>=33 && NR<=40 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
-      - name: fmt diff dump 6 (temporary)
-        shell: bash
-        run: awk 'NR>=41 && NR<=48 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
       - name: fmt diff dump 7 (temporary)
         shell: bash
-        run: awk 'NR>=49 && NR<=56 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+        run: awk 'NR>=49 && NR<=54 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
       - name: fmt diff dump 8 (temporary)
         shell: bash
-        run: awk 'NR>=57 && NR<=64 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+        run: awk 'NR>=55 && NR<=60 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 9 (temporary)
+        shell: bash
+        run: awk 'NR>=61 && NR<=66 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 10 (temporary)
+        shell: bash
+        run: awk 'NR>=67 && NR<=72 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 11 (temporary)
+        shell: bash
+        run: awk 'NR>=73 && NR<=78 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 12 (temporary)
+        shell: bash
+        run: awk 'NR>=79 && NR<=84 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 13 (temporary)
+        shell: bash
+        run: awk 'NR>=85 && NR<=90 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
+      - name: fmt diff dump 14 (temporary)
+        shell: bash
+        run: awk 'NR>=91 && NR<=96 {printf "::error::L%d| %s\n", NR, $0}' /tmp/fmt.out
 
       - name: cargo clippy (-D warnings)
         id: cargoclippy
