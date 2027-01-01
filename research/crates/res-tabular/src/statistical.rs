@@ -978,12 +978,3 @@ mod tests {
         );
     }
 }
-ault::default()
-        };
-        let error = import_bytes(b"junk", &por).expect_err("por hint");
-        assert!(
-            matches!(error, TabularError::InvalidInput(ref m) if m.contains("not supported")),
-            "{error:?}"
-        );
-    }
-}
