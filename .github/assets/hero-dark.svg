@@ -1,38 +1,91 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="t d">
-<title id="t">Biblionexa — mesin bibliometrik &amp; analisis jaringan sosial</title>
-<desc id="d">Banner Biblionexa tanpa bingkai: garis buku tulis dengan konstelasi node sitasi terhubung di sisi kiri, wordmark di kanan.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" role="img" aria-labelledby="ttl dsc">
+<title id="ttl">Biblionexa, mesin bibliometrik dan analisis jaringan sosial</title>
+<desc id="dsc">Banner tanpa bingkai. Selembar folio bergaris di sisi kiri memuat konstelasi titik sitasi yang dihubungkan garis rambut, dengan pita penanda buku yang bergoyang pelan. Di kanan berdiri wordmark BIBLIONEXA, satu baris kalimat, dan keterangan platform.</desc>
 <style>
-  .bg{fill:#121417}
-  .surface{fill:#1B1E23}
-  .txt{fill:#F2F4F6}
-  .acc{fill:#56B4E9}
-  .accs{stroke:#56B4E9}
-  .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
-  .flow{stroke-dasharray:7 5;animation:dash 1.3s linear infinite}
-  @keyframes dash{to{stroke-dashoffset:-24}}
-  .pulse{transform-box:fill-box;transform-origin:center;animation:pulse 3.4s ease-out infinite}
-  @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{opacity:0}100%{transform:scale(1.6);opacity:0}}
-  .bead{animation:bead 7s ease-in-out infinite alternate}
-  @keyframes bead{from{transform:translateX(0)}to{transform:translateX(520px)}}
-  .breathe{animation:breathe 5s ease-in-out infinite}
-  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
-  @media (prefers-reduced-motion: reduce){.flow,.pulse,.bead,.breathe{animation:none}}
+.bg{fill:#121417}
+.rule{stroke:#6B747E;stroke-width:1}
+.edge{stroke:#6B747E;stroke-width:1;fill:none}
+.card{fill:#1B1E23}
+.txt{fill:#F2F4F6}
+.dim{fill:#F2F4F6;opacity:.72}
+.acc{fill:#56B4E9}
+.accs{stroke:#56B4E9;fill:none}
+.sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
+/* ink reveal: static frame is already fully drawn, the loop only replays it */
+.ink{stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
+.draw{animation:draw 2.4s cubic-bezier(.45,0,.3,1) both}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.bloom{transform-box:fill-box;transform-origin:center;animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
+@keyframes bloom{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+/* parallax drift, three layers, unequal periods so they never sync */
+.l1{animation:driftA 9.5s cubic-bezier(.37,0,.63,1) infinite alternate}
+.l2{animation:driftB 13.5s cubic-bezier(.37,0,.63,1) -3s infinite alternate}
+.l3{animation:driftC 19s cubic-bezier(.37,0,.63,1) -7s infinite alternate}
+.l1,.l2,.l3{transform-box:fill-box;transform-origin:center}
+@keyframes driftA{from{transform:translate(0,0)}to{transform:translate(5px,-4px)}}
+@keyframes driftB{from{transform:translate(0,0)}to{transform:translate(-4px,3px)}}
+@keyframes driftC{from{transform:translate(0,0)}to{transform:translate(2px,2px)}}
+/* the unread paper still open: a ribbon swinging from its own pin */
+.ribbon{transform-box:fill-box;transform-origin:50% 0;animation:sway 11s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+/* arrival ring on the focal node, invisible when motion is reduced */
+.ring{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 6.4s cubic-bezier(.16,1,.3,1) 2.2s infinite}
+@keyframes ping{0%{transform:scale(.65);opacity:.6}55%{opacity:0}100%{transform:scale(1.9);opacity:0}}
+.halo{opacity:0;transform-box:fill-box;transform-origin:center;animation:ping 6.4s cubic-bezier(.16,1,.3,1) 5.4s infinite}
+/* the lamp under the sentence: one draw, then a slow exhale it never resets */
+.drawgleam{animation:draw 2.4s cubic-bezier(.45,0,.3,1) 1.1s both,
+           gleam 4.6s cubic-bezier(.45,0,.55,1) 3.5s infinite}
+@keyframes gleam{0%,100%{opacity:.34}50%{opacity:.9}}
+@media (prefers-reduced-motion: reduce){
+.draw,.bloom,.l1,.l2,.l3,.ribbon,.ring,.halo,.drawgleam{animation:none}
+}
 </style>
-<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6B747E"/></marker><marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#56B4E9"/></marker></defs>
-<rect class="bg" width="960" height="220"/>
-<line x1="36" y1="34" x2="924" y2="34" stroke="#6B747E" stroke-width="1" opacity="0.3"/><line x1="36" y1="158" x2="924" y2="158" stroke="#6B747E" stroke-width="1" opacity="0.3"/><line x1="36" y1="202" x2="924" y2="202" stroke="#6B747E" stroke-width="1" opacity="0.3"/>
-<rect class="bead" x="36" y="31" width="36" height="5" rx="2.5" fill="#56B4E9"/>
-<g transform="translate(150,110)">
-<line x1="0" y1="0" x2="-56" y2="-36" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="48" y2="-48" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="64" y2="20" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="-24" y2="56" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="-64" y2="28" stroke="#6B747E" stroke-width="1" opacity="0.55"/><line x1="0" y1="0" x2="16" y2="-68" stroke="#6B747E" stroke-width="1" opacity="0.55"/>
-<circle class="accs pulse" cx="0" cy="0" r="15" fill="none" stroke-width="1.5"/>
-<circle cx="-56" cy="-36" r="9" fill="#56B4E9"/><circle cx="48" cy="-48" r="6" fill="#56B4E9"/><circle cx="64" cy="20" r="12" fill="#56B4E9" class="breathe" style="animation-delay:1.4s"/><circle cx="-24" cy="56" r="7" fill="#56B4E9"/><circle cx="-64" cy="28" r="5" fill="#56B4E9"/><circle cx="16" cy="-68" r="4" fill="#56B4E9"/>
-<circle cx="0" cy="0" r="13" fill="#56B4E9"/>
+<rect class="bg" width="720" height="300"/>
+<g class="rule" opacity=".13">
+<line x1="28" y1="60" x2="268" y2="60"/>
+<line x1="28" y1="100" x2="268" y2="100"/>
+<line x1="28" y1="140" x2="268" y2="140"/>
+<line x1="28" y1="180" x2="268" y2="180"/>
+<line x1="28" y1="220" x2="268" y2="220"/>
+<line x1="28" y1="260" x2="268" y2="260"/>
 </g>
-<text x="280" y="62" class="mono txt" font-size="11" letter-spacing="3">BIBLIOMETRIK · JARINGAN SOSIAL · SLR</text>
-<text x="278" y="110" class="sans txt" font-size="46" font-weight="700" letter-spacing="1">BIBLIONEXA</text>
-<text x="280" y="142" class="sans txt" font-size="17">menemani risetmu sampai sitasi terakhir tercatat.</text>
-<text x="280" y="174" class="mono txt" font-size="12">Windows x64 · Android ARM64 · Apache-2.0</text>
+<line class="rule" x1="48" y1="36" x2="48" y2="264" opacity=".22"/>
+<g transform="translate(241,30)"><g><g class="ribbon"><path class="acc" d="M-9,0 h18 v40 l-9,-8 -9,8 z" opacity=".9"/></g></g></g>
+<g transform="translate(176,152)">
+<g class="l3">
+<circle class="acc" cx="-58" cy="-78" r="2.4" opacity=".38"/>
+<circle class="acc" cx="84" cy="-14" r="2" opacity=".34"/>
+<circle class="acc" cx="-78" cy="22" r="2.2" opacity=".3"/>
+<path class="edge" d="M-58,-78 L-46,-56" opacity=".26"/>
+</g>
+<g class="l2">
+<path class="edge ink draw" pathLength="1" d="M0,0 L-62,28" opacity=".5" style="animation-delay:.56s"/>
+<path class="edge ink draw" pathLength="1" d="M0,0 L16,-72" opacity=".5" style="animation-delay:.7s"/>
+<path class="edge ink draw" pathLength="1" d="M-62,28 L-78,22" opacity=".38" style="animation-delay:1.4s"/>
+<circle class="acc bloom" cx="-62" cy="28" r="5" style="animation-delay:.84s"/>
+<circle class="acc bloom" cx="16" cy="-72" r="4" style="animation-delay:.98s"/>
+<circle class="acc bloom" cx="38" cy="64" r="4.5" opacity=".85" style="animation-delay:1.12s"/>
+</g>
+<g class="l1">
+<path class="edge ink draw" pathLength="1" d="M0,0 L-54,-34" style="animation-delay:.14s"/>
+<path class="edge ink draw" pathLength="1" d="M0,0 L58,-42" style="animation-delay:.28s"/>
+<path class="accs ink draw" stroke-width="1.5" pathLength="1" d="M0,0 L68,24" style="animation-delay:.42s"/>
+<path class="edge ink draw" pathLength="1" d="M0,0 L-26,58" style="animation-delay:.56s"/>
+<path class="edge ink draw" pathLength="1" d="M58,-42 L16,-72" opacity=".4" style="animation-delay:1.2s"/>
+<circle class="acc bloom" cx="-54" cy="-34" r="8" style="animation-delay:.3s"/>
+<circle class="acc bloom" cx="58" cy="-42" r="6.5" style="animation-delay:.44s"/>
+<circle class="acc bloom" cx="68" cy="24" r="10.5" style="animation-delay:.58s"/>
+<circle class="acc bloom" cx="-26" cy="58" r="6" style="animation-delay:.72s"/>
+<circle class="ring accs" cx="0" cy="0" r="16" stroke-width="1.5"/>
+<circle class="halo accs" cx="68" cy="24" r="16" stroke-width="1.2"/>
+<circle class="acc bloom" cx="0" cy="0" r="13" style="animation-delay:.1s"/>
+</g>
+</g>
+<text class="mono dim" x="300" y="104" font-size="13.5" letter-spacing="3.2">BIBLIOMETRIK · JARINGAN · SLR</text>
+<text class="sans txt" x="298" y="158" font-size="52" font-weight="700" letter-spacing=".5">BIBLIONEXA</text>
+<path class="accs ink drawgleam" stroke-width="2" pathLength="1" d="M300,176 H556"/>
+<text class="sans txt" x="300" y="205" font-size="17">yang kamu simpan tetap utuh sampai pagi</text>
+<text class="mono dim" x="300" y="242" font-size="12.5">Windows x64 · Android ARM64 · Apache-2.0</text>
 </svg>
-

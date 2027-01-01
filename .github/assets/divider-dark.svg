@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="28" viewBox="0 0 720 28" role="img" aria-labelledby="ttl dsc">
+<title id="ttl">Pemisah folio</title>
+<desc id="dsc">Garis rambut melintang dengan satu titik cahaya yang bergerak bolak-balik pelan, seperti lampu lorong yang masih menyala selepas tengah malam.</desc>
+<style>
+.rule{stroke:#6B747E;stroke-width:1}
+.cap{fill:#56B4E9}
+.halo{fill:#56B4E9}
+/* 14s a sweep, one full exhale each way, resting at both ends */
+.bead{transform-box:fill-box;transform-origin:center;
+      animation:glide 14s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes glide{from{transform:translateX(-312px)}to{transform:translateX(312px)}}
+.lamp{fill:#56B4E9;transform-box:fill-box;transform-origin:center;
+      animation:breathe 4.6s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes breathe{0%,100%{opacity:.16;transform:scale(1)}50%{opacity:.4;transform:scale(1.18)}}
+.dip{animation:dip 14s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes dip{from{opacity:.1}to{opacity:.34}}
+@media (prefers-reduced-motion: reduce){
+.bead,.lamp,.dip{animation:none}
+}
+</style>
+<line class="rule dip" x1="40" y1="14" x2="680" y2="14" opacity=".22"/>
+<g transform="translate(360,14)"><g class="bead">
+<circle class="lamp" cx="0" cy="0" r="7"/>
+<circle class="cap" cx="0" cy="0" r="2.5"/>
+</g></g>
+</svg>
