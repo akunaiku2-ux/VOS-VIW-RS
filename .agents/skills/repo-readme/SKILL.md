@@ -1,62 +1,176 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked soulful voice fingerprint (epistolary letter, folio-constellation motif, aku/kamu), and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked soulful voice fingerprint (four-layer nocturnal epistle, folio-constellation motif, subject-less lyricism with ia/kamu and a hard ban on aku), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "2.0"
+  version: "3.0"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
 
 README adalah permukaan publik repo. Skill ini menjaganya tetap benar dan
-tetap hidup: setiap fakta bisa ditelusur ke kode/CI/dokumen pada commit yang
-sama, dan suara penulisnya tidak pernah kembali menjadi formal-robotik.
+tetap hidup. Setiap fakta harus bisa ditelusur ke kode, CI, atau dokumen pada
+commit yang sama, dan suara penulisnya tidak boleh kembali menjadi formal
+robotik maupun kembali ke narrator orang pertama.
 
-## 1. Fingerprint terkunci repo ini (jangan diganti tanpa keputusan pemilik)
+Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 
-- **Layout Archetype: A. Epistolary / Intimate Letter.** Pembuka berupa surat
-  pendek; seksi dipisah hairline `---`; tiap seksi didahului lead-in puitis
-  satu baris; spesifikasi teknis yang tajam hidup di tabel, daftar perintah,
-  dan `<details>` di bawahnya.
-- **SVG Visual Motif: "Folio constellation".** Garis buku tulis (ruling
-  lines) + konstelasi node sitasi terhubung hairline + bookmark ribbon kecil.
-  Hero tanpa bingkai persegi. Motif ini domain-native (folio riset +
-  jaringan sitasi) dan tidak boleh diganti motif generik repo lain.
-- **Palet (dari `windows/src/theme/palette.rs`, maks. 5 hex/SVG):**
-  Light bg `#FFFFFF`, surface `#F7F8FA`, teks `#1A1D21`, aksen `#0072B2`.
-  Dark base `#121417`, surface `#1B1E23`, teks `#F2F4F6`, aksen `#56B4E9`.
-  Edge bersama `#6B747E`.
-- **Voice Persona: penjaga yang begadang.** `aku` (Biblionexa) menyapa
-  `kamu` (peneliti). Bucin terkendali: devosi berarti mengingat, mencatat,
-  tidak membuang diam-diam. Melankolis pelan; dramatis hanya bila earned.
-  Satu protect-list seam berlaku: pola suara di bagian ini adalah kanon —
-  strip anti-slop tidak boleh meratakannya (bila bertabrakan, laporkan,
-  jangan sunting diam-diam).
-- **Jangkar metafora domain (lulus swap-test — rusak bila nama proyek
-  diganti):**
-  1. Audit screening → "tidak ada keputusan yang dibuang diam-diam".
-  2. Dedup berlapis → sumber yang datang dua kali disapa sekali.
-  3. Lokal tanpa telemetri → data tidur di perangkatmu; jaringan hanya
-     dibuka atas permintaanmu.
-  4. Jaringan sitasi/SNA → karya yang tak bertemu di rak akhirnya saling
-     menyapa di satu peta.
-  5. Penolakan `.sav` typed → yang belum bisa kubaca, kubilang terus terang.
-- **Contoh DO (pertahankan pola ini):**
-  - DO: "Sumber yang datang dua kali kusapa sekali — dedup berlapis
-    mencatatnya, supaya tidak ada yang terhitung dua kali."
-  - DO: "File `.sav` belum bisa kubaca. Kutolak dengan pesan yang jelas;
-    aku tidak berpura-pura mengerti."
-  - DO: "Datamu tetap di komputermu. Jaringan hanya kubuka saat kamu
-    sendiri yang memintanya."
-- **Contoh DON'T (selalu tolak):**
-  - DON'T: "Biblionexa menghadirkan pengalaman tanpa batas menjelajahi lautan
-    literatur." (tumpukan cliché)
-  - DON'T: "Hal ini memungkinkanmu untuk melakukan analisis yang mana
-    hasilnya dapat..." (rantai calque)
-  - DON'T: "Kami dengan bangga mempersembahkan mesin bibliometrik kelas
-    dunia yang revolusioner." (korporat + buzzword)
+1. **`aku` dilarang mutlak.** Suara lama memakai `aku` sebagai narrator
+   flagship. Voice fingerprint pindah ke lirik tanpa subjek, orang ketiga `ia`
+   / `-nya`, dan `kamu` yang hangat. Aturan lama "jaga pola aku/kamu" tidak
+   berlaku lagi dan jangan dipulihkan.
+2. **Titik dua prosa dilarang mutlak.** Bukan hanya "Fitur utama:", semua
+   titik dua di kalimat manusia, heading, caption, alt text, `<text>` SVG, dan
+   jawaban FAQ ikut dibersihkan.
+3. Rubrik naik dari 5 dimensi/50 menjadi 6 dimensi/60.
+4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
+   lapis, arrival ring, satu jam cerita).
 
-## 2. Matriks pemicu: MUST UPDATE vs SKIP
+## 1. Fingerprint terkunci repo ini
+
+Jangan diganti tanpa keputusan pemilik.
+
+### 1.1 Layout archetype
+
+**Nocturnal Epistle + Field Dossier** (empat lapis).
+
+- Lapis 1, surat. Hero `<picture>`, badge, jump-link, satu baris identitas,
+  tiga paragraf pembuka, satu alert yang earned.
+- Lapis 2, penjelasan visual. `arch-*` lalu `flow-*`, masing-masing dengan
+  lead-in satu baris dan dua sampai tiga kalimat prosa.
+- Lapis 3, dossier. Tabel fitur, tabel spesifikasi, perintah, privasi,
+  batasan. Angka dan fakta hidup di tabel, tidak di prosa.
+- Lapis 4, lipatan. `<details>` untuk peta crate, format impor, pemeriksaan
+  kontribusi, dan atribusi legal. Ditutup satu kalimat penutup yang menggema
+  ke pembuka.
+
+Seksi dipisah hairline `---` atau `divider-*.svg`. Maksimal dua placement
+divider. Judul seksi pendek dan anchor-safe (huruf kecil, tanpa tanda baca).
+
+### 1.2 Motif SVG — "Folio constellation"
+
+Folio bergaris + konstelasi node sitasi berhairline + pita penanda buku.
+Domain-native, lulus swap-test, jangan ditukar motif generik repo lain.
+
+- Hero — folio ruling di panel kiri, konstelasi sembilan titik dalam tiga
+  lapisan kedalaman, pita menggantung dari pin-nya, wordmark di kanan, satu
+  garis micro-line puitis, satu garis mono platform.
+- Arch — canvas `620×440`, dua kolom tiga baris (7 node `.box`), bridge UniFFI
+  sebagai focal beraksen, satu jahitan putus-putus antar engine dan facade.
+- Flow — canvas `620×348`, enam tahap bertangga 3×2 (bukan conveyor lurus),
+  pita mark di tahap Screening.
+- Divider — `720×28` transparan, hairline dengan satu titik cahaya.
+
+### 1.3 Token palet
+
+Diambil dari `windows/src/theme/palette.rs` dan `docs/design-system.md`.
+Maksimal 5 hex per berkas, dan itu harga mati.
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| canvas / base | `#121417` | `#FFFFFF` |
+| surface | `#1B1E23` | `#F7F8FA` |
+| text | `#F2F4F6` | `#1A1D21` |
+| accent tunggal | `#56B4E9` | `#0072B2` |
+| edge (garis, non-teks) | `#6B747E` | `#6B747E` |
+
+Kontras terverifikasi. Teks 15,2 sampai 16,9:1, aksen 4,9 sampai 8,0:1.
+`#6B747E` hanya untuk garis dan border, tidak pernah untuk teks (3,5 sampai
+4,8:1). `opacity:.7` pada `.dim` sudah dihitung aman.
+
+### 1.4 Spesifikasi emosi-ke-gerak
+
+Temperamen — penjaga yang begadang. Sedih tapi hangat, jadi geraknya exhale
+panjang, bukan refleks cepat.
+
+| Perilaku | Durasi | Kurva | Sumber rasa |
+| --- | --- | --- | --- |
+| Ink draw (garis tergambar) | 2,4 s | `cubic-bezier(.45,0,.3,1)` | tinta menyentuh kertas |
+| Bloom node | 1,1 s | `cubic-bezier(.34,1.16,.64,1)` | muncul dari diam, scale .5 ke 1, tidak pernah dari 0 |
+| Parallax drift 3 lapis | 9,5 / 13,5 / 19 s | `cubic-bezier(.37,0,.63,1)` alternate, delay -3 s dan -7 s | layers tak pernah sinkron |
+| Ribbon sway | 11 s | `cubic-bezier(.45,0,.55,1)` alternate ±2,2° | kertas yang belum ditutup |
+| Arrival ring | 9,6 s loop, tampil ~1,5 s | `cubic-bezier(.16,1,.3,1)` | sampai, bukan berkedip |
+| Packet wire | 9,6 s loop, transit 16% | `linear` di kawat, `cubic-bezier(.3,0,.2,1)` di flow | kerja yang berjalan sabar |
+| Seam pulse / gleam | 6,4 s dan 4,6 s | `cubic-bezier(.45,0,.55,1)` | dua bagian ditahan satu ruang |
+| Bead divider | 14 s | `cubic-bezier(.45,0,.55,1)` alternate | lampu lorong selepas tengah malam |
+
+Aturan gerak yang tidak boleh dilanggar
+
+- Satu jam cerita per diagram. arch `9.6s`, flow `12s`, dengan rest gap
+  minimal 10% loop sebelum berulang.
+- Stagger sibling 0,1 s sampai 1,1 s. Durasi identik pada sibling adalah
+  tanda paling jelas bahwa gambar dibuat mesin.
+- Aksen tunggal. Node tidak diwarnai, hanya jalur cerita yang pakai aksen.
+- Setiap elemen yang di-`scale()` atau di-`rotate()` wajib `transform-box:
+  fill-box` plus `transform-origin` eksplisit, dan dibungkus `<g>` statis agar
+  Safari dan Chromium tidak memutar dari sudut (0,0).
+- `pathLength="100"` untuk stroke-draw dan packet, tanpa `<animate>`.
+- Frame statis harus lengkap. Base state = kondisi selesai. Elemen murni
+  dekoratif (ring, packet) diberi `opacity:0` secara default, lalu
+  `prefers-reduced-motion` tinggal mematikan animasi dan frame-nya terbaca
+  utuh tanpa sisa.
+- Jangan pernah `scale(0)`. Mulai dari 0,5 dengan opacity.
+
+### 1.5 Voice persona
+
+Penjaga yang begadang. Narator **tanpa subjek**, atau **`ia`/`-nya`** untuk
+perangkatnya, dan **`kamu`/`-mu`** saat menyapa pembaca.
+
+- Nol `aku`, `akulah`, `akupun`, `diriku`, dan nol `saya`/`kami` di prosa
+  sastra maupun di `<text>`, `<title>`, `<desc>` SVG.
+- Regex penjaga, dijalankan di luar fenced code, inline code, URL, dan
+  tag/komentar HTML — `\b(aku|akulah|akupun|diriku|saya|kami)\b` wajib 0.
+  Substring sah seperti `melakukan`, `waktu`, `baku`, `saku`, `diakui`,
+  `akurasi` tidak masalah.
+- Campur kalimat panjang yang bernapas dengan jatuh pendek. "Datamu tetap di
+  komputermu. Selalu."
+- Majas yang dipakai — personifikasi (audit mencatat nama, data menolak
+  dilupakan), metafora dari mekanisme nyata, simile membumi (lipatan kertas,
+  lampu lorong), litotes (tidak ikut menyelesaikan, bagian ini pendek karena
+  memang tidak banyak yang terjadi), sinestesia senyap (lenyap tanpa nama).
+  Satu sampai dua majas tajam per paragraf, bukan enam sekaligus.
+- `---` dan `—` tidak dipakai sama sekali di prosa. Ganti dengan koma, titik,
+  atau kurung.
+- Zona suara (puitis boleh hidup) — micro-line hero, paragraf pembuka,
+  lead-in satu baris tiap seksi, caption SVG, pengantar `<details>`, nada
+  batasan, kalimat penutup.
+- Zona tajam (100% persis) — perintah, blok kode, tabel spesifikasi/format/
+  modul, target platform dan SDK, jaminan keamanan dan privasi, teks legal.
+- Protect-list seam. Pola di bagian ini adalah kanon. Strip anti-slop tidak
+  boleh meratakan majas, ritme, atau kelembutan yang sudah earned. Bila
+  bertabrakan, laporkan ke pengguna, jangan sunting diam-diam. Larangan di §5
+  tetap menang atas gaya.
+
+### 1.6 Jangkar metafora domain (rusak bila nama proyek diganti)
+
+1. Audit screening → keputusan yang biasanya lenyap tanpa nama, di sini
+   tercatat namanya.
+2. Dedup berlapis → sumber yang datang dua kali disapa sekali.
+3. Lokal tanpa telemetri → datamu tetap di komputermu, jaringan hanya dibuka
+   saat kamu sendiri yang meminta.
+4. Jaringan sitasi dan SNA → karya yang tidak pernah bertemu di rak akhirnya
+   saling menyapa di satu peta.
+5. Penolakan `.sav` dan `.por` dengan typed error → yang belum bisa dibaca
+   ditolak dengan kalimat jelas, bukan ditebak parser.
+6. FTS5 dan 29 tabel → ingatan yang disusun rak, bukan tumpuk.
+
+### 1.7 DO dan DON'T untuk repo ini
+
+- DO — "Ia cuma menjaga satu hal supaya tidak hilang diam-diam, yaitu
+  keputusan-keputusan kecil yang biasanya lenyap tanpa nama." (personifikasi,
+  tanpa subjek, tanpa titik dua)
+- DO — "Sumber yang datang dua kali disapa sekali." (litotes pasif, fakta
+  dedup berlapis, tanpa `aku`)
+- DO — "Batas impor berkas tabular adalah 50 MiB, 200.000 baris, dan 500
+  kolom." (fakta telanjang di zona tajam)
+- DON'T — "Hai. Aku Biblionexa, dan aku tahu rasa kantuk itu." (narrator
+  `aku`, ban keras)
+- DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas,
+  ban keras)
+- DON'T — "Biblionexa menghadirkan pengalaman tanpa batas menjelajahi lautan
+  literatur di era digital yang serba cepat." (tumpukan cliché)
+
+## 2. Matriks pemicu — MUST UPDATE vs SKIP
 
 Nilai setiap perubahan terhadap tabel ini sebelum commit. Catat hasilnya di
 pesan commit dan ringkasan PR sebagai `README: Updated (<seksi>)` atau
@@ -64,126 +178,179 @@ pesan commit dan ringkasan PR sebagai `README: Updated (<seksi>)` atau
 
 | Perubahan | Keputusan | Yang diperbarui |
 | --- | --- | --- |
-| Fitur/mekanisme pengguna terlihat berubah (modul, format impor/ekspor, platform, pipeline) | MUST UPDATE | README §Fitur; SVG bila bentuk berubah (arch/flow) |
-| Crate/workspace ditambah, dipindah, atau dihapus | MUST UPDATE | README §singkasan & §Arsitektur (hitung crate, node) |
-| Perintah publik berubah (test, build, CI yang dikutip) | MUST UPDATE | README §Mulai cepat, §Pemeriksaan |
-| Tag/rilis resmi terbaru berubah | MUST UPDATE | README §Rilis (badge release dinamis, tak perlu disentuh) |
-| Jumlah `#[test]` berubah | MUST UPDATE | README §Mutu (angka per workspace) |
-| Versi kontrak API (inti/research) berubah | MUST UPDATE | README §Arsitektur / alert kontrak |
-| Token palet berubah di `palette.rs` | MUST UPDATE | Regenerasi keenam SVG; cek kontras ulang |
+| Fitur atau mekanisme pengguna berubah (modul, format impor/ekspor, platform, pipeline) | MUST UPDATE | README §Fitur; SVG arch/flow bila bentuknya ikut berubah |
+| Crate atau workspace ditambah, dipindah, dihapus | MUST UPDATE | README §Spesifikasi, `<details>` peta crate, jumlah node arsitektur |
+| Arsitektur, protokol, penyimpanan, atau arah dataflow berubah | MUST UPDATE | `arch-*.svg` dan/atau `flow-*.svg` wajib digambar ulang, bukan cuma teks |
+| Perintah publik berubah (test, build, workflow CI yang dikutip) | MUST UPDATE | README §Mulai cepat, §Pemeriksaan |
+| Versi toolchain, SDK, API target, atau batas resource berubah | MUST UPDATE | README §Spesifikasi |
+| Batas keamanan, privasi, enkripsi, telemetri, atau disclaimer merek berubah | MUST UPDATE | README §Privasi, alert `> [!IMPORTANT]`, §Lisensi |
+| Lisensi atau atribusi pihak ketiga berubah (termasuk aset peta) | MUST UPDATE | `<details>` atribusi, wajib 100% utuh |
+| Tag atau rilis resmi terbaru berubah | MUST UPDATE | README §Rilis (badge release dinamis, tidak perlu disentuh) |
+| Jumlah `#[test]` berubah | MUST UPDATE | README §Fitur baris Mutu |
+| Versi kontrak inti atau research berubah | MUST UPDATE | README §Arsitektur dan alert kontrak |
+| Token palet berubah di `palette.rs` | MUST UPDATE | Regenerasi kedelapan SVG, lalu cek kontras ulang |
 | Path dokumen yang ditautkan README berubah | MUST UPDATE | Semua tautan README |
-| Refactor internal, rename privat, komentar, formatting | SKIP | `README: N/A (internal)` |
-| Bug fix yang memulihkan perilaku terdokumentasi | SKIP | `README: N/A (bug fix dokumentasi)` — kecuali menutup batasan yang tertulis di README |
+| Refactor internal, rename privat, komentar, formatting tanpa perubahan perilaku | SKIP | `README: N/A (internal)` |
+| Bug fix yang memulihkan perilaku terdokumentasi | SKIP | `README: N/A (bug fix)` — kecuali menutup batasan yang tertulis di README, maka MUST UPDATE |
 | Test-only, tweak piksel UI, bump patch dependensi tanpa syarat berubah, cache CI, draf WIP | SKIP | `README: N/A (<alasan>)` |
-| File tugas ini sendiri berubah | MUST UPDATE (self-check) | Jalankan §6 penuh |
+| File tugas ini sendiri, `AGENTS.md`, atau guard berubah | MUST UPDATE (self-check) | Jalankan §6 penuh |
 
-Ragu? Bila pengguna repo bisa melihat perubahannya dari luar, pilih
-MUST UPDATE.
+Ragu — bila pengguna repo bisa melihat perubahannya dari luar, pilih MUST
+UPDATE.
 
-## 3. Fakta dan sumber kebenarannya (claim ledger)
+## 3. Claim ledger dan sumber kebenarannya
 
-Verifikasi dengan perintah, bukan ingatan. Klasifikasi internal tiap klaim:
-**Verified** (terbukti di repo), **Attributed** (menurut dokumen repo —
-sebutkan sumbernya bila klaimnya kuat), **Qualified** (beri syarat/batas
-di dekat klaimnya).
+Verifikasi dengan perintah pada commit yang sama, bukan dengan ingatan.
+Klasifikasi tiap klaim sebagai **Verified** (terbukti di repo), **Attributed**
+(menurut dokumen repo, sebutkan sumbernya), atau **Qualified** (beri syarat di
+dekat klaim). Klaim yang tidak ketiganya harus dihapus, bukan diperhalus.
 
 | Klaim | Sumber |
 | --- | --- |
-| Jumlah crate | `ls rust/crates research/crates` |
-| Jumlah tes per workspace | `grep -r '#\[test\]' --include='*.rs' <dir> \| wc -l` per `rust/`, `research/`, `windows/` |
-| Format impor & batas | `research/crates/res-tabular/src/lib.rs` (`import_bytes`, `MAX_*`) |
-| Fitur inti (parsing, NLP, SNA, render, FFI) | `docs/contracts/core-api-spec.md`, kode `rust/crates/bibsna-*` |
-| Perintah CI | File di `.github/workflows/` (baca `run:` apa adanya) |
-| Rilis & tag | `gh release list`, `git ls-remote --tags origin` |
-| Palet warna | `windows/src/theme/palette.rs`, `docs/design-system.md` |
-| Perilaku jaringan/privasi | `windows/README-PORTABLE.txt` |
+| Jumlah crate per workspace | `ls rust/crates research/crates` |
+| Jumlah tes per workspace | `grep -r '#\[test\]' --include='*.rs' <dir>` untuk `rust/`, `research/`, `windows/` |
+| Format impor bibliografis | `docs/formats.md`, dispatch di `rust/crates/bibsna-ingest/src/` |
+| Format impor tabular dan batasnya | `research/crates/res-tabular/src/lib.rs` (`MAX_SOURCE_BYTES`, `MAX_ROWS`, `MAX_COLS`) |
+| Algoritme jaringan, komunitas, statistik | `docs/algorithms.md`, `bibsna-algo`, `bibsna-netgen`, `bibsna-stats` |
+| Perintah CI | berkas `.github/workflows/ci-*.yaml`, baca `run:` apa adanya |
 | Versi kontrak | `docs/contracts/core-api-spec.md` (inti), `docs/contracts/research-v1.1-api-spec.md` (research) |
+| Jumlah tabel skema riset | `grep -hoiE 'CREATE TABLE( IF NOT EXISTS)? [a-z_0-9]+' research/crates/res-db/migrations/*.sql` |
+| Target Android dan SDK | `app-android/app/build.gradle.kts` |
+| Target Windows dan C runtime statis | `windows/README-PORTABLE.txt`, ADR-0103 |
+| Versi toolchain Rust | `rust/rust-toolchain.toml`, `research/rust-toolchain.toml`, `windows/rust-toolchain.toml` |
+| Palet warna | `windows/src/theme/palette.rs`, `docs/design-system.md` |
+| Jaringan, allowlist, tanpa telemetri | `docs/security.md`, `windows/README-PORTABLE.txt` |
+| Disclaimer merek dan status independen | `NOTICE-CORE.md` bagian Merek dagang, ADR-0001 |
+| Atribusi aset peta | `NOTICE-RESEARCH.md`, ADR-0204, `research/assets/world_110m_cc0.LICENSE.txt` |
+| Rilis dan tag | `gh release list`, `git ls-remote --tags origin` |
+
+Yang **tidak** boleh ditulis — benchmark yang belum ada di `docs/benchmarks/`,
+jumlah bintang, klaim kompatibilitas tanpa kode dispatch, roadmap yang tidak
+ada di issue atau ADR, atau perangkat yang belum diverifikasi CI.
 
 ## 4. Aturan aset SVG (`.github/assets/`)
 
-Suite wajib berpasangan dark/light: `hero`, `arch`, `flow` × `-dark`/`-light`.
-Di README selalu lewat `<picture>` + `prefers-color-scheme`; fragmen
-`#gh-dark-mode-only` dilarang.
+Suite wajib berpasangan — `hero`, `arch`, `flow`, `divider` kali `-dark` dan
+`-light`. Di README selalu lewat `<picture>` + `prefers-color-scheme`, dan
+fragmen `#gh-dark-mode-only` / `#gh-light-mode-only` dilarang.
 
-- Satu blok `<style>`, animasi hanya CSS `@keyframes`. Dilarang: JavaScript,
-  atribut `on*`, SMIL `<animate*>`, `foreignObject`, referensi eksternal
-  (`@import`, `url()` non-local, `href` http). Wajib
-  `@media (prefers-reduced-motion: reduce)` yang mematikan animasi; frame
-  statis harus terbaca lengkap.
-- Maks. 5 hex unik/berkas, maks. 80 KB (target ≤ 25–40 KB), diagram ≤ 9
-  node, grid 4px, padding teks ≥ 16px, kontras teks ≥ 4.5:1, huruf di-escape
-  XML (`&amp;` dst.). Lebar teks diverifikasi konservatif; bila ada renderer,
-  ukur dengan font yang lebih lebar dari system-ui (DejaVu) — muat di DejaVu
-  aman di browser.
-- Hero micro-line boleh puitis (maks. ~10 kata, domain-native, tidak
-  mengulang paragraf pembuka).
-- Generator ad-hoc tinggal di `/tmp`; yang masuk repo hanya SVG hasil.
+- XML mandiri yang valid, `xmlns`, `viewBox`, `width`, `height`, `role="img"`,
+  `<title>`, `<desc>`, id `aria-labelledby` yang sama di kedua varian.
+- Tepat satu blok `<style>`. Hanya CSS `@keyframes`. Dilarang — `<script>`,
+  atribut `on*=`, SMIL `<animate*>`, `<foreignObject>`, `<image href>` eksternal,
+  `@import`, `url()` yang tidak diawali `#`, webfont dari jaringan.
+- Wajib `@media (prefers-reduced-motion: reduce)` yang mematikan animasi, dan
+  frame statis wajib terbaca lengkap.
+- `transform-box: fill-box` dan `transform-origin` eksplisit untuk setiap
+  selektor yang men-scale, rotate, atau skew, di dalam `<g>` induk statis.
+- Maks 5 hex, maks 81.920 byte (target 2,5 sampai 7 KB), `4px` grid, padding
+  teks minimal 16px, diagram maksimal 9 node `.box` dan 12 konektor orthogonal,
+  tanpa garis menembus node, tanpa teks terpotong viewBox.
+- Font stack sistem — `system-ui` dan `ui-monospace`. Lebar teks diverifikasi
+  dengan renderer memakai **DejaVu Sans**, yang lebih lebar dari `system-ui`,
+  supaya muat di DejaVu berarti muat di browser.
+- Teks di dalam SVG — nol `aku`, nol titik dua, nol paragraf yang mengulang
+  prosa README. Prinsipnya, visual memperlihatkan dan README bercerita.
+- Legibilitas ponsel — canvas diagram dijaga di sekitar `620` unit lebar agar
+  label tetap terbaca saat dirender di `360px`. Canvas `760` sudah terbukti
+  membuat sublabel turun ke bawah 6px.
+- Light dan dark wajib parity geometri. Derivasi `-light` dari `-dark` lewat
+  substitusi warna saja, lalu bandingkan skeleton-nya.
+- Generator ad-hoc tinggal di `/tmp`. Yang masuk repo hanya SVG hasil.
 
-## 5. Aturan teks README (suara + ketajaman)
+Alur kerja render-check — plan, draw, animate, render, repair. Render semua
+varian ke `/tmp/readme-design-refs/_svg-preview/` di backdrop transparan,
+gelap, dan terang pada lebar 960 dan 360, periksa secara visual, lalu
+perbaiki tabrakan, garis menembus node, margin sempit, atau kontras lemah
+sampai bersih. Renderer yang terbukti bekerja di sandbox ini — `@resvg/resvg-js`
+lewat npm. `cairosvg` gagal karena `libcairo` tidak ada, dan tidak ada
+rsvg-convert, inkscape, atau chromium.
 
-**Zona suara** (puitis/bucin/melankolis hidup di sini): micro-line hero,
-paragraf pembuka surat, lead-in satu baris tiap seksi, caption SVG,
-pengantar `<details>`, nada batasan, kalimat penutup.
-**Zona tajam** (fakta 100% persis, boleh ditempel-mentah): perintah, blok
-kode, tabel spesifikasi/format/modul, target platform/SDK, jaminan
-keamanan/privasi, teks lisensi/legal.
+## 5. Larangan teks README
 
-- Bahasa Indonesia non-formal: `aku`/`kamu`, kalimat bervariasi (panjang
-  mengalir lalu jatuh pendek), ruang untuk sunyi. Dilarang calque
-  penerjemah: "yang mana", "di mana" sebagai kata ganti-relatif calque,
-  "hal ini memungkinkan", "selanjutnya, perlu dicatat bahwa",
-  "secara keseluruhan", "tidak hanya itu", "dengan demikian",
-  "merupakan sebuah solusi", inflasi kopula ("berfungsi sebagai" untuk
-  "adalah").
-- Dilarang cliché gombal: "di era digital yang serba cepat", "lautan/
-  samudra kode", "bintang penuntun di kegelapan", "simfoni sempurna",
-  "pengalaman tanpa batas", "pelukan hangat teknologi", "bukan sekadar
-  aplikasi, melainkan...", "perjalanan panjang yang penuh makna",
-  "dibangun dengan penuh cinta dan dedikasi", "tempat di mana teknologi
-  bertemu seni", "setia menemani setiap langkahmu", seru bertumpuk
-  (`!!!`), rima dipaksa, melodrama template.
-- Dilarang buzzword Inggris: blazingly fast, seamless, revolutionary,
-  cutting-edge, sleek, premium, next-gen, effortless, game-changing,
-  robust, delve, tapestry, modern (sebagai pujian kosong).
-- Em-dash hemat (judul + beberapa titik earned, bukan tiap kalimat).
-  Hindari triad retoris tiga adjektiva dan penutup ringkasan robotik.
-  Paragraf prosa tidak boleh diduplikasi ke kotak SVG.
-- Maks. 5 badge `flat-square`; maks. 1–2 GitHub Alerts yang earned; nol
-  screenshot/video/GIF/emoji dekoratif (target 0 emoji).
-- Rubrik 5 dimensi (×10): Soul & Authentic Emotion, Project-Specific
-  Metaphor Fit, Natural Non-Formal Flow, Technical Accuracy &
-  Scanability, Structural & Visual Distinctiveness. Wajib ≥ 38/50,
-  target ≥ 40/50; < 35/50 revisi wajib. Laporkan skor apa adanya.
-  Uji baca-keras: bila satu baris terdengar kaku/terjemahan/memalukan
-  dibacakan tengah malam, potong atau lunakkan.
+Dilarang calque penerjemah dan connectors birokrasi — `yang mana`, `di mana`
+sebagai kata ganti relatif, `hal ini memungkinkan`, `selanjutnya, perlu
+dicatat bahwa`, `secara keseluruhan`, `tidak hanya itu`, `dengan demikian`,
+`merupakan sebuah solusi`, `terobosan`, `transformasi digital`, `sinergi
+antar-pemangku kepentingan`, inflasi kopula (`berfungsi sebagai` untuk
+`adalah`), dan pola butir daftar tebal-lalu-titik-dua.
 
-## 6. Alur kerja & validasi (sama dengan guard CI)
+Dilarang cliché gombal — `di era digital yang serba cepat`, `lautan kode`,
+`samudra kode`, `bintang penuntun di kegelapan`, `simfoni sempurna`,
+`pengalaman tanpa batas`, `pelukan hangat teknologi`, `bukan sekadar ...
+melainkan`, `perjalanan panjang yang penuh makna`, `dibangun dengan penuh
+cinta dan dedikasi`, `tempat di mana teknologi bertemu seni`, `setia menemani
+setiap langkahmu`, `kami dengan bangga`, rima dipaksa, `!!!`, melodrama
+template.
 
-1. Nilai pemicu (§2); tulis `README: Updated (...)` / `README: N/A (...)`.
-2. Verifikasi fakta (§3) untuk semua klaim yang disentuh.
-3. SVG dulu bila bentuk berubah, lalu README. Jangan edit file sama
-   secara paralel.
-4. Validasi hard — wajib lolos:
-   - SVG: XML well-formed, ≤ 80 KB, ≤ 5 hex, `prefers-reduced-motion`
-     bila ada `@keyframes`, tanpa `<script>`, `<animate`, `foreignObject`,
-     atribut `on*`, dan referensi eksternal apa pun.
-   - README: tiap `<picture>` dark punya sumber light + `<img>` fallback;
-     badge ≤ 5; fragmen `#gh-*-mode-only` absen; embed
-     `.mp4/.mov/.webm/.gif` (dan screenshot `.png/.jpg`) absen; emoji
-     dekoratif absen; daftar larangan §5 absen; semua tautan & anchor
-     relatif hidup.
-5. Advisory (tidak memblokir): kesegaran angka tes vs grep live; orphan
-   asset; peringatan high-signal-paths berubah tanpa README di PR yang sama.
-6. Commit hanya path yang diizinkan: `README.md`, `.github/assets/*.svg`,
+Dilarang buzzword Inggris — blazingly fast, seamless, revolutionary,
+cutting-edge, modern, sleek, premium, next-gen, effortless, game-changing,
+robust, powerful, delve, tapestry.
+
+Dilarang visual slop — screenshot, GIF, video, mockup perangkat, placeholder
+"coming soon", badge wall, hit counter atau star counter, `readme-typing-svg`,
+banner gelombang `capsule-render`, gradien ungu-pink atau neon-cyan, matrix
+rain, emoji dekoratif (target 0), glow terminal, emoji memantul, bayangan
+berat, dan diagram generik tanpa motif folio.
+
+Maksimal 5 badge `flat-square`. Maksimal 1 sampai 2 GitHub Alerts yang earned,
+dan keduanya harus berisi disclaimer nyata, bukan hiasan. Em-dash nol di
+prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
+
+## 6. Alur kerja dan validasi
+
+1. Nilai pemicu di §2, tulis `README: Updated (...)` atau `README: N/A (...)`.
+2. Verifikasi ulang setiap klaim yang disentuh memakai tabel §3 pada commit
+   ini. Angka dari ingatan dihitung sebagai kegagalan.
+3. Gambar SVG lebih dulu bila bentuk berubah, baru README. Jangan menyunting
+   berkas yang sama secara paralel.
+4. Validasi SVG — XML well-formed, maksimal 81.920 byte, maksimal 5 hex dan
+   semuanya dari palet §1.3, tepat satu `<style>`, `@keyframes` wajib diikuti
+   `prefers-reduced-motion`, `transform-box: fill-box` pada setiap selektor
+   yang men-scale atau men-rotate, nol `<script>`, `<animate`,
+   `foreignObject`, atribut `on*=`, dan referensi eksternal, node `.box`
+   maksimal 9, konektor maksimal 12, `viewBox` plus `width` plus `height` plus
+   `role="img"` plus `<title>` plus `<desc>` lengkap, salinan SVG bebas `aku`
+   dan bebas titik dua.
+5. Render-check — render 960 dan 360 di backdrop gelap, terang, transparan,
+   lalu inspeksi visual dan repair sampai bersih. Kalau renderer tidak
+   tersedia, nyatakan apa adanya, jangan klaim sudah dilihat.
+6. Validasi README — tiap `<picture>` punya sumber dark, sumber light, dan
+   `<img>` fallback, badge maksimal 5, fragmen `#gh-*-mode-only` absen,
+   embed `.mp4/.mov/.webm/.gif` absen, raster `.png/.jpg/.jpeg/.webp` absen,
+   emoji dekoratif absen, daftar larangan §5 absen, semua tautan relatif dan
+   anchor hidup.
+7. Rubrik 6 dimensi, skor dilaporkan apa adanya.
+
+   | Dimensi | Inti pertanyaan |
+   | --- | --- |
+   | Nyawa, emosi, kedalaman sastra | majas alami dan earned, nol gombal |
+   | Keterikatan konteks proyek | gagal swap-test berarti gagal dimensi |
+   | Kewajaran non-formal Indonesia | nol kalke, nol `aku`, nol titik dua prosa |
+   | Kejelasan teknis dan kejujuran | claim ledger 100% terverifikasi |
+   | Kualitas gerak dan seni SVG | grammar bersetara, transform-box, parity light/dark, hasil render-check |
+   | Keunikan dan variasi identitas | tidak terasa kloningan repo lain |
+
+   Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
+8. Uji baca-keras — baca tiap paragraf puitis dalam hati seperti jam dua
+   malam. Bila ada kalimat yang terasa dipaksakan, kaku, hasil terjemahan,
+   atau tulis ditulis oleh mesin, tulis ulang dengan lunak.
+9. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
    skill ini, pointer `AGENTS.md`, `.github/workflows/readme-guard.yml`.
 
 ## 7. Anti-pattern yang harus ditolak
 
-- Screenshot, GIF demo, video, mockup perangkat, placeholder "coming soon".
-- Badge wall ≥ 10, hit counter, typing-effect, banner gelombang,
-  gradien ungu-pink/neon, matrix rain, emoji memantul, glow terminal.
-- Diagram generik tanpa motif folio repo ini; node > 9; warna > 5;
-  teks tak terverifikasi lebarnya.
-- Klaim format/fitur tanpa membaca kode dispatch-nya; angka dari ingatan.
-- Prosa formal birokratis yang mengorbankan suara `aku/kamu` — atau
-  sebaliknya puisi yang mengaburkan perintah/angka/legal.
+- Screenshot, GIF demo, video, mockup perangkat, placeholder coming soon.
+- Badge wall 10 ke atas, hit counter, typing effect, banner gelombang, gradien
+  ungu-pink atau neon, matrix rain, emoji memantul, glow terminal.
+- Diagram generik tanpa motif folio, node lebih dari 9, warna lebih dari 5,
+  teks yang lebarnya belum diverifikasi dengan font lebar, canvas diagram
+  760 unit yang membuat label ponsel jatuh di bawah 6px.
+- Klaim format atau fitur tanpa membaca kode dispatch-nya, angka dari
+  ingatan, benchmark yang tidak ada di `docs/benchmarks/`.
+- Prosa formal birokratis yang membunuh suara, atau puisi yang mengaburkan
+  perintah, angka, dan legal.
+- Mengembalikan narrator `aku` dengan alasan "suara flagship lama". Sudah
+  dicabut oleh pemilik produk dan tidak boleh dipulihkan diam-diam.
+- Menambah titik dua prosa "karena cuma label singkat". Label ditulis ulang
+  jadi kalimat atau jadi tabel.

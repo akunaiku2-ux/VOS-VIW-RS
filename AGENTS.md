@@ -23,8 +23,25 @@ Aturan utama lintas agen:
 
 README utama dan SVG animasi di `.github/assets/` dirawat oleh skill
 [`.agents/skills/repo-readme/SKILL.md`](.agents/skills/repo-readme/SKILL.md).
-Muat dan nilai skill tersebut setiap kali membaca atau mengedit repo ini
-atau menyelesaikan PR: commit pembaruan README/SVG pada PR yang sama bila
-terpicu (atau catat `README: N/A (<alasan>)` di ringkasan PR), dan jaga
-fingerprint suara epistolary-aku/kamu + motif folio di skill itu. Workflow
-`.github/workflows/readme-guard.yml` memvalidasi hasilnya di CI.
+Muat dan nilai skill tersebut **sebelum menyelesaikan tugas atau PR apa pun**,
+setiap kali membaca atau mengedit repo ini. Aturan utamanya:
+
+1. Evaluasi matriks pemicu skill (MUST UPDATE vs SKIP). Bila terpicu, commit
+   pembaruan README dan SVG terdampak pada PR yang sama; bila tidak, catat
+   `README: N/A (<alasan>)` di ringkasan PR.
+2. Jaga fingerprint yang terkunci di skill — surat nokturnal empat lapis,
+   motif folio-constellation, grid gerak bersetara, dan palet Okabe-Ito.
+3. **Dua larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
+   `akulah`, `akupun`, `diriku`, `saya`, `kami`) di prosa README maupun di
+   teks SVG, dan nol titik dua `:` di kalimat manusia. Narator lama
+   `aku/kamu` sudah dicabut oleh pemilik produk pada skill v3.0 dan jangan
+   dipulihkan. Ganti dengan lirik tanpa subjek, `ia`/`-nya`, atau `kamu`.
+4. Verifikasi setiap angka dan klaim dari kode, CI, atau dokumen pada commit
+   yang sama. Nol screenshot, nol video, nol GIF, nol emoji dekoratif.
+5. Nol perubahan pada kode aplikasi, skrip build, logika keamanan, workflow
+   signing, dan GitHub Secrets. Path yang boleh disentuh hanya `README.md`,
+   `.github/assets/*.svg`, skill ini, pointer bagian ini, dan
+   `.github/workflows/readme-guard.yml`.
+
+Workflow `.github/workflows/readme-guard.yml` memvalidasi 1 sampai 4 di CI,
+dengan langkah keras untuk aset rusak dan peringatan advisory untuk suara.
