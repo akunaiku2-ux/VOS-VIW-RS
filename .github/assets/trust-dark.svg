@@ -25,7 +25,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
 .fsky{fill:#9BD5E8}
 .flilac{fill:#A99BD0}
 .fmint{fill:#7FC6B2}
-.fcore{fill:#A9CBEB}
+
 .pill{fill:#2C333E;stroke:#7A8492;stroke-width:1}
 .quick{animation:draw 1.5s cubic-bezier(.45,0,.3,1) both}
 .draw{animation:draw 2.4s cubic-bezier(.45,0,.3,1) both}
@@ -39,31 +39,39 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
        animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
 @keyframes bloom{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
 /* the core keeps a slow lamp on its border, and a ring that leaves once a while */
-.lume{stroke-opacity:.55;animation:lume 7.4s cubic-bezier(.45,0,.55,1) 2.2s infinite}
-@keyframes lume{0%,100%{stroke-opacity:.55}50%{stroke-opacity:1}}
+/* kartu tidak lagi mengubah warna garisnya; yang bernapas adalah
+   lapisan lampu di atasnya, jadi tidak ada properti paint yang tersisa */
+.lamp{fill:none;opacity:.5;animation:lamp 7.4s cubic-bezier(.45,0,.55,1) 3.2s infinite}
+@keyframes lamp{
+  0%{opacity:.42}
+  56%{opacity:.42}
+  68.32%{opacity:.42}
+  71.4%{opacity:1}
+  74.48%{opacity:.42}
+  100%{opacity:.42}}
 .gate{opacity:0;transform-box:fill-box;transform-origin:center;
       animation:gate 9.6s cubic-bezier(.16,1,.3,1) 3.4s infinite}
-@keyframes gate{0%,100%{opacity:0;transform:scale(.86)}26%{opacity:.5;transform:scale(1.06)}
-                52%{opacity:0;transform:scale(1.14)}}
-/* four beads, four clocks, none of them travelling together */
-.pkt{stroke-width:2.4;stroke-linecap:round;stroke-dasharray:16 84;opacity:0;
-     animation:pkt 10.4s cubic-bezier(.3,0,.2,1) 2.2s infinite}
-.pkt2{stroke-width:2.4;stroke-linecap:round;stroke-dasharray:16 84;opacity:0;
-      animation:pkt 12.8s cubic-bezier(.3,0,.2,1) 5.6s infinite}
-.pkt3{stroke-width:2.4;stroke-linecap:round;stroke-dasharray:16 84;opacity:0;
-      animation:pkt 15.2s cubic-bezier(.3,0,.2,1) 8.4s infinite}
-.pkt4{stroke-width:2.4;stroke-linecap:round;stroke-dasharray:16 84;opacity:0;
-      animation:pkt 11.6s cubic-bezier(.3,0,.2,1) 3.4s infinite}
-@keyframes pkt{0%{stroke-dashoffset:22;opacity:0}14%{opacity:.92}34%{opacity:.92}
-               48%{stroke-dashoffset:-102;opacity:0}100%{stroke-dashoffset:-102;opacity:0}}
-/* the single outbound beacon, the only thing allowed to leave */
-.beacon{opacity:.5;transform-box:fill-box;transform-origin:center;
-        animation:beacon 8.8s cubic-bezier(.45,0,.55,1) 4.4s infinite}
-@keyframes beacon{0%,100%{opacity:.5;transform:scale(1)}40%{opacity:1;transform:scale(1.16)}}
-.seam{stroke-dasharray:5 6;opacity:.4;animation:seam 13.4s cubic-bezier(.45,0,.55,1) 3s infinite}
-@keyframes seam{0%,100%{stroke-dashoffset:0;opacity:.4}55%{stroke-dashoffset:-22;opacity:.7}}
+@keyframes gate{
+  0%{opacity:0}
+  56%{opacity:0}
+  61.72%{opacity:.5}
+  67.44%{opacity:0}
+  100%{opacity:0}}
+
+
+
+
+
+
+
+
+
 .hush{opacity:.62;animation:hush 10.2s cubic-bezier(.45,0,.55,1) 5s infinite}
-@keyframes hush{0%,100%{opacity:.62}50%{opacity:.86}}
+@keyframes hush{
+  0%{opacity:.62}
+  56%{opacity:.62}
+  67%{opacity:.86}
+  100%{opacity:.62}}
 /* each mitigation pill gets a confirming ring, staggered across the row */
 .check{opacity:0;transform-box:fill-box;transform-origin:center;
        animation:check 15.6s cubic-bezier(.16,1,.3,1) 5.2s infinite}
@@ -71,16 +79,73 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
         animation:check 15.6s cubic-bezier(.16,1,.3,1) 10.4s infinite}
 .check3{opacity:0;transform-box:fill-box;transform-origin:center;
         animation:check 15.6s cubic-bezier(.16,1,.3,1) 13s infinite}
-@keyframes check{0%,100%{opacity:0;transform:scale(.6)}16%{opacity:.7;transform:scale(1)}
-                 32%{opacity:0;transform:scale(1.5)}}
+@keyframes check{
+  0%{opacity:0;transform:scale(.6)}
+  56%{opacity:0;transform:scale(.6)}
+  59.52%{opacity:.7;transform:scale(1)}
+  63.04%{opacity:0;transform:scale(1.5)}
+  100%{opacity:0;transform:scale(.6)}}
 /* a soft sweep crosses the core inside its own walls, now and then */
 .sheen{opacity:0;animation:sweep 13.8s cubic-bezier(.45,0,.55,1) 6.4s infinite}
 @keyframes sweep{0%{opacity:0;transform:translateX(0)}16%{opacity:.6}
                  34%{opacity:0;transform:translateX(132px)}100%{opacity:0;transform:translateX(132px)}}
 @media (prefers-reduced-motion: reduce){
-.quick,.draw,.rise,.bloom,.lume,.gate,.pkt,.pkt2,.pkt3,.pkt4,.beacon,.seam,.hush,
-.check,.check2,.check3,.sheen{animation:none}
+.bloom,.check,.check2,.check3,.draw,.gate,.hush,.lamp,.quick,.ride1,.ride2,.ride3,.ride4,.ride5,.rise,.sheen{animation:none}
 }
+
+/* seam: titik berjalan, bukan paint */
+.ride1{fill:#7A8492;animation:ride1 13.4s linear 0s infinite}
+@keyframes ride1{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(408px,0px)}
+  34%{opacity:0;transform:translate(408px,0px)}
+  100%{opacity:0;transform:translate(408px,0px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride2{fill:#EC9A90;animation:ride2 10.4s linear 0s infinite}
+@keyframes ride2{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  12.1905%{transform:translate(0px,16px)}
+  26.8571%{transform:translate(56px,16px)}
+  30%{transform:translate(56px,28px)}
+  34%{opacity:0;transform:translate(56px,28px)}
+  100%{opacity:0;transform:translate(56px,28px)}}
+/* pkt2: titik berjalan, bukan paint */
+.ride3{fill:#9BD5E8;animation:ride3 12.8s linear 0s infinite}
+@keyframes ride3{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  11.1429%{transform:translate(0px,-12px)}
+  25.8095%{transform:translate(56px,-12px)}
+  30%{transform:translate(56px,-28px)}
+  34%{opacity:0;transform:translate(56px,-28px)}
+  100%{opacity:0;transform:translate(56px,-28px)}}
+/* pkt3: titik berjalan, bukan paint */
+.ride4{fill:#A99BD0;animation:ride4 15.2s linear 0s infinite}
+@keyframes ride4{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  11.5814%{transform:translate(0px,14px)}
+  25.907%{transform:translate(-56px,14px)}
+  30%{transform:translate(-56px,30px)}
+  34%{opacity:0;transform:translate(-56px,30px)}
+  100%{opacity:0;transform:translate(-56px,30px)}}
+/* pkt4: titik berjalan, bukan paint */
+.ride5{fill:#7FC6B2;animation:ride5 11.6s linear 0s infinite}
+@keyframes ride5{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  11.5814%{transform:translate(0px,14px)}
+  25.907%{transform:translate(56px,14px)}
+  30%{transform:translate(56px,30px)}
+  34%{opacity:0;transform:translate(56px,30px)}
+  100%{opacity:0;transform:translate(56px,30px)}}
 </style>
 <rect class="bg" width="440" height="470"/>
 <text class="mono dim rise" x="16" y="26" font-size="11" letter-spacing="2.6" style="animation-delay:.05s">BIBLIONEXA · BATAS</text>
@@ -98,18 +163,23 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
 </linearGradient>
 </defs>
 <path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".5" style="animation-delay:.12s" d="M16,36 H424"/>
-<path class="seam edge" d="M16,230 H424"/>
+<path class="edge" d="M16,230 H424" opacity=".5"/>
+<circle class="ride1" cx="16" cy="230" r="2.7"/>
 <path class="edge rose ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.6s" d="M107,150 V166 H163 V178"/>
-<path class="pkt rose" pathLength="100" d="M107,150 V166 H163 V178"/>
+<path class="rose" d="M107,150 V166 H163 V178" opacity=".5"/>
+<circle class="ride2" cx="107" cy="150" r="2.7"/>
 <text class="mono dim" x="98" y="170" font-size="8.5" text-anchor="end" letter-spacing="1.1">masuk</text>
 <path class="edge sky ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.74s" d="M277,178 V166 H333 V150"/>
-<path class="pkt2 sky" pathLength="100" d="M277,178 V166 H333 V150"/>
+<path class="sky" d="M277,178 V166 H333 V150" opacity=".5"/>
+<circle class="ride3" cx="277" cy="178" r="2.7"/>
 <text class="mono dim" x="342" y="170" font-size="8.5" text-anchor="start" letter-spacing="1.1">keluar</text>
 <path class="edge lilac ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:1.88s" d="M163,282 V296 H107 V312"/>
-<path class="pkt3 lilac" pathLength="100" d="M163,282 V296 H107 V312"/>
+<path class="lilac" d="M163,282 V296 H107 V312" opacity=".5"/>
+<circle class="ride4" cx="163" cy="282" r="2.7"/>
 <text class="mono dim" x="98" y="296" font-size="8.5" text-anchor="end" letter-spacing="1.1">panggil</text>
 <path class="edge mint ink draw" pathLength="1" stroke-width="1.3" opacity=".7" style="animation-delay:2.02s" d="M277,282 V296 H333 V312"/>
-<path class="pkt4 mint" pathLength="100" d="M277,282 V296 H333 V312"/>
+<path class="mint" d="M277,282 V296 H333 V312" opacity=".5"/>
+<circle class="ride5" cx="277" cy="282" r="2.7"/>
 <text class="mono dim" x="342" y="296" font-size="8.5" text-anchor="start" letter-spacing="1.1">tulis</text>
 <g class="rise" style="animation-delay:.2s">
 <rect class="box rose" x="14" y="44" width="186" height="106" rx="16"/>
@@ -152,7 +222,8 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
 <circle class="fmint" cx="410" cy="330" r="2.4" opacity=".9"/>
 </g>
 <g class="rise" style="animation-delay:.68s">
-<rect class="core lume" x="126" y="178" width="188" height="104" rx="20"/>
+<rect class="lamp sky" x="126" y="178" width="188" height="104" rx="20" stroke-width="1.5"/>
+<rect class="core" x="126" y="178" width="188" height="104" rx="20"/>
 <g clip-path="url(#coreclip)"><g class="sheen"><rect x="104" y="180" width="46" height="100" fill="url(#wash)"/></g></g>
 <rect class="gate sky" x="120" y="172" width="200" height="116" rx="24" stroke-width="1"/>
 <text class="sans txt" x="220" y="212" font-size="12.5" font-weight="700" text-anchor="middle">proses inti</text>

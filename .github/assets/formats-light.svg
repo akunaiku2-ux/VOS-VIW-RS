@@ -19,7 +19,7 @@
 .s1{stroke:#3F8C79;fill:none}
 .s2{stroke:#A9762F;fill:none}
 .s3{stroke:#2E7F9E;fill:none}
-.s4{stroke:#7B6BA6;fill:none}
+
 /* kelas warna dipakai juga oleh glif, jadi permukaan kartu ditegaskan
    lewat selector elemen: menang tanpa mengubah isi kelas hue */
 rect.box,rect.core,rect.pill{fill:#E9EDF5}
@@ -34,10 +34,8 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
       animation:rise .64s cubic-bezier(.25,1,.5,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}
                 to{opacity:1;transform:translateY(0)}}
-.bloom{transform-box:fill-box;transform-origin:center;
-       animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
-@keyframes bloom{from{opacity:0;transform:scale(.5)}
-                 to{opacity:1;transform:scale(1)}}
+
+
 /* group frames breathe on three separate clocks so the sheet never hums in unison */
 .glow{opacity:.42;transform-box:fill-box;transform-origin:center;
       animation:glow 7.6s cubic-bezier(.45,0,.55,1) infinite}
@@ -45,18 +43,16 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
        animation:glow 9.4s cubic-bezier(.45,0,.55,1) -2.6s infinite}
 .glow3{opacity:.42;transform-box:fill-box;transform-origin:center;
        animation:glow 12.2s cubic-bezier(.45,0,.55,1) -5.4s infinite}
-@keyframes glow{0%,100%{opacity:.30;transform:scale(1)}
-                50%{opacity:.5;transform:scale(1.006)}}
-/* a bead walks the seam between bands, one per seam, never at the same speed */
-.pkt{stroke-width:2.5;stroke-linecap:round;stroke-dasharray:18 82;opacity:0;
-     animation:pkt 9.6s cubic-bezier(.3,0,.2,1) infinite}
-.pkt2{stroke-width:2.5;stroke-linecap:round;stroke-dasharray:18 82;opacity:0;
-      animation:pkt 12.4s cubic-bezier(.3,0,.2,1) 3.2s infinite}
-@keyframes pkt{0%{stroke-dashoffset:20;opacity:0}
-               12%{opacity:.9}
-               28%{opacity:.9}
-               40%{stroke-dashoffset:-100;opacity:0}
-               100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes glow{
+  0%{opacity:.30}
+  88%{opacity:.30}
+  94.02%{opacity:.30}
+  94.3336%{opacity:.30}
+  94.3952%{opacity:.5}
+  100%{opacity:.30}}
+
+
+
 /* glyph pulse, quiet and staggered */
 .tidy{opacity:.72;transform-box:fill-box;transform-origin:center;
       animation:tidy 6.8s cubic-bezier(.45,0,.55,1) infinite}
@@ -64,16 +60,22 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
        animation:tidy 8.4s cubic-bezier(.45,0,.55,1) -3s infinite}
 .tidy3{opacity:.72;transform-box:fill-box;transform-origin:center;
        animation:tidy 10.6s cubic-bezier(.45,0,.55,1) -6.2s infinite}
-@keyframes tidy{0%,100%{opacity:.72;transform:scale(1)}
-                45%{opacity:1;transform:scale(1.06)}}
+@keyframes tidy{
+  0%{opacity:.72;transform:scale(1)}
+  56%{opacity:.72;transform:scale(1)}
+  65.9%{opacity:1;transform:scale(1.06)}
+  100%{opacity:.72;transform:scale(1)}}
 /* the caption line arrives last and stays */
 .hush{opacity:.55;animation:hush 9.2s cubic-bezier(.45,0,.55,1) 4.4s infinite}
-@keyframes hush{0%,100%{opacity:.55}50%{opacity:.85}}
-/* the dashed group frames march, very slowly, so the band reads hand-ruled */
-.march1{animation:march 26s linear infinite}
-.march2{animation:march 34s linear -9s infinite}
-.march3{animation:march 42s linear -17s infinite}
-@keyframes march{from{stroke-dashoffset:0}to{stroke-dashoffset:-32}}
+@keyframes hush{
+  0%{opacity:.55}
+  56%{opacity:.55}
+  67%{opacity:.85}
+  100%{opacity:.55}}
+
+
+
+
 /* a stamp lands on one card per band, three clocks apart */
 .stamp{opacity:0;transform-box:fill-box;transform-origin:center;
        animation:stamp 12.4s cubic-bezier(.16,1,.3,1) 3.1s infinite}
@@ -81,19 +83,67 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
         animation:stamp 15.8s cubic-bezier(.16,1,.3,1) 7.4s infinite}
 .stamp3{opacity:0;transform-box:fill-box;transform-origin:center;
         animation:stamp 19.2s cubic-bezier(.16,1,.3,1) 11.6s infinite}
-@keyframes stamp{0%,100%{opacity:0;transform:scale(.8)}
-                 18%{opacity:.6;transform:scale(1.02)}36%{opacity:0;transform:scale(1.1)}}
-/* one bead sifts along each band label rule */
-.sift{stroke-dasharray:10 90;stroke-dashoffset:10;opacity:0;
-      animation:sift 13.6s cubic-bezier(.65,0,.35,1) 2.6s infinite}
-.sift2{stroke-dasharray:10 90;stroke-dashoffset:10;opacity:0;
-       animation:sift 17.4s cubic-bezier(.65,0,.35,1) 6.8s infinite}
-@keyframes sift{0%{stroke-dashoffset:10;opacity:0}10%{opacity:.85}
-                38%{stroke-dashoffset:-100;opacity:0}100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes stamp{
+  0%{opacity:0;transform:scale(.8)}
+  56%{opacity:0;transform:scale(.8)}
+  59.96%{opacity:.6;transform:scale(1.02)}
+  63.92%{opacity:0;transform:scale(1.1)}
+  100%{opacity:0;transform:scale(.8)}}
+
+
+
 @media (prefers-reduced-motion: reduce){
-.quick,.draw,.rise,.bloom,.glow,.glow2,.glow3,.pkt,.pkt2,.tidy,.tidy2,.tidy3,.hush,
-.march1,.march2,.march3,.stamp,.stamp2,.stamp3,.sift,.sift2{animation:none}
+.draw,.glow,.glow2,.glow3,.hush,.quick,.ride1,.ride2,.ride3,.ride4,.rise,.ruler1,.ruler2,.ruler3,.stamp,.stamp2,.stamp3,.tidy,.tidy2,.tidy3{animation:none}
 }
+
+/* pkt: titik berjalan, bukan paint */
+.ride1{fill:#3F8C79;animation:ride1 9.6s linear 0s infinite}
+@keyframes ride1{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(0px,4px)}
+  34%{opacity:0;transform:translate(0px,4px)}
+  100%{opacity:0;transform:translate(0px,4px)}}
+/* sift: titik berjalan, bukan paint */
+.ride2{fill:#3F8C79;animation:ride2 13.6s linear 0s infinite}
+@keyframes ride2{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(396px,0px)}
+  34%{opacity:0;transform:translate(396px,0px)}
+  100%{opacity:0;transform:translate(396px,0px)}}
+/* pkt2: titik berjalan, bukan paint */
+.ride3{fill:#A9762F;animation:ride3 12.4s linear 0s infinite}
+@keyframes ride3{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(0px,-4px)}
+  34%{opacity:0;transform:translate(0px,-4px)}
+  100%{opacity:0;transform:translate(0px,-4px)}}
+/* sift2: titik berjalan, bukan paint */
+.ride4{fill:#2E7F9E;animation:ride4 17.4s linear 0s infinite}
+@keyframes ride4{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(396px,0px)}
+  34%{opacity:0;transform:translate(396px,0px)}
+  100%{opacity:0;transform:translate(396px,0px)}}
+
+/* satu penggaris melintas di tepi atas pita: cukup 60px yang bergerak,
+   dan ia bergerak dengan transform, bukan dengan mengecat ulang bingkai */
+.ruler{stroke-width:1.6;stroke-dasharray:4 4;fill:none;opacity:0;
+       transform-box:fill-box;transform-origin:left center}
+.ruler1{animation:ruler 26s linear infinite}
+.ruler2{animation:ruler 34s linear -9s infinite}
+.ruler3{animation:ruler 42s linear -17s infinite}
+@keyframes ruler{0%,55%{transform:translateX(0);opacity:0}
+                 58%{opacity:.85}76%{opacity:.85}
+                 79%{transform:translateX(330px);opacity:0}
+                 100%{transform:translateX(330px);opacity:0}}
 </style>
 <defs>
 <linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
@@ -107,7 +157,8 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
 <text class="mono txt" x="16" y="26" font-size="11" letter-spacing="2.6" opacity=".9">BIBLIONEXA · FORMAT</text>
 <path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".5" style="animation-delay:.12s" d="M16,36 H424"/>
 <g class="rise" style="animation-delay:.2s">
-<rect class="band glow march1 b1" x="10" y="44" width="420" height="104" rx="14"/>
+<rect class="band glow b1" x="10" y="44" width="420" height="104" rx="14"/>
+<path class="ruler ruler1 s1" d="M24,44 H84"/>
 <text class="mono dim" x="22" y="62" font-size="8.5" letter-spacing="1.9">01 · IMPOR BIBLIOGRAFIS</text>
 </g>
 <g class="rise" style="animation-delay:.3s">
@@ -149,12 +200,15 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
 <text class="mono dim" x="379" y="128" font-size="8" text-anchor="middle">.nbib · XML</text>
 </g>
 <path class="edge ink draw" pathLength="1" opacity=".5" style="animation-delay:1.5s" d="M220,148 V152"/>
-<path class="pkt s1" pathLength="100" d="M220,148 V152"/>
+<path class="s1" d="M220,148 V152" opacity=".5"/>
+<circle class="ride1" cx="220" cy="148" r="2.7"/>
 <g class="rise" style="animation-delay:.8s">
-<rect class="band glow2 march2 b2" x="10" y="152" width="420" height="104" rx="14"/>
+<rect class="band glow2 b2" x="10" y="152" width="420" height="104" rx="14"/>
+<path class="ruler ruler2 s2" d="M24,152 H84"/>
 <text class="mono dim" x="22" y="170" font-size="8.5" letter-spacing="1.9">02 · IMPOR JARINGAN</text>
 <path class="s1 ink draw" pathLength="1" stroke-width="1" opacity=".28" style="animation-delay:1.9s" d="M22,175 H418"/>
-<path class="s1 sift" pathLength="100" stroke-width="2.4" d="M22,175 H418"/>
+<path class="s1" d="M22,175 H418" opacity=".5"/>
+<circle class="ride2" cx="22" cy="175" r="2.7"/>
 </g>
 <g class="rise" style="animation-delay:.9s">
 <rect class="box s2" x="12" y="178" width="98" height="68" rx="14"/>
@@ -197,12 +251,15 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
 </g>
 <text class="mono dim hush" x="424" y="170" font-size="7.5" text-anchor="end">VOSviewer JSON · .map · node list</text>
 <path class="edge ink draw" pathLength="1" opacity=".5" style="animation-delay:1.9s" d="M220,256 V252"/>
-<path class="pkt2 s2" pathLength="100" d="M220,256 V252"/>
+<path class="s2" d="M220,256 V252" opacity=".5"/>
+<circle class="ride3" cx="220" cy="256" r="2.7"/>
 <g class="rise" style="animation-delay:1.4s">
-<rect class="band glow3 march3 b3" x="10" y="252" width="420" height="104" rx="14"/>
+<rect class="band glow3 b3" x="10" y="252" width="420" height="104" rx="14"/>
+<path class="ruler ruler3 s3" d="M24,252 H84"/>
 <text class="mono dim" x="22" y="270" font-size="8.5" letter-spacing="1.9">03 · EKSPOR</text>
 <path class="s3 ink draw" pathLength="1" stroke-width="1" opacity=".28" style="animation-delay:2.1s" d="M22,275 H418"/>
-<path class="s3 sift2" pathLength="100" stroke-width="2.4" d="M22,275 H418"/>
+<path class="s3" d="M22,275 H418" opacity=".5"/>
+<circle class="ride4" cx="22" cy="275" r="2.7"/>
 </g>
 <g class="rise" style="animation-delay:1.5s">
 <rect class="box s3" x="12" y="278" width="98" height="68" rx="14"/>

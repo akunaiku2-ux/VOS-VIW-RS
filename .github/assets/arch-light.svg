@@ -8,7 +8,7 @@
 .dim{fill:#363D4B;opacity:.78}
 .edge{stroke:#7A8492;fill:none}
 .box{stroke:#7A8492;stroke-width:1;fill:#E9EDF5}
-.acc{fill:#3F6B99}
+
 .accs{stroke:#3F6B99;fill:none}
 .focal{stroke:#3F6B99}
 .h1{stroke:#3F8C79;fill:none}
@@ -25,11 +25,11 @@
 .h4{stroke:#7B6BA6;fill:none}
 .t2{stroke:#2E7F9E}
 .f5{fill:#A8557F}
-.h5{stroke:#A8557F;fill:none}
-.h6{stroke:#5E8C2E;fill:none}
+
+
 .tag{fill:#F5F7FB;stroke:#7A8492;stroke-width:1;opacity:.9}
 .chip{fill:#E9EDF5;stroke:#7A8492;stroke-width:1}
-.num{fill:#F5F7FB}
+
 .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}
 /* same entry grammar as the hero, rows land top to bottom in reading order */
@@ -46,52 +46,114 @@
        animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
 @keyframes bloom{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
 /* the bridge stays the important one, its border keeps a slow lamp */
-.lume{animation:lume 7.4s cubic-bezier(.45,0,.55,1) 2.6s infinite}
-@keyframes lume{0%,100%{stroke-opacity:.55}50%{stroke-opacity:1}}
-/* one story clock, 9.6s a loop, then a rest so the frame can breathe */
-.pkt{stroke-width:2.5;stroke-linecap:round;stroke-dasharray:20 80;opacity:0;
-     animation:run 9.6s linear infinite}
+/* kartu tidak lagi mengubah warna garisnya; yang bernapas adalah
+   lapisan lampu di atasnya, jadi tidak ada properti paint yang tersisa */
+.lamp{fill:none;opacity:.5;animation:lamp 7.4s cubic-bezier(.45,0,.55,1) 2.6s infinite}
+@keyframes lamp{
+  0%{opacity:.42}
+  56%{opacity:.42}
+  68.32%{opacity:.42}
+  71.4%{opacity:1}
+  74.48%{opacity:.42}
+  100%{opacity:.42}}
+
 @keyframes run{0%{stroke-dashoffset:0;opacity:0}2%{opacity:1}
                16%{stroke-dashoffset:-100;opacity:1}18%{opacity:0}
                100%{stroke-dashoffset:-100;opacity:0}}
-.ring{stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center;
-      animation:land 9.6s cubic-bezier(.16,1,.3,1) infinite}
-@keyframes land{0%{opacity:0;transform:scale(1)}
-                3%{opacity:.8;transform:scale(1)}
-                16%{opacity:0;transform:scale(1.06)}
-                100%{opacity:0;transform:scale(1.06)}}
-/* the shared seam breathes and walks, two halves held inside one room */
-.seam{stroke-width:1.5;stroke-dasharray:5 5;
-      animation:seam 6.4s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes seam{0%{opacity:.45;stroke-dashoffset:0}
-                50%{opacity:1;stroke-dashoffset:-10}
-                100%{opacity:.45;stroke-dashoffset:-20}}
+
+
+
+
 /* the bridge holds its own room of light, never loud, never off */
 .aura{fill:#3F6B99;opacity:.05;transform-box:fill-box;transform-origin:center;
       animation:aura 8.2s cubic-bezier(.45,0,.55,1) 1.8s infinite}
-@keyframes aura{0%,100%{opacity:.045;transform:scale(.985)}
-                50%{opacity:.13;transform:scale(1.02)}}
-/* two chevrons keep saying which way the work travels */
-.down{animation:down 3.4s cubic-bezier(.45,0,.55,1) infinite}
-.down2{animation:down 3.4s cubic-bezier(.45,0,.55,1) .45s infinite}
-@keyframes down{0%,100%{opacity:.16;transform:translateY(0)}
-                40%{opacity:.8;transform:translateY(2px)}}
-.down,.down2{transform-box:fill-box;transform-origin:center}
-/* one measuring line closes the stack, once every twenty-one seconds */
-.scan{stroke:#7A8492;stroke-width:1;fill:none;opacity:0;
-      animation:scan 21s cubic-bezier(.65,0,.35,1) 4.6s infinite}
-@keyframes scan{0%{transform:translateY(0);opacity:0}
-                3%{opacity:.4}
-                24%{transform:translateY(398px);opacity:.4}
-                28%{transform:translateY(398px);opacity:0}
-                100%{transform:translateY(398px);opacity:0}}
+@keyframes aura{
+  0%{opacity:.045}
+  86%{opacity:.045}
+  90.48%{opacity:.045}
+  91.36%{opacity:.13}
+  100%{opacity:.045}}
+
+
+
+
+
+
 /* each layer keeps its own rest, so the stack never hums in unison */
 .hush{animation:hush 8.8s cubic-bezier(.45,0,.55,1) 3.4s infinite}
 .hush2{animation:hush 11.2s cubic-bezier(.45,0,.55,1) 6.2s infinite}
-@keyframes hush{0%,100%{opacity:.55}26%{opacity:1}52%{opacity:.55}}
+@keyframes hush{
+  0%{opacity:.55}
+  56%{opacity:.55}
+  61.72%{opacity:1}
+  67.44%{opacity:.55}
+  100%{opacity:.55}}
 @media (prefers-reduced-motion: reduce){
-.draw,.quick,.rise,.bloom,.lume,.pkt,.ring,.seam,.hush,.hush2,.aura,.down,.down2,.scan{animation:none}
+.lamp,.ride1,.ride2,.ride3,.ride4,.ride5,.ride6,.draw,.quick,.rise,.bloom,.hush,.hush2,.aura{animation:none}
 }
+
+/* pkt: titik berjalan, bukan paint */
+.ride1{fill:#3F6B99;animation:ride1 9.6s linear 0s infinite}
+@keyframes ride1{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  12%{transform:translate(0px,20px)}
+  26%{transform:translate(70px,20px)}
+  30%{transform:translate(70px,40px)}
+  34%{opacity:0;transform:translate(70px,40px)}
+  100%{opacity:0;transform:translate(70px,40px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride2{fill:#3F6B99;animation:ride2 9.6s linear 1.1s infinite}
+@keyframes ride2{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  12%{transform:translate(0px,20px)}
+  26%{transform:translate(-70px,20px)}
+  30%{transform:translate(-70px,40px)}
+  34%{opacity:0;transform:translate(-70px,40px)}
+  100%{opacity:0;transform:translate(-70px,40px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride3{fill:#3F6B99;animation:ride3 9.6s linear 2.2s infinite}
+@keyframes ride3{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  12%{transform:translate(0px,20px)}
+  26%{transform:translate(-70px,20px)}
+  30%{transform:translate(-70px,40px)}
+  34%{opacity:0;transform:translate(-70px,40px)}
+  100%{opacity:0;transform:translate(-70px,40px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride4{fill:#3F6B99;animation:ride4 9.6s linear 3.5s infinite}
+@keyframes ride4{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  12%{transform:translate(0px,20px)}
+  26%{transform:translate(70px,20px)}
+  30%{transform:translate(70px,40px)}
+  34%{opacity:0;transform:translate(70px,40px)}
+  100%{opacity:0;transform:translate(70px,40px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride5{fill:#3F6B99;animation:ride5 9.6s linear 4.6s infinite}
+@keyframes ride5{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(0px,40px)}
+  34%{opacity:0;transform:translate(0px,40px)}
+  100%{opacity:0;transform:translate(0px,40px)}}
+/* pkt: titik berjalan, bukan paint */
+.ride6{fill:#3F6B99;animation:ride6 9.6s linear 5.9s infinite}
+@keyframes ride6{
+  0%{opacity:0;transform:translate(0,0)}
+  4%{opacity:0}
+  8%{opacity:1}
+  30%{transform:translate(0px,40px)}
+  34%{opacity:0;transform:translate(0px,40px)}
+  100%{opacity:0;transform:translate(0px,40px)}}
 </style>
 <rect class="bg" width="440" height="500"/>
 <text class="mono dim rise" x="16" y="26" font-size="11" letter-spacing="2.4" style="animation-delay:.05s">BIBLIONEXA · ARSITEKTUR</text>
@@ -104,17 +166,23 @@
 </defs>
 <path class="ink quick" stroke="url(#spec)" pathLength="1" stroke-width="1.5" opacity=".4" style="animation-delay:.12s" d="M16,38 H424"/>
 <path class="edge ink draw hush" pathLength="1" d="M110,116 V136 H180 V156" opacity=".55" style="animation-delay:0.5s"/>
-<path class="accs pkt" pathLength="100" d="M110,116 V136 H180 V156" style="animation-delay:0s"/>
+<path class="accs" d="M110,116 V136 H180 V156" opacity=".5"/>
+<circle class="ride1" cx="110" cy="116" r="2.7"/>
 <path class="edge ink draw hush2" pathLength="1" d="M330,116 V136 H260 V156" opacity=".55" style="animation-delay:0.58s"/>
-<path class="accs pkt" pathLength="100" d="M330,116 V136 H260 V156" style="animation-delay:1.1s"/>
+<path class="accs" d="M330,116 V136 H260 V156" opacity=".5"/>
+<circle class="ride2" cx="330" cy="116" r="2.7"/>
 <path class="edge ink draw hush" pathLength="1" d="M180,220 V240 H110 V260" opacity=".55" style="animation-delay:0.66s"/>
-<path class="accs pkt" pathLength="100" d="M180,220 V240 H110 V260" style="animation-delay:2.2s"/>
+<path class="accs" d="M180,220 V240 H110 V260" opacity=".5"/>
+<circle class="ride3" cx="180" cy="220" r="2.7"/>
 <path class="edge ink draw hush2" pathLength="1" d="M260,220 V240 H330 V260" opacity=".55" style="animation-delay:0.74s"/>
-<path class="accs pkt" pathLength="100" d="M260,220 V240 H330 V260" style="animation-delay:3.5s"/>
+<path class="accs" d="M260,220 V240 H330 V260" opacity=".5"/>
+<circle class="ride4" cx="260" cy="220" r="2.7"/>
 <path class="edge ink draw hush" pathLength="1" d="M110,324 V364" opacity=".55" style="animation-delay:0.8200000000000001s"/>
-<path class="accs pkt" pathLength="100" d="M110,324 V364" style="animation-delay:4.6s"/>
+<path class="accs" d="M110,324 V364" opacity=".5"/>
+<circle class="ride5" cx="110" cy="324" r="2.7"/>
 <path class="edge ink draw hush2" pathLength="1" d="M330,324 V364" opacity=".55" style="animation-delay:0.9s"/>
-<path class="accs pkt" pathLength="100" d="M330,324 V364" style="animation-delay:5.9s"/>
+<path class="accs" d="M330,324 V364" opacity=".5"/>
+<circle class="ride6" cx="330" cy="324" r="2.7"/>
 <g class="rise" style="animation-delay:0.16s">
 <rect class="box t1" x="16" y="52" width="188" height="64" rx="16"/>
 <rect class="f1" x="24" y="71" width="2.4" height="26" rx="1.2" opacity=".85"/>
@@ -134,7 +202,8 @@
 <text class="mono dim" x="391" y="101" font-size="7.5" text-anchor="middle">UI</text>
 </g>
 <g class="rise" style="animation-delay:.32s">
-<rect class="box focal lume" x="16" y="156" width="408" height="64" rx="16" stroke-width="1.5"/>
+<rect class="lamp accs" x="16" y="156" width="408" height="64" rx="16" stroke-width="1.5"/>
+<rect class="box focal" x="16" y="156" width="408" height="64" rx="16" stroke-width="1.5"/>
 <rect class="aura" x="10" y="150" width="420" height="76" rx="22"/>
 <g transform="translate(46,188)"><g class="bloom" style="animation-delay:.86s"><path class="h2" d="M-13,7 h26" stroke-width="1.3"/><path class="h2" d="M-13,7 v-8 a13,10 0 0 1 26,0 v8" stroke-width="1.3"/><path class="f2" d="M-3,-4 h6 v11 h-6 z"/></g></g>
 <text class="sans txt" x="66" y="182" font-size="15" font-weight="600">Bridge UniFFI</text>

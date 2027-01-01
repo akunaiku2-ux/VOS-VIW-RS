@@ -23,3 +23,6 @@ bindings/
 Thumbs.db
 # refs cloned for audit (never commit)
 refs/
+# hasil render alat periksa README (PNG), scratch: jangan ikut commit
+.agents/skills/repo-readme/tools/preview/
+__pycache__/

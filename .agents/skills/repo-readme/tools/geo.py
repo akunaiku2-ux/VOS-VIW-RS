@@ -10,6 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 
 SANS, MONO = 0.63, 0.60
+POLY = True  # el_bbox memakai polyline sampling (lihat docstring modul)
 NUM = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")
 
 
@@ -129,6 +130,188 @@ def path_points(d):
     return pts
 
 
+def arc_points(x0, y0, rx, ry, phi_deg, fa, sf, x1, y1, steps=8):
+    """titik busur elliptik lewat parameterisasi pusat.
+
+    path_points hanya membaca pasangan koordinat, jadi busur `A` masuk sebagai
+    titik kontrol dan bbox-nya kurang lebar. Fungsi ini dipakai ulang oleh
+    peniru gerak yang butuh lintasan sebenarnya.
+    """
+    if rx == 0 or ry == 0:
+        return [(x1, y1)]
+    rx, ry = abs(rx), abs(ry)
+    phi = math.radians(phi_deg)
+    cp, sp = math.cos(phi), math.sin(phi)
+    dx, dy = (x0 - x1) / 2.0, (y0 - y1) / 2.0
+    x0p = cp * dx + sp * dy
+    y0p = -sp * dx + cp * dy
+    lam = (x0p / rx) ** 2 + (y0p / ry) ** 2
+    if lam > 1:                       # radius terlalu kecil, perbesar sesuai paksaan
+        rx *= math.sqrt(lam)
+        ry *= math.sqrt(lam)
+    num = max(0.0, rx ** 2 * ry ** 2 - rx ** 2 * y0p ** 2 - ry ** 2 * x0p ** 2)
+    den = rx ** 2 * y0p ** 2 + ry ** 2 * x0p ** 2
+    co = (1 if fa != sf else -1) * math.sqrt(num / den) if den else 0.0
+    cxp = co * rx * y0p / ry
+    cyp = -co * ry * x0p / rx
+    cx = cp * cxp - sp * cyp + (x0 + x1) / 2.0
+    cy = sp * cxp + cp * cyp + (y0 + y1) / 2.0
+
+    def ang(ux, uy):
+        return math.atan2(uy, ux)
+
+    t0 = ang((x0p - cxp) / rx, (y0p - cyp) / ry)
+    dt = ang((-x0p - cxp) / rx, (-y0p - cyp) / ry) - t0
+    if not sf and dt > 0:
+        dt -= 2 * math.pi
+    if sf and dt < 0:
+        dt += 2 * math.pi
+    dt = max(-2 * math.pi, min(2 * math.pi, dt))
+    out = []
+    for i in range(steps + 1):
+        t = t0 + dt * i / steps
+        ux, uy = rx * math.cos(t), ry * math.sin(t)
+        out.append((cp * ux - sp * uy + cx, sp * ux + cp * uy + cy))
+    return out
+
+
+def cubic_points(p0, p1, p2, p3, steps=6):
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        u = 1 - t
+        x = u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0]
+        y = u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]
+        out.append((x, y))
+    return out
+
+
+def quad_points(p0, p1, p2, steps=6):
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        u = 1 - t
+        x = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0]
+        y = u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]
+        out.append((x, y))
+    return out
+
+
+def polyline(d, steps=6):
+    """Lintasan path sebagai patahan titik: kurva dan busur di-sampling nyata.
+
+    Berbeda dari path_points yang hemat: hasil fungsi ini dipakai untuk
+    menggerakkan titik sepanjang kabel, jadi jarak antar titik menentukan
+    kelancaran dan arahnya menentukan kebenaran.
+    """
+    if not d:
+        return []
+    pts = []
+    cx = cy = sx = sy = 0.0
+    prev, c2, q2 = "", None, None
+
+    def rel2(px, py):
+        return (cx + px, cy + py)
+
+    for m in CMD.finditer(d):
+        rel = m.group(1).islower()
+        c = m.group(1).upper()
+        v = [float(x) for x in NUM.findall(m.group(2) or "")]
+        i = 0
+        while True:
+            if c == "Z":
+                cx, cy = sx, sy
+                pts.append((cx, cy))
+                break
+            if c == "H":
+                if i >= len(v):
+                    break
+                val = v[i]
+                i += 1
+                cx = cx + val if rel else val
+                pts.append((cx, cy))
+            elif c == "V":
+                if i >= len(v):
+                    break
+                val = v[i]
+                i += 1
+                cy = cy + val if rel else val
+                pts.append((cx, cy))
+            elif c in "ML":
+                if i + 1 >= len(v):
+                    break
+                x, y = v[i], v[i + 1]
+                i += 2
+                cx, cy = rel2(x, y) if rel else (x, y)
+                pts.append((cx, cy))
+            elif c == "C":
+                if i + 5 >= len(v):
+                    break
+                p = v[i:i + 6]
+                i += 6
+                a = rel2(p[0], p[1]) if rel else (p[0], p[1])
+                b = rel2(p[2], p[3]) if rel else (p[2], p[3])
+                e = rel2(p[4], p[5]) if rel else (p[4], p[5])
+                pts += cubic_points((cx, cy), a, b, e, steps)[1:]
+                c2 = b
+                cx, cy = e
+            elif c == "S":
+                if i + 3 >= len(v):
+                    break
+                p = v[i:i + 4]
+                i += 4
+                a = (2 * cx - c2[0], 2 * cy - c2[1]) if (c2 and prev in ("C", "S")) else (cx, cy)
+                b = rel2(p[0], p[1]) if rel else (p[0], p[1])
+                e = rel2(p[2], p[3]) if rel else (p[2], p[3])
+                pts += cubic_points((cx, cy), a, b, e, steps)[1:]
+                c2 = b
+                cx, cy = e
+            elif c == "Q":
+                if i + 3 >= len(v):
+                    break
+                p = v[i:i + 4]
+                i += 4
+                a = rel2(p[0], p[1]) if rel else (p[0], p[1])
+                e = rel2(p[2], p[3]) if rel else (p[2], p[3])
+                pts += quad_points((cx, cy), a, e, steps)[1:]
+                q2 = a
+                cx, cy = e
+            elif c == "T":
+                if i + 1 >= len(v):
+                    break
+                x, y = v[i], v[i + 1]
+                i += 2
+                e = rel2(x, y) if rel else (x, y)
+                a = (2 * cx - q2[0], 2 * cy - q2[1]) if (q2 and prev in ("Q", "T")) else (cx, cy)
+                pts += quad_points((cx, cy), a, e, steps)[1:]
+                q2 = a
+                cx, cy = e
+            elif c == "A":
+                if i + 6 >= len(v):
+                    break
+                rx, ry, rot, fa, sf, x, y = v[i:i + 7]
+                i += 7
+                e = rel2(x, y) if rel else (x, y)
+                seg = arc_points(cx, cy, rx, ry, rot, bool(fa), bool(sf), e[0], e[1],
+                                 steps=max(2, int(round(steps * 1.5))))
+                pts += seg[1:]
+                cx, cy = e
+                c2 = q2 = None
+            if c == "M":
+                sx, sy = cx, cy
+                c2 = q2 = None
+            prev = c
+            if i >= len(v):
+                break
+        if c == "Z":
+            prev = c
+    out = [pts[0]] if pts else []
+    for p in pts[1:]:
+        if abs(p[0] - out[-1][0]) > 0.2 or abs(p[1] - out[-1][1]) > 0.2:
+            out.append(p)
+    return out
+
+
 def el_bbox(el, acc):
     """bbox elemen tunggal, tanpa anak, dalam koordinat root."""
     tag = el.tag.split("}")[-1]
@@ -149,6 +332,8 @@ def el_bbox(el, acc):
                (float(el.get("x2", 0)), float(el.get("y2", 0)))]
     elif tag in ("path", "polygon", "polyline"):
         pts = path_points(el.get("d") or el.get("points") or "")
+        if POLY:                      # sampling kurva/busan penuh: bbox lebih jujur
+            pts = pts + polyline(el.get("d") or "", steps=8)
     elif tag == "text":
         s, b = text_metrics(el)
         return b

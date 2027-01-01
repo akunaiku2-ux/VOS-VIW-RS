@@ -4,7 +4,7 @@
 <desc id="dsc">Dua garis rambut digambar keluar dari tengah sampai ke dua ujung bertanda, diterangi sapuan cahaya yang lewat sekali-sekali, dilintasi dua titik cahaya berlawanan arah yang bergerak pelan seperti dua lampu lorong yang masih menyala selepas tengah malam, dan sebuah permata mawar kecil yang sesekali memancarkan satu cincin lilac, dengan butir penghitung mint dan dua noktah aprikot serta mint yang bertahan samar.</desc>
 <style>
 .rule{stroke:#7A8492;stroke-width:1}
-.cap{fill:#3F6B99}
+
 .tin{stroke:#3F6B99;stroke-width:1;fill:none}
 /* the fold keeps a small spectrum of its own */
 .rose{fill:#C9736A}
@@ -19,18 +19,31 @@
      animation:draw 1.9s cubic-bezier(.45,0,.3,1) both}
 @keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}
                 to{stroke-dasharray:1;stroke-dashoffset:0}}
-.bloom{transform-box:fill-box;transform-origin:center;
-       animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) both}
+
 @keyframes bloom{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
 /* one 14s sweep each way, resting at both ends */
 .bead{transform-box:fill-box;transform-origin:center;
-      animation:glide 14s cubic-bezier(.45,0,.55,1) infinite alternate}
-@keyframes glide{from{transform:translateX(-160px)}to{transform:translateX(160px)}}
+      animation:glide 14s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes glide{
+  0%{transform:translateX(-160px)}
+  52%{transform:translateX(-160px)}
+  76%{transform:translateX(160px)}
+  88%{transform:translateX(160px)}
+  100%{transform:translateX(-160px)}}
 .lamp{fill:#3F6B99;opacity:.28;transform-box:fill-box;transform-origin:center;
       animation:breathe 4.6s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes breathe{0%,100%{opacity:.18;transform:scale(1)}50%{opacity:.42;transform:scale(1.18)}}
-.dip{animation:dip 14s cubic-bezier(.45,0,.55,1) infinite alternate}
-@keyframes dip{from{opacity:.16}to{opacity:.36}}
+@keyframes breathe{
+  0%{opacity:.18;transform:scale(1)}
+  56%{opacity:.18;transform:scale(1)}
+  67%{opacity:.42;transform:scale(1.18)}
+  100%{opacity:.18;transform:scale(1)}}
+.dip{animation:dip 14s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes dip{
+  0%{opacity:.16}
+  52%{opacity:.16}
+  76%{opacity:.36}
+  88%{opacity:.36}
+  100%{opacity:.16}}
 /* the gem keeps its own weather, a slow turn that never completes */
 .gem{transform-box:fill-box;transform-origin:center;
      animation:bloom 1.1s cubic-bezier(.34,1.16,.64,1) .34s both,
@@ -45,9 +58,12 @@
 .d1,.d2{transform-box:fill-box;transform-origin:center}
 .d1{animation:grain 6.4s cubic-bezier(.45,0,.55,1) 3.2s infinite}
 .d2{animation:grain 8.2s cubic-bezier(.45,0,.55,1) -2.6s infinite}
-@keyframes grain{0%,100%{opacity:.22;transform:translateX(0)}
-                 30%{opacity:.8;transform:translateX(4px)}
-                 64%{opacity:.3;transform:translateX(-4px)}}
+@keyframes grain{
+  0%{opacity:.22;transform:translateX(0)}
+  56%{opacity:.22;transform:translateX(0)}
+  62.6%{opacity:.8;transform:translateX(4px)}
+  70.08%{opacity:.3;transform:translateX(-4px)}
+  100%{opacity:.22;transform:translateX(0)}}
 /* a second lamp crosses the other way, slower and smaller */
 .bead2{transform-box:fill-box;transform-origin:center;
        animation:counter 18s cubic-bezier(.45,0,.55,1) 4.2s infinite alternate}
@@ -58,7 +74,7 @@
 @keyframes ping{0%{transform:scale(.4);opacity:.55}60%{opacity:0}
                 100%{transform:scale(1.9);opacity:0}}
 @media (prefers-reduced-motion: reduce){
-.ink,.bloom,.bead,.bead2,.lamp,.dip,.gem,.gemring,.sheen,.d1,.d2{animation:none}
+.ink,.bead,.bead2,.lamp,.dip,.gem,.gemring,.sheen,.d1,.d2{animation:none}
 }
 </style>
 <defs>
