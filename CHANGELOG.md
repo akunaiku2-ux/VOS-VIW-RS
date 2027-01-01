@@ -7,6 +7,19 @@ Versi kontrak dan aturan perubahan breaking: `docs/contracts/core-api-spec.md` �
 
 ### Added
 
+- Validasi analitik master §22 ditutup untuk fixture SNA yang belum
+  tercakup unit test: directed path (degree/betweenness normalized
+  1/3/harmonic 11/6/SCC=4/reciprocity 0.0/WCC ratio 1.0), branching DAG
+  (betweenness 1/2 per node, harmonic 2.5), directed 3-cycle
+  (betweenness 1.0, harmonic 1.5, SCC=1), reciprocity penuh (1.0) /
+  campuran (2/3) / tanpa arc (`Undefined`), dua komponen diskrit
+  (closeness WF 1/3, harmonic 1.0, WCC=2, ratio 0.5), dan approximate
+  vs exact betweenness pada path N=60 (seed 42; bitwise deterministik;
+  Spearman >= 0.5 sebagai smoke bound fixture-spesifik, bukan ambang
+  universal). Dokumentasi di `docs/algorithms.md` §32; gap yang tersisa
+  dinyatakan (Florentine Families — tidak ada nilai referensi offline;
+  graf signed tidak didukung). Hanya test+docs; tidak ada public API,
+  envelope, `CONTRACT_VERSION`, UI, atau research change.
 - Laporan akhir dan audit total kini merujuk `docs/release-checklist.md`
   (M5/M6) untuk acceptance "release checklist selesai"; tidak ada
   perubahan API/kode/kontrak.

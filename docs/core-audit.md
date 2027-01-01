@@ -792,6 +792,34 @@ baris) dan kondisi repo per HEAD `cd700b7` (merge PR #120).
 - Tidak ada perubahan kode, API publik, envelope, `CONTRACT_VERSION`,
   atau kontrak; tidak ada tag/release baru.
 
+## Validasi analitik §22 — increment 2026-12-24
+
+Arahan pengguna: lanjut total dan mandiri. Increment ini menutup jurang
+unit test analitik pada master §22.2/§22.3/§22.4 di `bibsna-algo`
+(tanpa menyentuh kontrak/API):
+
+- Fixture baru (dengan nilai bentuk tertutup): directed path
+  `a→b→c→d` (degree Out/In/Total, betweenness 2.0 → 1/3 ternormalisasi,
+  harmonic 11/6, SCC = 4, WCC = 1, reciprocity 0.0, `largest_wcc_ratio`
+  = 1.0); branching DAG `a→{b,c}→d` (betweenness b = c = 0.5; harmonic
+  source 2.5); directed 3-cycle (betweenness 1.0, harmonic 1.5,
+  SCC = 1); reciprocity 1.0/2/3-undefined (empty arc set →
+  `MetricStatus::Undefined`); dua komponen `{a-b}`+`{c-d}` (closeness
+  WF 1/3, harmonic 1.0, WCC = 2, ratio 0.5).
+- Approximate vs exact betweenness (§22.4): path N = 60, exact =
+  `i*(N-1-i)`; sampling 10/20/40 sumber seed 42; bitwise deterministik
+  lintas-panggilan; Spearman rank correlation fixture ini ≥ 0.5
+  (smoke bound fixture-spesifik, bukan ambang universal — master
+  melarang satu nilai korelasi sebagai keberhasilan universal).
+  Pencatatan metodologis di `docs/algorithms.md` §32.
+- Gap tersisa (dinyatakan): **Florentine Families** tidak ditanamkan
+  — tidak ada nilai referensi tepercaya offline untuk validasi;
+  **graf signed** tidak didukung; fixture parser tetap berbasis unit
+  test deterministis (bukan perbandingan ke sistem referensi eksternal
+  secara langsung).
+- Tidak ada public API, envelope, `CONTRACT_VERSION`, UI, atau
+  research change; validasi berjalan di CI (`ci-rust`).
+
 ## Catatan identitas bot
 
 Bootstrap `Cargo.lock` dan auto-format dalam workflow memakai
