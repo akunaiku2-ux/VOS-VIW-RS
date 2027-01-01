@@ -3,8 +3,8 @@
 //! Format reference: StataCorp, "[P] File formats .dta" (format 118,
 //! Stata 14 and later; the primary .dta format through Stata 19).
 //! Only release 118 is supported: older releases (113-117) and the
-//! >32,767-variable variant (119) are rejected with a typed parse
-//! error naming the release instead of being misread.
+//! 119 variant (more than 32,767 variables) are rejected with a
+//! typed parse error naming the release instead of being misread.
 //!
 //! SPSS formats: native `.sav` reading is not yet implemented and
 //! SPSS portable `.por` is not supported; both fail with the precise
@@ -97,11 +97,11 @@ impl<'a> Cursor<'a> {
     }
 
     fn expect(&mut self, tag: &str) -> Result<(), TabularError> {
-        if self.starts_with(tag.as_bytes()) {
-            if let Some(end) = self.pos.checked_add(tag.len()) {
-                self.pos = end;
-                return Ok(());
-            }
+        if self.starts_with(tag.as_bytes())
+            && let Some(end) = self.pos.checked_add(tag.len())
+        {
+            self.pos = end;
+            return Ok(());
         }
         Err(parse_err(&format!(
             "expected '{tag}' at offset {}",
@@ -624,13 +624,13 @@ pub(super) fn import_dta(bytes: &[u8]) -> Result<Table, TabularError> {
             variable_labels.insert(name.clone(), var_labels[index].clone());
         }
         let set_name = &label_names[index];
-        if !set_name.is_empty() {
-            if let Some(entries) = label_sets.get(set_name) {
-                for (value, text) in entries {
-                    variable_labels
-                        .entry(format!("{name}={value}"))
-                        .or_insert_with(|| text.clone());
-                }
+        if !set_name.is_empty()
+            && let Some(entries) = label_sets.get(set_name)
+        {
+            for (value, text) in entries {
+                variable_labels
+                    .entry(format!("{name}={value}"))
+                    .or_insert_with(|| text.clone());
             }
         }
     }
