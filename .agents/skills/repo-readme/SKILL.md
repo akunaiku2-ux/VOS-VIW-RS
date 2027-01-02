@@ -1,9 +1,9 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (Medan chat register instead of written Indonesian with slang sprinkled on: contractions mandatory, kau- proclitics and -mu suffixes preferred, formal connectives and chained written passives banned in voice zones, fragments and rhetorical questions required, register scored by tools/gaya.py, zero literary atmosphere, awak forbidden, aku/saya/kami forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (dialek Melayu Medan (ko, gada, reti, dah, cak lah, belom, ni/tu), bukan bahasa Indonesia ditaburi slang Jakarta, dan dibuka dengan sapaan bukan perkenalan produk: contractions mandatory, kau- proclitics and -mu suffixes preferred, formal connectives and chained written passives banned in voice zones, fragments and rhetorical questions required, register scored by tools/gaya.py, zero literary atmosphere, awak forbidden, aku/saya/kami forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "3.4"
+  version: "3.5"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
@@ -26,6 +26,21 @@ Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 3. Rubrik naik dari 5 dimensi/50 menjadi 6 dimensi/60.
 4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
    lapis, arrival ring, satu jam cerita).
+
+Perubahan besar di v3.5 (2027-01-02, perintah pemilik produk)
+
+1. **Bahasa yang dipakai itu dialek Melayu Medan, bukan bahasa Indonesia
+   digado-gadoi slang Jakarta.** Keluhan pemilik: "ga ada medan-medan nya kau
+   buat". Lihat §1.5 blok "Dialek, bukan gaul Jakarta".
+2. **README dibuka dengan sapaan, bukan perkenalan produk.** Pemilik: "gausa
+   kau kenalin aplikasi ini, cukup ko mulai misal di atas 'Woi bujang, cak lah
+   ko tengok ini...'". Kalimat pembuka tipe "Buat yang ngurusin ..., ini
+   alatnya" dicabut.
+3. **Nada promosi dilarang.** Teks yang terdengar seperti landing page
+   (superlatif, "solusi", daftar keunggulan) dihitung sebagai kegagalan suara.
+4. **gaya.py ikut diubah.** Penanda cakapan diganti penanda dialek, tiap blok
+   prosa tanpa penanda dialek jadi temuan, daftar tulis diperluas (`juga`,
+   `belum`, `masih`, `sudah`, `justru`, `seluruh`, `karena`, `akan`).
 
 Perubahan besar di v3.4 (2027-01-02, perintah pemilik produk)
 
@@ -329,6 +344,26 @@ seribu kali beresin referensi jam sebelas malam, bukan ditulis tim marketing.
 Yang dijaga di bagian ini ada dua lapis, kata dan struktur; dua-duanya harus
 Medan, salah satu cukup bikin teks terasa palsu.
 
+**Dialek, bukan gaul Jakarta (v3.5).** Pemilik produk menolak hasil v3.4 dengan
+kalimat "ga ada medan-medan nya kau buat, malah kek macam promosi". Berarti
+slang Jakarta (gak, aja, doang, cepet) yang ditaburkan ke kalimat Indonesia
+masih belum dianggap Medan. Yang dipakai sekarang dialek Melayu Medan.
+
+- Penanda dialek yang harus kelihatan: `ko` (kau), `gada` / `tak ado` (tidak
+  ada), `reti` (tahu), `cak lah` (bagaimana), `dah` (sudah), `belom` (belum),
+  `kek` (kayak), `ni` / `tu` (ini / itu), `mari` (sini), `kalok` (kalau),
+  `pun`, `kali` (sangat), `jan` (jangan), `suka ati`, `palak` (kepala),
+  `capang` (repot), `longor` (santai).
+- Tiap blok prosa di zona suara wajib bawa minimal satu penanda dialek. Blok
+  yang bersih dari penanda berarti masih bahasa Indonesia biasa.
+- Pembuka README itu sapaan, bukan perkenalan produk. Bentuk yang diterima:
+  "Woi bujang, cak lah ko tengok ini dulu." Bentuk yang ditolak: "Buat yang
+  ngurusin bibliometrik, ini alatnya", "Biblionexa adalah ...", "Ini alat buat
+  peneliti yang ...". Jangan jual barang, cerita dulu kerjaan yang bikin pening.
+- Nada promosi dilarang keras. Superlatif, daftar keunggulan, "solusi",
+  "dirancang untuk", "membantu peneliti", kalimat yang terdengar seperti
+  landing page — semua temuan.
+
 **Register cakapan (v3.4).** Kalimat yang gramatikanya tulis tapi dikasinya Medan
 tetap terasa formal, dan pemilik produk sudah tiga kali menolak hasil yang
 begitu. Acuan bunyinya chat, bukan paragraf majalah.
@@ -473,44 +508,35 @@ bisa ditunjuk berkasnya.
 
 ### 1.7 DO dan DON'T untuk repo ini
 
-- DO — "Biblionexa tak ikut mikirin desain riset, itu urusanmu." (register chat,
-  prokitik `-mu`, tanpa `aku`, tanpa titik dua)
-- DO — "Ungah-mengunggah? Gak ada. Datanya ya di situ juga, di mesinmu sendiri."
-  (tanya dijawab sendiri, kontraksi, dua kalimat beda panjang)
-- DO — "Screening itu yang paling bikin pening. Keputusannya diambil cepet, bisa
-  beratus kali, biasanya pas hari udah mau habis." (emosi yang muncul dari
-  pekerjaannya, `cepet`/`udah` bukan `cepat`/`sudah`)
-- DO — "Belum semua hal bisa. Baca aja daftar ini sekarang, kalok ketahuan di
-  tengah proyek palak kali." (nada batasan, `aja`, `kalok`)
-- DO — "Batas impor berkas tabular 50 MiB, 200.000 baris, sama 500 kolom."
-  (zona tajam, gaya dilarang masuk sini)
-- DON'T — "Data tidak dikirim ke server manapun. Selain itu, telemetri juga tidak
-  diimplementasikan." (gramatika tulis + kata baku: `tidak`, `selain itu`,
-  `diimplementasikan`. Yang benar: "Ungah-mengunggah? Gak ada. Datanya ya di
-  situ juga, di mesinmu sendiri.")
-- DON'T — "Binding dibangkitkan dari definisi Rust agar konsistensi terjaga."
-  (pasif tulis berantai, `agar`, `terjaga`. Yang benar: "Binding-nya keluar dari
-  definisi Rust, bukan diketik tangan.")
-- DON'T — "Jam dua pagi. Daftar pustaka masih acak-acakan, ada satu sitasi
-  nyangkut di tumpukan berkas." (kalimat suasana)
-- DON'T — "Dia cuma jagain satu hal biar gak hilang diam-diam." (alat
-  dipersonifikasi)
-- DON'T — "Dua muka, satu ingatan." dan "keputusan dicatat namanya" (kiasan dan
-  personifikasi; yang benar "Satu pangkalan data. Dipakai dua antarmuka.")
-- DON'T — "Udah enceng, bang. Data kelen aman di genggaman awak." (dua sapaan
-  dipaksa, `awak` ambigu, "aman di genggaman" kiasan)
-- DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas, ban
-  keras)
-- DON'T — tiga bullet berurutan yang panjangnya nyaris sama (daftar berseragam,
-  penanda teks template; `tools/gaya.py` menangkap ini)
+- DO — buka dengan sapaan Medan, langsung ke kerjaan yang bikin pening.
+  "Woi bujang, cak lah ko tengok ini dulu. Ref dari Scopus, WoS, sama OpenAlex
+  kolomnya beda-beda terus, satu artikel bisa masuk tiga kali, gada yang reti."
+- DON'T — "Buat yang ngurusin bibliometrik sama jaringan sosial, ini alatnya."
+  (masih perkenalan produk, nada katalog; pemilik sudah menyuruh buang bagian ini)
+- DON'T — "Biblionexa dirancang untuk membantu peneliti menavigasi corpus besar."
+  (landing page, superlatif terselubung)
+- DO — penanda dialek kelihatan di tiap blok. "Keputusan screening yang ko ambil
+  pagi, sore dah ilang bareng riwayat browser. Malah bagian itu yang bikin palak."
+- DON'T — "Ungah-mengunggah? Gak ada. Datanya ya di situ juga, di komputermu
+  sendiri." (gaul Jakarta, belum Medan. Yang diterima: "Ungah-mengunggah? Gada.
+  Datanya ya di situ-situ, tak numpang di server orang.")
+- DO — kontraksi dan pasif dibalik seperti orang ngomong. "Binding-nya keluar
+  dari definisi Rust, gada yang ngetik tangan, soalnya sinkron manual dua bahasa
+  begini paling gampang bikin kaco."
+- DON'T — "Binding dibangkitkan dari definisi Rust agar konsistensi antar bahasa
+  terjaga." (tata bahasa tulis)
+- DON'T — tiga bullet berurutan yang polanya identik (daftar berseragam).
+- DO — penutup ajakan yang spesifik. "Hasil di mesin ko tak cocok dengan angka di
+  tabel ni? Buka issue, sertakan berkasnya sama versinya."
+- DON'T — "Kami berkomitmen pada kualitas dan transparansi." (first person jamak
+  plus nada korporat)
 - DON'T — "Sitasi-sitasi itu saling menyapa dalam simfoni malam yang sunyi."
   (nada sastra lama)
 - DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya keras
   bukan izin untuk kasar)
 - DON'T — `cargo test --workspace, sikat kelen!` (slang yang menyeret masuk blok
   perintah, perintah jadi tidak bisa disalin mentah)
-
-
+- DON'T — `awak`, `kamu`, `Anda`, `aku`, `saya`, `kami` di seluruh zona suara.
 ## 2. Matriks pemicu — MUST UPDATE vs SKIP
 
 Nilai setiap perubahan terhadap tabel ini sebelum commit. Catat hasilnya di
@@ -856,10 +882,12 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
 
    Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
 11. Register cakapan — jalankan `python3
-    .agents/skills/repo-readme/tools/gaya.py --svg`. Zona suara wajib skor register
-    >= 0.60 dan `TOTAL TEMUAN GAYA 0`. Skor tinggi tapi temuan banyak artinya
+    .agents/skills/repo-readme/tools/gaya.py --svg`. Zona suara wajib skor
+    register >= 0.60 dan `TOTAL TEMUAN GAYA 0`. Yang dihitung sekarang penanda
+    dialek Medan, bukan slang Jakarta, dan tiap blok prosa tanpa satu pun
+    penanda dialek dianggap temuan. Skor tinggi tapi temuan banyak artinya
     paragraf atau bullet masih seragam; rombak susunannya, jangan cuma ditukar
-    katanya.
+    katanya. Pembuka README harus sapaan, bukan perkenalan produk.
 12. Uji baca-keras — baca tiap paragraf dengan suara seperti ngobrol di
     warkop jam dua pagi. Bila ada kalimat yang terasa dipaksakan, kaku, hasil
     terjemahan, bahasa AI yang sok gaul, atau bikin orang salah baca perintah,

@@ -34,14 +34,16 @@ setiap kali membaca atau mengedit repo ini. Aturan utamanya:
 1. Evaluasi matriks pemicu skill (MUST UPDATE vs SKIP). Bila terpicu, commit
    pembaruan README dan SVG terdampak pada PR yang sama; bila tidak, catat
    `README: N/A (<alasan>)` di ringkasan PR.
-2. Jaga fingerprint yang terkunci di skill — register cakapan orang Medan,
-   bukan bahasa tulis yang ditaburi kata gaul. Kontraksi (`tak`, `gak`, `aja`,
-   `kalok`, `tengok`, `cuma`), prokitik `kau-` dan `-mu`, fragmen, dan inversi
-   dipakai; konjungsi tulis serta pasif `di-...-kan` berantai dicabut dari zona
-   suara. `python3 .agents/skills/repo-readme/tools/gaya.py` wajib skor >= 0.60
-   dan temuan 0. Motif folio-constellation, grid gerak bersetara, dan palet
-   Okabe-Ito tetap.
-3. **Empat larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
+2. Jaga fingerprint yang terkunci di skill - dialek Melayu Medan,
+   bukan bahasa Indonesia ditaburi slang Jakarta, dan bukan nada promosi. README
+   dibuka dengan sapaan, "Woi bujang, cak lah ko tengok ini dulu...", bukan
+   perkenalan produk. Penanda dialek (`ko`, `gada`, `tak ado`, `reti`, `cak lah`,
+   `dah`, `belom`, `kek`, `ni`/`tu`, `mari`, `kalok`, `jan`) wajib kelihatan di
+   tiap blok suara; kontraksi dan prokitik tetap dipakai, konjungsi tulis serta
+   pasif `di-...-kan` berantai dicabut. `python3
+   .agents/skills/repo-readme/tools/gaya.py` wajib skor >= 0.60, temuan 0, dan
+   tanpa blok yang gada penanda Medan. Motif folio-constellation, grid gerak
+   bersetara, dan palet Okabe-Ito tetap.3. **Empat larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
    `akulah`, `akupun`, `diriku`, `saya`, `kami`) di prosa README maupun di teks
    SVG, dan nol `awak` karena di Medan kata itu bisa berarti saya atau kamu;
    pakai `kita`, `kelen`, atau kalimat tanpa subjek, `kau` hanya sesekali. Nol
