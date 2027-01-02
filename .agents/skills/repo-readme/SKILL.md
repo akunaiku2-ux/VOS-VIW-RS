@@ -1,9 +1,9 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (spoken Medan at a warkop: non-baku sentence structure, fragments and predicate-fronting required, formal connectives banned, blunt, human reaction allowed, zero literary atmosphere, no personification or aphorism, kau sparse and awak banned, aku/saya/kami still forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (Medan chat register instead of written Indonesian with slang sprinkled on: contractions mandatory, kau- proclitics and -mu suffixes preferred, formal connectives and chained written passives banned in voice zones, fragments and rhetorical questions required, register scored by tools/gaya.py, zero literary atmosphere, awak forbidden, aku/saya/kami forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "3.3"
+  version: "3.4"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
@@ -26,6 +26,26 @@ Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 3. Rubrik naik dari 5 dimensi/50 menjadi 6 dimensi/60.
 4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
    lapis, arrival ring, satu jam cerita).
+
+Perubahan besar di v3.4 (2027-01-02, perintah pemilik produk)
+
+1. **Register cakapan jadi hukum.** Keluhan pemilik: teks masih terasa formal
+   karena kalimatnya disusun pakai tata bahasa tulis, cuma ditaburi kata Medan.
+   Yang diminta kalimat chat orang Medan, ditulis apa adanya. Lihat §1.5 blok
+   "Register cakapan".
+2. **Kontraksi wajib bila padanan cakapannya ada.** `tidak` jadi `tak`/`gak`,
+   `saja` jadi `aja`, `sudah` jadi `udah`/`dah`, `kalau` jadi `kalok`, `lihat`
+   jadi `tengok`, `hanya` jadi `cuma`, `sangat` jadi `kali`, `agar` jadi `biar`,
+   `untuk` jadi `buat`, `melalui` jadi `lewat`, `menyebabkan` jadi `bikin`.
+3. **Prokitik dianjurkan.** `tinggal kau salin`, `kueri yang kau jalankan`, `itu
+   urusanmu`, `di komputermu sendiri`. `awak` tetap dilarang, `kau` berdiri
+   sendiri cukup satu dua kali.
+4. **Pasif tulis berantai dicabut dari zona suara.** `dibangkitkan dari` jadi
+   `keluar dari`, `dibekukan pada tag` jadi `dikunci di tag`, `dilaporkan secara
+   terstruktur` jadi `dilaporkan, pesannya terstruktur`.
+5. **Ukur, jangan rasakan.** `tools/gaya.py` menghitung skor register dan
+   mencari paragraf serta bullet yang seragam. Zona suara wajib skor >= 0.60
+   dan temuan 0 (langkah 11 di §6).
 
 Perubahan besar di v3.3 (2027-01-01, perintah pemilik produk)
 
@@ -309,6 +329,44 @@ seribu kali beresin referensi jam sebelas malam, bukan ditulis tim marketing.
 Yang dijaga di bagian ini ada dua lapis, kata dan struktur; dua-duanya harus
 Medan, salah satu cukup bikin teks terasa palsu.
 
+**Register cakapan (v3.4).** Kalimat yang gramatikanya tulis tapi dikasinya Medan
+tetap terasa formal, dan pemilik produk sudah tiga kali menolak hasil yang
+begitu. Acuan bunyinya chat, bukan paragraf majalah.
+
+- Kontraksi wajib bila padanan cakapannya ada.
+
+  | tulis | cakapan |
+  | --- | --- |
+  | tidak | tak / gak |
+  | saja | aja |
+  | sudah | udah / dah |
+  | kalau | kalok |
+  | lihat | tengok |
+  | hanya | cuma |
+  | sangat | kali (hebat kali) |
+  | agar | biar |
+  | untuk | buat |
+  | melalui | lewat |
+  | menyebabkan | bikin |
+  | terdapat | ada |
+  | bagaimana | cemana / kekmana |
+
+- Prokitik dianjurkan: `tinggal kau salin`, `yang kau jalankan sendiri`, `itu
+  urusanmu`, `di komputermu sendiri`, `mesinmu`. `awak` tetap dilarang,
+  `aku/saya/kami` tetap nol, `kau` berdiri sendiri cukup satu dua kali.
+- Pasif tulis berantai dicabut dari zona suara: `dibangkitkan dari` jadi `keluar
+  dari`, `dibekukan pada tag` jadi `dikunci di tag`, `dilaporkan secara
+  terstruktur` jadi `dilaporkan, pesannya terstruktur`.
+- Tanya-jawab retoris itu alat utama, bukan hiasan: "Ungah-mengunggah? Gak ada.",
+  "Keputusan screening? Ya hilang."
+- Panjang kalimat dalam satu paragraf harus beda tajam, campur 3-5 kata dengan
+  20-an kata. Tiga kalimat panjangnya nyaris sama = temuan.
+- Bullet juga tidak boleh seragam: campur satu kalimat, dua kalimat, satu klausa.
+- Diukur pakai alat, bukan perasaan.
+  `python3 .agents/skills/repo-readme/tools/gaya.py --svg` — zona suara wajib
+  skor >= 0.60 dan `TOTAL TEMUAN GAYA 0`.
+
+
 **Struktur, bukan cuma kata (v3.3).** Kalimat yang kosakatanya Medan tapi
 tata bahasanya tulis tetap gagal. Yang bikin terasa orang Medan ngomong itu
 pola kalimatnya.
@@ -415,43 +473,43 @@ bisa ditunjuk berkasnya.
 
 ### 1.7 DO dan DON'T untuk repo ini
 
-- DO — "Biblionexa tidak ikut memutuskan desain riset, itu tetap kerja
-  peneliti." (fakta, posisi alatnya jelas, tanpa `aku`, tanpa titik dua)
-- DO — "Screening biasanya jadi tahap yang paling bikin pening. Keputusannya
-  diambil cepat, bisa beratus kali, dan hampir selalu pas hari sudah mau
-  habis." (emosi yang benar-benar muncul dari pekerjaannya)
-- DO — "Semua angka pada tabel ini dibaca ulang dari berkas di repo, bukan dari
-  ingatan." (tengil tipis di lead-in, dan memang itu isi §3)
-- DO — "Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom."
+- DO — "Biblionexa tak ikut mikirin desain riset, itu urusanmu." (register chat,
+  prokitik `-mu`, tanpa `aku`, tanpa titik dua)
+- DO — "Ungah-mengunggah? Gak ada. Datanya ya di situ juga, di mesinmu sendiri."
+  (tanya dijawab sendiri, kontraksi, dua kalimat beda panjang)
+- DO — "Screening itu yang paling bikin pening. Keputusannya diambil cepet, bisa
+  beratus kali, biasanya pas hari udah mau habis." (emosi yang muncul dari
+  pekerjaannya, `cepet`/`udah` bukan `cepat`/`sudah`)
+- DO — "Belum semua hal bisa. Baca aja daftar ini sekarang, kalok ketahuan di
+  tengah proyek palak kali." (nada batasan, `aja`, `kalok`)
+- DO — "Batas impor berkas tabular 50 MiB, 200.000 baris, sama 500 kolom."
   (zona tajam, gaya dilarang masuk sini)
+- DON'T — "Data tidak dikirim ke server manapun. Selain itu, telemetri juga tidak
+  diimplementasikan." (gramatika tulis + kata baku: `tidak`, `selain itu`,
+  `diimplementasikan`. Yang benar: "Ungah-mengunggah? Gak ada. Datanya ya di
+  situ juga, di mesinmu sendiri.")
+- DON'T — "Binding dibangkitkan dari definisi Rust agar konsistensi terjaga."
+  (pasif tulis berantai, `agar`, `terjaga`. Yang benar: "Binding-nya keluar dari
+  definisi Rust, bukan diketik tangan.")
 - DON'T — "Jam dua pagi. Daftar pustaka masih acak-acakan, ada satu sitasi
-  nyangkut di tumpukan berkas." (kalimat suasana; v3.1 sempat memakainya, v3.2
-  mencabutnya)
+  nyangkut di tumpukan berkas." (kalimat suasana)
 - DON'T — "Dia cuma jagain satu hal biar gak hilang diam-diam." (alat
   dipersonifikasi)
-- DON'T — "Dua muka, satu ingatan." dan "keputusan dicatat namanya" (kiasan
-  dan personifikasi; yang benar "satu pangkalan data, dua antarmuka", "keputusan
-  dicatat satu-satu")
+- DON'T — "Dua muka, satu ingatan." dan "keputusan dicatat namanya" (kiasan dan
+  personifikasi; yang benar "Satu pangkalan data. Dipakai dua antarmuka.")
 - DON'T — "Udah enceng, bang. Data kelen aman di genggaman awak." (dua sapaan
-  dipaksa dalam satu kalimat, `awak` ambigu, `aman di genggaman` kiasan)
+  dipaksa, `awak` ambigu, "aman di genggaman" kiasan)
 - DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas, ban
   keras)
-- DON'T — "Kolom yang tidak dikenal akan diusulkan melalui mekanisme
-  `ColumnMappingSuggestion` sehingga tidak dibuang secara diam-diam." (struktur
-  tulis: `melalui`, `sehingga`, `secara diam-diam`, pasif bertingkat). Yang benar:
-  "Kolom yang tak dikenal tidak dibuang, diusulkan dulu lewat
-  `ColumnMappingSuggestion`."
-- DON'T — "Data penelitian tidak dikirim ke server manapun. Selain itu, telemetri
-  juga tidak diimplementasikan." (`selain itu`, kalimat seragam, pasif kaku). Yang
-  benar: "Ungah-mengunggah? Tidak ada. Datanya ya di situ juga, di mesin sendiri."
-- DON'T — tiga bullet berurutan yang semuanya "Subjek + verb + objek, keterangan."
-  (daftar berseragam, penanda teks template)
+- DON'T — tiga bullet berurutan yang panjangnya nyaris sama (daftar berseragam,
+  penanda teks template; `tools/gaya.py` menangkap ini)
 - DON'T — "Sitasi-sitasi itu saling menyapa dalam simfoni malam yang sunyi."
   (nada sastra lama)
 - DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya keras
   bukan izin untuk kasar)
 - DON'T — `cargo test --workspace, sikat kelen!` (slang yang menyeret masuk blok
   perintah, perintah jadi tidak bisa disalin mentah)
+
 
 ## 2. Matriks pemicu — MUST UPDATE vs SKIP
 
@@ -797,13 +855,19 @@ prosa. Rubrik 6 dimensi (×10) — wajib lulus, lihat §6 langkah 7.
    | Keunikan dan variasi identitas | tidak terasa kloningan repo lain |
 
    Target 50/60, wajib di atas 46/60, di bawah 46 wajib revisi.
-11. Uji baca-keras — baca tiap paragraf dengan suara seperti ngobrol di
-   warkop jam dua pagi. Bila ada kalimat yang terasa dipaksakan, kaku, hasil
-   terjemahan, bahasa AI yang sok gaul, atau bikin orang salah baca perintah,
-   tulis ulang. Cek juga dua arah, gaya jangan sampai mengaburkan fakta.
-12. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
-   skill ini beserta `tools/`-nya, pointer `AGENTS.md`,
-   `.github/workflows/readme-guard.yml`.
+11. Register cakapan — jalankan `python3
+    .agents/skills/repo-readme/tools/gaya.py --svg`. Zona suara wajib skor register
+    >= 0.60 dan `TOTAL TEMUAN GAYA 0`. Skor tinggi tapi temuan banyak artinya
+    paragraf atau bullet masih seragam; rombak susunannya, jangan cuma ditukar
+    katanya.
+12. Uji baca-keras — baca tiap paragraf dengan suara seperti ngobrol di
+    warkop jam dua pagi. Bila ada kalimat yang terasa dipaksakan, kaku, hasil
+    terjemahan, bahasa AI yang sok gaul, atau bikin orang salah baca perintah,
+    tulis ulang. Cek juga dua arah, gaya jangan sampai mengaburkan fakta.
+13. Commit hanya path yang diizinkan — `README.md`, `.github/assets/*.svg`,
+    skill ini beserta `tools/`-nya, pointer `AGENTS.md`,
+    `.github/workflows/readme-guard.yml`.
+
 
 ## 7. Anti-pattern yang harus ditolak
 
