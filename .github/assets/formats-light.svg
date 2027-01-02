@@ -330,6 +330,6 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
     <text class="sans txt" x="366" y="338" font-size="9" font-weight="600" text-anchor="middle">Graf keluar</text>
     <text class="mono dim" x="366" y="354" font-size="8" text-anchor="middle">GEXF · GML</text>
   </g>
-  <text class="sans dim" x="220" y="400" font-size="9" text-anchor="middle">berkas masuk belum tentu benar, kolom asing diusulkan</text>
+  <text class="sans dim" x="220" y="400" font-size="9" text-anchor="middle">berkas masuk belum tentu bersih, kolom asing diusulkan dulu</text>
   <text class="mono dim hush" x="220" y="416" font-size="8" text-anchor="middle" opacity=".7">UTF-8 · BOM dibuang · delimiter dilaporkan ke ImportReport</text>
 </svg>

@@ -35,9 +35,10 @@ setiap kali membaca atau mengedit repo ini. Aturan utamanya:
    pembaruan README dan SVG terdampak pada PR yang sama; bila tidak, catat
    `README: N/A (<alasan>)` di ringkasan PR.
 2. Jaga fingerprint yang terkunci di skill — gaya bicara orang Medan di
-   warkop (ceplas, datar ke fakta, reaksi manusiawi boleh, suasana sastra
-   dilarang), motif folio-constellation, grid gerak bersetara, dan palet
-   Okabe-Ito.
+   warkop, dan itu berarti struktur kalimatnya ikut non-baku (fragmen, inversi,
+   konjungsi tulis dicabut), bukan cuma kosakatanya. Ceplas, datar ke fakta,
+   reaksi manusiawi boleh, suasana sastra dilarang. Motif folio-constellation,
+   grid gerak bersetara, dan palet Okabe-Ito tidak berubah.
 3. **Empat larangan keras, tanpa pengecualian.** Nol kata ganti `aku` (juga
    `akulah`, `akupun`, `diriku`, `saya`, `kami`) di prosa README maupun di teks
    SVG, dan nol `awak` karena di Medan kata itu bisa berarti saya atau kamu;

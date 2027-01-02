@@ -240,7 +240,7 @@ rect.box,rect.core,rect.pill{fill:#2C333E}
     <text class="mono num" x="258" y="76" font-size="9" text-anchor="middle">02</text>
     <text class="sans txt" x="280" y="92" font-size="13" font-weight="600">Impor &amp; dedup</text>
     <text class="mono dim" x="280" y="104" font-size="8">CSV · XLSX · ODS · DOI</text>
-    <text class="mono dim hush" x="280" y="112" font-size="8">ambang 0,92 konfigurabel</text>
+    <text class="mono dim hush" x="280" y="112" font-size="8">ambang 0,92 bisa diubah</text>
     <rect class="g2" x="404" y="68" width="2.9412" height="36" rx="18" opacity=".85" />
     <circle class="g2 bloom" cx="412" cy="64" r="2" style="animation-delay:0.7999999999999999s" />
   </g>

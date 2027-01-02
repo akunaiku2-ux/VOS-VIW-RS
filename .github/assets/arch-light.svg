@@ -311,5 +311,5 @@
     <circle class="f4" cx="312.0" cy="436.0" r="2.5" />
     <text class="mono txt" x="360" y="438" font-size="8" text-anchor="middle">kontrak beku</text>
   </g>
-  <text class="sans dim rise" x="220" y="464" font-size="11" text-anchor="middle" style="animation-delay:.84s">dua antarmuka, satu pangkalan, jaringan dibuka saat diminta</text>
+  <text class="sans dim rise" x="220" y="464" font-size="11" text-anchor="middle" style="animation-delay:.84s">dua antarmuka, satu pangkalan, jaringan kalok diminta</text>
 </svg>

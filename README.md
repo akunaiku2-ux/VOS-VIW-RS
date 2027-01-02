@@ -17,16 +17,16 @@
 
 # Biblionexa
 
-Alat bibliometrik sama analisis jaringan sosial yang jalannya di komputer sendiri, bukan di server sewa.
+Alat bibliometrik sama analisis jaringan sosial. Jalan di komputer sendiri, server orang tidak disentuh.
 
-Persoalannya teknis. Ekspor Scopus, WoS, dan OpenAlex tidak pernah sama kolomnya, duplikat masuk dua sampai tiga kali, dan keputusan screening tidak tersimpan di mana pun.
+Kerjaan begini biasanya kacau di tiga titik. Kolom ekspor Scopus, WoS, sama OpenAlex tidak pernah sama. Satu artikel bisa masuk tiga kali, tak ada yang sadar. Keputusan screening? Hilang bersama riwayat browser.
 
-Biblionexa tidak ikut memutuskan desain riset, itu tetap kerja peneliti. Yang diurus bagian yang paling sering bikin hasil tidak bisa dipercaya lagi. Keputusan screening dicatat satu-satu, sumber yang datang dua kali ketahuan sebelum masuk grafik, dan karya yang tidak pernah bersentuhan bisa tampil dalam satu peta. Semua jalur itu dilalui tes di CI, jadi hasilnya bisa dibuka ulang, bukan cuma kelihatan benar hari itu doang.
+Biblionexa tidak ikut mikirin desain riset, itu kerja peneliti. Yang diurus cuma bagian yang bikin hasil tidak bisa dipercaya lagi. Keputusan screening dicatat satu-satu. Sumber yang masuk dua kali ketahuan sebelum masuk grafik. Karya yang tidak pernah saling kutip bisa naik ke satu peta juga. Semua jalur itu sudah dilalui tes di CI, jadi besok hasilnya masih bisa dibuka, bukan cuma kelihatan benar hari ini doang.
 
-Tidak ada yang diunggah ke mana-mana. Datanya ada di mesin itu juga, tidak nyangkut di server siapa pun.
+Ungah-mengunggah? Tidak ada. Datanya ya di situ juga, di mesin sendiri.
 
 > [!IMPORTANT]
-> Biblionexa ni proyek independen, gak ada sangkut paut dengan VOSviewer, Gephi, CiteSpace, Bibliometrix, maupun UCINET, jadi nama-nama itu cuma disebut deskriptif demi kompatibilitas format. Kontrak API research 1.1.0 sudah dibekukan pada tag `research-contract-v1.1.0` tanpa ekspor UniFFI baru, uraiannya ada di [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md).
+> Biblionexa proyek independen, tidak ada sangkut paut dengan VOSviewer, Gephi, CiteSpace, Bibliometrix, maupun UCINET. Nama-nama itu disebut cuma buat kompatibilitas format. Kontrak API research 1.1.0 sudah dibekukan pada tag `research-contract-v1.1.0`, tanpa ekspor UniFFI baru. Uraiannya ada di [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md).
 
 <p align="center">
   <picture>
@@ -38,7 +38,7 @@ Tidak ada yang diunggah ke mana-mana. Datanya ada di mesin itu juga, tidak nyang
 
 ## Fitur
 
-Isi tabel di bawah hanya yang benar-benar ada kodenya di repo, bukan daftar rencana, jadi jangan dicari fitur yang belum kelihatan di sini, memang belum dibuat. Kolom terakhir menunjuk crate tempat kerja itu dijalankan.
+Yang masuk tabel cuma yang kodenya sudah ada di repo. Yang belum ada tidak ditulis, jadi jangan dicari-cari, lah. Crate di kolom terakhir itu tempat kerjanya jalan.
 
 | Lapisan | Yang dikerjakan | Rumah kode |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Isi tabel di bawah hanya yang benar-benar ada kodenya di repo, bukan daftar renc
 
 ## Arsitektur
 
-Satu pangkalan data, dipakai dua antarmuka.
+Satu pangkalan data. Dipakai dua antarmuka.
 
 <p align="center">
   <picture>
@@ -65,11 +65,11 @@ Satu pangkalan data, dipakai dua antarmuka.
   </picture>
 </p>
 
-Antarmuka Windows (`egui`) sama aplikasi Android (Kotlin) ketemu di satu bridge UniFFI. Binding-nya dibangkitkan dari definisi Rust, tidak ditulis tangan, soalnya kerja sinkron manual dua bahasa begini yang paling gampang bikin kaco. Di bawah bridge ada dua engine, `bibsna-core` sama `res-core`, dan keduanya menulis ke lapisan penyimpanan yang sama, SQLite lewat `bibsna-db` dan `res-db`. Kontrak antarmuka inti ada di versi 1.12.0 dan sifatnya aditif terhadap baseline `core-ready-v1.0.0`.
+Windows pakai `egui`, Android pakai Kotlin. Dua-duanya turun ke satu bridge UniFFI, dan binding-nya dibangkitkan dari definisi Rust, bukan diketik tangan. Sinkron manual dua bahasa begini kalok dibiarkan, paling gampang kaco. Di bawah bridge ada dua engine, `bibsna-core` sama `res-core`, yang sama-sama nulis ke satu lapisan penyimpanan, SQLite lewat `bibsna-db` dan `res-db`. Kontrak antarmuka inti ada di versi 1.12.0, sifatnya aditif terhadap baseline `core-ready-v1.0.0`.
 
 ## Pipeline riset
 
-Enam tahap, jalannya berurutan, dan hasil tiap tahap ikut disimpan, tidak cuma numpang di memori.
+Enam tahap, jalannya urut. Hasil tiap tahap masuk ke pangkalan, tidak numpang di memori.
 
 <p align="center">
   <picture>
@@ -79,11 +79,11 @@ Enam tahap, jalannya berurutan, dan hasil tiap tahap ikut disimpan, tidak cuma n
   </picture>
 </p>
 
-Screening biasanya jadi tahap yang paling bikin pening. Keputusannya diambil cepat, bisa beratus kali, dan hampir selalu pas hari sudah mau habis. Di mari setiap keputusan masuk ke audit, jadi masih bisa ditarik balik waktu penguji bertanya, tanpa perlu ngarang alasan di depan sidang.
+Screening itu yang paling bikin pening. Keputusannya diambil cepat, beratus kali, biasanya pas hari sudah mau habis. Di mari setiap keputusan masuk ke audit. Kalok penguji bertanya, masih bisa ditarik balik, tidak perlu ngarang alasan di depan sidang.
 
 ## Format
 
-Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pajek `.net`. Kolom yang tidak dikenal diusulkan lewat `ColumnMappingSuggestion`, tidak langsung dibuang tanpa jejak. Delimiter yang ambigu juga dilaporkan ke `ImportReport`, karena kolom yang hilang tanpa laporan itu yang paling bikin gerah waktu sidang.
+Berkas masuk dari Scopus sampai OpenAlex JSON, keluar dari XLSX sampai Pajek `.net`. Kolom yang tidak dikenal tidak langsung dibuang, diusulkan dulu lewat `ColumnMappingSuggestion`. Delimiter ambigu pun dilaporkan ke `ImportReport`. Soalnya kolom yang hilang tanpa laporan itu yang paling bikin gerah waktu sidang.
 
 <p align="center">
   <picture>
@@ -95,7 +95,7 @@ Berkas masuk dari Scopus sampai OpenAlex JSON, berkas keluar dari XLSX sampai Pa
 
 ## Tata letak
 
-Enam cara naruh titik, plus satu `seed` supaya hasilnya sama di mesin yang sama. Kedengarannya sepele, makannya bagian ini paling sering kelewat, sampai angka tidak pernah cocok lagi di mesin orang lain.
+Enam cara naruh titik, plus satu `seed`. Kalok `seed`-nya sama, hasilnya sama di mesin mana pun. Kedengarannya sepele, makannya bagian ini paling sering kelewat, dan angka tidak pernah cocok lagi di mesin orang lain.
 
 <p align="center">
   <picture>
@@ -107,7 +107,7 @@ Enam cara naruh titik, plus satu `seed` supaya hasilnya sama di mesin yang sama.
 
 ## Spesifikasi
 
-Semua angka pada tabel ini dibaca ulang dari berkas di repo, bukan dari ingatan.
+Angka di tabel ini dibaca ulang dari berkas di repo, bukan dari ingatan orang.
 
 | Aspek | Nilai terverifikasi |
 | --- | --- |
@@ -125,7 +125,7 @@ Semua angka pada tabel ini dibaca ulang dari berkas di repo, bukan dari ingatan.
 
 ## Mulai cepat
 
-Mau dicoba malam ini juga? Sikat saja, tinggal salin perintahnya, tidak ada langkah konfigurasi aneh-aneh sebelum jalan.
+Mau dicoba malam ini juga? Sikat, bang, tinggal salin perintahnya. Tidak ada ritual konfigurasi sebelum jalan.
 
 ```bash
 git clone https://github.com/akunaiku2-ux/VOS-VIW-RS.git
@@ -146,17 +146,17 @@ cd ../research
 cargo test --workspace
 ```
 
-Build aplikasi Windows dan Android ikut workflow CI di [`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml) dan [`.github/workflows/ci-android-arm64.yml`](.github/workflows/ci-android-arm64.yml). Persyaratan build portabel Windows tertulis di [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
+Build aplikasi Windows dan Android ikut workflow CI di [`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml) dan [`.github/workflows/ci-android-arm64.yml`](.github/workflows/ci-android-arm64.yml). Persyaratan build portabel Windows ada di [windows/README-PORTABLE.txt](windows/README-PORTABLE.txt).
 
 ## Privasi
 
-Bagian ini sengaja pendek karena memang tidak banyak yang perlu dilaporkan.
+Bagian ini pendek. Memang tidak banyak yang perlu dilaporkan.
 
-- Build portabel Windows menaruh proyek dan pengaturan di folder `data` di samping biner selama `portable.mode` ada, registry dan `%APPDATA%` tidak disentuh.
-- Akses jaringan cuma untuk kueri OpenAlex yang dijalankan sendiri, tidak ada tarik-menarik data di latar belakang.
-- Unduhan cuma dari halaman rilis GitHub resmi, dan hash SHA-256 sebaiknya diperiksa sebelum biner jalan.
+- Build portabel Windows menaruh proyek dan pengaturan di folder `data` di samping biner, selama `portable.mode` ada. Registry dan `%APPDATA%` tidak disentuh.
+- Jaringan keluar cuma buat kueri OpenAlex yang dijalankan sendiri. Tidak ada sinkron di latar belakang.
+- Unduhan dari halaman rilis GitHub resmi. Hash SHA-256 sebaiknya diperiksa dulu sebelum biner dijalankan.
 
-Empat batas dijaga barengan, yaitu berkas masuk, jaringan keluar, penyimpanan lokal, dan jembatan FFI. Jalur keluar tetap satu, `https://api.openalex.org`, dan tidak ada fetch dari isi berkas impor.
+Empat batas dijaga barengan, berkas masuk, jaringan keluar, penyimpanan lokal, jembatan FFI. Jalur keluar cuma satu, `https://api.openalex.org`. Fetch dari isi berkas impor tidak ada.
 
 <p align="center">
   <picture>
@@ -168,11 +168,11 @@ Empat batas dijaga barengan, yaitu berkas masuk, jaringan keluar, penyimpanan lo
 
 ## Batasan
 
-Belum semua hal sudah bisa. Daftar ini dibaca sekarang saja, daripada baru ketahuan di tengah proyek dan palak sendiri.
+Belum semua hal bisa. Dibaca sekarang saja daftar ini, kalok ketahuan di tengah proyek, palak kali.
 
-- Kompanion API Crossref, Europe PMC, dan Semantic Scholar di lapisan inti belum dimulai, UniFFI async masih ditunda. Discovery di workspace research tetap jalan pakai OpenAlex sama Crossref.
-- Runtime aplikasi Windows dan Android belum diverifikasi di perangkat fisik, jadi jangan dianggap sudah beres lah. Yang CI verifikasi cuma build Windows x64 dan Android arm64-v8a, termasuk alignment ELF 16 KB.
-- Berkas SPSS `.sav` dan `.por` ditolak dengan pesan error terstruktur, parsernya tidak ditebak-tebak.
+- Kompanion API Crossref, Europe PMC, sama Semantic Scholar di lapisan inti belum dimulai. UniFFI async juga ditunda. Discovery tetap jalan di workspace research, pakai OpenAlex sama Crossref.
+- Runtime Windows dan Android belum dipegang perangkat fisik, jadi jangan dianggap beres dulu. Yang CI cek cuma build Windows x64 sama Android arm64-v8a, termasuk alignment ELF 16 KB.
+- SPSS `.sav` dan `.por` ditolak dengan pesan error terstruktur. Parsernya tidak ditebak-tebak.
 
 <p align="center">
   <picture>
@@ -184,14 +184,14 @@ Belum semua hal sudah bisa. Daftar ini dibaca sekarang saja, daripada baru ketah
 
 ## Dokumentasi
 
-Sisanya sengaja tidak ditaruh di halaman ini supaya tidak memanjang.
+Sisanya tidak ditaruh di halaman ini, biar tidak memanjang.
 
 - [CHANGELOG.md](CHANGELOG.md) isinya catatan perubahan per rilis.
-- [docs/design-system.md](docs/design-system.md) isinya token desain dan palet yang dipakai aplikasi sekaligus aset README ni.
+- [docs/design-system.md](docs/design-system.md) isinya token desain dan palet yang dipakai aplikasi, sekaligus palet aset README ini.
 - [docs/contracts/core-api-spec.md](docs/contracts/core-api-spec.md) dan [docs/contracts/research-v1.1-api-spec.md](docs/contracts/research-v1.1-api-spec.md) isinya kontrak inti dan kontrak riset.
-- [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md), dan [docs/security.md](docs/security.md) isinya algoritma, format, serta model ancaman.
+- [docs/algorithms.md](docs/algorithms.md), [docs/formats.md](docs/formats.md), sama [docs/security.md](docs/security.md) isinya algoritma, format, dan model ancaman.
 - [docs/core-audit.md](docs/core-audit.md) isinya audit dan bukti engine inti.
-- [AGENTS.md](AGENTS.md) isinya indeks instruksi kerja agen, [docs/adr/](docs/adr/) menyimpan seluruh keputusan arsitektur.
+- [AGENTS.md](AGENTS.md) isinya indeks instruksi kerja agen. [docs/adr/](docs/adr/) menyimpan seluruh keputusan arsitektur.
 
 <details>
 <summary>Peta crate per workspace</summary>
@@ -214,14 +214,14 @@ Sisanya sengaja tidak ditaruh di halaman ini supaya tidak memanjang.
 | Stata `.dta` format 118 | Native | termasuk missing values dan value labels |
 | SPSS `.sav`, `.por` | Ditolak | pesan error terstruktur, tanpa parser tebakan |
 
-Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom. Baris yang lewat batas dilaporkan terpotong, tidak hilang tanpa kabar.
+Batas impor berkas tabular 50 MiB, 200.000 baris, dan 500 kolom. Baris yang lewat batas dilaporkan terpotong. Tidak hilang tanpa kabar.
 
 </details>
 
 <details>
 <summary>Periksa dulu sebelum kontribusi</summary>
 
-Perintah di bawah ni sama persis dengan yang dijalankan CI repo.
+Perintah di bawah sama persis dengan yang dijalankan CI repo.
 
 ```bash
 cargo fmt --all -- --check
@@ -231,7 +231,7 @@ cargo audit
 cargo deny check
 ```
 
-README dan aset SVG di `.github/assets/` ikut diperbarui pada PR yang sama bila perubahannya terlihat dari luar, atau dicatat `README: N/A (<alasan>)` di ringkasan PR. Aturannya tinggal di [`.agents/skills/repo-readme/SKILL.md`](.agents/skills/repo-readme/SKILL.md).
+README dan aset SVG di `.github/assets/` ikut diperbarui pada PR yang sama kalok perubahannya terlihat dari luar, atau dicatat `README: N/A (<alasan>)` di ringkasan PR. Aturannya ada di [`.agents/skills/repo-readme/SKILL.md`](.agents/skills/repo-readme/SKILL.md).
 
 </details>
 
@@ -249,12 +249,12 @@ README dan aset SVG di `.github/assets/` ikut diperbarui pada PR yang sama bila 
 
 ## Rilis
 
-Rilis GitHub resmi sekarang `core-ready-v1.0.0`. Tag lain menandai milestone per bagian, yaitu `research-ready-v1.0.0`, `research-ready-v1.1.0`, `research-contract-v1.1.0`, `ui-windows-ready-v1.0.0`, dan `ui-android-ready-v1.0.0`. Daftar lengkapnya ada di halaman [releases](https://github.com/akunaiku2-ux/VOS-VIW-RS/releases).
+Rilis GitHub resmi sekarang `core-ready-v1.0.0`. Tag lain menandai milestone per bagian. Ada `research-ready-v1.0.0`, `research-ready-v1.1.0`, `research-contract-v1.1.0`, `ui-windows-ready-v1.0.0`, dan `ui-android-ready-v1.0.0`. Daftar lengkapnya di halaman [releases](https://github.com/akunaiku2-ux/VOS-VIW-RS/releases).
 
 ## Lisensi
 
-Biblionexa dilisensikan di bawah Apache License 2.0. Teks lengkapnya ada di [LICENSE](LICENSE), atribusi pihak ketiga di [NOTICE-CORE.md](NOTICE-CORE.md), [NOTICE-UI.md](NOTICE-UI.md), sama [NOTICE-RESEARCH.md](NOTICE-RESEARCH.md). Pengembangan inti dan riset dinyatakan clean-room, tanpa kode AGPL atau copyleft.
+Biblionexa dilisensikan di bawah Apache License 2.0. Teks lengkapnya ada di [LICENSE](LICENSE). Atribusi pihak ketiga di [NOTICE-CORE.md](NOTICE-CORE.md), [NOTICE-UI.md](NOTICE-UI.md), sama [NOTICE-RESEARCH.md](NOTICE-RESEARCH.md). Pengembangan inti dan riset dinyatakan clean-room, tanpa kode AGPL atau copyleft.
 
 ---
 
-Kalau hasil di mesin kelen tidak cocok dengan angka pada tabel ini, buka issue di repo dan sertakan berkas berikut versinya. Hasil yang tidak bisa diulang justru paling butuh laporan, jangan dipendam sendiri, nanti yang rugi waktu kita juga.
+Hasil di mesin kelen tidak cocok dengan angka di tabel ini? Buka issue, sertakan berkas dan versinya sekalian. Yang tidak bisa diulang justru paling butuh laporan. Dipendam sendiri cuma bikin waktu kita habis.

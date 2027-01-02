@@ -1,9 +1,9 @@
 ---
 name: repo-readme
-description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (spoken Medan at a warkop: blunt, varied, human reaction allowed, zero literary atmosphere, no personification or aphorism, kau sparse and awak banned, aku/saya/kami still forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
+description: "Maintain the Biblionexa flagship README and its animated SVG assets. Use whenever a change touches anything README-visible: features, crates/modules, import formats, platforms, public commands, release tags, test counts, contracts, design tokens, or the README/SVG/skill/AGENTS/guard files themselves. Decides MUST UPDATE vs SKIP, re-verifies every fact from the repo, preserves the locked voice fingerprint (spoken Medan at a warkop: non-baku sentence structure, fragments and predicate-fronting required, formal connectives banned, blunt, human reaction allowed, zero literary atmosphere, no personification or aphorism, kau sparse and awak banned, aku/saya/kami still forbidden, hard ban on maki and SARA, folio-constellation motif kept), enforces zero prose colons, and ends with the guard checks."
 license: Apache-2.0
 metadata:
-  version: "3.2"
+  version: "3.3"
 ---
 
 # repo-readme — perawatan README flagship Biblionexa
@@ -26,6 +26,25 @@ Perubahan besar di v3.0 (2027-01-01, perintah pemilik produk)
 3. Rubrik naik dari 5 dimensi/50 menjadi 6 dimensi/60.
 4. Grid gerak SVG dinaikkan ke grammar bersetara (stroke-draw, parallax tiga
    lapis, arrival ring, satu jam cerita).
+
+Perubahan besar di v3.3 (2027-01-01, perintah pemilik produk)
+
+1. **Yang dibongkar sekarang struktur kalimatnya, bukan cuma daftar katanya.**
+   kosakata Medan di atas tata bahasa tulis yang rapi tetap terasa formal dan
+   kaku. Pola kalimat tulis (subjek-predikat-lengkap, konjungsi birokrasi,
+   paragraf seragam) dilarang, lihat §1.5 soal struktur.
+2. **Wajib ada fragmen dan inversi.** Minimal satu kalimat pendek (<= 4 kata)
+   atau kalimat yang dibalik predikatnya per seksi suara, seperti orang ngomong:
+   "jauh kali", "palak kali kalok...", "Datanya? Di mesin sendiri."
+3. **Konjungsi tulis dicabut.** `jika` jadi `kalok`, `agar` jadi `biar`,
+   `untuk` jadi `buat`, `hanya` jadi `cuma`, `menyebabkan` jadi `bikin`,
+   `melalui` jadi `lewat`, `sangat` jadi `kali`, `belum` bisa `belom`,
+   `bukan hanya ... tetapi juga` dibuang.
+4. **Daftar butir tidak boleh berseragam.** Minimal satu butir panjang, satu
+   pendek, satu yang cuma fragmen. Kalau tiga butir berurutan kerangkanya sama,
+   rombak.
+5. Partikel medan yang tadinya jarang muncul (`lah`, `pun`, `kalok`, `kan`)
+   dipakai lagi secukupnya, dan `bang`/`kelen` boleh jadi sapaan.
 
 Perubahan besar di v3.2 (2027-01-01, perintah pemilik produk)
 
@@ -285,8 +304,48 @@ Aturan gerak yang tidak boleh dilanggar
 
 Orang Medan yang biasa di warkop dan ngerti mesinnya sendiri. Bicaranya ceplas,
 datar ke faktanya, ada reaksi manusiawi (kesal, heran, puas, santai), dan tidak
-susah-menyusun kalimat. Hasil tulisan harus terasa diketik orang yang sudah
+bersusun-susun kalimat. Hasil tulisan harus terasa diketik orang yang sudah
 seribu kali beresin referensi jam sebelas malam, bukan ditulis tim marketing.
+Yang dijaga di bagian ini ada dua lapis, kata dan struktur; dua-duanya harus
+Medan, salah satu cukup bikin teks terasa palsu.
+
+**Struktur, bukan cuma kata (v3.3).** Kalimat yang kosakatanya Medan tapi
+tata bahasanya tulis tetap gagal. Yang bikin terasa orang Medan ngomong itu
+pola kalimatnya.
+
+- Boleh dan harus: kalimat pendek tanpa subjek ("Udah.", "Gak ada.", "Sikat."),
+  topik dilepas dulu lalu dijelas ("Datanya? Di mesin sendiri."), predikat
+  didahulukan ("jauh kali", "palak kali kalok ketahuan belakangan"),
+  pertanyaan retoris yang langsung dijawab sendiri, dan dua tiga klausa pendek
+  disambung koma, bukan konjungsi.
+- Dicabut sebagai pola tulis: `jika` (pakai `kalok`), `agar` (`biar`), `untuk`
+  (`buat`), `hanya` (`cuma`), `sangat` (`kali`), `melalui` (`lewat`),
+  `menyebabkan` (`bikin`), `menunjukkan` (`ngasih lihat`), `terdapat`
+  (`ada`). `belum` boleh `belom`, `tidak` boleh `tak`.
+  Juga buang `sehingga`, `namun`, `serta`, `yakni`, `yaitu`, `apabila`,
+  `bahwa`, `telah`, `dapat`, `selain itu`, `dengan demikian`, `perlu diingat`,
+  `hal tersebut`, `berfungsi sebagai`.
+- Satu ide satu kalimat, tapi panjang kalimat jangan seragam. Paragraf yang
+  semua kalimatnya 15-22 kata terasa machine-generated. Selang-seling 3 kata
+  dan 25 kata.
+- Pasif `di-...-kan` berantai dilarang kalau versi aktif lebih pendek:
+  "kolom diusulkan" cukup, "kolom yang diusulkan lewat mekanisme
+  ColumnMappingSuggestion disediakan" jangan.
+- Bullet tidak boleh berseragam. Boleh satu bullet tiga kata, boleh satu bullet
+  dua kalimat. Kalau kerangka tiga bullet berurutan identik, rombak.
+- Heading dan lead-in tidak mengulang nama seksi. "## Privasi" tidak perlu
+  dibuka "Bicara soal privasi, ...".
+- Contoh sebelum-sesudah.
+  - baku: "Kolom yang tidak dikenal akan diusulkan melalui mekanisme
+    `ColumnMappingSuggestion` sehingga tidak dibuang secara diam-diam."
+  - medan: "Kolom yang tak dikenal tidak dibuang, diusulkan dulu lewat
+    `ColumnMappingSuggestion`."
+  - baku: "Apabila hasil yang diperoleh tidak dapat direproduksi, mohon
+    dilaporkan disertai berkas sumber."
+  - medan: "Hasil di mesin kelen tidak cocok? Buka issue, sertakan berkas dan
+    versinya sekalian."
+  - baku: "Fitur ini disediakan untuk menjamin konsistensi tata letak."
+  - medan: "Ini biar tata letaknya tidak berubah-ubah."
 
 - **Nol suasana.** Jangan ada kalimat yang isinya cuma mengatur mood atau
   membangun pemandangan. "Jam dua pagi. Daftar pustaka masih acak-acakan." itu
@@ -377,6 +436,16 @@ bisa ditunjuk berkasnya.
   dipaksa dalam satu kalimat, `awak` ambigu, `aman di genggaman` kiasan)
 - DON'T — "Fitur utama: impor, dedup, dan peta jaringan." (titik dua malas, ban
   keras)
+- DON'T — "Kolom yang tidak dikenal akan diusulkan melalui mekanisme
+  `ColumnMappingSuggestion` sehingga tidak dibuang secara diam-diam." (struktur
+  tulis: `melalui`, `sehingga`, `secara diam-diam`, pasif bertingkat). Yang benar:
+  "Kolom yang tak dikenal tidak dibuang, diusulkan dulu lewat
+  `ColumnMappingSuggestion`."
+- DON'T — "Data penelitian tidak dikirim ke server manapun. Selain itu, telemetri
+  juga tidak diimplementasikan." (`selain itu`, kalimat seragam, pasif kaku). Yang
+  benar: "Ungah-mengunggah? Tidak ada. Datanya ya di situ juga, di mesin sendiri."
+- DON'T — tiga bullet berurutan yang semuanya "Subjek + verb + objek, keterangan."
+  (daftar berseragam, penanda teks template)
 - DON'T — "Sitasi-sitasi itu saling menyapa dalam simfoni malam yang sunyi."
   (nada sastra lama)
 - DON'T — "Cek dulu lah bangsat, kode ni gak kaleng-kaleng." (makian; gaya keras
@@ -663,6 +732,14 @@ Dilarang kasar yang kelewatan — makian berat, vulgar, rasisme, SARA, hinaan
 fisik atau personal, pelecehan, ujaran kebencian, termasuk yang dibungkus
 candaan. Dilarang pula menabur slang sampai jadi parodi, dan dilarang
 memasukkan slang ke blok perintah, tabel, angka, atau teks legal.
+
+Dilarang struktur tulis di zona suara: konjungsi birokrasi (`sehingga`, `namun`,
+`serta`, `yakni`, `yaitu`, `apabila`, `bahwa`, `telah`, `dapat`, `selain itu`,
+`dengan demikian`, `perlu diingat`, `hal tersebut`), kata tulis yang punya padanan
+Medan (`jika`/`kalok`, `agar`/`biar`, `hanya`/`cuma`, `sangat`/`kali`,
+`melalui`/`lewat`, `menyebabkan`/`bikin`, `terdapat`/`ada`), paragraf yang
+panjang kalimatnya seragam, dan bullet yang kerangkanya identik bertiga. Minimal
+satu fragmen pendek atau inversi per seksi suara. Lihat §1.5.
 
 Maksimal 5 badge `flat-square`. Maksimal 1 sampai 2 GitHub Alerts yang earned,
 dan keduanya harus berisi disclaimer nyata, bukan hiasan. Em-dash nol di
