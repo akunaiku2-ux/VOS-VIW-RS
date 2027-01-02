@@ -268,7 +268,7 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
     <rect class="pill rose" x="20" y="400" width="128" height="24" rx="12" />
     <circle class="frose" cx="32.0" cy="412.0" r="2.5" />
     <circle class="check rose" cx="32.0" cy="412.0" r="5.5" stroke-width="1.1" />
-    <text class="mono txt" x="48" y="414" font-size="8">tak ada pihak luar</text>
+    <text class="mono txt" x="48" y="414" font-size="8">gada pihak luar</text>
   </g>
   <g class="rise" style="animation-delay:2s">
     <rect class="pill mint" x="156" y="400" width="128" height="24" rx="12" />

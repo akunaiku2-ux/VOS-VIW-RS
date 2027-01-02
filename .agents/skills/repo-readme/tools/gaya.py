@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """gaya.py — penghitung register cakapan di README dan salinan SVG.
 
-Fase 14: keluhan pemilik produk bukan soal kata Medan lagi, melainkan soal
-register. Teks yang grammatically tulis ("data tidak dikirim ke server manapun")
-lalu ditaburi slang tetap terasa formal. Alat ini mengukur itu supaya
-perubahan suara bisa dibuktikan, bukan dirasakan sendiri.
+Fase 14 mengukur register, fase 15 mengukur dialek. Pemilik produk menolak
+hasil v3.4 dengan "ga ada medan-medan nya kau buat, malah kek macam promosi":
+slang Jakarta yang ditaburkan ke kalimat Indonesia memang terbaca longor,
+tetap belum terbaca Medan. Alat ini menghitung penanda dialek Melayu Medan
+(ko, gada, reti, cak lah, dah, belom, kek, ni/tu, mari, kalok, jan), menandai
+blok prosa yang tidak membawa satu pun penanda dialek, dan mencari sisa tata
+bahasa tulis. Supaya perubahan suara bisa dibuktikan, bukan dirasakan sendiri.
 
 Skor = penanda cakapan / (penanda cakapan + penanda tulis). Target >= 0.60 di
 zona suara. Zona tajam (blok kode, tabel, baris legal) tidak dinilai.
@@ -25,15 +28,18 @@ TULIS = [
     "menyebabkan", "terdapat", "yakni", "yaitu", "serta", "namuan", "namun",
     "sehingga", "selain itu", "dengan demikian", "perlu diingat", "di antaranya",
     "apabila", "bahwa", "telah", "hal tersebut", "berfungsi sebagai",
+    "juga", "belum", "masih", "sudah", "justru", "seluruh", "karena", "akan",
     "merupakan", "dapat", "selanjutnya", "secara umum", "pada dasarnya",
 ]
 CAKAP = [
-    "gak", "tak", "nggak", "aja", "saja", "kali", "kalok", "klok", "kek", "dah",
-    "uda", "udah", "soalnya", "biar", "buat", "bikin", "cuma", "doang",
-    "makannya", "pun", "lah", "bah", "weh", "bang", "cok", "kelen", "tengok",
-    "kaco", "pening", "palak", "gerah", "sepele", "kelewat", "bareng", "cepet",
-    "gampang", "nulis", "naruh", "dibaca", "mana pun", "sikit", "enceng",
-    "loak", "lasak", "bel", "selo", "santuy", "paten", "heran", "gondok",
+    # penanda khas Melayu Medan (v3.5) — bukan slang Jakarta
+    "ko", "gada", "tak ado", "ado", "reti", "cak", "dah", "belom", "kek", "ni",
+    "tu", "mari", "kalok", "kali", "pun", "lah", "jan", "bujang", "bang", "weh",
+    "bah", "palak", "capang", "pening", "gerah", "kaco", "sepele", "kelewat",
+    "sikat", "makannya", "tengok", "naruh", "nulis", "dibaca", "gampang",
+    "cepet", "bareng", "longor", "enceng", "lamban", "suka ati", "tak", "aja",
+    # slang umum masih dihitung, tapi tidak lagi jadi bukti dialek
+    "gak", "bikin", "cuma", "doang", "soalnya", "biar", "buat", "udah",
 ]
 PARTIKEL = ["lah", "pun", "kali", "kalok", "kek", "dah", "aja", "cuma", "doang",
             "makannya", "soalnya", "biar", "bareng", "bang", "kelen", "bah", "weh"]
@@ -55,7 +61,7 @@ def prose_readme(teks):
             baris.append("")
             continue
         s = l.strip()
-        if s.startswith(("<", "|", "![", "#")) or "alt=" in s:
+        if s.startswith(("<", "|", "![", "#", "> [")) or s.strip("- ") == "" or "alt=" in s:
             continue
         if "details>" in s or "summary>" in s:
             continue
@@ -136,6 +142,14 @@ def cek(baris):
         if len(set(pola)) == 1 and all(pola is False for p in pola) is False and len(bl) >= 3 \
                 and len({len(b.split()) for b in bl}) <= 2:
             temuan.append("bullet berseragam: panjang butir nyaris sama, rombak")
+
+    MEDAN = ["ko", "gada", "tak ado", "ado", "reti", "cak", "dah", "belom",
+             "kek", "ni", "tu", "mari", "kalok", "jan", "bujang", "palak",
+             "capang", "suka ati", "longor", "pun", "lah", "kali"]
+    for i, pg in enumerate(paragraf(baris), 1):
+        gab = " ".join(bersih(l).lower() for l in pg)
+        if not any(re.search(r"(?<![\w-])" + w + r"(?![\w-])", gab) for w in MEDAN):
+            temuan.append(f"blok {i}: gada penanda Medan, masih terasa tulis")
 
     return {"penanda_cakapan": cakap, "penanda_tulis": tulis,
             "skor_register": round(skor, 3), "temuan": temuan}
