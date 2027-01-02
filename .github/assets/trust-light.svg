@@ -242,7 +242,7 @@ rect.box,rect.core,rect.pill{fill:#E9EDF5}
     </g>
     <text class="sans txt" x="288" y="332" font-size="11" font-weight="600">Penyimpanan</text>
     <text class="mono dim" x="288" y="348" font-size="8">SQLite · 29 tabel</text>
-    <text class="mono dim hush" x="288" y="362" font-size="8">path hanya dari UI</text>
+    <text class="mono dim hush" x="288" y="362" font-size="8">path cuma dari UI</text>
     <rect class="tag" x="288" y="368" width="76" height="24" rx="8" />
     <text class="mono dim" x="310" y="382" font-size="8" text-anchor="middle">WAL mode</text>
     <circle class="fmint" cx="380" cy="312" r="2" opacity=".9" />
